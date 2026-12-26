@@ -8,7 +8,10 @@ export type Call = {
 
 /** One thing to do on the contract. The code of rounds, payments and payouts decides which. */
 export type Action = {
-  /** Says what is done, not how: `open:<market>:<start>:<duration>`. The same work always has the same key. */
+  /**
+   * Says what is done, not how: `open:<market>:<start>:<duration>`. The same work always has the same key, and work that
+   * can be done more than once needs a different key each time: a key that has succeeded is never sent again.
+   */
   key: string;
   call: Call;
   /** Contract errors that mean that the work is already done, such as `RoundNotOpen`. */

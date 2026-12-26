@@ -99,6 +99,7 @@ export type Quote = {
 
 /** The worker needs time to send a payment. The contract refuses everything from the first second of the round. */
 export const SECONDS_BEFORE_START = { commit: 60n, buy: 30n } as const;
+
 /** Whether a payment sent now would no longer arrive before the round starts. */
 export function isTooLate(
 	kind: Order["kind"],
@@ -106,6 +107,16 @@ export function isTooLate(
 	start: bigint,
 ): boolean {
 	return now + SECONDS_BEFORE_START[kind] > start;
+}
+
+/** The latest moment to hand in a signed payment. Its signature is valid for a little longer. */
+export function acceptedUntil(
+	kind: Order["kind"],
+	start: bigint,
+	validBefore: bigint,
+): bigint {
+	const lastArrival = start - SECONDS_BEFORE_START[kind];
+	return lastArrival < validBefore ? lastArrival : validBefore;
 }
 
 /** A signature lives this long at most, */

@@ -80,10 +80,15 @@ export async function startMarket() {
 		balance: 10_000_000n,
 		price: 1_000_000n,
 		isSilent: false,
+		/** Only the server that reads the market is down. */
+		isMarketSilent: false,
 		/** A reorganization took entry 5 away. */
 		isEntryGone: false,
+		/** The same reorganization put another forecast behind entry 5. */
+		commitHash: hashForecast(sold),
 	};
 	const readMarket = (data: Hex) => {
+		if (chain.isMarketSilent) throw new Error("The node is down");
 		const { functionName, args } = decodeFunctionData({ abi: marketAbi, data });
 		const encode = (result: unknown) =>
 			encodeFunctionResult({ abi: marketAbi, functionName, result } as never);
@@ -107,7 +112,7 @@ export async function startMarket() {
 					roundId: 1n,
 					status: args[0] === 5n && !chain.isEntryGone ? 1 : 0,
 					payoutClaimed: false,
-					commitHash: hashForecast(sold),
+					commitHash: chain.commitHash,
 					price: chain.price,
 					collateral: 4_800_000n,
 					sold: 0n,
@@ -191,15 +196,22 @@ export async function startMarket() {
 		sleep: async () => {},
 	});
 	const handle = createMcpEndpoint(createMcpMarket(() => application));
+	const caller = { address: "203.0.113.1" };
 	const mcp = new Client({ name: "agent", version: "1" });
 	await mcp.connect(
 		new StreamableHTTPClientTransport(new URL("http://localhost/api/mcp"), {
-			fetch: (input, init) => handle(new Request(input, init)),
+			fetch: (input, init) => {
+				const request = new Request(input, init);
+				request.headers.set("x-forwarded-for", caller.address);
+				return handle(request);
+			},
 		}),
 	);
 
 	return {
 		chain,
+		/** Its address can be changed to call from another computer. */
+		caller,
 		application,
 		addEvent,
 		catchUp,

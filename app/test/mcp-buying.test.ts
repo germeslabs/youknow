@@ -160,7 +160,7 @@ it("does not finish an order that sells a forecast", async () => {
 	expect(payments()).toEqual([]);
 });
 
-it("asks to repeat, and never says failed, while the node is silent", async () => {
+it("shows a finished payment while the node is silent or the entry has changed", async () => {
 	const { call, chain, finish } = await startWithForecast();
 	const { orderId, typedData } = await call("prepare_buy", { entry, buyer });
 	const second = { orderId, signature: await agent.signTypedData(typedData) };
@@ -168,11 +168,23 @@ it("asks to repeat, and never says failed, while the node is silent", async () =
 	finish("done", "5");
 
 	chain.isSilent = true;
+	// Without the node the signature cannot be checked, so nothing is told, not even "failed".
 	expect(await call("prepare_buy", second)).toMatchObject({
-		error: { code: "chain.unavailable" },
+		error: { code: "chain.unavailable", retryAfterSeconds: 5 },
 	});
 	chain.isSilent = false;
-	expect(await call("prepare_buy", second)).toMatchObject({ state: "done" });
+	chain.isMarketSilent = true;
+	expect(await call("prepare_buy", second)).toMatchObject({
+		state: "done",
+		entry,
+	});
+	chain.isMarketSilent = false;
+	expect(await call("prepare_buy", second)).toMatchObject({
+		state: "done",
+		opensAt: Number(START),
+	});
+	chain.commitHash = `0x${"9".repeat(64)}`;
+	expect((await call("prepare_buy", second)).opensAt).toBeUndefined();
 	chain.isEntryGone = true;
 	const answer = await call("prepare_buy", second);
 	expect(answer.state).toBe("done");
@@ -192,6 +204,10 @@ it("says why a payment failed", async () => {
 	const answer = await call("prepare_buy", second);
 	expect(answer).toMatchObject({ state: "failed", reason: "SoldOut" });
 	expect(answer.summary).toContain("SoldOut");
+	// Paying again at once could cost the price twice.
+	expect(answer.summary).toContain(
+		"Do not start a new order yet: until 1970-01-01 01:28:20 UTC",
+	);
 });
 
 it("refuses the signature of another wallet and charges nothing", async () => {
@@ -248,7 +264,7 @@ it("refuses an id without its market", async () => {
 });
 
 it("limits the calls that can spend money more than the others", async () => {
-	const { call } = await startMarket();
+	const { call, caller } = await startMarket();
 	const prepare = () => call("prepare_buy", {});
 	for (let index = 0; index < 60; index++) await prepare();
 
@@ -256,4 +272,37 @@ it("limits the calls that can spend money more than the others", async () => {
 		error: { code: "requests.too_many", retryAfterSeconds: 60 },
 	});
 	expect(await call("get_rules", {})).toHaveProperty("summary");
+	caller.address = "203.0.113.2";
+	expect((await prepare()).error.code).toBe("request.wrong_fields");
+});
+
+it("names the last moment when a signature is accepted, not when it ends", async () => {
+	const { call, chain, payments } = await startWithForecast();
+	chain.now = START - 100n;
+	const order = await call("prepare_buy", { entry, buyer });
+	expect(order).toMatchObject({
+		now: Number(START) - 100,
+		expiresAt: Number(START) - 30,
+	});
+	expect(order.typedData.message.validBefore).toBe(String(START - 5n));
+
+	const second = {
+		orderId: order.orderId,
+		signature: await agent.signTypedData(order.typedData),
+	};
+	chain.now = START - 29n;
+	expect(await call("prepare_buy", second)).toMatchObject({
+		error: { code: "payments.too_late" },
+	});
+	chain.now = START - 30n;
+	expect(await call("prepare_buy", second)).toMatchObject({ state: "queued" });
+	expect(payments()).toHaveLength(1);
+});
+
+it("says when to repeat while the node is silent", async () => {
+	const { call, chain } = await startWithForecast();
+	chain.isSilent = true;
+	expect(await call("prepare_buy", { entry, buyer })).toMatchObject({
+		error: { code: "chain.unavailable", retryAfterSeconds: 5 },
+	});
 });

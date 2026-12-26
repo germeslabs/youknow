@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { feeds } from "@youknow/shared";
 import { z } from "zod";
 import type { McpMarket } from "../domain/market";
+import { formatTime, formatUsdc } from "../domain/money";
 import {
 	describeDelay,
 	describeEntry,
@@ -23,7 +24,7 @@ const roundOutput = {
 	phase: z
 		.enum(roundPhases)
 		.describe(
-			"open: forecasts are sold and bought. live: buyers can open them. awaiting: waits for the final prices. reveal: forecasts are being revealed. closed: finished. voided: everybody gets their money back",
+			"open: forecasts are sold and bought, new ones until 60 seconds before the start. live: buyers can open them. awaiting: waits for the final prices. reveal: forecasts are being revealed. closed: finished. voided: everybody gets their money back",
 		),
 	start: z.int().describe("Unix time"),
 	end: z.int(),
@@ -78,7 +79,9 @@ const entryOutput = z.object({
 	copiesLeft: z.number(),
 	isForSale: z
 		.boolean()
-		.describe("Sales end 30 seconds before the round starts"),
+		.describe(
+			"Sales end 30 seconds before the round starts. Also false while payments are paused",
+		),
 	envelopeReady: z
 		.boolean()
 		.describe("False: this server has no forecast to deliver"),
@@ -109,6 +112,17 @@ const roundWithEntries = z.object({
 const plural = (count: number, one: string, many: string) =>
 	`${count} ${count === 1 ? one : many}`;
 
+function describePrices(forSale: readonly { price: string }[]): string {
+	const prices = forSale
+		.map(({ price }) => BigInt(price))
+		.sort((one, other) => (one < other ? -1 : 1));
+	const [lowest, highest] = [prices[0], prices.at(-1)];
+	if (lowest === undefined || highest === undefined) return "";
+	return lowest === highest
+		? ` at ${formatUsdc(lowest)}`
+		: ` at ${formatUsdc(lowest)} to ${formatUsdc(highest)}`;
+}
+
 export function registerListRounds(server: McpServer, market: McpMarket): void {
 	registerTool(server, market.checkRate, {
 		name: "list_rounds",
@@ -129,9 +143,15 @@ export function registerListRounds(server: McpServer, market: McpMarket): void {
 				cursor: cursor ? toPosition(cursor) : undefined,
 			});
 			const warning = describeDelay(page);
+			const starts = page.items
+				.filter((round) => round.phase === "open")
+				.map((round) => round.start);
+			const nearest = starts.length
+				? ` The nearest start here is ${formatTime(BigInt(Math.min(...starts)))}.`
+				: "";
 			const what = `${phase ?? "open or live"} ${asset ? `${asset} ` : ""}`;
 			return {
-				summary: `${plural(page.items.length, `${what}round`, `${what}rounds`)} here${page.nextCursor ? ", more with nextCursor" : ""}.${warning ? ` ${warning}` : ""}`,
+				summary: `${plural(page.items.length, `${what}round`, `${what}rounds`)} here${page.nextCursor ? ", more with nextCursor" : ""}.${nearest}${warning ? ` ${warning}` : ""}`,
 				...(warning && { warning }),
 				now: page.now,
 				asOf: page.asOf,
@@ -160,10 +180,10 @@ export function registerGetRound(server: McpServer, market: McpMarket): void {
 				cursor ? toPosition(cursor) : undefined,
 			);
 			const entries = page.entries.map((entry) => describeEntry(page, entry));
-			const forSale = entries.filter((entry) => entry.isForSale).length;
+			const forSale = entries.filter((entry) => entry.isForSale);
 			const warning = describeDelay(page);
 			return {
-				summary: `This round is ${page.phase}. ${plural(entries.length, "entry", "entries")} here, ${forSale} for sale${page.nextCursor ? ", more with nextCursor" : ""}.${warning ? ` ${warning}` : ""}`,
+				summary: `This round is ${page.phase}. It starts at ${formatTime(BigInt(page.start))} and ends at ${formatTime(BigInt(page.end))}. ${plural(entries.length, "entry", "entries")} here, ${forSale.length} for sale${describePrices(forSale)}${page.nextCursor ? ", more with nextCursor" : ""}.${warning ? ` ${warning}` : ""}`,
 				...(warning && { warning }),
 				now: page.now,
 				asOf: page.asOf,
