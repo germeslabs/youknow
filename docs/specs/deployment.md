@@ -90,19 +90,22 @@ Access to the Docker socket equals root on the host, so everyone in the `docker`
 
 ### Updates
 
-1. `web` updates itself after every merge into `main`, once the required checks are green for that exact commit.
-   Not built.
+1. `web` updates itself after every merge into `main`, once the checks `quality` and `image` from GitHub
+   Actions are green for that exact commit.
 2. `worker` is updated only by hand. A merge never restarts it. Update it when it is not sending transactions.
-3. The server fetches `main` on a timer. GitHub gets no key to the server. Not built.
+3. The server fetches `main` on a timer. GitHub gets no key to the server.
 4. If the build fails, or the new `web` is not healthy within 3 minutes, the server restores the previous image together
    with its `compose.yaml`, does not try the same commit again, and sends a message to the team's Telegram group.
-   Not built.
-5. Each service has its own image tag with its commit. An update touches one service only (`--no-deps`). The current
-   and previous images of each service are kept, older ones are deleted. Not built: today the tags are
-   `youknow` and `youknow-worker`, without a commit.
-6. Every update, automatic or by hand, takes the same lock and uses an exact commit. A build must not starve the
-   worker: do not build while a round is being settled. Not built.
-7. Automatic updates can be switched off on the server with one command, for example during the demo. Not built.
+   After an interrupted update the next run, unless updates are paused, first puts the last healthy image back, then tries again. On the first
+   automatic update the commit of the old container is unknown, so only its image comes back, not its `compose.yaml`.
+5. An update touches one service only (`--no-deps`). The current site image has the tag `youknow:latest` and the one
+   to return to `youknow:previous`; older ones are deleted. The server keeps the commit and image ID of the last healthy
+   version. The worker has its own image, `youknow-worker`. Before it is turned on, the tag needs
+   its commit. Not built.
+6. Every update, automatic or by hand, and every restore takes the same lock. Site updates use an exact commit. A build
+   must not starve the worker: while it runs, automatic updates wait from minute 53 to minute 5 of every hour, when
+   hourly rounds are settled.
+7. Automatic updates can be switched off on the server with one command, for example during the demo.
 8. A pause of a few seconds on the site is acceptable, and a few minutes when an update fails.
 9. `web` can be newer than `worker` for hours. A change that needs both works with the old worker until it is updated.
 10. On `SIGTERM` the worker takes no new work and finishes the transaction in flight. It waits up to 25 seconds, Compose gives it 40.
@@ -116,9 +119,7 @@ the approval to deploy.
 
 ### Backups
 
-Not built.
-
-1. A copy every 10 minutes, kept for 24 hours, on the same server but outside the database volume.
+1. A copy every 10 minutes, kept for at least 24 hours, on the same server but outside the database volume.
 2. Copies are made with SQLite's backup function. Copying the file of a running database can lose the latest writes,
    which are in the `-wal` file.
 3. Copies contain unrevealed forecasts. They have the same access rules as the keys and never leave the server.
@@ -132,12 +133,11 @@ Not built.
 
 1. `GET /api/health` returns 200 when `web` answers. Compose uses it to decide whether the container is healthy.
    It must also read from the database, otherwise a version that cannot use it counts as healthy and is not rolled back.
-   The database read is not built.
 2. The worker writes the time of its last completed step to the database. `/api/health` reports it as a separate field.
    A stale worker does not turn the response into an error, otherwise it would block a site update. Not built.
 3. Docker restarts a process that exits, but not one that hangs. A check on the host sends a message to the
    team's Telegram group when `web` or the worker has been silent for 3 minutes. The bot token
-   is kept only on the server. Not built.
+   is kept only on the server. Not built for the worker.
 4. A worker can be alive and still fail. It also reports: Pyth rejects the key, a round is not settled 10 minutes after
    its end, ETH for gas is running out, or event reading is more than a minute behind. Not built.
 

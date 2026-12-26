@@ -22,6 +22,8 @@ send() {
 
 if [[ "${1:-}" == --test ]]; then
   send "youknow: test message, alerts work."
+elif [[ "${1:-}" == --send ]]; then
+  send "$2"
 elif curl -fsS -m 10 -o /dev/null "$URL" 2>/dev/null; then
   if [[ -e "$STATE/alerted" ]]; then
     send "youknow: the site is back." && rm "$STATE/alerted"
