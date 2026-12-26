@@ -68,7 +68,7 @@ export async function acceptPayment(
 		);
 	// Before the contract is asked: a participant gets their payment whatever has happened to the entry since.
 	const repeated = await store.findRepeat(order.chainId, authorization);
-	if (repeated) return answerToRepeat(repeated, order);
+	if (repeated) return answerToRepeat(repeated, order, authorization);
 
 	const loaded = await loadOrder(deps, order);
 	const { quote } = loaded;
@@ -94,23 +94,31 @@ export async function acceptPayment(
 		clock.now(),
 	);
 	return payment.nonce === nonce
-		? answerToRepeat(payment, order)
+		? answerToRepeat(payment, order, authorization)
 		: answerToSecond(payment, quote);
 }
 
-/** The same signature again. */
-function answerToRepeat(stored: StoredPayment, order: Order): Payment {
-	if (isForOrder(stored, order)) return toPayment(stored);
-	throw conflict(
-		"This signature was already used for another order",
-		"payments.signature_used",
-	);
+/** The same signature again, or another one with the same nonce. */
+function answerToRepeat(
+	stored: StoredPayment,
+	order: Order,
+	{ value }: Authorization,
+): Payment {
+	if (!isForOrder(stored, order))
+		throw conflict(
+			"This signature was already used for another order",
+			"payments.signature_used",
+		);
+	// The nonce of a purchase does not name the price, so the buyer may have signed it again for a new one.
+	if (order.kind === "buy" && stored.price !== String(value))
+		throw entryChanged();
+	return toPayment(stored);
 }
 
 /** Another signature of a participant who already has a payment for this round or entry. */
 function answerToSecond(
 	stored: StoredPayment,
-	{ order, forecast }: Quote,
+	{ order, forecast, price }: Quote,
 ): Payment {
 	if (order.kind === "buy") {
 		const paidFor = stored.seller && {
@@ -118,11 +126,13 @@ function answerToSecond(
 			seller: stored.seller,
 			commitHash: stored.commitHash,
 		};
-		if (paidFor && isSameForecast(paidFor, forecast)) return toPayment(stored);
-		throw conflict(
-			"You have a payment for this entry from before its forecast changed. Wait until that payment ends",
-			"payments.order_in_progress",
-		);
+		if (
+			paidFor &&
+			isSameForecast(paidFor, forecast) &&
+			stored.price === String(price)
+		)
+			return toPayment(stored);
+		throw entryChanged();
 	}
 	if (isForOrder(stored, order)) return toPayment(stored);
 	throw conflict(
@@ -132,6 +142,12 @@ function answerToSecond(
 			: "payments.order_in_progress",
 	);
 }
+
+const entryChanged = () =>
+	conflict(
+		"You have a payment for this entry from before its forecast or price changed. Wait until that payment ends",
+		"payments.order_in_progress",
+	);
 
 function isForOrder(stored: StoredPayment, order: Order): boolean {
 	if (
