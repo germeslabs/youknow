@@ -1,15 +1,15 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
+import { PurchaseHistory } from "#/features/rounds";
 import { cn } from "@/lib/utils";
-import { resultByRound } from "./buyers";
+import { buyerHistory, resultByRound, resultsOf } from "./buyer-results";
 import { addUp, drawRecord } from "./charts";
 import { amount, plural, signed, timer } from "./format";
 import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import {
 	type Account,
-	bySeller,
 	callsOf,
 	canBuy,
 	type Entry,
@@ -157,16 +157,15 @@ function SellerCard({ seller }: { seller: Account }) {
 function BuyerRecord({ buyer }: { buyer: Account }) {
 	const { market } = usePage();
 	const clockOf = useClock();
-	const closed = buyer.bought.filter(({ back }) => back !== null);
-	const results = resultByRound(market.rounds, new Set(closed));
+	const results = resultByRound(market.rounds, buyer.bought);
 	const [first, last] = [results[0]?.round, results.at(-1)?.round];
 	if (!first || !last) return null;
-	const { gain } = totalsOf(closed);
+	const { gain, paid, back } = resultsOf(buyer.bought);
 	return (
 		<RecordChart
 			value={signed(gain)}
 			title={`USDC ${gain >= 0 ? "more" : "less"} than paid`}
-			text={`${amount(sum(closed, ({ back }) => back ?? 0))} back of ${amount(sum(closed, ({ price }) => price))}`}
+			text={`${amount(back)} back of ${amount(paid)}`}
 			steps={addUp(
 				results.map(({ round, gain }) => ({
 					gain,
@@ -185,24 +184,19 @@ function BuyerRecord({ buyer }: { buyer: Account }) {
 function BuyerCard({ buyer }: { buyer: Account }) {
 	const accountOf = useAccounts();
 	const clockOf = useClock();
-	const newest = [...buyer.bought].sort((one, other) => other.time - one.time);
-	const closed = newest.filter(({ back }) => back !== null);
-	const { deals, extra, gain } = totalsOf(closed);
-	const sellers = bySeller(closed).sort(
-		(one, other) => other.deals - one.deals || other.gain - one.gain,
-	);
-	const waiting = newest.length - closed.length;
+	const { results, sellers, waiting, latest } = buyerHistory(buyer);
+	const { deals, extra, gain, average } = results;
 	return (
 		<>
 			<BuyerRecord buyer={buyer} />
 			<CardFacts
 				items={[
-					["Bought", newest.length],
+					["Bought", buyer.bought.length],
 					["Paid extra", `${extra} of ${deals}`],
 					[
 						"Average, USDC",
-						deals ? signed(gain / deals) : "…",
-						deals > 0 && isGain(gain),
+						average === null ? "…" : signed(average),
+						isGain(gain),
 					],
 				]}
 			/>
@@ -215,33 +209,17 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 					<SellerBars rows={sellers.slice(0, 5)} isNarrow />
 				</div>
 			) : null}
-			<div className={styles.stack}>
-				<b>
-					{closed.length
-						? `Last finished purchases${waiting ? `, ${waiting} more ${waiting === 1 ? "is" : "are"} waiting` : ""}`
-						: "Purchases"}
-				</b>
-				<ul className={styles.purchases}>
-					{(closed.length ? closed : newest).slice(0, 3).map((deal) => (
-						<li key={deal.entry.key}>
-							<span className={styles.muted}>{clockOf(deal.time)}</span>
-							<span>from {accountOf(deal.entry.seller).name}</span>
-							<span>
-								{deal.back === null ? (
-									`${amount(deal.price)} paid, not finished`
-								) : (
-									<>
-										<b className={cn(paidExtra(deal) && styles.good)}>
-											{amount(deal.back)} back
-										</b>{" "}
-										of {amount(deal.price)}
-									</>
-								)}
-							</span>
-						</li>
-					))}
-				</ul>
-			</div>
+			<PurchaseHistory
+				items={latest.map((deal) => ({
+					id: deal.entry.key,
+					time: clockOf(deal.time),
+					seller: accountOf(deal.entry.seller).name,
+					price: amount(deal.price),
+					back: deal.back === null ? null : amount(deal.back),
+					isExtra: paidExtra(deal),
+				}))}
+				waiting={waiting}
+			/>
 		</>
 	);
 }

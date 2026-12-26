@@ -766,13 +766,6 @@
 	font-size: 14px;
 	font-weight: 600;
 }
-.purchases li {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
-	gap: 14px;
-	padding: 9px 0;
-	border-top: 1px solid #d3dbd9;
-}
 
 @media (max-width: 1100px) {
 	.cell small {
