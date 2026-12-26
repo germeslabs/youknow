@@ -100,8 +100,11 @@ Neither client waits long for a local server. With a delay of 2 seconds before o
 had none of our tools, in Codex and in Claude Code. On the Intel Mac this also happened without a delay, in the first
 sessions of Codex. In a conversation the tools come a moment later, but a short `codex exec` or `claude -p` can end before.
 The test therefore gives Codex 30 seconds (`mcp_optional_startup_grace_ms`), and the evidence says in
-`hadToolsInFirstSession` what happened with the defaults. In Codex `required = true` also makes it wait, but then a broken
-server stops Codex itself. W17 has to choose.
+`hadToolsInFirstSession` what happened with the defaults. W17 ([PR 197](https://github.com/germeslabs/youknow/pull/197)) tested the
+ways out: the entry for Claude Code now has `alwaysLoad`, and a session waits up to 5 seconds. The test registers Claude Code
+with this field since then, run 52013670988 was before it. Codex has no safe setting for one server: with
+`required = true` a broken server stops Codex itself. So a short session of Codex on a slow computer can still begin without
+the tools.
 
 ### The seven checks
 

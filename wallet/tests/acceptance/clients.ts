@@ -91,7 +91,11 @@ export function agentClients(
       version: claude.version,
       permissionMode: "claude -p, defaults, the youknow tools allowed",
       settings: ".claude.json",
-      add: (launch) => runClaude(["mcp", "add", "--scope", "user", "youknow", "--", ...launch]),
+      add: ([command, ...args]) => {
+        // As the app writes it, W17: with `alwaysLoad` a session waits up to 5 seconds for the server.
+        const entry = JSON.stringify({ type: "stdio", command, args, alwaysLoad: true });
+        return runClaude(["mcp", "add-json", "--scope", "user", "youknow", entry]);
+      },
       list: () => runClaude(["mcp", "get", "youknow"]).catch(String),
       remove: () => runClaude(["mcp", "remove", "--scope", "user", "youknow"]),
       session: (model) =>
