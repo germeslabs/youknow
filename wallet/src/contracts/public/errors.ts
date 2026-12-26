@@ -9,6 +9,7 @@ export const errorTexts = {
   not_found: "There is nothing with this reference. Copy it again from another tool.",
   rate_limited: "Too many requests. Try again later.",
   market_unavailable: "The market does not answer correctly. Try again later.",
+  provider_unavailable: "Coinbase does not answer correctly. Try again later.",
   chain_unavailable: "The blockchain node does not answer or is behind. Try again later.",
   service_unavailable: "The YouKnow desktop app is not running. Public market tools still work.",
   unsupported_version: "The local server and the desktop app have different versions. Update both.",
@@ -30,6 +31,7 @@ export const errorTexts = {
   price_too_high: "The forecast costs more than allowed. Nothing was signed.",
   insufficient_balance: "The wallet has too little test USDC. Nothing was signed.",
   not_for_sale: "This forecast is not for sale.",
+  already_bought: "This wallet already has this forecast. Use open_forecast, do not pay again.",
   not_bought: "This wallet has not bought this forecast.",
   operation_in_progress:
     "A purchase of this forecast is not settled yet. Ask get_purchase_status, do not pay again.",
