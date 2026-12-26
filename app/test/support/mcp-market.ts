@@ -16,6 +16,7 @@ import {
 	encodeFunctionResult,
 	erc20Abi,
 	type Hex,
+	multicall3Abi,
 	numberToHex,
 	parseAbi,
 	zeroHash,
@@ -78,6 +79,8 @@ export async function startMarket() {
 		buyers: new Set<string>(),
 		entryOf: new Map<string, bigint>(),
 		balance: 10_000_000n,
+		/** What the contract would pay for any claim now. */
+		claimable: [false, 0n] as [boolean, bigint],
 	};
 	const readMarket = (data: Hex) => {
 		const { functionName, args } = decodeFunctionData({ abi: marketAbi, data });
@@ -108,6 +111,9 @@ export async function startMarket() {
 					sold: 0n,
 					score: 0n,
 				});
+			case "claimableRefund":
+			case "claimablePayout":
+				return encode(chain.claimable);
 			case "maxCopies":
 				return encode(3n);
 			case "entryIdOf":
@@ -124,6 +130,17 @@ export async function startMarket() {
 			? numberToHex(chain.balance, { size: 32 })
 			: numberToHex(0, { size: 32 });
 	};
+	const readMany = (data: Hex) => {
+		const { args } = decodeFunctionData({ abi: multicall3Abi, data });
+		return encodeFunctionResult({
+			abi: multicall3Abi,
+			functionName: "aggregate3",
+			result: (args[0] as readonly { callData: Hex }[]).map((call) => ({
+				success: true,
+				returnData: readMarket(call.callData),
+			})),
+		});
+	};
 	const client = createPublicClient({
 		chain: baseSepolia,
 		transport: custom({
@@ -136,9 +153,14 @@ export async function startMarket() {
 					};
 				if (method === "eth_getCode") return "0x";
 				const { to, data } = params[0];
-				return to.toLowerCase() === deployment.usdc
-					? readUsdc(data)
-					: readMarket(data);
+				switch (to.toLowerCase()) {
+					case deployment.usdc:
+						return readUsdc(data);
+					case deployment.market:
+						return readMarket(data);
+					default:
+						return readMany(data);
+				}
 			},
 		}),
 	}) as unknown as ChainClient;

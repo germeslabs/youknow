@@ -64,6 +64,7 @@ it("describes every tool", async () => {
 		"prepare_buy",
 		"get_forecast",
 		"prepare_commit",
+		"prepare_claim",
 	]);
 	for (const tool of tools) {
 		expect(tool.description, tool.name).toBeTruthy();

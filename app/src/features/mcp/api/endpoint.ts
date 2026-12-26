@@ -4,6 +4,7 @@ import type { McpMarket } from "../domain/market";
 import { registerGetForecast } from "./get-forecast";
 import { registerGetRules } from "./get-rules";
 import { registerPrepareBuy } from "./prepare-buy";
+import { registerPrepareClaim } from "./prepare-claim";
 import { registerPrepareCommit } from "./prepare-commit";
 import { registerGetRound, registerListRounds } from "./read-rounds";
 
@@ -36,6 +37,7 @@ export function createMcpEndpoint(
 		registerPrepareBuy(server, market);
 		registerGetForecast(server, market);
 		registerPrepareCommit(server, market);
+		registerPrepareClaim(server, market);
 	};
 	const handle = createMcpHandler(registerTools, {
 		serverInfo: { name: "youknow", version: "0.1.0" },

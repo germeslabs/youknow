@@ -1,3 +1,4 @@
+import { toClaimCall } from "#/features/mcp/adapters/claim-call";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
 import type { Application } from "./create-application";
 
@@ -24,6 +25,17 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				cursor,
 			);
 			return { ...page, now: Number(await application.loadNow()) };
+		},
+		listClaims: async (account, cursor) => {
+			const application = getApplication();
+			const page = await application.listClaims(account, cursor);
+			const items = page.items.map((claim) => {
+				if (!claim.ready) return claim;
+				const deployment = application.findMarket(claim.chainId, claim.market);
+				if (!deployment) throw new Error("A claim of an unknown market");
+				return { ...claim, call: toClaimCall(deployment, claim) };
+			});
+			return { ...page, items, now: Number(await application.loadNow()) };
 		},
 		describePurchase: ({ chainId, market, id }, buyer) =>
 			getApplication().describePurchase({
