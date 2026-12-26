@@ -199,7 +199,7 @@ To make this cheap later, read the coins from the round from the start and never
 
 The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
 
-The landing is loud: a very large note, a ring that opens and grows with the seller's risk, big type. Deals, Sellers and
+The landing is loud: a very large note, a ring that grows into a star with the seller's risk, big type. Deals, Sellers and
 Buyers open with a mint field that has the number and a plain chart. Every other page is quieter: one note on a page, thin
 guilloche borders and white cards. Every page is 1200 pixels wide at most, with the same left edge, so nothing jumps
 between pages.

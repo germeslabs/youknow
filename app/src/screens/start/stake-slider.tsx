@@ -15,24 +15,39 @@ const TAU = Math.PI * 2;
 const paperFor = (confidence: number): Paper =>
 	confidence < 65 ? 60 : confidence < 75 ? 70 : 80;
 
+const RAYS = 8;
+
 /**
- * Ellipses turned around one centre. Not a rosette: those belong to the notes of sellers. `width` is the short side of
- * an ellipse, from 0 to 1: a wide one makes a thin ring, a narrow one a flower with a small centre.
+ * Ellipses turned around one centre. Not a rosette: those belong to the notes of sellers. `risk` goes from 0 to 1 and
+ * changes the outline: a plain ring at 0, a star with long rays at 1.
  */
 const orbits =
-	({ a, b }: (typeof NOTE)[Paper], width: number): Draw =>
+	({ a, b }: (typeof NOTE)[Paper], risk: number): Draw =>
 	(c, w, h) => {
 		const radius = w / 2 - 2;
+		const width = 0.62 - 0.42 * risk;
 		c.translate(w / 2, h / 2);
 		c.strokeStyle = blend(c, -radius, radius, a, b);
 		c.lineWidth = Math.max(0.6, Math.min(0.9, radius / 190));
-		const count = 30;
+		const count = 48;
 		for (let i = 0; i < count; i++) {
+			const angle = (i / count) * Math.PI;
+			// The ellipses between two rays are shorter.
+			const length = 1 - 0.42 * risk * (0.5 - 0.5 * Math.cos(RAYS * angle));
 			c.beginPath();
-			c.ellipse(0, 0, radius, radius * width, (i / count) * Math.PI, 0, TAU);
+			c.ellipse(
+				0,
+				0,
+				radius * length,
+				radius * width * ((1 + length) / 2),
+				angle,
+				0,
+				TAU,
+			);
 			c.stroke();
 		}
 	};
+
 /** The visitor chooses how sure the seller is and sees the seller's risk grow. Starts with the most confident one. */
 export function StakeSlider({
 	price,
@@ -47,7 +62,7 @@ export function StakeSlider({
 	const most = stakes.at(-1);
 	const paper = paperFor(stake?.confidence ?? 0);
 	const draw = useMemo(
-		() => orbits(NOTE[paper], 0.64 - 0.36 * (index / (stakes.length - 1))),
+		() => orbits(NOTE[paper], index / (stakes.length - 1)),
 		[paper, index, stakes.length],
 	);
 	if (!stake || !most) return null;
