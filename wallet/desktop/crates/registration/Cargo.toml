@@ -12,7 +12,7 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 tempfile.workspace = true
 thiserror.workspace = true
-toml_edit = { version = "0.25", features = ["serde"] }
+toml_edit.workspace = true
 
 [lints]
 workspace = true
