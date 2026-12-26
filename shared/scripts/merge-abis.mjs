@@ -25,9 +25,14 @@ function typeOf({ type, components }) {
 
 /**
  * What callers depend on besides the signature. The database stores the names of event arguments, and swapped names of
- * function arguments mean swapped values. The names of return values may differ.
+ * function arguments mean swapped values. So do swapped fields of a struct, which viem returns by name. The names of
+ * return values themselves may differ.
  */
 function shape({ inputs = [], outputs, stateMutability }) {
-	const named = inputs.map(({ name, indexed }) => [name, indexed]);
-	return JSON.stringify([named, outputs?.map(typeOf), stateMutability]);
+	const named = inputs.map(({ name, indexed, ...value }) => [name, indexed, withFieldNames(value)]);
+	return JSON.stringify([named, outputs?.map(withFieldNames), stateMutability]);
+}
+
+function withFieldNames({ type, components }) {
+	return components ? [type, components.map((field) => [field.name, withFieldNames(field)])] : type;
 }

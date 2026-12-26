@@ -2,7 +2,7 @@
 //   node abi.mjs           writes the newest version
 //   node abi.mjs --check <commit>
 //                          fails if a file is missing or out of date, or if a version deployed in <commit> has changed
-// When the interface changes after a deployment, raise NEWEST and add the new file to src/abi/index.ts.
+// When the interface changes after a deployment, raise NEWEST and add the new file to src/abi/index.ts: a test checks that.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -41,9 +41,6 @@ const [mode, before] = process.argv.slice(2);
 if (mode === "--check") {
 	if (!before) fail("Name the commit to compare with, for example: node shared/scripts/abi.mjs --check origin/main");
 	if (!isCurrent) fail(`${pathOf(NEWEST)} is out of date. Run: pnpm --filter @youknow/shared abi`);
-	if (!read("shared/src/abi/index.ts").includes(`${NEWEST}: youKnowMarketAbi${NEWEST}`)) {
-		fail(`Version ${NEWEST} is missing in shared/src/abi/index.ts`);
-	}
 	for (const version of deployedVersions(inOlderCommit(DEPLOYMENTS) ?? '{"deployments":[]}')) {
 		if (inOlderCommit(pathOf(version)) !== read(pathOf(version))) fail(`ABI version ${version} is deployed and must not change`);
 	}
