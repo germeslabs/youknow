@@ -32,20 +32,21 @@ try {
     $login = New-Object PSCredential ".\$user", $secure
 
     foreach ($folder in 'same', 'service', 'public') { New-Item -ItemType Directory "$root\$folder" -Force | Out-Null }
+    Invoke-Checked { sc.exe create $service binPath= "$root\service\stand.exe service service $root\service $root\public" obj= "NT SERVICE\$service" }
+    # Administrators and the system keep access, as with any installed program.
+    Invoke-Checked { icacls.exe "$root\service" /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "NT SERVICE\${service}:(OI)(CI)M" }
+    Invoke-Checked { icacls.exe "$root\same" /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' "${user}:(OI)(CI)M" }
+    Invoke-Checked { icacls.exe "$root\public" /grant '*S-1-5-32-545:(OI)(CI)M' "NT SERVICE\${service}:(OI)(CI)M" }
+
+    # After the rights of the folders, so that the files inherit them.
     Add-Type -Path "$PSScriptRoot\stand.cs" -OutputAssembly "$root\service\stand.exe" -OutputType ConsoleApplication `
         -ReferencedAssemblies 'System.ServiceProcess'
     Copy-Item "$root\service\stand.exe" "$root\same\stand.exe"
     Copy-Item "$root\service\stand.exe" "$root\public\stand.exe"
 
-    Invoke-Checked { sc.exe create $service binPath= "$root\service\stand.exe service service $root\service $root\public" obj= "NT SERVICE\$service" }
-    # Administrators and the system keep access, as with any installed program.
-    Invoke-Checked { icacls.exe "$root\service" /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "NT SERVICE\${service}:(OI)(CI)M" /T }
-    Invoke-Checked { icacls.exe "$root\same" /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' "${user}:(OI)(CI)M" /T }
-    Invoke-Checked { icacls.exe "$root\public" /grant '*S-1-5-32-545:(OI)(CI)M' "NT SERVICE\${service}:(OI)(CI)M" /T }
-
     try { Start-Service $service } catch {
         Get-ChildItem "$root\public\*.error" | Get-Content
-        icacls.exe $root "$root\service" "$root\public"
+        $_.Exception.GetBaseException().Message
         throw
     }
     Start-Process -Credential $login -WorkingDirectory "$root\public" -FilePath "$root\same\stand.exe" `
