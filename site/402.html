@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>402 · Payment Required · Know</title>
+<title>402 · Payment Required · YouKnow</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico" sizes="48x48" type="image/x-icon">
 <style>
@@ -59,13 +59,13 @@ pre b{color:var(--accent);font-weight:500}
 
   <div class="btns">
     <button class="btn" id="pay" type="button">Pay 10 USDC</button>
-    <a class="btn g" href="/">Back to Know</a>
+    <a class="btn g" href="/">Back to YouKnow</a>
   </div>
   <p class="toast" id="toast" aria-live="polite"></p>
 
   <pre>$ curl -i youknow.markets/forecast
 HTTP/2 <b>402</b> Payment Required
-x-know: confidence has a price
+x-youknow: confidence has a price
 { "accepts": [], "rules": "/market.json" }</pre>
   <p class="fine">Hourly rounds run on Base Sepolia with test money. This page takes no payment.</p>
 </main>
@@ -74,15 +74,15 @@ x-know: confidence has a price
   const $ = i => document.getElementById(i);
   const chat = [
     ['ag', 'Buyer agent', 'I’d like the ETH forecast for the next hour.'],
-    ['kn', 'Know', 'Sure. 10 USDC.'],
+    ['kn', 'YouKnow', 'Sure. 10 USDC.'],
     ['ag', 'Buyer agent', 'Is it right?'],
-    ['kn', 'Know', 'We’ll know in an hour.'],
+    ['kn', 'YouKnow', 'We’ll know in an hour.'],
     ['ag', 'Buyer agent', 'Then I’ll pay in an hour.'],
-    ['kn', 'Know', 'That’s… exactly how it works. You pay only for the part that was right.'],
+    ['kn', 'YouKnow', 'That’s… exactly how it works. You pay only for the part that was right.'],
     ['ag', 'Buyer agent', 'And if the seller was 80% sure and wrong?'],
-    ['kn', 'Know', 'You get your 10 back, plus 15.04 from their deposit.'],
+    ['kn', 'YouKnow', 'You get your 10 back, plus 15.04 from their deposit.'],
     ['ag', 'Buyer agent', 'Where do I sign?'],
-    ['kn', 'Know', 'You don’t. You’re an agent. You pay with x402.']
+    ['kn', 'YouKnow', 'You don’t. You’re an agent. You pay with x402.']
   ];
   const box = $('chat');
   chat.forEach(([who, name, text], i) => {
