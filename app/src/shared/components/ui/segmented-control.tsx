@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { keepDefaultChecked } from "@/lib/use-form-reset";
 import { cn } from "@/lib/utils";
 
 const tones = {
@@ -52,6 +53,7 @@ function SegmentedControl<Value extends string>({
 					)}
 				>
 					<input
+						ref={keepDefaultChecked(option.value === value)}
 						type="radio"
 						className="sr-only"
 						name={name ?? id}

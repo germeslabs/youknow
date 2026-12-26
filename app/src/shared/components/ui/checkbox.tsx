@@ -1,6 +1,9 @@
+"use client";
+
 import * as React from "react";
 
 import { Icon } from "@/components/ui/icon";
+import { useFormReset } from "@/lib/use-form-reset";
 import { cn } from "@/lib/utils";
 
 /** A checkbox with its label. The whole row can be pressed. */
@@ -8,12 +11,17 @@ function Checkbox({
 	className,
 	children,
 	hint,
+	ref,
 	...props
 }: Omit<React.ComponentProps<"input">, "type"> & {
 	children: React.ReactNode;
 	hint?: React.ReactNode;
 }) {
 	const id = React.useId();
+	const { checked } = props;
+	const own = useFormReset(ref, (input) => {
+		if (checked !== undefined) input.defaultChecked = checked;
+	});
 	return (
 		<label
 			data-slot="checkbox"
@@ -27,6 +35,7 @@ function Checkbox({
 					aria-labelledby={`${id}-label`}
 					aria-describedby={hint ? `${id}-hint` : undefined}
 					{...props}
+					ref={own}
 					type="checkbox"
 					className="peer size-full cursor-[inherit] appearance-none rounded-[5px] border-[1.5px] border-ink bg-white checked:bg-ink focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-blue aria-invalid:border-bad"
 				/>
