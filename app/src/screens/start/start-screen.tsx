@@ -114,8 +114,7 @@ export function StartScreen({
 			<div className="-mt-px bg-field">
 				<div className={cn(pageWidth, "pt-[29px] pb-10 md:pt-[37px] md:pb-16")}>
 					<ExampleNote />
-<Text size="detail" className="mt-4 md:text-right">
-
+					<Text size="detail" className="mt-4 md:text-right">
 						If all three calls are wrong, the buyer gets {example.back} USDC
 						back.
 					</Text>
