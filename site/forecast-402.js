@@ -26,7 +26,7 @@ export async function forecast402(request, env) {
   const headers = {
     'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
-    'X-Know': 'confidence has a price'
+    'X-YouKnow': 'confidence has a price'
   };
   if (wantsHtml && env && env.ASSETS) {
     // the funny page lives in site/402.html; served here with the real 402 status
@@ -35,13 +35,13 @@ export async function forecast402(request, env) {
   }
   if (wantsHtml) {
     return new Response(
-      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>402 · Know</title>' +
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>402 · YouKnow</title>' +
       '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0b0d;color:#eceef1;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;text-align:center;padding:24px}' +
       'p{font-family:ui-monospace,Menlo,monospace;color:#7d848e;letter-spacing:.12em;font-size:13px}h1{font-size:clamp(40px,8vw,88px);letter-spacing:-.045em;line-height:1;margin:16px 0}' +
       'span{color:#c6f432}a{color:#eceef1}</style>' +
       '<div><p>HTTP 402 \u00b7 PAYMENT REQUIRED</p><h1>Sealed.<br><span>Pay only if it\u2019s right.</span></h1>' +
       '<div style="color:#9aa1ab;max-width:34ch;margin:0 auto">This is where agents buy a forecast. ' +
-      '<a href="/">Back to Know</a></div></div>',
+      '<a href="/">Back to YouKnow</a></div></div>',
       { status: 402, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
   }
   return new Response(JSON.stringify(body, null, 2) + '\n', { status: 402, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
