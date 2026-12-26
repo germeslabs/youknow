@@ -22,6 +22,9 @@ import { BASE_SEPOLIA } from "./network";
 import { isSameProfile } from "./profile";
 import { hashOrder, parseTypedData } from "./typed-data";
 
+/** The limit of the market and of `local-contract.md`. */
+const MAX_ORDER_ID_LENGTH = 100;
+
 /** Why an order is refused. `field` is for tests and never holds a value: the agent gets only the code. */
 export type Refusal = { code: ErrorCode; field: string };
 
@@ -76,7 +79,8 @@ export function inspectOrder(
   if (!policy.payments.markets.some((allowed) => isSameHex(allowed, market)))
     return no("policy_denied", "policy.payments.markets");
 
-  if (quote.orderId === "") return no("order_mismatch", "quote.orderId");
+  if (quote.orderId === "" || quote.orderId.length > MAX_ORDER_ID_LENGTH)
+    return no("order_mismatch", "quote.orderId");
   if (!isSameReference(quote.entry, entry)) return no("order_mismatch", "quote.entry");
   // Only the market knows whether it has the forecast. The rest shows that its answer is about this very entry.
   if (!isSameReference(listing.entry, entry)) return no("order_mismatch", "listing.entry");

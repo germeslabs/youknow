@@ -66,6 +66,7 @@ function setUp({
   hashes = ["0b", "0b"],
   code = "0x",
   isBroken = false,
+  delay = 0n,
 }: {
   answers?: Partial<Record<keyof typeof values, unknown>>;
   chainId?: number;
@@ -73,7 +74,10 @@ function setUp({
   hashes?: string[];
   code?: Hex;
   isBroken?: boolean;
+  /** Seconds that pass on this computer when the node reads a contract or a code. */
+  delay?: bigint;
 } = {}) {
+  const clock = fakeClock(now);
   const all: Record<string, unknown> = { ...values, ...answers };
   const calls: { to: string; name: string; args: unknown; block: unknown }[] = [];
   let blocks = 0;
@@ -82,6 +86,7 @@ function setUp({
     const [first, block] = (params ?? []) as [unknown, unknown];
     if (method === "eth_chainId") return toHex(chainId);
     if (method === "eth_getCode") {
+      clock.advance(delay);
       calls.push({ to: String(first), name: "code", args: [], block });
       return code;
     }
@@ -90,6 +95,7 @@ function setUp({
       return { number: toHex(80_000_000), hash, timestamp: toHex(time), transactions: [] };
     }
     if (method !== "eth_call") throw new Error(`Unexpected ${method}`);
+    clock.advance(delay);
     return answer(first as { to: Hex; data: Hex }, block);
   };
   function answer({ to, data }: { to: Hex; data: Hex }, block: unknown): Hex {
@@ -112,7 +118,7 @@ function setUp({
     cacheTime: 0,
     transport: custom({ request }, { retryCount: 0 }),
   });
-  return { reader: createChainReader({ client, clock: fakeClock(now) }), calls };
+  return { reader: createChainReader({ client, clock }), calls };
 }
 
 const unavailable = { ok: false, error: { code: "chain_unavailable" } };
@@ -235,6 +241,12 @@ describe("a node that cannot be believed", () => {
 
   it.each([now - 30n, now + 30n])("still believes a block 30 seconds away", async (time) => {
     expect(await setUp({ time }).reader.head()).toMatchObject({ ok: true, value: { time } });
+  });
+
+  it("refuses an answer that took so long that the block got old", async () => {
+    expect(await setUp({ delay: 30n }).reader.hasCode(buyer)).toEqual({ ok: true, value: false });
+    expect(await setUp({ delay: 31n }).reader.hasCode(buyer)).toEqual(unavailable);
+    expect(await setUp({ delay: 31n }).reader.purchaseSnapshot(question)).toEqual(unavailable);
   });
 });
 

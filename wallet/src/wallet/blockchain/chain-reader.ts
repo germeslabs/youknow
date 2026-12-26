@@ -89,6 +89,11 @@ export function createChainReader({
   client: ChainClient;
   clock: Clock;
 }): WalletChainReader {
+  const isRecent = (blockTime: bigint) => {
+    const distance = clock.now() - blockTime;
+    return distance <= MAX_BLOCK_DISTANCE_SECONDS && distance >= -MAX_BLOCK_DISTANCE_SECONDS;
+  };
+
   /**
    * Every value is read at one block. A node can be behind, on another chain, or drop the block in a reorganization
    * while we read, so the block is checked before and after. The texts of errors hold the request and stay here.
@@ -100,14 +105,14 @@ export function createChainReader({
     try {
       const [chainId, latest] = await Promise.all([client.getChainId(), client.getBlock()]);
       if (chainId !== baseSepolia.id) return refuse("chain_unavailable");
-      const distance = clock.now() - latest.timestamp;
-      if (distance > MAX_BLOCK_DISTANCE_SECONDS || distance < -MAX_BLOCK_DISTANCE_SECONDS)
-        return refuse("chain_unavailable");
+      if (!isRecent(latest.timestamp)) return refuse("chain_unavailable");
       const block = tag === "safe" ? await client.getBlock({ blockTag: "safe" }) : latest;
       const { number: blockNumber, hash: blockHash, timestamp: time } = block;
       const result = await read({ chainId, blockNumber, blockHash, time });
       const after = await client.getBlock({ blockNumber });
-      return after.hash === blockHash ? result : refuse("chain_unavailable");
+      if (after.hash !== blockHash) return refuse("chain_unavailable");
+      // A slow node can use up the time while we read. What a safe block says does not get old.
+      return tag === "safe" || isRecent(time) ? result : refuse("chain_unavailable");
     } catch {
       return refuse("chain_unavailable");
     }
