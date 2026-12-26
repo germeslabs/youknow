@@ -33,6 +33,7 @@ export async function prepareOrder(
 		orderId: deps.generateId("order"),
 		order,
 		roundId: quote.roundId,
+		forecast: quote.forecast,
 		price: quote.price,
 		authorization: {
 			from: wallet,
@@ -63,8 +64,10 @@ export async function submitOrder(
 			"There is no such order. Prepare it again",
 			"payments.unknown_order",
 		);
-	return acceptPayment(deps, prepared.order, {
-		...prepared.authorization,
-		signature,
-	});
+	return acceptPayment(
+		deps,
+		prepared.order,
+		{ ...prepared.authorization, signature },
+		prepared.forecast,
+	);
 }

@@ -43,6 +43,12 @@ function setup() {
 		canSend: true,
 		balance: 10_000_000n,
 		hasCopies: true,
+		entry: {
+			roundId: 1n,
+			seller: address("2"),
+			commitHash: `0x${"8".repeat(64)}` as `0x${string}`,
+			price: 1_000_000n,
+		},
 	};
 	// The signature is checked for real. An ordinary wallet needs no node for it.
 	const { isSignedBy } = createViemMarketReader({
@@ -54,10 +60,7 @@ function setup() {
 		reader: {
 			loadRound: async () => ({ isOpen: true, start: 1000n, now: chain.now }),
 			loadEntry: async () => ({
-				roundId: 1n,
-				seller: address("2"),
-				commitHash: `0x${"8".repeat(64)}` as const,
-				price: 1_000_000n,
+				...chain.entry,
 				hasCopies: chain.hasCopies,
 			}),
 			loadEntryOf: async () => undefined,
@@ -94,7 +97,16 @@ it.each([
 		commit,
 		{ collateral: "4800000", commit_hash: `0x${"7".repeat(64)}` },
 	],
-	["a copy", buy, { price: "1000000", entry_id: "5" }],
+	[
+		"a copy",
+		buy,
+		{
+			price: "1000000",
+			entry_id: "5",
+			seller: address("2"),
+			commit_hash: `0x${"8".repeat(64)}`,
+		},
+	],
 ])("turns a signed order for %s into one payment", async (_, order, row) => {
 	const { prepare, submit, payments } = setup();
 	const { orderId, typedData } = await prepare(order);
@@ -117,6 +129,37 @@ it("returns the payment after the order has expired and the round has started", 
 	chain.canSend = false;
 	expect(await submit(orderId, signature)).toEqual(first);
 });
+
+it.each([
+	["round", { roundId: 2n }],
+	[
+		"forecast in the same round",
+		{ commitHash: `0x${"9".repeat(64)}` as const },
+	],
+	["seller with the same hash", { seller: wallet }],
+	["price", { price: 2_000_000n }],
+])(
+	"takes nothing when the entry has another %s after a reorganization",
+	async (_, change) => {
+		const { prepare, submit, chain, payments } = setup();
+		const { orderId, typedData } = await prepare(buy);
+		const signature = await sign(typedData);
+		const before = chain.entry;
+		chain.entry = { ...before, ...change };
+		await expect(submit(orderId, signature)).rejects.toMatchObject({
+			kind: "conflict",
+			code: "payments.order_changed",
+		});
+		expect(payments()).toEqual([]);
+
+		// The first forecast is back: the same order works, and a later change does not hide its payment.
+		chain.entry = before;
+		const payment = await submit(orderId, signature);
+		chain.entry = { ...before, ...change };
+		expect(await submit(orderId, signature)).toEqual(payment);
+		expect(payments()).toHaveLength(1);
+	},
+);
 
 it("refuses an expired order that was never paid", async () => {
 	const { prepare, submit, chain, payments } = setup();

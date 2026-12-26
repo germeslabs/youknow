@@ -20,7 +20,9 @@ export type StoredPayment = Payment & {
 	chainId: number;
 	market: Hex;
 	roundId: string;
-	commitHash: Hex | null;
+	commitHash: Hex;
+	/** The seller of the bought entry. Null for a commit. */
+	seller: Hex | null;
 	price: string;
 	collateral: string | null;
 	from: Hex;
