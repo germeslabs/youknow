@@ -14,6 +14,7 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 | `shared/` | Code and data used by the other parts: ABIs, addresses, database tables, common functions |
 | `deploy/` | Docker image of the site, Compose file and server setup |
 | `docs/` | Project documentation |
+| `docs/court-cases/` | Deals judged by a Kleros court on Gnosis mainnet: files, transactions, results |
 | `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
 | `docs/design/` | Clickable prototype of the site and the map of user journeys |
 

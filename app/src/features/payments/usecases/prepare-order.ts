@@ -1,4 +1,4 @@
-import { commitNonce } from "@youknow/shared";
+import { COMMIT_NONCE_TAG, commitNonce } from "@youknow/shared";
 import { notFound } from "#/core/errors/app-error";
 import { acceptedUntil, type CommitOrder, type Order } from "../domain/order";
 import type { Payment } from "../domain/payment";
@@ -44,7 +44,9 @@ export async function prepareOrder(
 			validBefore: quote.validUntil,
 			// The contract takes no other nonce for this entry.
 			nonce:
-				order.kind === "commit" ? commitNonce(order) : deps.generateNonce(),
+				order.kind === "commit"
+					? commitNonce(order)
+					: purchaseNonce(deps.generateNonce),
 		},
 	};
 	await checkWallet(deps, loaded, prepared.authorization);
@@ -81,6 +83,14 @@ export async function checkSale(
 		from: wallet,
 		nonce: deps.generateNonce(),
 	});
+}
+
+/** A nonce with the tag belongs to an entry, and the contract refuses it for a purchase. */
+function purchaseNonce(generateNonce: () => Hex): Hex {
+	const nonce = generateNonce();
+	return nonce.startsWith(COMMIT_NONCE_TAG)
+		? purchaseNonce(generateNonce)
+		: nonce;
 }
 
 /**
