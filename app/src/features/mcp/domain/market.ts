@@ -1,3 +1,5 @@
+import type { EntryData, Page, Position, RoundData, RoundPhase } from "./round";
+
 type Hex = `0x${string}`;
 
 /** An entry or a round with its market: every deployment counts from 1, so an id alone says nothing. */
@@ -59,6 +61,15 @@ export type OpenedForecast = { probs: readonly number[]; salt: Hex };
 /** Everything the tools need from the rest of the application. */
 export type McpMarket = {
 	checkRate: (headers: Headers, kind: "read" | "write") => void;
+	listRounds: (filter: {
+		phases: readonly RoundPhase[];
+		symbol: string | undefined;
+		cursor: Position | undefined;
+	}) => Promise<Page & { items: RoundData[] }>;
+	readRound: (
+		round: Reference,
+		cursor: Position | undefined,
+	) => Promise<Page & RoundData & { entries: EntryData[] }>;
 	describePurchase: (entry: Reference, buyer: Hex) => Promise<Purchase>;
 	describeRound: (round: Reference, seller: Hex) => Promise<RoundForSeller>;
 	prepareBuy: (entry: Reference, buyer: Hex) => Promise<OrderToSign>;

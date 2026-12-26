@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { validation } from "#/core/errors/app-error";
 import type { Reference } from "../domain/market";
+import type { Position } from "../domain/round";
 
 const referencePattern = /^[1-9]\d{0,9}\/0x[0-9a-fA-F]{40}\/[1-9]\d{0,17}$/;
 const addressPattern = /^0x[0-9a-fA-F]{40}$/;
@@ -26,6 +27,19 @@ export const orderIdField = z
 	.string()
 	.max(100)
 	.describe("The orderId from the first call");
+
+export const cursorField = z
+	.string()
+	.regex(/^\d{1,15}-\d{1,9}$/, "Copy nextCursor from the page before")
+	.describe("nextCursor of the page before");
+
+export function toPosition(cursor: string): Position {
+	const [block, logIndex] = cursor.split("-").map(Number);
+	return { block: block ?? 0, logIndex: logIndex ?? 0 };
+}
+
+export const toCursor = (position: Position | null) =>
+	position && `${position.block}-${position.logIndex}`;
 
 export function toReference(text: string): Reference {
 	const [chainId, market, id] = text.split("/");

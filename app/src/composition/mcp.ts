@@ -12,6 +12,19 @@ function toOrderToSign(prepared: Prepared): OrderToSign {
 export function createMcpMarket(getApplication: () => Application): McpMarket {
 	return {
 		checkRate: (headers, kind) => getApplication().checkRate(headers, kind),
+		listRounds: async (filter) => {
+			const application = getApplication();
+			const page = await application.listRounds(filter);
+			return { ...page, now: Number(await application.loadNow()) };
+		},
+		readRound: async ({ chainId, market, id }, cursor) => {
+			const application = getApplication();
+			const page = await application.readRound(
+				{ chainId, market, roundId: id },
+				cursor,
+			);
+			return { ...page, now: Number(await application.loadNow()) };
+		},
 		describePurchase: ({ chainId, market, id }, buyer) =>
 			getApplication().describePurchase({
 				chainId,

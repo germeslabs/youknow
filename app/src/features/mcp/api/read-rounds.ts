@@ -1,0 +1,161 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import { feeds } from "@youknow/shared";
+import { z } from "zod";
+import type { McpMarket } from "../domain/market";
+import {
+	describeDelay,
+	describeEntry,
+	describeRound,
+	roundPhases,
+} from "../domain/round";
+import {
+	cursorField,
+	referenceField,
+	toCursor,
+	toPosition,
+	toReference,
+} from "./fields";
+import { registerTool } from "./register-tool";
+
+const roundOutput = {
+	round: z.string().describe("Pass it unchanged to get_round, prepare_commit"),
+	kind: z.string().describe("demo, hour, day, week or month"),
+	phase: z
+		.enum(roundPhases)
+		.describe(
+			"open: forecasts are sold and bought. live: buyers can open them. awaiting: waits for the final prices. reveal: forecasts are being revealed. closed: finished. voided: everybody gets their money back",
+		),
+	start: z.int().describe("Unix time"),
+	end: z.int(),
+	revealDeadline: z.int().nullable(),
+	assets: z.array(
+		z.object({
+			asset: z.string(),
+			startPrice: z.string().nullable().describe("US dollars"),
+			endPrice: z.string().nullable(),
+			endedHigher: z.boolean().nullable().describe("Null before the result"),
+		}),
+	),
+	entryCount: z.int(),
+	purchaseCount: z.int(),
+};
+
+const pageOutput = {
+	summary: z.string(),
+	warning: z.string().optional(),
+	now: z.int().describe("Time of the latest block. All times are Unix seconds"),
+	asOf: z
+		.int()
+		.nullable()
+		.describe("The data is complete up to this time. Null: not read yet"),
+	nextCursor: z.string().nullable().describe("For the next page, if any"),
+};
+
+const listOutput = z.object({
+	...pageOutput,
+	rounds: z.array(z.object(roundOutput)),
+});
+
+const entryOutput = z.object({
+	entry: z.string().describe("Pass it unchanged to prepare_buy, get_forecast"),
+	seller: z.string(),
+	price: z
+		.string()
+		.describe("The most a buyer pays, in USDC base units (6 decimals)"),
+	copiesLeft: z.number(),
+	isForSale: z.boolean(),
+	envelopeReady: z
+		.boolean()
+		.describe("False: this server has no forecast to deliver"),
+	state: z.string().describe("sealed, revealed, unrevealed or voided"),
+	commitHash: z.string(),
+	forecast: z
+		.array(
+			z.object({
+				asset: z.string(),
+				probability: z.int().describe("Basis points for higher"),
+				isUnsure: z.boolean().describe("Between 45% and 55%"),
+			}),
+		)
+		.nullable()
+		.describe("Null until it is revealed after the round"),
+	scorePercent: z
+		.number()
+		.nullable()
+		.describe("Percent of the price. Below zero the buyer is compensated"),
+});
+
+const roundWithEntries = z.object({
+	...pageOutput,
+	...roundOutput,
+	entries: z.array(entryOutput),
+});
+
+const plural = (count: number, one: string, many: string) =>
+	`${count} ${count === 1 ? one : many}`;
+
+export function registerListRounds(server: McpServer, market: McpMarket): void {
+	registerTool(server, market.checkRate, {
+		name: "list_rounds",
+		title: "Find rounds",
+		description:
+			"Lists rounds, the newest first. Without phase it shows open rounds, where you can sell and buy, and live ones, where buyers open forecasts. Use get_round to see the forecasts on sale.",
+		input: z.strictObject({
+			phase: z.enum(roundPhases).optional(),
+			asset: z.enum(feeds.map(({ symbol }) => symbol)).optional(),
+			cursor: cursorField.optional(),
+		}),
+		output: listOutput,
+		isReadOnly: true,
+		run: async ({ phase, asset, cursor }) => {
+			const page = await market.listRounds({
+				phases: phase ? [phase] : ["open", "live"],
+				symbol: asset,
+				cursor: cursor ? toPosition(cursor) : undefined,
+			});
+			const warning = describeDelay(page);
+			const what = `${phase ?? "open or live"} ${asset ? `${asset} ` : ""}`;
+			return {
+				summary: `${plural(page.items.length, `${what}round`, `${what}rounds`)} here${page.nextCursor ? ", more with nextCursor" : ""}.${warning ? ` ${warning}` : ""}`,
+				...(warning && { warning }),
+				now: page.now,
+				asOf: page.asOf,
+				nextCursor: toCursor(page.nextCursor),
+				rounds: page.items.map(describeRound),
+			};
+		},
+	});
+}
+
+export function registerGetRound(server: McpServer, market: McpMarket): void {
+	registerTool(server, market.checkRate, {
+		name: "get_round",
+		title: "See a round and its forecasts",
+		description:
+			"Shows one round with its entries: the price, the copies left and whether an entry is for sale. After the round it also shows the results, the revealed forecasts and their scores. Buy with prepare_buy.",
+		input: z.strictObject({
+			round: referenceField("round"),
+			cursor: cursorField.optional(),
+		}),
+		output: roundWithEntries,
+		isReadOnly: true,
+		run: async ({ round: reference, cursor }) => {
+			const page = await market.readRound(
+				toReference(reference),
+				cursor ? toPosition(cursor) : undefined,
+			);
+			const entries = page.entries.map((entry) => describeEntry(page, entry));
+			const forSale = entries.filter((entry) => entry.isForSale).length;
+			const warning = describeDelay(page);
+			return {
+				summary: `This round is ${page.phase}. ${plural(entries.length, "entry", "entries")} here, ${forSale} for sale${page.nextCursor ? ", more with nextCursor" : ""}.${warning ? ` ${warning}` : ""}`,
+				...(warning && { warning }),
+				now: page.now,
+				asOf: page.asOf,
+				nextCursor: toCursor(page.nextCursor),
+				...describeRound(page),
+				entries,
+			};
+		},
+	});
+}
