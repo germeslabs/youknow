@@ -1,11 +1,17 @@
-import type { SqliteDatabase } from "@youknow/shared/db";
+import { inSnapshot, type SqliteDatabase } from "@youknow/shared/db";
 import {
+	type AccountTotals,
 	type DealRecord,
 	newestFirst,
 	type TradeRecord,
 } from "../domain/history";
+import { earliest, type RoundRecord } from "../domain/round";
+import type { SellerEntryRecord } from "../domain/seller-stats";
 import type { HistoryStore } from "../ports/history-store";
 import type { Page } from "../ports/round-store";
+import { createRecordReader } from "./sqlite-round-store";
+
+type Market = Pick<RoundRecord, "chainId" | "market">;
 
 type Row = Record<string, unknown>;
 
@@ -23,8 +29,8 @@ const soldCopies = `(SELECT count(*) FROM ${sameEntry("ForecastBought")})`;
 const isMarked = `EXISTS (SELECT 1 FROM ${sameEntry("MarkedUnrevealed")})`;
 
 /**
- * A seller who did not reveal loses 1.6 of the price per sold copy. That is final as soon as the entry is marked: when all
- * copies were sold nothing is left to pay out, so there may never be a payout to wait for.
+ * A seller who did not reveal loses 1.6 of the price per sold copy. That is final as soon as the entry is marked: when
+ * this takes the whole deposit nothing is left to pay out, so there may never be a payout to wait for.
  */
 const entryResult =
 	"CASE WHEN paid IS NOT NULL THEN paid - deposit WHEN is_marked THEN -(price * 8 / 5) * sold END";
@@ -118,46 +124,101 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 			${sum("price", others)} AS other_volume, ${sum("max(paid - price, 0)", others)} AS other_compensation
 		FROM bought`,
 	);
+	const reader = createRecordReader(db);
+	const loadAsOf = (markets: readonly Market[]) =>
+		earliest(
+			markets.map(({ chainId, market }) =>
+				reader.getCaughtUpTo(chainId, market),
+			),
+		);
+	const listDeals = (
+		{ chainId, market }: Market,
+		account: string,
+		page: Page,
+	): DealRecord[] => {
+		const input = [chainId, market, account, ...pageOf(page)] as const;
+		return [...listPurchases.all(...input), ...listEntries.all(...input)].map(
+			(row) => toDeal(row),
+		);
+	};
+	const getTotals = (
+		{ chainId, market }: Market,
+		account: string,
+	): AccountTotals => {
+		const seller = sellerTotals.get(chainId, market, account) as Row;
+		const buyer = buyerTotals.get(chainId, market, account) as Row;
+		return {
+			seller: {
+				entries: Number(seller.entries),
+				copiesSold: Number(seller.sold),
+				closedEntries: Number(seller.closed),
+				result: String(seller.result),
+			},
+			buyer: {
+				purchases: Number(buyer.purchases),
+				spent: String(buyer.spent),
+				closedPurchases: Number(buyer.closed),
+				refunded: String(buyer.refunded),
+				compensation: String(buyer.compensation),
+				result: String(buyer.result),
+			},
+		};
+	};
 	return {
 		listTrades: async ({ chainId, market, roundId }, page) =>
 			listTrades
 				.all(chainId, market, roundId, ...pageOf(page))
 				.map((row) => toTrade(row)),
-		listDeals: async ({ chainId, market }, account, page) => {
-			const input = [chainId, market, account, ...pageOf(page)] as const;
-			return [...listPurchases.all(...input), ...listEntries.all(...input)]
-				.map((row) => toDeal(row))
-				.sort(newestFirst)
-				.slice(0, page.limit);
-		},
-		getTotals: async ({ chainId, market }, account) => {
-			const seller = sellerTotals.get(chainId, market, account) as Row;
-			const buyer = buyerTotals.get(chainId, market, account) as Row;
-			return {
-				seller: {
-					entries: Number(seller.entries),
-					copiesSold: Number(seller.sold),
-					closedEntries: Number(seller.closed),
-					result: String(seller.result),
-				},
-				buyer: {
-					purchases: Number(buyer.purchases),
-					spent: String(buyer.spent),
-					closedPurchases: Number(buyer.closed),
-					refunded: String(buyer.refunded),
-					compensation: String(buyer.compensation),
-					result: String(buyer.result),
-				},
-			};
-		},
+		readAccount: async (markets, account, page, maxHistory) =>
+			inSnapshot(db, () => {
+				// Many deals and entries are in the same round, and reading a round counts all its events.
+				const rounds = new Map<string, RoundRecord>();
+				const loadRound = (at: DealRecord | SellerEntryRecord) => {
+					const { chainId, market, roundId } = at;
+					const key = `${chainId}/${market}/${roundId}`;
+					const round =
+						rounds.get(key) ?? reader.getRound(chainId, market, roundId);
+					if (!round)
+						throw new Error(`Entry ${at.entryId} is stored without its round`);
+					rounds.set(key, round);
+					return round;
+				};
+				const deals = markets
+					.flatMap((market) => listDeals(market, account, page))
+					.sort(newestFirst)
+					.slice(0, page.limit)
+					.map((deal) => {
+						const { chainId, market, entryId } = deal;
+						const round = loadRound(deal);
+						const entry = reader.getEntry(chainId, market, entryId);
+						if (!entry)
+							throw new Error(`A deal is stored without its entry ${entryId}`);
+						return { ...deal, round, entry };
+					});
+				const past = markets.flatMap((market) => {
+					const asOf = reader.getCaughtUpTo(market.chainId, market.market);
+					return reader
+						.listSellerEntries(market, account, maxHistory)
+						.map((record) => ({ record, round: loadRound(record), asOf }));
+				});
+				return {
+					asOf: loadAsOf(markets),
+					totals: markets.map((market) => getTotals(market, account)),
+					deals,
+					past,
+				};
+			}),
 		getStats: async (markets, testWallets) => {
 			const servedMarkets = JSON.stringify(
 				markets.map(({ chainId, market }) => `${chainId}/${market}`),
 			);
 			const tests = JSON.stringify(testWallets);
-			const rounds = countRounds.get(servedMarkets) as Row;
-			const made = countEntries.get(servedMarkets, tests) as Row;
-			const bought = countPurchases.get(servedMarkets, tests) as Row;
+			const { asOf, rounds, made, bought } = inSnapshot(db, () => ({
+				asOf: loadAsOf(markets),
+				rounds: countRounds.get(servedMarkets) as Row,
+				made: countEntries.get(servedMarkets, tests) as Row,
+				bought: countPurchases.get(servedMarkets, tests) as Row,
+			}));
 			const activity = (prefix: "" | "other_") => ({
 				entries: Number(made[`${prefix}entries`]),
 				sellers: Number(made[`${prefix}sellers`]),
@@ -167,6 +228,7 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 				compensation: String(bought[`${prefix}compensation`]),
 			});
 			return {
+				asOf,
 				rounds: Number(rounds.opened),
 				settledRounds: Number(rounds.settled),
 				all: activity(""),

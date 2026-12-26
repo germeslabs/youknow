@@ -36,7 +36,7 @@ export type RoundsDeps = {
 		cursor?: Position,
 	) => Promise<{ items: Trade[] } & Paged>;
 	readAccount: (address: Hex, cursor?: Position) => Promise<Account & Paged>;
-	readStats: () => Promise<MarketStats & { asOf: number | null }>;
+	readStats: () => Promise<MarketStats>;
 };
 
 const phases = [

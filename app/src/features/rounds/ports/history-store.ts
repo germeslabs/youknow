@@ -1,6 +1,5 @@
 import type {
-	AccountTotals,
-	DealRecord,
+	AccountRecord,
 	MarketStats,
 	TradeRecord,
 } from "../domain/history";
@@ -15,13 +14,13 @@ export type HistoryStore = {
 		round: Pick<RoundRecord, "chainId" | "market" | "roundId">,
 		page: Page,
 	) => Promise<TradeRecord[]>;
-	/** Entries and purchases of an account in one market. */
-	listDeals: (
-		market: Market,
+	/** `page` is about the deals. At most `maxHistory` past entries are read in each market. */
+	readAccount: (
+		markets: readonly Market[],
 		account: `0x${string}`,
 		page: Page,
-	) => Promise<DealRecord[]>;
-	getTotals: (market: Market, account: `0x${string}`) => Promise<AccountTotals>;
+		maxHistory: number,
+	) => Promise<AccountRecord>;
 	getStats: (
 		markets: readonly Market[],
 		testWallets: readonly string[],

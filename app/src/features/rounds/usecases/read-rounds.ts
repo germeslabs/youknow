@@ -7,17 +7,17 @@ import { notFound } from "#/core/errors/app-error";
 import {
 	type Entry,
 	type EntryRecord,
+	earliest,
 	type Position,
 	type Round,
 	type RoundKind,
 	type RoundRecord,
-	roundKinds,
 	toEntry,
 	toRound,
 } from "../domain/round";
 import {
-	type PastEntry,
 	type SellerStats,
+	toPastEntries,
 	toSellerStats,
 } from "../domain/seller-stats";
 import type { RoundStore } from "../ports/round-store";
@@ -39,7 +39,7 @@ export type ReadRoundsDeps = {
 	}) => Promise<boolean>;
 };
 
-/** `asOf` is the time in the chain up to which the data is complete. Null when nothing was read yet. */
+/** Seller history spans all served markets. `asOf` is null until each has completed a first read. */
 type AsOf = { asOf: number | null };
 /** The block time that the phases were computed with. Null when there is no market to ask about. */
 type Now = { now: number | null };
@@ -51,13 +51,13 @@ export const PAGE_SIZE = 50;
 const MAX_READ = 1000;
 
 /** So many past entries of one seller are read at most, in each market. A page can have 50 sellers. */
-const MAX_HISTORY = 200;
+export const MAX_HISTORY = 200;
 
 /** An entry with what a buyer can know about its seller. */
 export type EntryWithSeller = Entry & {
 	/** Null for a seller without entries that count in rounds of this kind. */
 	sellerStats: SellerStats | null;
-	/** The name of one of our test wallets, whose forecasts are random. */
+	/** The name of one of our test wallets, whose forecasts are made by a script. */
 	testWallet: string | null;
 };
 
@@ -116,10 +116,10 @@ export async function readRound(
 	Round & { entries: EntryWithSeller[] } & Paged & AsOf & { now: number }
 > {
 	const { store, loadNow } = deps;
-	const market = servedMarket(deps, id);
+	requireServedMarket(deps.markets, id);
 	// Before the data: while we wait for the node, the worker can store new events.
 	const now = await loadNow();
-	const asOf = await completeUpTo(store, [market]);
+	const asOf = await completeUpTo(store, deps.markets);
 	const record = await store.getRound(id.chainId, id.market, id.roundId);
 	if (!record)
 		throw notFound(
@@ -150,9 +150,9 @@ export async function readEntry(
 	id: { chainId: number; market: Hex; entryId: bigint },
 ): Promise<EntryWithSeller & AsOf> {
 	const { store, loadNow } = deps;
-	const market = servedMarket(deps, id);
+	requireServedMarket(deps.markets, id);
 	const now = await loadNow();
-	const asOf = await completeUpTo(store, [market]);
+	const asOf = await completeUpTo(store, deps.markets);
 	const entry = await store.getEntry(id.chainId, id.market, id.entryId);
 	if (!entry)
 		throw notFound(
@@ -193,11 +193,12 @@ async function describeEntry(
 	};
 }
 
-/** Reads the past entries of sellers. Rounds are kept, because many sellers of a page were in the same ones. */
-function createPastReader(
+/** Reads the history of a seller once for a whole page, also when many of them were in the same rounds. */
+function createStatsReader(
 	{ markets, store }: ReadRoundsDeps,
+	kind: RoundKind,
 	now: bigint,
-): (seller: Hex) => Promise<PastEntry[]> {
+): (seller: Hex) => Promise<SellerStats | null> {
 	const rounds = new Map<string, Promise<Round | undefined>>();
 	/** Undefined after a reorganization between two reads: one lost round must not hide the whole page. */
 	const loadRound = (record: EntryRecord) => {
@@ -218,53 +219,22 @@ function createPastReader(
 		const past = await Promise.all(
 			records.map(async (record) => {
 				const round = await loadRound(record);
-				if (!round) return [];
-				const entry = toEntry(record, round.phase, false);
-				// The reveal can be in the chain already and not in our data yet. A seller must not get −160% for our delay.
-				const isUncertain =
-					entry.state === "unrevealed" &&
-					!record.isMarkedUnrevealed &&
-					asOf < (round.revealDeadline ?? 0);
-				if (isUncertain) return [];
-				return [{ round, entry, soldToOthers: record.soldToOthers }];
+				return round ? toPastEntries(record, round, asOf) : [];
 			}),
 		);
 		return past.flat();
 	};
-	return async (seller) => {
+	const load = async (seller: Hex) => {
 		const past = await Promise.all(
 			markets.map((market) => loadMarket(market, seller)),
 		);
-		return past.flat();
+		return toSellerStats(kind, past.flat());
 	};
-}
-
-/** Reads the history of a seller once for a whole page. */
-function createStatsReader(
-	deps: ReadRoundsDeps,
-	kind: RoundKind,
-	now: bigint,
-): (seller: Hex) => Promise<SellerStats | null> {
-	const loadPast = createPastReader(deps, now);
-	const load = async (seller: Hex) =>
-		toSellerStats(kind, await loadPast(seller));
 	const sellers = new Map<Hex, Promise<SellerStats | null>>();
 	return (seller) => {
 		const stats = sellers.get(seller) ?? load(seller);
 		sellers.set(seller, stats);
 		return stats;
-	};
-}
-
-/** The history of a seller in every kind of rounds where there is one. */
-export function createHistoryReader(
-	deps: ReadRoundsDeps,
-	now: bigint,
-): (seller: Hex) => Promise<SellerStats[]> {
-	const loadPast = createPastReader(deps, now);
-	return async (seller) => {
-		const past = await loadPast(seller);
-		return roundKinds.flatMap((kind) => toSellerStats(kind, past) ?? []);
 	};
 }
 
@@ -279,12 +249,12 @@ export function isServed(
 	);
 }
 
-export function servedMarket(
-	{ markets }: Pick<ReadRoundsDeps, "markets">,
+export function requireServedMarket(
+	markets: readonly Market[],
 	market: Market,
-): Market {
-	if (isServed(markets, market)) return market;
-	throw notFound("We do not serve this market", "rounds.unknown_market");
+): void {
+	if (!isServed(markets, market))
+		throw notFound("We do not serve this market", "rounds.unknown_market");
 }
 
 /** Read before the data: what is stored in between only makes the answer newer than it says. */
@@ -295,7 +265,5 @@ export async function completeUpTo(
 	const times = await Promise.all(
 		markets.map(({ chainId, market }) => store.getCaughtUpTo(chainId, market)),
 	);
-	return times.length === 0 || times.includes(null)
-		? null
-		: Math.min(...times.map(Number));
+	return earliest(times);
 }

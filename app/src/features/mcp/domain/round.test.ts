@@ -139,5 +139,5 @@ it("warns about sellers whose numbers prove little", () => {
 	expect(text).toContain(
 		"Fewer than 30 rounds or calls, which proves little: 2 of them.",
 	);
-	expect(text).toContain("random forecasts: 1 of them.");
+	expect(text).toContain("forecasts made by a script: 1 of them.");
 });

@@ -1,4 +1,5 @@
-import type { Entry, Position, Round } from "./round";
+import type { Entry, EntryRecord, Position, Round, RoundRecord } from "./round";
+import type { SellerEntryRecord } from "./seller-stats";
 
 type Hex = `0x${string}`;
 
@@ -17,7 +18,7 @@ export type TradeRecord = {
 };
 
 export type Trade = Omit<TradeRecord, "position"> & {
-	/** The name of one of our test wallets, whose forecasts are random. */
+	/** The name of one of our test wallets, whose forecasts are made by a script. */
 	testWallet: string | null;
 };
 
@@ -42,7 +43,8 @@ export type Deal = Pick<
 	"side" | "time" | "txHash" | "result" | "paidTx"
 > & {
 	round: Round;
-	entry: Entry;
+	/** `testWallet` is about the seller of the entry. */
+	entry: Entry & { testWallet: string | null };
 };
 
 /** Amounts are USDC base units. `result` is about the closed deals only: the money of the others is still in the market. */
@@ -64,6 +66,21 @@ export type AccountTotals = {
 	};
 };
 
+/** Everything about one account from one state of the database, so that its parts agree with each other. */
+export type AccountRecord = {
+	/** The time up to which all markets are complete. */
+	asOf: number | null;
+	/** One for each market. */
+	totals: AccountTotals[];
+	deals: (DealRecord & { round: RoundRecord; entry: EntryRecord })[];
+	/** The newest entries as a seller. `asOf` is about the market of the entry. */
+	past: {
+		record: SellerEntryRecord;
+		round: RoundRecord;
+		asOf: number | null;
+	}[];
+};
+
 type Placed = { position: Position };
 
 export const newestFirst = (one: Placed, other: Placed) =>
@@ -81,6 +98,8 @@ type Activity = {
 };
 
 export type MarketStats = {
+	/** The time up to which all markets are complete. */
+	asOf: number | null;
 	rounds: number;
 	settledRounds: number;
 	all: Activity;

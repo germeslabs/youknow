@@ -225,9 +225,21 @@ export function openDatabase(path = ":memory:"): SqliteDatabase {
 	return db;
 }
 
+/**
+ * Runs `work` on one state of the database: what another process saves in between is not seen. It must not wait for
+ * anything, because other requests use the same connection. Writers are not blocked.
+ */
+export function inSnapshot<Result>(db: SqliteDatabase, work: () => Result): Result {
+	return runBetween(db, "BEGIN", work);
+}
+
 /** Runs `work` in one write transaction: everything is saved, or nothing when it throws. */
 export function inTransaction<Result>(db: SqliteDatabase, work: () => Result): Result {
-	db.exec("BEGIN IMMEDIATE");
+	return runBetween(db, "BEGIN IMMEDIATE", work);
+}
+
+function runBetween<Result>(db: SqliteDatabase, begin: string, work: () => Result): Result {
+	db.exec(begin);
 	try {
 		const result = work();
 		db.exec("COMMIT");

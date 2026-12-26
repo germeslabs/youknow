@@ -173,3 +173,10 @@ export function toEntry(
 }
 
 export type Entry = ReturnType<typeof toEntry>;
+
+/** The time up to which several markets are all complete. Null while one of them was never read completely. */
+export function earliest(times: readonly (number | null)[]): number | null {
+	return times.length === 0 || times.includes(null)
+		? null
+		: Math.min(...times.map(Number));
+}

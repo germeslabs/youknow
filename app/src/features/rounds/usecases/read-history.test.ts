@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { feeds } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { createSqliteHistoryStore } from "../adapters/sqlite-history-store";
 import { createSqliteRoundStore } from "../adapters/sqlite-round-store";
 import { getAccount, getStats, getTrades } from "../api/get-rounds";
@@ -14,8 +17,7 @@ const [seller, buyer, second] = [address("1"), address("2"), address("3")];
 const testSeller = "0x7430adafcaf53b3a4d988e4f009fc4830d0e36a8";
 const id = { ...market, roundId: 1n };
 
-function setup(markets = [market]) {
-	const db = openDatabase();
+function setup(markets = [market], db = openDatabase()) {
 	const insert = db.prepare(
 		"INSERT INTO events VALUES (84532, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)",
 	);
@@ -51,6 +53,7 @@ function setup(markets = [market]) {
 		hasEnvelope: async () => true,
 	};
 	return {
+		db,
 		deps,
 		clock,
 		add,
@@ -213,9 +216,18 @@ it("shows what a buyer paid, got back and is still waiting for", async () => {
 				result: "1600000",
 				paidTx: "0x12",
 				round: { roundId: "1", phase: "closed" },
-				entry: { entryId: "2", state: "unrevealed", seller: testSeller },
+				entry: {
+					entryId: "2",
+					state: "unrevealed",
+					seller: testSeller,
+					testWallet: "youknow test seller",
+				},
 			},
-			{ side: "bought", result: "-856000", entry: { entryId: "1" } },
+			{
+				side: "bought",
+				result: "-856000",
+				entry: { entryId: "1", testWallet: null },
+			},
 		],
 	});
 	const waiting = await readAccount(deps, second);
@@ -442,6 +454,102 @@ it("counts the whole market, and separately without our test wallets", async () 
 		},
 		asOf: null,
 	});
+});
+
+/**
+ * Two connections to one file, like the site and the worker. `onRead` runs after every read of the history store, so it
+ * can save something in the middle of an answer.
+ */
+function setupWithWorker(onRead: (sql: string) => void) {
+	const directory = mkdtempSync(join(tmpdir(), "youknow-history-"));
+	const path = join(directory, "test.sqlite");
+	const base = setup([market], openDatabase(path));
+	const site = openDatabase(path);
+	const watched = new Proxy(site, {
+		get: (target, key) => {
+			if (key !== "prepare") {
+				const value = Reflect.get(target, key, target);
+				return typeof value === "function" ? value.bind(target) : value;
+			}
+			return (sql: string) => {
+				const statement = target.prepare(sql);
+				type Input = Parameters<typeof statement.all>;
+				const after = <Result>(result: Result) => {
+					onRead(sql);
+					return result;
+				};
+				return {
+					all: (...input: Input) => after(statement.all(...input)),
+					get: (...input: Input) => after(statement.get(...input)),
+				};
+			};
+		},
+	});
+	onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+	return {
+		...base,
+		worker: base.db,
+		deps: { ...base.deps, history: createSqliteHistoryStore(watched) },
+	};
+}
+
+it("does not mix two states of the database when the worker saves in between", async () => {
+	let entry = 1;
+	let isTrading = false;
+	const base = setupWithWorker(() => {
+		if (!isTrading) return;
+		entry++;
+		base.commit(1, entry, seller, 1);
+		base.buy(1, entry, buyer);
+	});
+	base.open(1);
+	base.commit(1, 1, seller, 1);
+	base.buy(1, 1, buyer);
+	isTrading = true;
+	const account = await readAccount(base.deps, buyer);
+	expect(account.deals).toHaveLength(1);
+	expect(account.totals.buyer.purchases).toBe(1);
+	const saved = entry;
+	expect(saved).toBeGreaterThan(1);
+	const { all } = await base.deps.history.getStats([market], []);
+	expect([all.entries, all.purchases]).toEqual([saved, saved]);
+	expect(entry).toBeGreaterThan(saved);
+});
+
+it("does not show the entry of another seller that took the same number", async () => {
+	let isReplaced = false;
+	const base = setupWithWorker((sql) => {
+		if (isReplaced || !sql.includes("'sold' AS side")) return;
+		isReplaced = true;
+		base.worker.exec("DELETE FROM events WHERE name = 'ForecastCommitted'");
+		base.commit(1, 1, second, 1);
+	});
+	base.open(1);
+	base.commit(1, 1, seller, 1);
+	const { deals } = await readAccount(base.deps, seller);
+	expect(isReplaced).toBe(true);
+	expect(deals).toMatchObject([
+		{ txHash: "0x2", entry: { seller, committedTx: "0x2" } },
+	]);
+	expect((await readAccount(base.deps, seller)).deals).toEqual([]);
+});
+
+it("pays back what the sold copies did not take from a larger deposit", async () => {
+	const { deps, open, buy, add, pay } = setup();
+	open(1);
+	add("ForecastCommitted", 1, 1, seller, {
+		seller,
+		commitHash: `0x${"7".repeat(64)}`,
+		price: "1000000",
+		collateral: "2000000",
+		maxCopies: "1",
+	});
+	buy(1, 1, buyer);
+	add("MarkedUnrevealed", 1, 1, seller);
+	const read = async () => (await readAccount(deps, seller)).deals[0];
+	expect(await read()).toMatchObject({ result: "-1600000", paidTx: null });
+	pay("PayoutClaimed", 1, seller, 400_000);
+	expect(await read()).toMatchObject({ result: "-1600000", paidTx: "0x5" });
 });
 
 it("counts again only after 10 seconds, and at once after an error", async () => {

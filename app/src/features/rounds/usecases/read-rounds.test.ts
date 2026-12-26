@@ -83,10 +83,10 @@ function setup(now = 50n) {
 				startPrices: ["300000000000", "15000000000"],
 				endPrices: ["290000000000", "16000000000"],
 			}),
-		caughtUpTo: (time: number) =>
+		caughtUpTo: (time: number, from: string = market.market) =>
 			db
 				.prepare("INSERT OR REPLACE INTO cursors VALUES (84532, ?, 1, ?)")
-				.run(market.market, time),
+				.run(from, time),
 	};
 }
 
@@ -448,6 +448,33 @@ it("counts all markets we serve and no other", async () => {
 		(await readRound({ ...deps, markets }, id)).entries[0]?.sellerStats?.rounds;
 	expect(await rounds([market])).toBe(1);
 	expect(await rounds([market, { ...market, market: other }])).toBe(2);
+});
+
+it("reports the oldest market cursor but checks each reveal against its own market", async () => {
+	const { deps, open, commit, add, settled, caughtUpTo } = setupHistory(0);
+	const other = address("d");
+	const markets = [market, { ...market, market: other }];
+	for (const { market: from } of markets) {
+		open(1, {}, from);
+		commit(1, seller, from);
+		add("RoundSettled", 1, null, settled, from);
+	}
+	caughtUpTo(1000);
+	const check = async (asOf: number | null, unrevealedRounds: number) => {
+		const page = await readRound({ ...deps, markets }, id);
+		const entry = await readEntry(
+			{ ...deps, markets },
+			{ ...market, entryId: 1n },
+		);
+		expect([page.asOf, entry.asOf]).toEqual([asOf, asOf]);
+		expect(entry.sellerStats?.unrevealedRounds).toBe(unrevealedRounds);
+		expect(page.entries[0]?.sellerStats).toEqual(entry.sellerStats);
+	};
+	await check(null, 1);
+	caughtUpTo(259, other);
+	await check(259, 1);
+	caughtUpTo(260, other);
+	await check(260, 2);
 });
 
 it("reads the history of a seller once for a page, and names our test wallets", async () => {

@@ -24,8 +24,9 @@ the forecast here first, otherwise nobody can buy the entry through us and the w
 1. A node error or timeout is answered with 503 `chain.unavailable`. It never becomes "not found" or "no purchase".
 2. A node can be behind. If the contract does not know a round, entry or purchase that `events` has, the answer is 503
    `chain.behind`, and the caller may repeat the same request.
-3. Answers with rounds and entries have `asOf`: the time in the chain up to which they are complete, or null when nothing
-   was read yet. When the worker stops, it stays behind, so nobody takes old data for new.
+3. Answers with rounds and entries report the earliest `asOf` across all markets we serve, or null if any market has
+   yet to finish its first read. Even a single entry includes seller history from all those markets. Each market's own
+   progress determines whether a missing reveal counts against the seller.
 4. Reading a round needs only the time of the latest block from the node, kept for 2 seconds. Many readers then do not use
    up the limits of the public node.
 5. An old deployment works like the current one, with its own ABI version. With no deployments, lists are empty.
@@ -74,18 +75,22 @@ that got 202 cannot learn the result. The claims are what
   clipped to 2000-8000. `sellerStats` and `testWallet` are in [section 7](#7-seller-numbers).
 - **Trade:** `kind`, `entryId`, `account`, `testWallet`, `amount`, `time`, `txHash`. `kind` says what `amount` is: the
   deposit of the seller in a `sale`, the price in a `purchase`, what was paid out in a `refund` to the buyer or a `payout` to
-  the seller, with the deposit.
+  the seller, with the deposit. `asOf` of this list is about the market of the round only.
 - **Account:** `address`, `testWallet`, `totals`, `deals`, and `sellerStats`: a list with one element for each `kind` of
   rounds that has a history ([section 7](#7-seller-numbers)). An address that never traded has empty lists, not 404.
-  - **Deal:** `side` (`sold` or `bought`), `time`, `txHash`, `result`, `paidTx`, and the full `round` and `entry`. `result` is what
+  - **Deal:** `side` (`sold` or `bought`), `time`, `txHash`, `result`, `paidTx`, `round` and `entry`. The entry has the `testWallet` of its
+    seller, but no `sellerStats`: they come with `GET /api/entries/{entry}`. `result` is what
     came back minus what went in. It is null until the money is paid. Only an entry marked as unrevealed has its final
-    `result` before the payout. When all its copies were sold, nothing is left to pay out and `paidTx` can stay null.
+    `result` before the payout. If the loss on the sold copies takes the whole deposit, nothing is
+    left to pay out and `paidTx` can stay null. A deposit above the smallest one can leave a payout even when all copies
+    were sold: at a price of 1 USDC and a deposit of 2 USDC one copy is for sale, and 0.4 USDC comes back.
     So `result` says how a deal ended, and `paidTx` whether money was sent.
+  - The totals, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
   - **`totals.seller`:** `entries`, `copiesSold`, `closedEntries`, `result`.
   - **`totals.buyer`:** `purchases`, `spent`, `closedPurchases`, `refunded`, `compensation`, `result`. `compensation` is the part
     of the refunds above the price. Both `result` fields add up only closed deals, but `spent` has all purchases: do not
     subtract one from the other while deals are open.
-- **Stats:** `rounds`, `settledRounds`, and two groups with the same numbers: `entries`, `sellers`, `purchases`, `buyers`, `volume`
+- **Stats:** `asOf`, `rounds`, `settledRounds`, and two groups with the same numbers: `entries`, `sellers`, `purchases`, `buyers`, `volume`
   (the prices of all purchases, before refunds and with voided rounds) and `compensation`. `all` counts everything,
   `withoutTestWallets` leaves out entries of our test wallets and purchases where one of them is on either side. A page
   must not show `all` without saying that it has our own trades. The numbers are counted at most every 10 seconds.
@@ -307,9 +312,11 @@ with equal prices "not higher" is right.
 - `accuracy` and `claimed` can be faked with one wallet: a seller of unsold forecasts can reveal only the right ones.
   `unrevealedRounds` and `avgScore` show it. Three random forecasts of 80% that are never revealed for each right one
   give an accuracy of 100% and a mean of −98.6%.
-- `avgScore` is the share of the price that a buyer of every one of these forecasts paid on average. Below zero the
-  buyer was compensated. High over many rounds means informative forecasts, not a profit for the buyer. The most is
-  85.6%. For a seller who always states the same probability:
+- `avgScore` gives every counted forecast the same weight regardless of price or copies sold, including unsold forecasts.
+  A negative mean can still leave a buyer paying money overall. For example, a score of +85.6% on a 10 USDC forecast
+  and −150.4% on a 1 USDC forecast average −32.4%. A buyer of one copy of each pays 8.56 USDC on the first and
+  receives 1.504 USDC in compensation on the second, for a net cost of 7.056 USDC. The maximum score is 85.6%.
+  For a seller who always states the same probability:
 
   | Stated | Right as often as stated | Right half of the time |
   | --- | --- | --- |
@@ -327,8 +334,8 @@ with equal prices "not higher" is right.
   one. A second wallet can buy from the first at no cost, so `soldRounds` is no proof of demand. Leaving out purchases
   from the seller's own address removes only the simplest case.
 
-**Our test wallets** trade random forecasts with each other. Their addresses are in `shared/src/test-wallets.ts`, and each
-of their entries has the name in `testWallet`, which is null for everybody else. Pages must show it.
+**Our test wallets** trade with each other to fill the rounds. A script makes their forecasts, at random or by a simple
+habit such as following the last move. Their addresses are in `shared/src/test-wallets.ts`, and each of their entries has the name in `testWallet`, which is null for everybody else. Pages must show it.
 
 ## 8. Code
 
