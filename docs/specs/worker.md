@@ -47,7 +47,7 @@ flowchart LR
   rel -->|transactions| chain
 ```
 
-Five loops run in one process. A slow or failing one does not stop the others.
+Six loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ Five loops run in one process. A slow or failing one does not stop the others.
 | Payment check | 5 seconds | Ends payments that are late and finds intercepted ones (section 5, rules 5 and 7). Sends nothing and needs no wallet |
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
+| Reveal watch | 10 seconds | Reports sold entries at risk (`reveal_at_risk`, `forecast_missing`). Sends nothing, so a busy relayer queue does not hide a deadline |
 
 A sender repeats one cycle: read the state, choose the single most urgent action, send it, wait for the result. It never
 prepares a list of transactions in advance, because the state changes after each one.

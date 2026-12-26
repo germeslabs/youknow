@@ -133,6 +133,8 @@ function createSenderLoops(deps: {
       intervalMs: 3_000,
       step: createSenderStep({ ...common, account: organizer, chooseAction: rounds.organizer }),
     },
+    // Reports sold entries that may miss their reveal, also while the relayer waits for something else.
+    { name: "reveal-watch", intervalMs: 10_000, step: rounds.watchReveals },
     // Sends from the relayer wallet: payments, reveals, refunds and payouts.
     {
       name: "relayer",

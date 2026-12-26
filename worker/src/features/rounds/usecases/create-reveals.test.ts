@@ -5,6 +5,7 @@ import { beforeEach, expect, it } from "vitest";
 import type { Entry, Round } from "#/platform/chain/read-rounds";
 import { createSqliteForecasts } from "../adapters/sqlite-forecasts";
 import { createEntryLook } from "./create-entry-look";
+import { createRevealWatch } from "./create-reveal-watch";
 import { createReveals } from "./create-reveals";
 
 const deployment: Deployment = {
@@ -90,37 +91,43 @@ function commit(
 }
 
 function reveals() {
-  const look = createEntryLook({
-    reader: {
-      latestBlock: () => Promise.reject(new Error("the queue gives the block")),
-      roundCount: async () => {
-        return BigInt(rounds.length);
-      },
-      rounds: async (_, ids) => rounds.filter(({ id }) => ids.includes(id)),
-      entryCount: async () => BigInt(entries.length),
-      entries: async (_, ids) => entries.filter(({ id }) => ids.includes(id)),
-    },
-    deployments: [deployment],
-    onError: (error) => errors.push(error),
-    now: () => time * 1_000,
-  });
+  const reader = {
+    latestBlock: async () => ({ number: BigInt(time), time: BigInt(time) }),
+    roundCount: async () => BigInt(rounds.length),
+    rounds: async (_: Deployment, ids: bigint[]) => rounds.filter(({ id }) => ids.includes(id)),
+    entryCount: async () => BigInt(entries.length),
+    entries: async (_: Deployment, ids: bigint[]) => entries.filter(({ id }) => ids.includes(id)),
+  };
+  const createLook = () =>
+    createEntryLook({
+      reader,
+      deployments: [deployment],
+      onError: (error) => errors.push(error),
+      now: () => time * 1_000,
+    });
+  const forecasts = createSqliteForecasts(db);
   const { urgent, all } = createReveals({
-    entries: look,
-    forecasts: createSqliteForecasts(db),
+    entries: createLook(),
+    forecasts,
+    onSkipped: (_, reason) => skipped.push(reason),
+    onError: (error) => errors.push(error),
+  });
+  const watch = createRevealWatch({
+    reader,
+    entries: createLook(),
+    forecasts,
     reportProblem: (code, subject, isOpen) => {
       const problem = `${code} ${subject.split(" ").slice(1).join(" ")}`;
       if (isOpen) problems.add(problem);
       else problems.delete(problem);
     },
-    onSkipped: (_, reason) => skipped.push(reason),
-    onError: (error) => errors.push(error),
   });
   const at = (choose: typeof all) => () =>
     choose({
       block: { number: BigInt(time), timestampMs: time * 1_000 },
       isDelayed: (key) => delayed.has(key),
     });
-  return { urgent: at(urgent), all: at(all) };
+  return { urgent: at(urgent), all: at(all), watch };
 }
 const key = (id: number) => `reveal:${deployment.market}:${id}`;
 
@@ -162,7 +169,9 @@ it.each([
 ])("never reveals when the round %s", async (_, changes) => {
   commit(1, { sold: 1n });
   rounds = [round(changes)];
-  expect(await reveals().all()).toBeUndefined();
+  const { all, watch } = reveals();
+  expect(await all()).toBeUndefined();
+  await watch();
   expect(problems.size).toBe(0);
 });
 
@@ -172,12 +181,16 @@ it("does not publish a forecast whose hash was copied by another seller", async 
   const original = commit(1, { roundId: 2n, sold: 1n });
   entries.push({ ...original, id: 2n, roundId: 1n, seller: bob ?? "0x" });
 
-  expect(await reveals().all()).toBeUndefined();
+  const first = reveals();
+  expect(await first.all()).toBeUndefined();
+  await first.watch();
   expect([...problems]).toEqual(["forecast_missing entry 2"]);
 
   problems.clear();
   entries = entries.map((entry) => ({ ...entry, sold: 0n }));
-  expect(await reveals().all()).toBeUndefined();
+  const second = reveals();
+  expect(await second.all()).toBeUndefined();
+  await second.watch();
   expect(problems.size).toBe(0);
   expect(skipped).toEqual(["no matching forecast"]);
 });
@@ -186,14 +199,16 @@ it("reports a sold entry that the server cannot reveal, and goes on with others"
   commit(1, { sold: 1n, stored: false });
   commit(2, { sold: 1n, probs: [6_000] });
   commit(3, { seller: bob ?? "0x" });
-  const { all } = reveals();
+  const { all, watch } = reveals();
   expect((await all())?.key).toBe(key(3));
+  await watch();
   expect([...problems]).toEqual(["forecast_missing entry 1", "forecast_missing entry 2"]);
 
   // The sellers have revealed them directly.
   entries = entries.map((entry) => ({ ...entry, status: 2 }));
   time += 3;
   expect(await all()).toBeUndefined();
+  await watch();
   expect(problems.size).toBe(0);
 });
 
@@ -207,15 +222,54 @@ it("says once that a broken row cannot be used, without its content", async () =
   expect(errors.map(String)).toEqual(["Error: a stored forecast has a wrong format"]);
 });
 
+it("does not reveal what an earlier block showed when a reorganization opens the round again", async () => {
+  commit(1);
+  const { all } = reveals();
+  delayed.add(key(1));
+  expect(await all()).toBeUndefined();
+
+  rounds = [round({ status: 1, settledAt: 0n })];
+  delayed.clear();
+  time += 2;
+  expect(await all()).toBeUndefined();
+  time += 1;
+  expect(await all()).toBeUndefined();
+  rounds = [round()];
+  time += 3;
+  expect((await all())?.key).toBe(key(1));
+});
+
+it("reports the risk and a missing forecast although nobody asks for the next action", async () => {
+  commit(1, { sold: 1n });
+  commit(2, { seller: bob ?? "0x", sold: 1n, stored: false });
+  commit(3, { probs: [6_000, 6_000], stored: false });
+  const { watch } = reveals();
+  await watch();
+  expect([...problems]).toEqual(["forecast_missing entry 2"]);
+  time = SETTLED + WINDOW / 2;
+  await watch();
+  expect([...problems].toSorted()).toEqual([
+    "forecast_missing entry 2",
+    "reveal_at_risk entry 1",
+    "reveal_at_risk entry 2",
+  ]);
+
+  // Too late, and nothing more to warn about.
+  time = SETTLED + WINDOW;
+  await watch();
+  expect(problems.size).toBe(0);
+});
+
 it("is urgent in the last quarter of the window, and at risk for a sold entry from the half", async () => {
   commit(1);
   commit(2, { seller: bob ?? "0x", sold: 1n });
-  const { urgent, all } = reveals();
+  const { urgent, watch } = reveals();
   time = SETTLED + WINDOW / 2 - 1;
-  await all();
+  await watch();
   expect(problems.size).toBe(0);
   time = SETTLED + (WINDOW * 3) / 4;
   expect(await urgent()).toBeUndefined();
+  await watch();
   expect([...problems]).toEqual(["reveal_at_risk entry 2"]);
   time += 1;
   expect((await urgent())?.key).toBe(key(2));

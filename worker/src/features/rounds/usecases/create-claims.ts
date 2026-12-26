@@ -34,7 +34,7 @@ export function createClaims(deps: {
   }): Promise<RoundAction | undefined> {
     const { block, isDelayed } = state;
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
-    const found = (await entries.look(block.number)).filter((item) => mayClaim(item, time));
+    const found = (await entries.look(block)).filter((item) => mayClaim(item, time));
 
     const ready: { action: RoundAction; end: bigint; isRefund: boolean }[] = [];
     for (const [deployment, items] of Map.groupBy(found, (item) => item.deployment)) {

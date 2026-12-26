@@ -46,13 +46,15 @@ const create = (deployments = [a]) =>
     onError: (_, subject) => errors.push(subject),
     now: () => time,
   });
+/** By default the chain has the same clock as the server. */
+const block = (number: bigint, timestampMs = time) => ({ number, timestampMs });
 const ids = (found: { entry: Entry }[]) => found.map((item) => item.entry.id);
 
 it("shows only entries of closed rounds, and stops reading what has been finished for 5 minutes", async () => {
   const look = create();
-  let block = 0n;
+  let number = 0n;
   const lookAndFinish = async () => {
-    const found = await look.look(++block);
+    const found = await look.look(block(++number));
     if (found[0]?.entry.id === 1n) look.finish(found[0]);
     return ids(found);
   };
@@ -70,43 +72,60 @@ it("shows only entries of closed rounds, and stops reading what has been finishe
 
 it("reads on when a reorganization has undone the end of an entry or a round", async () => {
   const look = create();
-  const [first] = await look.look(1n);
+  const [first] = await look.look(block(1n));
   if (first) look.finish(first);
   // The payout is gone: nobody finishes the entry this time.
   time = 299_000;
-  await look.look(2n);
+  await look.look(block(2n));
   time = 310_000;
-  expect(ids(await look.look(3n))).toEqual([1n, 3n]);
+  expect(ids(await look.look(block(3n)))).toEqual([1n, 3n]);
 
   const other = create();
   time = 0;
-  await other.look(1n);
+  await other.look(block(1n));
   rounds = [round(1n, 1), round(2n, 1), round(3n, 3)];
   time = 10_000;
-  expect(ids(await other.look(2n))).toEqual([3n]);
+  expect(ids(await other.look(block(2n)))).toEqual([3n]);
+});
+
+it("counts the 5 minutes in block time, because the chain can be slower than the server", async () => {
+  const look = create();
+  const lookAndFinish = async (number: bigint, serverS: number, chainS: number) => {
+    time = serverS * 1_000;
+    const found = await look.look(block(number, chainS * 1_000));
+    for (const item of found) look.finish(item);
+    return ids(found);
+  };
+  await lookAndFinish(1n, 0, 0);
+  await lookAndFinish(2n, 300, 241);
+  // Both are still read, so a payout or a settlement that is undone now is noticed.
+  expect(await lookAndFinish(3n, 304, 245)).toEqual([1n, 3n]);
+  expect(asked[2]?.rounds).toEqual([1n, 2n, 3n]);
+  await lookAndFinish(4n, 400, 300);
+  expect(await lookAndFinish(5n, 404, 304)).toEqual([]);
 });
 
 it("reads once a block, and pauses for 3 seconds after nothing was found to send", async () => {
   const look = create();
-  await look.look(1n);
-  await look.look(1n);
+  await look.look(block(1n));
+  await look.look(block(1n));
   expect(asked).toHaveLength(1);
 
   look.setIdle(true);
   time = 2_999;
-  expect(await look.look(2n)).toEqual([]);
+  expect(await look.look(block(2n))).toEqual([]);
   time = 3_000;
-  expect(ids(await look.look(3n))).toEqual([1n, 3n]);
+  expect(ids(await look.look(block(3n)))).toEqual([1n, 3n]);
 
   look.setIdle(false);
   time = 3_001;
-  expect(ids(await look.look(4n))).toEqual([1n, 3n]);
+  expect(ids(await look.look(block(4n)))).toEqual([1n, 3n]);
   expect(asked).toHaveLength(3);
 });
 
 it("goes on with the other markets when one cannot be read, and fails when none can", async () => {
   broken.add(a);
-  expect(ids(await create([a, b]).look(1n))).toEqual([1n, 3n]);
+  expect(ids(await create([a, b]).look(block(1n)))).toEqual([1n, 3n]);
   expect(errors).toEqual([a.market]);
-  await expect(create([a]).look(1n)).rejects.toThrow("no market");
+  await expect(create([a]).look(block(1n))).rejects.toThrow("no market");
 });
