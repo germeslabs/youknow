@@ -229,9 +229,15 @@ it("does not answer a new price with the payment at the old one when the nonce i
 
 	// The failed payment took nothing, so the new price can be paid.
 	finish("failed", "5");
-	expect(await acceptPayment(later, buy, signedAgain)).toMatchObject({
-		state: "queued",
+	const second = await acceptPayment(later, buy, signedAgain);
+	expect(second).toMatchObject({ state: "queued" });
+	expect(second.paymentId).not.toBe(first.paymentId);
+	// Each signature leads to its own payment.
+	expect(await acceptPayment(later, buy, signedBuy)).toMatchObject({
+		paymentId: first.paymentId,
+		state: "failed",
 	});
+	expect(await acceptPayment(later, buy, signedAgain)).toEqual(second);
 	expect(rows()).toMatchObject([{ price: "1000000" }, { price: "2000000" }]);
 });
 

@@ -11,10 +11,12 @@ const columns = `id AS paymentId, kind, state, entry_id AS entryId, tx_hash AS t
 
 export function createSqlitePaymentStore(db: SqliteDatabase): PaymentStore {
 	const byId = db.prepare(`SELECT ${columns} FROM payments WHERE id = ?`);
+	const isExact =
+		"(valid_after = ?4 AND valid_before = ?5 AND coalesce(collateral, price) = ?6)";
 	const repeat = db.prepare(
-		`SELECT ${columns} FROM payments WHERE chain_id = ? AND from_address = ? AND nonce = ?
-		AND (state <> 'failed' OR (valid_after = ? AND valid_before = ? AND coalesce(collateral, price) = ?))
-		ORDER BY state = 'failed', rowid DESC LIMIT 1`,
+		`SELECT ${columns} FROM payments WHERE chain_id = ?1 AND from_address = ?2 AND nonce = ?3
+		AND (state <> 'failed' OR ${isExact})
+		ORDER BY kind = 'buy' AND ${isExact} DESC, state = 'failed', rowid DESC LIMIT 1`,
 	);
 	const activeCommit = db.prepare(
 		`SELECT ${columns} FROM payments WHERE chain_id = ? AND market = ? AND from_address = ? AND kind = 'commit'
