@@ -25,14 +25,19 @@ async function startWithRound() {
 		benchmark: `0x${"0".repeat(64)}`,
 		assets: feeds.map(({ id }) => id),
 	});
-	market.addEvent("ForecastCommitted", "5", {
-		seller: sold.seller,
-		commitHash: hashForecast(sold),
-		price: "1000000",
-		collateral: "4800000",
-		maxCopies: "3",
-	});
-	market.addEvent("ForecastBought", "5", {});
+	market.addEvent(
+		"ForecastCommitted",
+		"5",
+		{
+			seller: sold.seller,
+			commitHash: hashForecast(sold),
+			price: "1000000",
+			collateral: "4800000",
+			maxCopies: "3",
+		},
+		sold.seller,
+	);
+	market.addEvent("ForecastBought", "5", {}, `0x${"b".repeat(40)}`);
 	market.catchUp(market.chain.now);
 	await market.application.submitEnvelope(sold);
 	return market;
@@ -68,7 +73,7 @@ it("leads an agent from the list of rounds to an order", async () => {
 	const details = await call("get_round", { round: list.rounds[0].round });
 	expect(details).toMatchObject({
 		summary:
-			"This round is open. It starts at 1970-01-01 02:46:40 UTC and ends at 1970-01-01 03:41:40 UTC. 1 entry here, 1 for sale at 1 USDC.",
+			"This round is open. It starts at 1970-01-01 02:46:40 UTC and ends at 1970-01-01 03:41:40 UTC. 1 entry here, 1 for sale at 1 USDC. No history in rounds of this kind: 1 of them.",
 		round,
 		entries: [
 			{
@@ -125,6 +130,16 @@ it("shows results, forecasts and scores after the reveal", async () => {
 					{ asset: "SOL", probability: 4900, isUnsure: true },
 				],
 				scorePercent: 27.15,
+				testWallet: null,
+				sellerStats: {
+					rounds: 1,
+					soldRounds: 1,
+					unrevealedRounds: 0,
+					calls: 1,
+					accuracy: 10000,
+					claimed: 6200,
+					avgScorePercent: 27.15,
+				},
 			},
 		],
 	});

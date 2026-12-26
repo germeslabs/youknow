@@ -4,6 +4,7 @@ import {
 	describeDelay,
 	describeEntry,
 	describeRound,
+	describeSellers,
 	type EntryData,
 	type RoundData,
 } from "./round";
@@ -43,6 +44,8 @@ const entry: EntryData = {
 	state: "sealed",
 	probs: null,
 	score: null,
+	sellerStats: null,
+	testWallet: null,
 };
 
 it("shows prices in dollars and results by asset", () => {
@@ -101,4 +104,40 @@ it("warns when the data is missing or old", () => {
 	expect(describeDelay({ asOf: 940, now: 1000 })).toBeUndefined();
 	expect(describeDelay({ asOf: 939, now: 1000 })).toContain("old");
 	expect(describeDelay({ asOf: null, now: 1000 })).toContain("incomplete");
+});
+
+const sellerStats = {
+	rounds: 30,
+	soldRounds: 3,
+	unrevealedRounds: 2,
+	calls: 30,
+	accuracy: 7000,
+	claimed: 7200,
+	avgScore: "-4801800000",
+};
+
+it("shows the results of a seller, and no history as null", () => {
+	expect(describeEntry(round, entry).sellerStats).toBeNull();
+	expect(
+		describeEntry(round, { ...entry, sellerStats }).sellerStats,
+	).toMatchObject({
+		rounds: 30,
+		unrevealedRounds: 2,
+		calls: 30,
+		avgScorePercent: -48.018,
+	});
+});
+
+it("warns about sellers whose numbers prove little", () => {
+	expect(describeSellers([{ sellerStats, testWallet: null }])).toBe("");
+	const text = describeSellers([
+		{ sellerStats: null, testWallet: null },
+		{ sellerStats: { ...sellerStats, rounds: 29 }, testWallet: "test" },
+		{ sellerStats: { ...sellerStats, calls: 0 }, testWallet: null },
+	]);
+	expect(text).toContain("No history in rounds of this kind: 1 of them.");
+	expect(text).toContain(
+		"Fewer than 30 rounds or calls, which proves little: 2 of them.",
+	);
+	expect(text).toContain("random forecasts: 1 of them.");
 });

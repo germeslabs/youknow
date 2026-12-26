@@ -82,7 +82,7 @@ export function describeMarketRules(): MarketRules {
 			`Amounts are rounded by less than 0.000001 USDC per copy, always in your favour. An entry made directly in the contract can cost less than the ${formatUsdc(MIN_SALE_PRICE)} minimum for selling here. At the smallest price of the contract, ${PRICE_STEP} base units or ${formatUsdc(PRICE_STEP)}, the largest compensation after a miss is ${smallestMiss} units, ${Number(smallestMiss) / Number(PRICE_STEP)} of the price. It is never more than that share.`,
 			"A forecast is an opinion about probabilities. A right one can still lose you money in your own trade.",
 			"You can buy one copy of an entry. You do not see the forecast before the round starts.",
-			"A short history proves little: a lucky seller looks like a good one.",
+			"get_round shows the past results of each seller. A short history proves little: a lucky seller looks like a good one, and anyone can make many wallets and keep the lucky one.",
 		],
 		trust: [
 			"The server cannot take more than you signed or send it anywhere but the market contract. A buyer's signature does not name the entry yet, so a buyer trusts the server to buy the entry they asked for.",

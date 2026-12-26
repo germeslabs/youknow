@@ -24,8 +24,9 @@ the forecast here first, otherwise nobody can buy the entry through us and the w
 1. A node error or timeout is answered with 503 `chain.unavailable`. It never becomes "not found" or "no purchase".
 2. A node can be behind. If the contract does not know a round, entry or purchase that `events` has, the answer is 503
    `chain.behind`, and the caller may repeat the same request.
-3. Answers with rounds and entries have `asOf`: the time in the chain up to which they are complete, or null when nothing
-   was read yet. When the worker stops, it stays behind, so nobody takes old data for new.
+3. Answers with rounds and entries report the earliest `asOf` across all markets we serve, or null if any market has
+   yet to finish its first read. Even a single entry includes seller history from all those markets. Each market's own
+   progress determines whether a missing reveal counts against the seller.
 4. Reading a round needs only the time of the latest block from the node, kept for 2 seconds. Many readers then do not use
    up the limits of the public node.
 5. An old deployment works like the current one, with its own ABI version. With no deployments, lists are empty.
@@ -68,7 +69,7 @@ that got 202 cannot learn the result. The claims are what
   `openedTx`, `settledTx`. Unknown values are null.
 - **Entry:** `chainId`, `market`, `roundId`, `entryId`, `seller`, `commitHash`, `price`, `collateral`,
   `sold`, `maxCopies`, `envelopeReady`, `state`, `probs`, `score`, `committedTx`. `probs` is null until the reveal, then
-  clipped to 2000-8000.
+  clipped to 2000-8000. `sellerStats` and `testWallet` are in [section 7](#7-seller-numbers).
 - **Envelope:** `chainId`, `market`, `roundId`, `seller`, `probs`, `salt`.
 - **Payment:** `paymentId`, `kind` (`commit` or `buy`), `state`, `entryId`, `txHash`, `reason`. Never the signature.
 - **Claim:** `kind` (`refund` or `payout`), `chainId`, `market`, `roundId`, `entryId`, `ready`, `amount`, `claimed`,
@@ -243,15 +244,74 @@ Everyone may use the API and MCP, within a rate limit (Alex, 26 December).
 
 ## 7. Seller numbers
 
-The first version has no `sellerStats`: the field appears once the formulas are approved. From then on each entry of a
-round comes with it, or with null for a seller without scored entries: `rounds`, `accuracy`, `claimed` (basis points) and
-`avgScore`. The formulas are *proposed*:
+Ivan approved the numbers on 26 December 2026. A buyer cannot see a forecast before paying, so the history of its seller
+is the only thing to go by. Every entry of a round comes with `sellerStats`, or with null for a seller without history.
+Null is not zero.
 
-- All scored entries of the seller with the same `kind` count, sold or not, on all deployments. Voided rounds do not.
-- `accuracy` is the share of assets where the stated side was right. Exactly 50% and unrevealed entries are left out.
-- `claimed` is the mean probability the seller gave to the stated side of the same assets.
-- `avgScore` is the mean score. An unrevealed entry counts as −160%.
-- `rounds` is always shown next to the rest: a short history proves little.
+**Which entries count.** All entries of the seller in rounds of the same `kind`, on all deployments we serve, sold or not,
+that are `revealed` or `unrevealed` at the time of the latest block. Only the 200 newest entries of each market are read,
+of all kinds together. These do not count: voided rounds, rounds without a result, a forecast that can still be revealed,
+and a revealed forecast without a single call, which means 45-55% for every asset. Unsold ones cost nothing and score
+close to zero on average, so they could make a history longer and hide a bad mean. The seller cannot hide a loss this
+way: the choice is made before the outcome is known. An entry that nobody has marked counts as unrevealed only when our
+data is complete up to the reveal deadline: otherwise a delay of our reader would give an honest seller −160%.
+
+**A call** is one asset of a revealed forecast on which the seller took a side. Probabilities are clipped to 20-80% first.
+From 45% to 55%, both included, there is no side. A call is right when the side agrees with the outcome in the contract:
+with equal prices "not higher" is right.
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | The kind of rounds that the numbers are about |
+| `rounds` | How many entries count. An address has at most one in a round |
+| `soldRounds` | In how many of them another address bought a copy |
+| `unrevealedRounds` | In how many of them the forecast was never revealed |
+| `calls` | How many calls there are. `accuracy` and `claimed` are about these |
+| `accuracy` | The share of right calls, in basis points. Null without calls |
+| `claimed` | The mean probability that the seller gave to the side of these calls, in basis points. Null without calls |
+| `avgScore` | The mean score, where 10,000,000,000 is 100% of the price, rounded toward zero. An unrevealed entry is −160% |
+
+**Example** with ETH and SOL:
+
+| Forecast | Outcome | Score | Bought by others | Calls |
+| --- | --- | --- | --- | --- |
+| 70%, 40% | higher, higher | 9% | 2 | one right, one wrong |
+| 52%, 80% | not higher, higher | 34.128% | 0 | one right |
+| never revealed | | −160% | 0 | none |
+| 90%, 50% | not higher, higher | −75.2% | 3 | one wrong, counted as 80% |
+
+`rounds` 4, `soldRounds` 2, `unrevealedRounds` 1, `calls` 4, `accuracy` 5000, `claimed` 7250, `avgScore` −4801800000, which is −48.018%.
+
+**How to read them**
+
+- `claimed` well above `accuracy` means an overconfident seller.
+- `accuracy` and `claimed` can be faked with one wallet: a seller of unsold forecasts can reveal only the right ones.
+  `unrevealedRounds` and `avgScore` show it. Three random forecasts of 80% that are never revealed for each right one
+  give an accuracy of 100% and a mean of −98.6%.
+- `avgScore` gives every counted forecast the same weight regardless of price or copies sold, including unsold forecasts.
+  A negative mean can still leave a buyer paying money overall. For example, a score of +85.6% on a 10 USDC forecast
+  and −150.4% on a 1 USDC forecast average −32.4%. A buyer of one copy of each pays 8.56 USDC on the first and
+  receives 1.504 USDC in compensation on the second, for a net cost of 7.056 USDC. The maximum score is 85.6%.
+  For a seller who always states the same probability:
+
+  | Stated | Right as often as stated | Right half of the time |
+  | --- | --- | --- |
+  | 60% | 5.6% | −3.6% |
+  | 70% | 18.4% | −14.4% |
+  | 80% | 38.4% | −32.4% |
+
+- Unsold forecasts just outside the band, such as 55.01%, still count and score close to zero on average. Many of them
+  can bring a bad mean toward zero, and then `claimed` is close to 5500.
+- These numbers are information and no rating. They count unsold entries, which cost the seller nothing.
+- Null can also mean that the 200 newest entries were all in rounds of other kinds.
+- A short history proves little. Somebody who guesses is right in at least 7 of 10 calls one time in six, and in at
+  least 20 of 30 one time in twenty. The assets of one round move together, so two calls are less than two rounds.
+- **All of this can be faked.** Wallets are free, so somebody can sell opposite forecasts from many and keep the lucky
+  one. A second wallet can buy from the first at no cost, so `soldRounds` is no proof of demand. Leaving out purchases
+  from the seller's own address removes only the simplest case.
+
+**Our test wallets** trade random forecasts with each other. Their addresses are in `shared/src/test-wallets.ts`, and each
+of their entries has the name in `testWallet`, which is null for everybody else. Pages must show it.
 
 ## 8. Code
 
@@ -259,7 +319,7 @@ round comes with it, or with null for a seller without scored entries: `rounds`,
   not import each other; `composition/` connects them. Routes stay thin.
 - Functions MCP needs too: list rounds, read a round, submit an envelope, build payment requirements with the data to
   sign, accept a payment, read its status, open a forecast, list claims.
-- `shared/` gets the forecast hash, the text to sign, the phase, the feeds, the seller numbers, and the tables
+- `shared/` gets the forecast hash, the text to sign, the phase, the feeds, our test wallets, and the tables
   `envelopes`, `payments` and `orders`. The worker uses the first two tables.
 - `AppErrorKind` gets the statuses 401, 402, 429 and 503. An unexpected error is logged and gives 500, never an empty
   list.

@@ -22,6 +22,12 @@ const selectEntries = `SELECT event.*,
 	(SELECT data FROM events other WHERE ${sameEntry} AND name = 'ForecastRevealed') AS revealed,
 	EXISTS (SELECT 1 FROM events other WHERE ${sameEntry} AND name = 'MarkedUnrevealed') AS is_marked
 	FROM events event WHERE event.name = 'ForecastCommitted'`;
+const selectSellerEntries = selectEntries.replace(
+	"SELECT event.*,",
+	`SELECT event.*,
+	(SELECT count(*) FROM events other WHERE ${sameEntry} AND name = 'ForecastBought'
+		AND other.account <> event.account) AS sold_to_others,`,
+);
 const page = `AND (event.block_number, event.log_index) < (?, ?)
 	ORDER BY event.block_number DESC, event.log_index DESC LIMIT ?`;
 
@@ -36,6 +42,11 @@ export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
 	);
 	const getEntry = db.prepare(
 		`${selectEntries} AND event.chain_id = ? AND event.market = ? AND event.entry_id = ?`,
+	);
+	// The plus keeps SQLite from walking through all events of the market in this order: it takes the index by account.
+	const listSellerEntries = db.prepare(
+		`${selectSellerEntries} AND event.chain_id = ? AND event.market = ? AND event.account = ?
+		ORDER BY +event.block_number DESC, event.log_index DESC LIMIT ?`,
 	);
 	const getCursor = db.prepare(
 		"SELECT caught_up_to FROM cursors WHERE chain_id = ? AND market = ?",
@@ -54,6 +65,11 @@ export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
 			listEntries
 				.all(chainId, market, roundId, ...pageOf(page))
 				.map((row) => toEntryRecord(row)),
+		listSellerEntries: async ({ chainId, market }, seller, limit) =>
+			listSellerEntries.all(chainId, market, seller, limit).map((row) => ({
+				...toEntryRecord(row),
+				soldToOthers: Number(row.sold_to_others),
+			})),
 		getEntry: async (chainId, market, entryId) => {
 			const row = getEntry.get(chainId, market, String(entryId));
 			return row && toEntryRecord(row);

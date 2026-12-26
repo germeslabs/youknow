@@ -1,7 +1,6 @@
 # MCP server
 
-Status: draft. The endpoint and the seven trading tools are built, the history tools are not. `get_round` has no
-`sellerStats` yet. Everything marked *proposed* waits for approval.
+Status: draft. The endpoint and the seven trading tools are built, the history tools are not. Everything marked *proposed* waits for approval.
 
 The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
 the payouts. It is a route of the Next.js app, `https://app.youknow.markets/api/mcp`, not a separate service. It holds
@@ -18,7 +17,7 @@ Decided:
 - Everyone may connect, without an account or a key, within a rate limit.
 - The agent returns the signature by calling the same tool a second time.
 - A seller chooses the price and the number of copies. The defaults are 1 USDC and 3 copies.
-- `get_round` shows basic seller numbers. Deferred: they come as soon as their formulas are approved.
+- `get_round` shows basic seller numbers.
 - The agents we test with are Claude Code and Codex.
 
 Out of scope: the agent's wallet, the court market, pages, and direct commits and purchases with the agent's own gas.
@@ -111,9 +110,10 @@ Each entry has the price, copies left, `envelopeReady`, `state` and, after the r
 The round has its `benchmark`: `USD`, or the asset that the others are compared with. An asset can rise in dollars and
 still not beat such a benchmark.
 
-**Deferred: `sellerStats`.** Until the formulas are approved the field is absent, which says nothing about the seller. Later
-`sellerStats` holds `rounds`, `accuracy`, `claimed` and `avgScore`; the formulas are *proposed* in the backend
-specification. A seller without scored entries has null and the summary says "no history", never 0%. An entry with
+`sellerStats` holds `rounds`, `soldRounds`, `unrevealedRounds`, `calls`, `accuracy`, `claimed` and `avgScorePercent`, from past rounds of the same
+kind. The formulas and their limits are in [backend.md, section 7](backend.md#7-seller-numbers). A seller without
+history has null, never 0%. `testWallet` names our own wallets, whose forecasts are random. The summary says how many
+entries have no history, fewer than 30 rounds or calls, or a test wallet. An entry with
 `envelopeReady: false` is shown as not for sale, and so is every entry from 30 seconds before the start, when an order is
 refused as well.
 

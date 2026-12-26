@@ -1,13 +1,13 @@
-import { findFeed, MAX_PROBABILITY, MIN_PROBABILITY } from "@youknow/shared";
+import {
+	findFeed,
+	isUnsure,
+	MAX_PROBABILITY,
+	MIN_PROBABILITY,
+} from "@youknow/shared";
 
 /** An asset by its symbol, or by the id of its feed when we have no name for it. */
 export function assetName(feedId: string): string {
 	return findFeed(feedId)?.symbol ?? feedId;
-}
-
-/** Between 45% and 55% a seller takes no side: such a forecast earns almost nothing whatever happens. */
-export function isUnsure(probability: number): boolean {
-	return probability >= 4500 && probability <= 5500;
 }
 
 /**

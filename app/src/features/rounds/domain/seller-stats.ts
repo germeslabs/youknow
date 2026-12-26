@@ -1,0 +1,74 @@
+import { isUnsure } from "@youknow/shared";
+import type { Entry, Round, RoundKind } from "./round";
+
+/** An entry of a seller with its round, as everybody sees them. */
+export type PastEntry = {
+	round: Pick<Round, "kind" | "phase"> & {
+		assets: readonly Pick<Round["assets"][number], "up">[];
+	};
+	entry: Pick<Entry, "state" | "probs" | "score">;
+	/** Copies that another address than the seller bought. */
+	soldToOthers: number;
+};
+
+/** What is known about a seller from rounds of one kind. The formulas are in docs/specs/backend.md, section 7. */
+export type SellerStats = {
+	kind: RoundKind;
+	rounds: number;
+	soldRounds: number;
+	/** The reveal is up to the seller, so without this number the misses could be hidden. */
+	unrevealedRounds: number;
+	/** How many times the seller took a side on an asset. `accuracy` and `claimed` are about these. */
+	calls: number;
+	/** Basis points. Null without calls, never zero. */
+	accuracy: number | null;
+	claimed: number | null;
+	/** 10,000,000,000 is 100% of the price. */
+	avgScore: string;
+};
+
+/** Null without history: that is not a zero. */
+export function toSellerStats(
+	kind: RoundKind,
+	past: readonly PastEntry[],
+): SellerStats | null {
+	const counted = past.flatMap(({ round, entry, soldToOthers }) => {
+		if (round.kind !== kind || round.phase === "voided") return [];
+		if (entry.state === "unrevealed")
+			return [
+				{ calls: [], score: entry.score, soldToOthers, isUnrevealed: true },
+			];
+		if (entry.state !== "revealed") return [];
+		const probs = entry.probs ?? [];
+		const calls = probs.flatMap((probability, index) =>
+			isUnsure(probability)
+				? []
+				: {
+						claimed: Math.max(probability, 10_000 - probability),
+						// By the result in the contract: with equal prices "not higher" is right.
+						isRight: probability > 5000 === round.assets[index]?.up,
+					},
+		);
+		// Free when unsold and close to zero on average: it would only make a history longer and a bad mean better.
+		if (calls.length === 0) return [];
+		return [{ calls, score: entry.score, soldToOthers, isUnrevealed: false }];
+	});
+	if (counted.length === 0) return null;
+	const calls = counted.flatMap((entry) => entry.calls);
+	const total = counted.reduce(
+		(sum, { score }) => sum + BigInt(score ?? 0),
+		0n,
+	);
+	const right = calls.filter(({ isRight }) => isRight).length;
+	const claimed = calls.reduce((sum, call) => sum + call.claimed, 0);
+	return {
+		kind,
+		rounds: counted.length,
+		soldRounds: counted.filter(({ soldToOthers }) => soldToOthers > 0).length,
+		unrevealedRounds: counted.filter(({ isUnrevealed }) => isUnrevealed).length,
+		calls: calls.length,
+		accuracy: calls.length ? Math.round((10_000 * right) / calls.length) : null,
+		claimed: calls.length ? Math.round(claimed / calls.length) : null,
+		avgScore: String(total / BigInt(counted.length)),
+	};
+}

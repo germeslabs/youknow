@@ -238,7 +238,7 @@ The idea is a banknote. The full rules are visible in the prototype, its CSS var
 | Prototype | First version |
 | --- | --- |
 | Sellers have names and descriptions | Short address and rosette. A name only from our own list |
-| Share of right calls, "Best record", last 8 rounds, the 55% filter | Hidden until `sellerStats` exists. Sort by price, then by copies left |
+| Share of right calls, "Best record", last 8 rounds, the 55% filter | `sellerStats` has the share of right calls, and a page must show `rounds` and `testWallet` next to it. The last 8 rounds are not in the API yet. Sort by price, then by copies left |
 | A signature to log in (`b3`, `e1`) | Connecting the wallet is enough. The backend has no accounts, and every private thing asks for its own signature |
 | My deals with full history (`x6`) | Needs a new use case, "entries and purchases of an address", built from `events`. `claims` alone does not show deals before the round ends |
 | The page notices that an agent has connected and goes on by itself (`a2`) | A page that stays as it is. MCP needs no account, so the site cannot know who connected |
