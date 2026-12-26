@@ -168,6 +168,9 @@ from 768 px, and its title and close button stay in place while the content scro
 4. The site can't notice that an agent has connected or what it did with the message, and does not claim it. It asks for
    no address.
 5. There is no budget, daily limit or pause: the contract has none of them, so the site does not show them.
+6. On the three pages of the menu the window starts with one sentence about what the setup does. If the browser does not
+   let the site copy, the window selects the text and asks the person to copy it by hand. Choosing another agent clears
+   what the window said about the last copy.
 
 ## 4. How a deal ends
 
