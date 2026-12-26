@@ -19,12 +19,16 @@ export function createNativeHost(channel: HostChannel): NativeHost {
     showWindow: async (view) => done(await call("show_window", { view })),
     readiness: (connectionId) => call("readiness", { connectionId }),
     credentialState: async (profileId) =>
-      map(await call("credential_state", { profileId }), ({ active, staged }) => ({
-        active: active
-          ? { profile: active.profile, address: active.address.toLowerCase() as Hex }
-          : undefined,
-        staged: staged ?? undefined,
-      })),
+      map(
+        await call("credential_state", { profileId }),
+        ({ active, staged, isDamaged = false }) => ({
+          active: active
+            ? { profile: active.profile, address: active.address.toLowerCase() as Hex }
+            : undefined,
+          staged: staged ?? undefined,
+          isDamaged,
+        }),
+      ),
     importCredentials: async (profileId) =>
       map(await call("import_credentials", { profileId }), ({ staged }) => staged),
     commitCredentials: async (profile, address) =>
