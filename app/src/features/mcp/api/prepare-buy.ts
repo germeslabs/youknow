@@ -70,7 +70,10 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 
 			const entry = toReference(picked.fields.entry);
 			const buyer = toHex(picked.fields.buyer);
-			const { hasBought, start } = await market.describePurchase(entry, buyer);
+			const { hasBought, start, now } = await market.describePurchase(
+				entry,
+				buyer,
+			);
 			if (hasBought)
 				return {
 					state: "done" as const,
@@ -78,6 +81,7 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 						"This wallet already has a copy of this forecast. There is nothing to pay.",
 					entry: formatReference(entry),
 					opensAt: Number(start),
+					now: Number(now),
 				};
 			const order = await market.prepareBuy(entry, buyer);
 			const refunds = largestRefunds(order.price);
@@ -93,6 +97,7 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 				largestRefundAfterMiss: String(refunds.afterMiss),
 				refundIfNotRevealed: String(refunds.ifNotRevealed),
 				opensAt: Number(start),
+				now: Number(now),
 			};
 		},
 	});

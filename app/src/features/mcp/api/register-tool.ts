@@ -1,6 +1,6 @@
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import type { z } from "zod";
-import { isAppError } from "#/core/errors/app-error";
+import { type AppError, isAppError } from "#/core/errors/app-error";
 import { RETRY_AFTER_SECONDS } from "#/platform/http/error-response";
 import { generateId } from "#/platform/runtime/generate-id";
 
@@ -27,6 +27,13 @@ function errorResult(error: {
 		isError: true,
 		content: [{ type: "text" as const, text: JSON.stringify({ error }) }],
 	};
+}
+
+/** When it makes sense to repeat the same call. Nothing for a refusal that a repeat does not change. */
+function retryAfter({ kind, code }: AppError): { retryAfterSeconds?: number } {
+	if (kind === "too_many" || code === "payments.paused")
+		return { retryAfterSeconds: RETRY_AFTER_SECONDS };
+	return kind === "unavailable" ? { retryAfterSeconds: 5 } : {};
 }
 
 /**
@@ -83,9 +90,7 @@ export function registerTool<
 				return errorResult({
 					code: error.code,
 					message: error.message,
-					...(error.code === "requests.too_many" && {
-						retryAfterSeconds: RETRY_AFTER_SECONDS,
-					}),
+					...retryAfter(error),
 				});
 			}
 			const errorId = generateId("err");

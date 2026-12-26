@@ -145,7 +145,7 @@ export function registerPrepareCommit(
 			const { fields } = picked;
 			const round = toReference(fields.round);
 			const seller = toHex(fields.seller);
-			const { assets, start, hasEntry } = await market.describeRound(
+			const { assets, start, now, hasEntry } = await market.describeRound(
 				round,
 				seller,
 			);
@@ -191,9 +191,10 @@ export function registerPrepareCommit(
 				largestLossAfterMiss: String(afterMiss),
 				lossIfNotRevealed: String(ifNotRevealed),
 				startsAt: Number(start),
+				now: Number(now),
 				check,
 				...(unsure.length > 0 && {
-					warning: `Between 45% and 55% a forecast has no firm opinion and earns almost nothing: ${unsure.join(", ")}`,
+					warning: `Between 45% and 55% a forecast has no firm opinion and earns almost nothing on average: ${unsure.join(", ")}`,
 				}),
 				envelope: {
 					round: formatReference(round),

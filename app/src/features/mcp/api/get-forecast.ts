@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { openForecastMessage } from "@youknow/shared";
+import { hashForecast, openForecastMessage } from "@youknow/shared";
 import { z } from "zod";
-import { forbidden } from "#/core/errors/app-error";
+import { forbidden, unavailable } from "#/core/errors/app-error";
 import { describeForecast } from "../domain/forecast";
 import { formatReference, type McpMarket } from "../domain/market";
 import { formatTime } from "../domain/money";
@@ -26,6 +26,7 @@ const output = z.object({
 		),
 	summary: z.string(),
 	entry: z.string(),
+	now: z.int().describe("Time of the latest block"),
 	opensAt: z.int().optional(),
 	retryAfterSeconds: z.int().optional(),
 	message: z
@@ -39,7 +40,9 @@ const output = z.object({
 				asset: z.string(),
 				probability: z
 					.int()
-					.describe("Basis points that the price ends higher than it started"),
+					.describe(
+						"Basis points that the price ends higher than it started, or, if the round has another benchmark than USD, that the asset does better than it",
+					),
 				isUnsure: z.boolean().describe("Between 45% and 55%: no firm opinion"),
 			}),
 		)
@@ -99,6 +102,7 @@ export function registerGetForecast(
 					state: "wait" as const,
 					summary: `The forecast opens when the round starts, at ${formatTime(start)}.`,
 					entry: name,
+					now: Number(now),
 					opensAt: Number(start),
 					retryAfterSeconds: Number(start - now),
 				};
@@ -110,6 +114,7 @@ export function registerGetForecast(
 					summary:
 						"Sign the message with the buyer's wallet and send it back within 4 minutes. It moves no money.",
 					entry: name,
+					now: Number(now),
 					message: openForecastMessage({
 						chainId: entry.chainId,
 						market: entry.market,
@@ -127,11 +132,18 @@ export function registerGetForecast(
 				expiresAt: picked.fields.expiresAt,
 				signature: toHex(picked.fields.signature),
 			});
+			// A second read opened it. After a reorganization in between it can be the forecast of another entry.
+			if (hashForecast({ ...purchase, probs, salt }) !== commitHash)
+				throw unavailable(
+					"The blockchain has just changed. Repeat the same request in a few seconds",
+					"chain.behind",
+				);
 			return {
 				state: "open" as const,
 				summary:
 					"This is the seller's opinion, not a promise. To check it yourself, compare commitHash from the contract with keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt)).",
 				entry: name,
+				now: Number(now),
 				forecast: describeForecast(assets, probs),
 				proof: {
 					roundId: String(purchase.roundId),

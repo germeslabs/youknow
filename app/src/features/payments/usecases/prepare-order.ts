@@ -1,6 +1,6 @@
 import { commitNonce } from "@youknow/shared";
 import { notFound } from "#/core/errors/app-error";
-import type { CommitOrder, Order } from "../domain/order";
+import { acceptedUntil, type CommitOrder, type Order } from "../domain/order";
 import type { Payment } from "../domain/payment";
 import {
 	type PreparedOrder,
@@ -26,7 +26,7 @@ export async function prepareOrder(
 	deps: PrepareOrderDeps,
 	order: Order,
 	wallet: Hex,
-): Promise<PreparedOrder & { typedData: TypedData }> {
+): Promise<PreparedOrder & { typedData: TypedData; acceptedUntil: bigint }> {
 	const loaded = await loadOrder(deps, order);
 	await checkOrderIsPossible(deps, loaded, wallet);
 	const { quote } = loaded;
@@ -49,7 +49,15 @@ export async function prepareOrder(
 	};
 	await checkWallet(deps, loaded, prepared.authorization);
 	await deps.orders.add(prepared, deps.clock.now());
-	return { ...prepared, typedData: toTypedData(prepared, quote.usdc) };
+	return {
+		...prepared,
+		typedData: toTypedData(prepared, quote.usdc),
+		acceptedUntil: acceptedUntil(
+			order.kind,
+			loaded.round.start,
+			quote.validUntil,
+		),
+	};
 }
 
 /**

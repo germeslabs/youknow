@@ -35,6 +35,7 @@ it("sells a forecast: one collateral, however often the agent repeats", async ()
 		largestLossAfterMiss: "4512000",
 		lossIfNotRevealed: "4800000",
 		startsAt: Number(START),
+		now: 5000,
 		envelope: { round, probs: [6200, 4900] },
 	});
 	expect(order.typedData.message.value).toBe("4800000");

@@ -1,12 +1,13 @@
 import { isAppError, validation } from "#/core/errors/app-error";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
+import { isSameForecast } from "#/features/payments/domain/order";
 import type { Application } from "./create-application";
 
 type Prepared = Awaited<ReturnType<Application["prepareOrder"]>>;
 
 function toOrderToSign(prepared: Prepared): OrderToSign {
-	const { orderId, price, authorization, typedData } = prepared;
-	return { orderId, price, expiresAt: authorization.validBefore, typedData };
+	const { orderId, price, acceptedUntil, typedData } = prepared;
+	return { orderId, price, expiresAt: acceptedUntil, typedData };
 }
 
 /** Gives the MCP tools the functions of the other slices. The application is asked for at the first call, not at the build. */
@@ -74,9 +75,12 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 							buyer: authorization.from,
 						})
 						.catch((error: unknown) => {
-							// After a reorganization the entry can be gone. The payment is still the answer.
-							if (isAppError(error) && error.kind === "not_found") return null;
-							throw error;
+							// The payment is the answer, also when the entry is gone or the node is silent.
+							if (!isAppError(error))
+								console.error("The start of a bought entry was not read", {
+									type: error instanceof Error ? error.name : typeof error,
+								});
+							return null;
 						})
 				: null;
 			const { state, entryId, txHash, reason } = payment;
@@ -84,7 +88,12 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				kind,
 				state,
 				entry: entryId ? { chainId, market, id: BigInt(entryId) } : null,
-				opensAt: purchase?.start ?? null,
+				// After a reorganization the id can belong to another forecast.
+				opensAt:
+					purchase && isSameForecast(purchase, prepared.forecast)
+						? purchase.start
+						: null,
+				signatureEndsAt: authorization.validBefore,
 				txHash,
 				reason,
 			};
