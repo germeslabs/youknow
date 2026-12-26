@@ -1002,8 +1002,8 @@ Object.assign(DRAW,{
   c.strokeStyle='#B5331A';c.lineWidth=1.3;for(const[t,v]of WALK)if(v<-.02){c.beginPath();c.moveTo(x(t),y0);c.lineTo(x(t),y(v));c.stroke()}c.strokeStyle='#17174A';c.lineWidth=2.2;line();c.fillStyle='#B5331A';c.beginPath();c.arc(x1,y(WALK[120][1]),5.5,0,TAU);c.fill();said3(c,'3,389',x1+12,y(WALK[120][1])+6,'#B5331A')},
  /* a quiet line of the border pattern, for pages inside the app */
  rm(c,w,h){rim(c,h/2,w,'#2B34B5','#DB4527',3.5)},
- /* ellipses turned around one centre: a ring that opens with the seller's risk */
- orbit(c,w,h,p){const k=NOTE[TIER(+p)],R=w/2-2,q=.64-.36*((p-51)/29);c.translate(w/2,h/2);c.strokeStyle=blend(c,-R,R,k.a,k.b);c.lineWidth=Math.max(.6,Math.min(.9,R/190));for(let i=0;i<30;i++){c.beginPath();c.ellipse(0,0,R,R*q,i/30*Math.PI,0,TAU);c.stroke()}}
+ /* ellipses turned around one centre: a plain ring at 51%, a star with eight long rays at 80% */
+ orbit(c,w,h,p){const k=NOTE[TIER(+p)],R=w/2-2,q=(p-51)/29,b=.62-.42*q;c.translate(w/2,h/2);c.strokeStyle=blend(c,-R,R,k.a,k.b);c.lineWidth=Math.max(.6,Math.min(.9,R/190));for(let i=0;i<48;i++){const a=i/48*Math.PI,l=1-.42*q*(.5-.5*Math.cos(8*a));c.beginPath();c.ellipse(0,0,R*l,R*b*(1+l)/2,a,0,TAU);c.stroke()}}
 });
 const logo=`<svg viewBox="0 0 4688 1024" aria-hidden="true"><use href="#logo" width="4688" height="1024"/></svg>`;
 const coupon=(i,n,k,l,v,u='USDC',x='')=>`<div class="piece coupon ${x}">${cv('bnc',i,n,k)}<span>${l}</span><b class="d">${v}<small>${u}</small></b></div>`;
