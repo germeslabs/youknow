@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -55,6 +56,73 @@ it("returns focus and reports rejection without submitting", async () => {
 	expect(sessionStorage.length).toBe(0);
 });
 it.each([
+	[
+		"Escape",
+		() => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }),
+	],
+	["the close button", () => click("Close")],
+])("keeps waiting for the wallet after %s", (_, close) => {
+	start("Success");
+	click("Pay 5.00 USDC");
+	close();
+	expect(screen.queryByRole("dialog")).toBeNull();
+	expect(screen.getByRole("status").textContent).toContain(
+		"Waiting for your wallet",
+	);
+	expect(screen.queryByText(/Nothing was charged/)).toBeNull();
+	expect(screen.queryByRole("button", { name: "Buy forecast" })).toBeNull();
+
+	click("Back to payment");
+	expect(screen.getByText("Confirm in MetaMask")).toBeTruthy();
+	click("Confirm payment");
+	expect(
+		screen.getByRole("dialog", { name: "The copy is yours" }),
+	).toBeTruthy();
+});
+it("moves the focus into a new step and shows its heading", () => {
+	start("Success");
+	const dialog = screen.getByRole("dialog");
+	dialog.scrollTop = 118;
+	click("Pay 5.00 USDC");
+	expect(document.activeElement).toBe(
+		screen.getByRole("group", { name: "Pay 5.00 USDC" }),
+	);
+	expect(dialog.scrollTop).toBe(0);
+});
+it("goes on in memory when the storage refuses", () => {
+	const refuse = () => {
+		throw new DOMException("Denied", "SecurityError");
+	};
+	vi.spyOn(Storage.prototype, "getItem").mockImplementation(refuse);
+	vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse);
+	vi.spyOn(Storage.prototype, "removeItem").mockImplementation(refuse);
+	start("Pending");
+	click("Pay 5.00 USDC");
+	click("Confirm payment");
+	click("Close window");
+	click("View payment");
+	click("Simulate sending");
+	click("Simulate success");
+	click("Close window");
+	click("Reset demo");
+	expect(button("Buy forecast")).toBeTruthy();
+});
+it.each([
+	["Slow payment", /longer than usual/],
+	["Status unavailable", /We can’t check it now/],
+])("says so in the window and on the page: %s", (mode, text) => {
+	start(mode);
+	click("Pay 5.00 USDC");
+	click("Confirm payment");
+	expect(screen.getByRole("status").textContent).toMatch(text);
+	click("Close window");
+	cleanup();
+	render(<PaymentDemo />);
+	expect(screen.getByRole("status").textContent).toMatch(text);
+	expect(screen.queryByText(/Nothing was charged/)).toBeNull();
+	expect(screen.queryByRole("button", { name: "Buy forecast" })).toBeNull();
+});
+it.each([
 	["Wrong network", "Switch network"],
 	["Insufficient balance", "Open Circle faucet demo"],
 ])("gates payment on %s", (mode, action) => {
@@ -71,8 +139,12 @@ it("records once and restores queued and sent payments outside the modal", () =>
 	start("Pending");
 	click("Pay 5.00 USDC");
 	const confirm = button("Confirm payment");
-	fireEvent.click(confirm);
-	fireEvent.click(confirm);
+	// Both presses arrive before the window shows the next step and takes the button away.
+	act(() => {
+		confirm.click();
+		confirm.click();
+	});
+	expect(write).toHaveBeenCalledTimes(1);
 	click("Close window");
 	expect(screen.getByRole("status").textContent).toContain("queued");
 	cleanup();

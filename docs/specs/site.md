@@ -77,7 +77,8 @@ contract, never typed into a text.
 
 | Answer | Screen | Text says |
 | --- | --- | --- |
-| The person closes the wallet | Back to the page | Nothing was charged |
+| The person rejects the payment in the wallet | Back to the page | Nothing was charged |
+| The person closes our window while the wallet asks | Page | Waiting for your wallet, with a button back to the payment and no second purchase. The request can still be confirmed |
 | 503 `payments.paused` | `e6` | We did not take the money, try again in a few minutes |
 | 409 `payments.sold_out` | `e5`, `e3` | Nothing was charged, and another seller for the same hour. If none is left, the way back to the market |
 | 409 `payments.too_late` | Page | Sales are closed, with a link to the next round |
