@@ -65,6 +65,10 @@ open, and the chain may show no payment that a purchase does not explain. Otherw
 `pending_verification` or `purchase_conflict`. Opening a bought forecast is free and does not wait. A reconnect of the same
 credentials and address does not wait again.
 
+**Damaged credentials.** When the store reports a set that it cannot read, the wallet is blocked with `storage_unavailable`
+and no question to Coinbase. The view has `areKeysDamaged`, and the owner can import again or delete. The journal stays, and
+payments wait as after any import. Without damage an import over existing credentials is refused.
+
 **The record of the profile** is a file of its own next to the journal. It has public data only. If it is lost, the wallet
 counts as not connected: the owner confirms the address again, and payments wait as after an import.
 

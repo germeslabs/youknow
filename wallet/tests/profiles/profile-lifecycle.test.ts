@@ -262,7 +262,11 @@ describe("a deletion", () => {
       "save unconfigured",
     ]);
     expect(await app.restart()).toEqual(ok("unconfigured"));
-    expect(app.wallet().view()).toEqual({ state: "unconfigured", generation });
+    expect(app.wallet().view()).toEqual({
+      state: "unconfigured",
+      generation,
+      areKeysDamaged: false,
+    });
   });
 
   it("does not touch another profile", async () => {
@@ -350,6 +354,72 @@ describe("a deletion", () => {
     expect(second).toMatchObject({ ok: true });
     expect(app.wallet().view().state).toBe("unconfigured");
   });
+});
+
+describe("damaged credentials", () => {
+  async function damaged() {
+    const { operationId, ...app } = await withLostPayment();
+    app.world.isChainDown = false;
+    app.world.paid = { ...app.world.paid, isAccounted: false, purchase: { state: "not_bought" } };
+    app.world.vault.isDamaged = true;
+    app.world.reads = 0;
+    expect(await app.restart()).toEqual(refuse("storage_unavailable"));
+    return { ...app, operationId };
+  }
+
+  it("block the wallet without a question to Coinbase", async () => {
+    const app = await damaged();
+    expect(app.wallet().view()).toMatchObject({ state: "blocked", areKeysDamaged: true });
+    expect(app.world.reads).toBe(0);
+    expect(await app.buy()).toEqual(refuse("storage_unavailable"));
+    expect(await app.wallet().recheck()).toEqual(refuse("storage_unavailable"));
+  });
+
+  it("can be imported again, and the journal still knows the old payment", async () => {
+    const app = await damaged();
+    expect(await app.connect()).toEqual(ok("ready"));
+    expect(app.wallet().view().areKeysDamaged).toBe(false);
+    expect(await app.maySpend()).toEqual(refuse("pending_verification", Number(HOLD)));
+    app.waitOut();
+    expect(await app.maySpend()).toEqual(refuse("purchase_conflict"));
+    expect(await app.status(app.operationId)).toMatchObject({ state: "conflict" });
+  });
+
+  it("stay as they are when the owner closes the file picker", async () => {
+    const app = await damaged();
+    app.world.vault.isLocked = true;
+    expect(await app.wallet().importCredentials()).toEqual(refuse("wallet_locked"));
+    expect(app.wallet().view()).toMatchObject({ state: "blocked", areKeysDamaged: true });
+  });
+
+  it("can be deleted", async () => {
+    const app = await damaged();
+    unwrap(await app.wallet().remove(app.generation()));
+    expect(app.wallet().view()).toMatchObject({ state: "unconfigured", areKeysDamaged: false });
+    expect(app.world.vault.read(profileId).active).toBeUndefined();
+  });
+
+  it("do not switch a disconnected wallet on", async () => {
+    const app = await connected();
+    unwrap(await app.wallet().disconnect(app.generation()));
+    app.world.vault.isDamaged = true;
+    expect(await app.wallet().reconnect(app.generation())).toEqual(refuse("storage_unavailable"));
+    expect(app.wallet().view()).toMatchObject({ state: "blocked", areKeysDamaged: true });
+    expect(await app.restart()).toEqual(ok("disabled"));
+  });
+});
+
+it("the owner can have a blocked wallet checked again", async () => {
+  const app = await connected();
+  app.wallet().suspend();
+  expect(await app.wallet().reconnect(app.generation())).toEqual(ok("ready"));
+});
+
+it("a blocked wallet with good credentials cannot be imported over", async () => {
+  const app = await connected();
+  app.wallet().suspend();
+  expect(await app.wallet().importCredentials()).toEqual(refuse("wallet_locked"));
+  expect(app.wallet().view().state).toBe("blocked");
 });
 
 describe("payments after an import", () => {

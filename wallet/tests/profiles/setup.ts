@@ -55,9 +55,14 @@ function fakeVault() {
     isLocked: false,
     /** A deletion takes the active set away and fails with the rest. */
     isStuck: false,
+    /** The active set cannot be read any more. */
+    isDamaged: false,
     read: (id: string) => profiles.get(id) ?? empty,
-    credentialState: async (id: string): Promise<Result<CredentialState>> =>
-      vault.isLocked ? refuse("wallet_locked") : ok(vault.read(id)),
+    credentialState: async (id: string) => {
+      if (vault.isLocked) return refuse("wallet_locked");
+      const { active, staged } = vault.read(id);
+      return ok({ active: active && { ...active, isDamaged: vault.isDamaged }, staged });
+    },
     importCredentials: async (id: string): Promise<Result<ProfileKey>> => {
       if (vault.isLocked) return refuse("wallet_locked");
       const generation = (generations.get(id) ?? 0) + 1;
@@ -71,6 +76,7 @@ function fakeVault() {
       if (vault.read(key.profileId).staged?.generation !== key.generation) return refuse("unbound");
       const active = { profile: key, address: chosen };
       profiles.set(key.profileId, { active, staged: undefined });
+      vault.isDamaged = false;
       return ok(undefined);
     },
     eraseCredentials: async (key: ProfileKey): Promise<Result<void>> => {
@@ -124,6 +130,8 @@ export function setup() {
     },
     isChainDown: false,
     accounts: [address, otherAddress],
+    /** How often Coinbase was asked for the account. */
+    reads: 0,
     hasCode: false,
     policies: ok(undefined) as Result<void>,
     /** Runs while Coinbase is asked for the policies. */
@@ -242,10 +250,12 @@ export function setup() {
         },
       },
       provider: {
-        getAccount: async (_, wanted) =>
-          world.accounts.includes(wanted)
+        getAccount: async (_, wanted) => {
+          world.reads += 1;
+          return world.accounts.includes(wanted)
             ? ok({ address: wanted, name: "buyer" })
-            : refuse("not_found"),
+            : refuse("not_found");
+        },
       },
       policies,
       chain,
