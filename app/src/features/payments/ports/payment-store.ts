@@ -6,8 +6,8 @@ type Hex = `0x${string}`;
 export type PaymentStore = {
 	get: (paymentId: string) => Promise<StoredPayment | undefined>;
 	/**
-	 * The payment made with this signature. A seller signs the same nonce for the same entry every time, so another
-	 * signature with it finds the payment that has not failed, and nothing when all have.
+	 * The payment made with this signature. A seller signs the same nonce for the same entry every time, and a buyer may
+	 * repeat one, so another signature with it finds the payment that has not failed, and nothing when all have.
 	 */
 	findRepeat: (
 		chainId: number,

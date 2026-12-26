@@ -211,6 +211,47 @@ it("does not take a payment for the old forecast of an entry for the new one", a
 	expect(rows()).toHaveLength(1);
 });
 
+it("does not answer a new price with the payment at the old one when the nonce is the same", async () => {
+	const { deps, rows, finish } = setup();
+	const first = await acceptPayment(deps, buy, signedBuy);
+	const before = await deps.reader.loadEntry(deployment, 5n);
+	if (!before) throw new Error("No entry");
+	const loadEntry = async () => ({ ...before, price: 2_000_000n });
+	const later = { ...deps, reader: { ...deps.reader, loadEntry } };
+	const signedAgain = { ...signedBuy, value: 2_000_000n };
+
+	await expect(acceptPayment(later, buy, signedAgain)).rejects.toMatchObject({
+		code: "payments.order_in_progress",
+	});
+	// An exact repeat still finds its payment.
+	expect(await acceptPayment(later, buy, signedBuy)).toEqual(first);
+	expect(rows()).toHaveLength(1);
+
+	// The failed payment took nothing, so the new price can be paid.
+	finish("failed", "5");
+	expect(await acceptPayment(later, buy, signedAgain)).toMatchObject({
+		state: "queued",
+	});
+	expect(rows()).toMatchObject([{ price: "1000000" }, { price: "2000000" }]);
+});
+
+it("notices the new price also when both requests arrive together", async () => {
+	const { deps, rows } = setup();
+	const before = await deps.reader.loadEntry(deployment, 5n);
+	if (!before) throw new Error("No entry");
+	const loadEntry = async () => ({ ...before, price: 2_000_000n });
+	const later = { ...deps, reader: { ...deps.reader, loadEntry } };
+	const answers = await Promise.allSettled([
+		acceptPayment(deps, buy, signedBuy),
+		acceptPayment(later, buy, { ...signedBuy, value: 2_000_000n }),
+	]);
+	expect(answers).toMatchObject([
+		{ status: "fulfilled" },
+		{ status: "rejected", reason: { code: "payments.order_in_progress" } },
+	]);
+	expect(rows()).toHaveLength(1);
+});
+
 it("stores one payment for two signatures of one order that arrive together", async () => {
 	const { deps, rows } = setup();
 	const answers = await Promise.all([
