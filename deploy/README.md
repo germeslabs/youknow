@@ -8,7 +8,7 @@ Never commit the server address, user names, the domain or filled-in env files.
 
 ## First install
 
-Needs Docker with Compose, and a user in the `docker` group. The repository is public, so no deploy key is needed.
+Needs Docker with Compose 2.24 or newer, and a user in the `docker` group. The repository is public, so no deploy key is needed.
 
 ```bash
 git clone https://github.com/germeslabs/youknow.git ~/projects/youknow
@@ -31,8 +31,9 @@ If `nginx -t` fails, remove the link again: a broken file would take down the ot
 ## Worker keys
 
 ```bash
+cd ~/projects/youknow/deploy
 install -d -m 700 ~/.config/youknow
-install -m 600 env/worker.env.example ~/.config/youknow/worker.env
+[ -e ~/.config/youknow/worker.env ] || install -m 600 env/worker.env.example ~/.config/youknow/worker.env
 ```
 
 Fill in the values in that file on the server.
@@ -43,7 +44,10 @@ Fill in the values in that file on the server.
 cd ~/projects/youknow/deploy
 git pull --ff-only
 docker compose up -d --build --wait
+docker image prune -f --filter label=project=youknow
 ```
+
+The last command removes only our old images. The server is shared, so never prune without the filter.
 
 ## Check
 

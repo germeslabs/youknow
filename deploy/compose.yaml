@@ -34,7 +34,8 @@ services:
       timeout: 5s
       start_period: 20s
 
-  # Off until its code exists. Then remove `profiles` and set the real entry file.
+  # Off until its code exists. Then remove `profiles` and set the real command. Plain Node cannot resolve
+  # the app's `#/` imports, so the worker will need a bundling step in the Dockerfile.
   worker:
     <<: *common
     profiles: [worker]

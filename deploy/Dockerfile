@@ -13,6 +13,7 @@ COPY . .
 RUN pnpm build
 
 FROM base
+LABEL project=youknow
 ENV NODE_ENV=production
 RUN pnpm install --prod --frozen-lockfile && rm -rf /root/.cache /root/.local/share/pnpm
 COPY . .
