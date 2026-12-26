@@ -19,6 +19,11 @@ page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components
 use invented data and send nothing. Their market and forecast links open the prototype. Only the copy actions write
 to the clipboard.
 
+The separate demo at `/ui-kit/landing` shows the start page widgets. Switch the note between blank, sealed, opened,
+never opened and cancelled. Only the opened example shows the forecast and the two coupons. The confidence slider
+uses the same amounts and paper colours as the start page. Both agent dialogs share the selector and command.
+Only the guided demo adds a wallet checklist and a task preview. It never connects a wallet or sends a task.
+
 For offline review, download both files into one folder and open them in a browser.
 
 The code follows [`app/AGENTS.md`](../../app/AGENTS.md): pages read through the use cases of [backend.md](backend.md), and
