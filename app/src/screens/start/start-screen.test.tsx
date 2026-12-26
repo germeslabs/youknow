@@ -17,6 +17,7 @@ const command = `claude mcp add --transport http youknow ${mcp}`;
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 function clipboard() {
@@ -114,23 +115,46 @@ it("gives every agent its own text in one window without steps", async () => {
 
 it("keeps the button of the header away while one on the page is in sight", async () => {
 	let report: IntersectionObserverCallback = () => {};
-	const watched: Element[] = [];
+	let resize = () => {};
+	let margin: string | undefined;
+	let watched: Element[] = [];
+	const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get");
+	height.mockReturnValue(60);
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			constructor(callback: () => void) {
+				resize = callback;
+			}
+			observe() {
+				resize();
+			}
+			disconnect() {}
+		},
+	);
 	vi.stubGlobal(
 		"IntersectionObserver",
 		class {
-			constructor(callback: IntersectionObserverCallback) {
+			constructor(
+				callback: IntersectionObserverCallback,
+				options?: IntersectionObserverInit,
+			) {
 				report = callback;
+				margin = options?.rootMargin;
 			}
 			observe(node: Element) {
 				watched.push(node);
 			}
-			disconnect() {}
+			disconnect() {
+				watched = [];
+			}
 		},
 	);
 	render(<StartScreen mcpAddress={mcp} />);
 	const header = within(screen.getByRole("banner"));
 	const box = header.getByText("Connect your agent").parentElement;
 	expect(watched).toHaveLength(3);
+	expect(margin).toBe("-60px 0px 0px");
 	expect(box?.className).toContain("invisible");
 	const see = (isIntersecting: boolean) =>
 		report(
@@ -141,4 +165,10 @@ it("keeps the button of the header away while one on the page is in sight", asyn
 	await waitFor(() => expect(box?.className).not.toContain("invisible"));
 	see(true);
 	await waitFor(() => expect(box?.className).toContain("invisible"));
+
+	// A wider window has a taller header.
+	height.mockReturnValue(72);
+	resize();
+	expect(watched).toHaveLength(3);
+	expect(margin).toBe("-72px 0px 0px");
 });

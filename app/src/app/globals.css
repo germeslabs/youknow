@@ -83,4 +83,8 @@
   html {
     @apply font-sans;
   }
+  /* The header covers the top of the page: keep a focused control below it. */
+  html:has([data-sticky-header]) {
+    @apply scroll-pt-17 md:scroll-pt-20;
+  }
 }

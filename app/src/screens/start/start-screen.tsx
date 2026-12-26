@@ -14,7 +14,7 @@ import { StartHeader } from "./start-header";
 
 const width =
 	"mx-auto w-[calc(100%-40px)] max-w-[1200px] md:w-[calc(100%-80px)]";
-const section = "scroll-mt-10 pt-[60px] md:pt-[104px]";
+const section = "-scroll-mt-7 pt-[60px] md:-scroll-mt-10 md:pt-[104px]";
 
 const steps = [
 	{
@@ -125,7 +125,7 @@ export function StartScreen({
 
 			<section id="how" className={cn(width, section)}>
 				<SectionTitle title="How it works">
-					Rounds last 8 or 55 minutes. A contract on Base Sepolia holds the
+					Rounds last 10 or 55 minutes. A contract on Base Sepolia holds the
 					money.
 				</SectionTitle>
 				<ol className="grid gap-9 md:grid-cols-3 md:gap-10">
