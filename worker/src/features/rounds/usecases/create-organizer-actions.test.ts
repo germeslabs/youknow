@@ -1,6 +1,7 @@
 import { type Deployment, roundTemplates } from "@youknow/shared";
 import { beforeEach, expect, it } from "vitest";
 import type { Round } from "#/platform/chain/read-rounds";
+import type { RequestResult, RoundRequest } from "../ports/round-requests";
 import { createOrganizerActions } from "./create-organizer-actions";
 
 const deployment = (digit: string): Deployment => ({
@@ -36,6 +37,9 @@ let broken: Set<Deployment>;
 let delayed: Set<string>;
 let problems: Set<string>;
 let errors: string[];
+let requests: RoundRequest[];
+let results: Map<string, RequestResult>;
+let mistakes: string[];
 let reads: bigint[][];
 
 beforeEach(() => {
@@ -47,6 +51,9 @@ beforeEach(() => {
   delayed = new Set();
   problems = new Set();
   errors = [];
+  requests = [];
+  results = new Map();
+  mistakes = [];
   reads = [];
 });
 
@@ -71,6 +78,11 @@ function actions(
       if (withoutFee.has(market)) throw new Error("reverted");
       return 40n;
     },
+    requests: {
+      queued: () => requests.filter(({ id }) => !results.has(id)),
+      finish: (id, result) => void results.set(id, result),
+    },
+    findMistakes: async () => mistakes,
     deployments: [current, old],
     current,
     ...options,
@@ -177,4 +189,54 @@ it("does not read finished rounds again, but remembers their starts", async () =
 it("fails when no market can be read, so that the loop knows", async () => {
   broken.add(old).add(current);
   await expect(actions()()).rejects.toThrow("no market");
+});
+
+const request = (changes: Partial<RoundRequest> = {}): RoundRequest => ({
+  id: "first",
+  chainId: 84532,
+  market: old.market,
+  template: "demo",
+  start: BigInt(TEN + 120),
+  ...changes,
+});
+const demo = (start: number): Round => ({ ...round(1n, start), end: BigInt(start + 480) });
+
+it("opens a requested round on its own market, before the series, and records it", async () => {
+  requests = [request()];
+  const choose = actions();
+  expect(await choose()).toMatchObject({
+    key: `open:${old.market}:${TEN + 120}:480`,
+    call: { to: old.market },
+  });
+  expect(results.size).toBe(0);
+
+  // Its start passes before the worker looks again: the round is there all the same.
+  time = TEN + 121;
+  rounds.set(old, [demo(TEN + 120)]);
+  expect((await choose())?.key).toBe(openKey(TEN + HOUR));
+  expect(results.get("first")).toEqual({ state: "done", roundId: 1n });
+});
+
+it("fails a request that cannot be done, with the reason, and goes on with the next one", async () => {
+  time = TEN + 120;
+  requests = [
+    request({ id: "late" }),
+    request({ id: "unknown", market: `0x${"9".repeat(40)}` }),
+    request({ id: "next", start: BigInt(TEN + 300) }),
+  ];
+  const choose = actions({});
+  expect((await choose())?.key).toBe(`open:${old.market}:${TEN + 300}:480`);
+  expect(results.get("late")).toEqual({ state: "failed", reason: "the start has passed" });
+  expect(results.get("unknown")).toMatchObject({ state: "failed" });
+
+  mistakes = ["organizer() is 0x1, expected 0x2"];
+  expect(await choose()).toBeUndefined();
+  expect(results.get("next")).toEqual({ state: "failed", reason: mistakes[0] });
+});
+
+it("keeps a request while its market cannot be read", async () => {
+  requests = [request()];
+  broken.add(old);
+  expect(await actions({})()).toBeUndefined();
+  expect(results.size).toBe(0);
 });

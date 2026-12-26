@@ -105,6 +105,20 @@ const schema = `
 		PRIMARY KEY (chain_id, market, round_id, boundary)
 	) STRICT;
 
+	-- Rounds that a person asked for with the worker's command. The command adds a row as 'queued', and the worker changes
+	-- it to 'done' with round_id or to 'failed' with a reason. start is in seconds since 1970, created_at in milliseconds.
+	CREATE TABLE IF NOT EXISTS round_requests (
+		id TEXT PRIMARY KEY,
+		chain_id INTEGER NOT NULL,
+		market TEXT NOT NULL,
+		template TEXT NOT NULL,
+		start INTEGER NOT NULL,
+		state TEXT NOT NULL CHECK (state IN ('queued', 'done', 'failed')),
+		reason TEXT,
+		round_id TEXT,
+		created_at INTEGER NOT NULL
+	) STRICT;
+
 	-- One row for each signed attempt of the worker's wallets, saved before it is broadcast. Attempts of one transaction
 	-- share the wallet and the nonce. state is open, succeeded, reverted, replaced (another attempt was mined) or
 	-- superseded (a transaction that is not in the table took the nonce). block_number is the block that has the

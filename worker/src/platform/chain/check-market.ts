@@ -26,6 +26,29 @@ export async function checkMarket(
   signal: AbortSignal,
 ): Promise<void> {
   const { client, logger, market, wallets } = deps;
+  let pause = deps.pauseMs ?? 1_000;
+  while (!signal.aborted) {
+    const wrong = await findMarketMistakes(client, market, wallets).catch((error: unknown) => {
+      logger.warn({ err: error }, "the node does not answer, trying again");
+    });
+    if (wrong) {
+      if (wrong.length === 0) return;
+      throw new Error(`The market ${market.market} does not match. ${wrong.join(". ")}`);
+    }
+    await sleep(pause, undefined, { signal }).catch(() => {});
+    pause = Math.min(pause * 2, MAX_PAUSE_MS);
+  }
+}
+
+/**
+ * Every difference between the deployed contract and what `shared/` and the wallets say, in words. Rejects when the node
+ * does not answer.
+ */
+export async function findMarketMistakes(
+  client: Pick<ChainClient, "readContract">,
+  market: Deployment,
+  wallets?: Wallets,
+): Promise<string[]> {
   const expected = { usdc: market.usdc, priceSource: market.priceSource, ...wallets };
   const names = Object.keys(expected) as (keyof typeof expected)[];
   const read = async (functionName: (typeof names)[number]) => {
@@ -33,28 +56,14 @@ export async function checkMarket(
     const address = await client.readContract({ address: market.market, abi, functionName });
     return address.toLowerCase();
   };
-
-  let pause = deps.pauseMs ?? 1_000;
-  while (!signal.aborted) {
-    const actual = await Promise.all(names.map(read)).catch((error: unknown) => {
-      if (isContractAnswer(error)) {
-        throw new Error(`The contract at ${market.market} is not a market`, { cause: error });
-      }
-      logger.warn({ err: error }, "the node does not answer, trying again");
-    });
-    if (actual) {
-      const wrong = names.flatMap((name, index) => {
-        const wanted = expected[name]?.toLowerCase();
-        return actual[index] === wanted
-          ? []
-          : [`${name}() is ${actual[index]}, expected ${wanted}`];
-      });
-      if (wrong.length === 0) return;
-      throw new Error(`The market ${market.market} does not match. ${wrong.join(". ")}`);
-    }
-    await sleep(pause, undefined, { signal }).catch(() => {});
-    pause = Math.min(pause * 2, MAX_PAUSE_MS);
-  }
+  const actual = await Promise.all(names.map(read)).catch((error: unknown) => {
+    if (!isContractAnswer(error)) throw error;
+  });
+  if (!actual) return [`The contract at ${market.market} is not a market`];
+  return names.flatMap((name, index) => {
+    const wanted = expected[name]?.toLowerCase();
+    return actual[index] === wanted ? [] : [`${name}() is ${actual[index]}, expected ${wanted}`];
+  });
 }
 
 /** The node has answered, and asking again would not help. */
