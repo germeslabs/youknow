@@ -1,5 +1,6 @@
 import {
 	type Authorization,
+	type Forecast,
 	type Order,
 	transferTypes,
 	usdcDomain,
@@ -10,6 +11,8 @@ export type PreparedOrder = {
 	orderId: string;
 	order: Order;
 	roundId: bigint;
+	/** The forecast the buyer was shown. Undefined for a commit. */
+	forecast: Forecast | undefined;
 	/** Price of one copy. */
 	price: bigint;
 	authorization: Omit<Authorization, "signature">;
