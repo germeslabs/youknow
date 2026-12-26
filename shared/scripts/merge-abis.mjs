@@ -23,8 +23,11 @@ function typeOf({ type, components }) {
 	return components ? `(${components.map(typeOf).join(",")})${type.slice("tuple".length)}` : type;
 }
 
-/** What callers depend on besides the signature. Names count in events, because the database stores them. */
-function shape({ type, inputs, outputs, stateMutability }) {
-	const event = type === "event" ? inputs.map(({ name, indexed }) => [name, indexed]) : undefined;
-	return JSON.stringify([event, outputs?.map(typeOf), stateMutability]);
+/**
+ * What callers depend on besides the signature. The database stores the names of event arguments, and swapped names of
+ * function arguments mean swapped values. The names of return values may differ.
+ */
+function shape({ inputs = [], outputs, stateMutability }) {
+	const named = inputs.map(({ name, indexed }) => [name, indexed]);
+	return JSON.stringify([named, outputs?.map(typeOf), stateMutability]);
 }
