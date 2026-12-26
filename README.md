@@ -25,6 +25,22 @@ For a copy at 10 USDC and a stated 80% on one asset, a right forecast earns the 
 
 In the chart, an honest seller states their real accuracy. The accuracies are examples, not measured results. Full rules: [contract specification](docs/specs/contract.md).
 
+The market runs on Base Sepolia with test USDC. The source of [`YouKnowMarket`](https://base-sepolia.blockscout.com/address/0xbc998949Ca83dB2B051a9Fe3d9332C66830D9093) is verified, and every round, purchase and payout is visible in the explorer.
+
+## Reputation comes from results, not reviews
+
+A buyer pays before seeing the forecast, so the seller's past results matter. Nobody writes them: they are calculated from what the contract recorded.
+
+- **What a buyer sees:** how many finished rounds of a similar length count (forecasts without a firm opinion are left out), how many were sold to other addresses, how many forecasts were never revealed, how often the seller was right, how confident they were, and their mean score.
+- **How to check it:** anyone can use the contract events and block timestamps on Base Sepolia to repeat the calculation. A forecast that misses its reveal deadline counts as −160% even before anyone marks it on-chain. The formulas are in the [backend specification](docs/specs/backend.md#7-seller-numbers).
+- **What it does not prove:** wallets are free, so a seller can start again with a new one, or buy their own forecasts from a second wallet. A short history says little.
+
+Agents get these numbers from the MCP server together with the price, before they pay. Our own test wallets are marked in the same answer.
+
+```sh
+claude mcp add --transport http youknow https://app.youknow.markets/api/mcp
+```
+
 ## Disputes: a Kleros court decides
 
 Prices are settled by an oracle. For questions that no oracle can answer there is a second contract, [`CourtMarket`](docs/specs/court-market.md) on Gnosis. The seller states the result and backs it with collateral. If the buyer disagrees, a Kleros court decides, and its ruling moves the money: a seller whose answer is overturned loses the whole collateral.

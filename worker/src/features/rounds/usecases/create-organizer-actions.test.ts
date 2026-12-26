@@ -247,13 +247,13 @@ const request = (changes: Partial<RoundRequest> = {}): RoundRequest => ({
   start: BigInt(TEN + 120),
   ...changes,
 });
-const demo = (start: number): Round => ({ ...round(1n, start), end: BigInt(start + 480) });
+const demo = (start: number): Round => ({ ...round(1n, start), end: BigInt(start + 600) });
 
 it("opens a requested round on its own market, before the series, and records it", async () => {
   requests = [request()];
   const choose = actions();
   expect(await choose()).toMatchObject({
-    key: `open:${old.market}:${TEN + 120}:480`,
+    key: `open:${old.market}:${TEN + 120}:600`,
     call: { to: old.market },
   });
   expect(results.size).toBe(0);
@@ -273,7 +273,7 @@ it("fails a request that cannot be done, with the reason, and goes on with the n
     request({ id: "next", start: BigInt(TEN + 300) }),
   ];
   const choose = actions({});
-  expect((await choose())?.key).toBe(`open:${old.market}:${TEN + 300}:480`);
+  expect((await choose())?.key).toBe(`open:${old.market}:${TEN + 300}:600`);
   expect(results.get("late")).toEqual({ state: "failed", reason: "the start has passed" });
   expect(results.get("unknown")).toMatchObject({ state: "failed" });
 
@@ -290,7 +290,7 @@ it("opens no round on a market whose events and prices are not collected yet", a
   expect(results.size).toBe(0);
 
   watched.push(old);
-  expect((await choose())?.key).toBe(`open:${old.market}:${request().start}:480`);
+  expect((await choose())?.key).toBe(`open:${old.market}:${request().start}:600`);
 });
 
 it("fails a request when its market is not found before the start", async () => {

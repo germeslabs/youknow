@@ -12,8 +12,9 @@ import {
 	waves,
 } from "#/widgets/banknotes/press";
 import { Logo } from "@/components/ui/logo";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { cn } from "@/lib/utils";
-import styles from "./hero-note.module.css";
+import styles from "./banknote.module.css";
 
 const paper = NOTE[80];
 /** Half way between the inks: where the first coupon ends and the second one starts. */
@@ -87,20 +88,98 @@ function Edge({ draw, className }: { draw: Draw; className?: string }) {
 	);
 }
 
-export type HeroNoteProps = {
-	facts: readonly (readonly [name: string, value: string])[];
-	/** Two coupons, USDC. */
-	payments: readonly (readonly [label: string, amount: string])[];
-};
+function BanknoteCoupon({
+	label,
+	amount,
+	index,
+	last,
+}: {
+	label: string;
+	amount: string;
+	index: number;
+	last: boolean;
+}) {
+	const { drawEdge, drawBand } = coupons[index] ?? {
+		drawEdge: drawBodyEdge,
+		drawBand: drawBodyEdge,
+	};
 
-/** The large note of the first screen: an invented forecast and what the buyer gets when it is wrong. */
-export function HeroNote({ facts, payments }: HeroNoteProps) {
+	return (
+		<p
+			className={cn(
+				styles.coupon,
+				paper.paperClass,
+				"flex items-center justify-between gap-3 px-5 sm:px-8 lg:w-[150px] lg:flex-none lg:flex-col lg:gap-0 lg:px-0 lg:pt-11 lg:pb-10 lg:text-center",
+				last ? "min-h-[72px] pb-6" : "min-h-12",
+			)}
+		>
+			<Edge draw={drawEdge} className="top-0 hidden lg:block" />
+			<span className="lg:min-h-[2.7em] lg:px-3">{label}</span>
+			<span className="relative hidden w-full flex-1 lg:my-1.5 lg:block">
+				<Engraving draw={drawBand} />
+			</span>
+			<MoneyAmount
+				value={amount}
+				unit="USDC"
+				size="coupon"
+				className="shrink-0"
+			/>
+			<Edge
+				draw={drawEdge}
+				className={cn("bottom-0", !last && "hidden lg:block")}
+			/>
+		</p>
+	);
+}
+
+const drawReverse: Draw = (c, w, h) => waves(c, w, h, [paper.a, paper.b]);
+
+const states = {
+	blank: "Blank forecast",
+	sealed: "Sealed forecast",
+	never: "Never opened forecast",
+	cancelled: "Cancelled forecast",
+} as const;
+
+type BanknoteProps =
+	| { state: keyof typeof states }
+	| {
+			state: "opened";
+			facts: readonly (readonly [name: string, value: string])[];
+			payments: readonly (readonly [label: string, amount: string])[];
+	  };
+
+/** The landing example. Only the opened note receives the answer and the buyer's coupons. */
+export function Banknote(props: BanknoteProps) {
+	if (props.state !== "opened") {
+		const dark = props.state === "sealed" || props.state === "never";
+		return (
+			<figure
+				aria-label={states[props.state]}
+				className={cn(
+					"relative grid min-h-[216px] place-items-center overflow-hidden rounded-md border border-line p-6 text-center font-heading text-2xl md:min-h-[340px]",
+					dark ? "bg-ink text-white" : "bg-white text-ink",
+				)}
+			>
+				<Edge draw={drawBodyEdge} className="top-0" />
+				<span
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-x-0 inset-y-6 opacity-25 lg:inset-y-[30px]"
+				>
+					<Engraving draw={drawReverse} />
+				</span>
+				<span className="relative">{states[props.state]}</span>
+				<Edge draw={drawBodyEdge} className="bottom-0" />
+			</figure>
+		);
+	}
+	const { facts, payments } = props;
 	return (
 		<figure
 			aria-label="Example of a wrong forecast"
 			className={cn(styles.note, "text-[15px] leading-[1.35] text-ink")}
 		>
-			<div className={cn(styles.body, "sm:flex")}>
+			<div className={cn(styles.body, paper.paperClass, "sm:flex")}>
 				<div className="flex min-w-0 flex-col px-5 pt-[34px] pb-3.5 sm:w-[46%] sm:max-w-[360px] sm:pr-6 sm:pb-8 sm:pl-8 lg:pt-11 lg:pb-9">
 					<div className="flex items-center justify-between gap-3">
 						<Logo label="" aria-hidden="true" className="h-5 w-[91px]" />
@@ -137,39 +216,15 @@ export function HeroNote({ facts, payments }: HeroNoteProps) {
 				<Edge draw={drawBodyEdge} className="top-0" />
 				<Edge draw={drawBodyEdge} className="bottom-0 hidden lg:block" />
 			</div>
-			{payments.map(([label, amount], i) => {
-				const { drawEdge, drawBand } = coupons[i] ?? {
-					drawEdge: drawBodyEdge,
-					drawBand: drawBodyEdge,
-				};
-				const last = i === payments.length - 1;
-				return (
-					<p
-						key={label}
-						className={cn(
-							styles.coupon,
-							"flex items-center justify-between gap-3 px-5 sm:px-8 lg:w-[150px] lg:flex-none lg:flex-col lg:gap-0 lg:px-0 lg:pt-11 lg:pb-10 lg:text-center",
-							last ? "min-h-[72px] pb-6" : "min-h-12",
-						)}
-					>
-						<Edge draw={drawEdge} className="top-0 hidden lg:block" />
-						<span className="lg:min-h-[2.7em] lg:px-3">{label}</span>
-						<span className="relative hidden w-full flex-1 lg:my-1.5 lg:block">
-							<Engraving draw={drawBand} />
-						</span>
-						<strong className="shrink-0 font-heading text-[22px] leading-[1.1] font-medium tracking-[-.04em] lg:text-[34px]">
-							{amount}{" "}
-							<small className="ml-0.5 font-sans text-sm font-normal tracking-normal lg:mt-1.5 lg:ml-0 lg:block">
-								USDC
-							</small>
-						</strong>
-						<Edge
-							draw={drawEdge}
-							className={cn("bottom-0", !last && "hidden lg:block")}
-						/>
-					</p>
-				);
-			})}
+			{payments.map(([label, amount], i) => (
+				<BanknoteCoupon
+					key={label}
+					label={label}
+					amount={amount}
+					index={i}
+					last={i === payments.length - 1}
+				/>
+			))}
 		</figure>
 	);
 }

@@ -233,10 +233,17 @@ case $step in
     fi
     if [ -n "${REPLAY:-}" ]; then echo "Rehearsal: nothing is sent."; exit 0; fi
     export DEAL=$deal
+    # The model takes time, so the window is checked again.
+    if ! PAY_BEFORE=$(node "$here/buyer-agent.mjs" pay-before "$MARKET" "$deal" "$rpc"); then
+      echo "Nothing was paid. The evidence is kept in $evidence" >&2
+      echo "If the window is still open, dispute without evidence: DEAL=$deal deal.sh gnosis dispute" >&2
+      exit 1
+    fi
+    export PAY_BEFORE
     # A person confirms the upload and the dispute.
     if ! link=$("$here/deal.sh" gnosis upload "$evidence" | tee /dev/stderr | tail -1); then
       echo "The evidence was not uploaded and the dispute is NOT open. Before the window closes, either try again:" >&2
-      echo "  deal.sh gnosis upload $evidence" >&2
+      echo "  PAY_BEFORE=$PAY_BEFORE deal.sh gnosis upload $evidence" >&2
       echo "  DEAL=$deal deal.sh gnosis dispute <the link it prints>" >&2
       echo "or dispute without evidence:" >&2
       echo "  DEAL=$deal deal.sh gnosis dispute" >&2

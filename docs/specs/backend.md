@@ -80,7 +80,7 @@ that got 202 cannot learn the result. The claims are what
   deposit of the seller in a `sale`, the price in a `purchase`, what was paid out in a `refund` to the buyer or a `payout` to
   the seller, with the deposit. `asOf` of this list is about the market of the round only, and the whole answer comes
   from one state of the database.
-- **Account:** `address`, `testWallet`, `totals`, `deals`, and `sellerStats`: a list with one element for each `kind` of
+- **Account:** `address`, `testWallet`, `totals`, `boughtFrom`, `deals`, and `sellerStats`: a list with one element for each `kind` of
   rounds that has a history ([section 7](#7-seller-numbers)). An address that never traded has empty lists, not 404.
   - **Deal:** `side` (`sold` or `bought`), `time`, `txHash`, `result`, `paidTx`, `round` and `entry`. The entry has the `testWallet` of its
     seller, but no `sellerStats`: they come with `GET /api/entries/{entry}`. `result` is what
@@ -89,13 +89,23 @@ that got 202 cannot learn the result. The claims are what
     left to pay out and `paidTx` can stay null. A deposit above the smallest one can leave a payout even when all copies
     were sold: at a price of 1 USDC and a deposit of 2 USDC one copy is for sale, and 0.4 USDC comes back.
     So `result` says how a deal ended, and `paidTx` whether money was sent.
-  - The totals, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
+  - The totals, `boughtFrom`, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
   - **`totals.seller`:** `entries`, `copiesSold`, `closedEntries`, `result`.
-  - **`totals.buyer`:** `purchases`, `spent`, `closedPurchases`, `refunded`, `compensation`, `result`. `compensation` is the part
-    of the refunds above the price. Both `result` fields add up only closed deals, but `spent` has all purchases: do not
-    subtract one from the other while deals are open.
+  - **`totals.buyer`:** `purchases`, `spent`, `closedPurchases`, `compensatedPurchases`, `refunded`, `compensation`, `result`,
+    `averageCost`, `sellers`. `compensation` is the part of the refunds above the price, and `compensatedPurchases` counts
+    the purchases that got one. Both `result` fields add up only closed deals, but `spent` has all purchases: do not
+    subtract one from the other while deals are open. `averageCost` is what a closed purchase cost after the refund:
+    `-result / closedPurchases` without the fraction, null while nothing is closed. It is negative when the buyer got back
+    more than they paid. A purchase of a voided round is closed at a cost of 0. `sellers` is how many the account bought from.
+  - **`boughtFrom`:** one element for each seller the account bought from, over all markets, with the most purchases first
+    and at most 50: `seller`, `testWallet` and the fields of `totals.buyer` without `sellers`. It is the same on every
+    page of the deals. A seller who bought their own forecast is in their own list.
+    If the worker missed the event of an entry, its seller is unknown: the purchase counts in `totals.buyer`, but not in
+    `boughtFrom` and `sellers`. A page of the deals that reaches this purchase still fails.
+  - A buyer earns when a forecast was wrong, so these numbers say what forecasts cost, not how good the buyer is.
 - **Stats:** `asOf`, `rounds`, `settledRounds`, and two groups with the same numbers: `entries`, `sellers`, `purchases`, `buyers`, `volume`
-  (the prices of all purchases, before refunds and with voided rounds) and `compensation`. `all` counts everything,
+  (the prices of all purchases, before refunds and with voided rounds), `closedPurchases`, `compensatedPurchases`,
+  `averageCost` and `compensation`, which mean the same as for a buyer. `all` counts everything,
   `withoutTestWallets` leaves out entries of our test wallets and purchases where one of them is on either side. A page
   must not show `all` without saying that it has our own trades. The numbers are counted at most every 10 seconds.
 - **Envelope:** `chainId`, `market`, `roundId`, `seller`, `probs`, `salt`.
@@ -294,9 +304,9 @@ with equal prices "not higher" is right.
 | `rounds` | How many entries count. An address has at most one in a round |
 | `soldRounds` | In how many of them another address bought a copy |
 | `unrevealedRounds` | In how many of them the forecast was never revealed |
-| `calls` | How many calls there are. `accuracy` and `claimed` are about these |
+| `calls` | How many calls there are. `accuracy` and `confidence` are about these |
 | `accuracy` | The share of right calls, in basis points. Null without calls |
-| `claimed` | The mean probability that the seller gave to the side of these calls, in basis points. Null without calls |
+| `confidence` | The mean probability that the seller gave to the side of these calls, in basis points. Null without calls |
 | `avgScore` | The mean score, where 10,000,000,000 is 100% of the price, rounded toward zero. An unrevealed entry is −160% |
 
 **Example** with ETH and SOL:
@@ -308,12 +318,12 @@ with equal prices "not higher" is right.
 | never revealed | | −160% | 0 | none |
 | 90%, 50% | not higher, higher | −75.2% | 3 | one wrong, counted as 80% |
 
-`rounds` 4, `soldRounds` 2, `unrevealedRounds` 1, `calls` 4, `accuracy` 5000, `claimed` 7250, `avgScore` −4801800000, which is −48.018%.
+`rounds` 4, `soldRounds` 2, `unrevealedRounds` 1, `calls` 4, `accuracy` 5000, `confidence` 7250, `avgScore` −4801800000, which is −48.018%.
 
 **How to read them**
 
-- `claimed` well above `accuracy` means an overconfident seller.
-- `accuracy` and `claimed` can be faked with one wallet: a seller of unsold forecasts can reveal only the right ones.
+- `confidence` well above `accuracy` means an overconfident seller.
+- `accuracy` and `confidence` can be faked with one wallet: a seller of unsold forecasts can reveal only the right ones.
   `unrevealedRounds` and `avgScore` show it. Three random forecasts of 80% that are never revealed for each right one
   give an accuracy of 100% and a mean of −98.6%.
 - `avgScore` gives every counted forecast the same weight regardless of price or copies sold, including unsold forecasts.
@@ -329,7 +339,7 @@ with equal prices "not higher" is right.
   | 80% | 38.4% | −32.4% |
 
 - Unsold forecasts just outside the band, such as 55.01%, still count and score close to zero on average. Many of them
-  can bring a bad mean toward zero, and then `claimed` is close to 5500.
+  can bring a bad mean toward zero, and then `confidence` is close to 5500.
 - These numbers are information and no rating. They count unsold entries, which cost the seller nothing.
 - Null can also mean that the 200 newest entries were all in rounds of other kinds.
 - A short history proves little. Somebody who guesses is right in at least 7 of 10 calls one time in six, and in at

@@ -1,11 +1,16 @@
 import { findTestWallet, testWalletAddresses } from "@youknow/shared";
 import { notFound } from "#/core/errors/app-error";
 import type { IClock } from "#/core/ports/clock";
-import type {
-	AccountTotals,
-	Deal,
-	MarketStats,
-	Trade,
+import {
+	type AccountRecord,
+	type AccountTotals,
+	averageCost,
+	type Deal,
+	type MarketStats,
+	type PurchaseTotals,
+	type SellerPurchases,
+	type SellerTotals,
+	type Trade,
 } from "../domain/history";
 import { type Position, roundKinds, toEntry, toRound } from "../domain/round";
 import {
@@ -62,6 +67,8 @@ export type Account = {
 	totals: AccountTotals;
 	/** One for each kind of rounds in which the account has a history as a seller. */
 	sellerStats: SellerStats[];
+	/** The sellers it bought from most often, at most `PAGE_SIZE`. Their number is in the totals. */
+	boughtFrom: SellerPurchases[];
 	/** Entries and purchases, newest first. */
 	deals: Deal[];
 };
@@ -74,13 +81,14 @@ export async function readAccount(
 ): Promise<Account & Paged & { now: number | null }> {
 	const { markets, history, loadNow } = deps;
 	const now = markets.length === 0 ? null : await loadNow();
-	const { asOf, totals, deals, past } = await history.readAccount(
+	const { asOf, sold, bought, deals, past } = await history.readAccount(
 		markets,
 		address,
 		{ after: cursor, limit: PAGE_SIZE + 1 },
 		MAX_HISTORY,
 	);
 	const { page, nextCursor } = cutPage(deals);
+	const boughtFrom = groupBySeller(bought);
 	const describe = (
 		{ side, time, txHash, result, paidTx, ...deal }: (typeof deals)[number],
 		now: bigint,
@@ -101,10 +109,14 @@ export async function readAccount(
 	return {
 		address,
 		testWallet: findTestWallet(address) ?? null,
-		totals: addTotals(totals),
+		totals: {
+			seller: addSold(sold),
+			buyer: { ...addPurchases(bought), sellers: boughtFrom.length },
+		},
 		sellerStats: roundKinds.flatMap(
 			(kind) => toSellerStats(kind, pastEntries) ?? [],
 		),
+		boughtFrom: boughtFrom.slice(0, PAGE_SIZE),
 		deals: now === null ? [] : page.map((deal) => describe(deal, now)),
 		nextCursor,
 		asOf,
@@ -145,31 +157,53 @@ function cutPage<Record extends Placed>(records: readonly Record[]) {
 	return { page, nextCursor };
 }
 
-function addTotals(totals: readonly AccountTotals[]): AccountTotals {
-	const { sellers, buyers } = {
-		sellers: totals.map(({ seller }) => seller),
-		buyers: totals.map(({ buyer }) => buyer),
-	};
-	const count = (values: number[]) =>
-		values.reduce((sum, value) => sum + value, 0);
-	const add = (values: string[]) =>
-		String(values.reduce((sum, value) => sum + BigInt(value), 0n));
+const count = (values: number[]) =>
+	values.reduce((sum, value) => sum + value, 0);
+const add = (values: string[]) =>
+	String(values.reduce((sum, value) => sum + BigInt(value), 0n));
+
+function addSold(totals: readonly SellerTotals[]): SellerTotals {
 	return {
-		seller: {
-			entries: count(sellers.map(({ entries }) => entries)),
-			copiesSold: count(sellers.map(({ copiesSold }) => copiesSold)),
-			closedEntries: count(sellers.map(({ closedEntries }) => closedEntries)),
-			result: add(sellers.map(({ result }) => result)),
-		},
-		buyer: {
-			purchases: count(buyers.map(({ purchases }) => purchases)),
-			spent: add(buyers.map(({ spent }) => spent)),
-			closedPurchases: count(
-				buyers.map(({ closedPurchases }) => closedPurchases),
-			),
-			refunded: add(buyers.map(({ refunded }) => refunded)),
-			compensation: add(buyers.map(({ compensation }) => compensation)),
-			result: add(buyers.map(({ result }) => result)),
-		},
+		entries: count(totals.map(({ entries }) => entries)),
+		copiesSold: count(totals.map(({ copiesSold }) => copiesSold)),
+		closedEntries: count(totals.map(({ closedEntries }) => closedEntries)),
+		result: add(totals.map(({ result }) => result)),
 	};
+}
+
+function addPurchases(totals: readonly PurchaseTotals[]) {
+	const sum = {
+		purchases: count(totals.map(({ purchases }) => purchases)),
+		spent: add(totals.map(({ spent }) => spent)),
+		closedPurchases: count(
+			totals.map(({ closedPurchases }) => closedPurchases),
+		),
+		compensatedPurchases: count(
+			totals.map(({ compensatedPurchases }) => compensatedPurchases),
+		),
+		refunded: add(totals.map(({ refunded }) => refunded)),
+		compensation: add(totals.map(({ compensation }) => compensation)),
+		result: add(totals.map(({ result }) => result)),
+	};
+	return { ...sum, averageCost: averageCost(sum) };
+}
+
+/**
+ * One for each seller, over all markets. Those with the most purchases come first. Purchases from an unknown seller are
+ * only in the totals: the worker can miss an event, and that must not hide the rest of the history.
+ */
+function groupBySeller(bought: AccountRecord["bought"]): SellerPurchases[] {
+	const bySeller = new Map<Hex, PurchaseTotals[]>();
+	for (const { seller, ...totals } of bought)
+		if (seller) bySeller.set(seller, [...(bySeller.get(seller) ?? []), totals]);
+	return [...bySeller]
+		.map(([seller, totals]) => ({
+			seller,
+			testWallet: findTestWallet(seller) ?? null,
+			...addPurchases(totals),
+		}))
+		.sort(
+			(one, other) =>
+				other.purchases - one.purchases || (one.seller < other.seller ? -1 : 1),
+		);
 }

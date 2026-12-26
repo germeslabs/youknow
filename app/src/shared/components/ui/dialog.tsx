@@ -42,6 +42,7 @@ function DialogContent({
 	hideTitle = false,
 	closeLabel = "Close",
 	placement = "center",
+	size = "default",
 	onOpenAutoFocus,
 	onCloseAutoFocus,
 	className,
@@ -53,6 +54,7 @@ function DialogContent({
 	description?: React.ReactNode;
 	hideTitle?: boolean;
 	closeLabel?: string;
+	size?: "default" | "wide";
 	placement?: "center" | "bottom";
 }) {
 	const returnFocus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
@@ -67,6 +69,9 @@ function DialogContent({
 				className={cn(
 					panelClass,
 					placement === "center" ? dialogClass : sheetClass,
+					placement === "center" &&
+						size === "wide" &&
+						"gap-5 md:w-[540px] md:max-h-[calc(100dvh-32px)]",
 					className,
 				)}
 				{...(description ? {} : { "aria-describedby": undefined })}

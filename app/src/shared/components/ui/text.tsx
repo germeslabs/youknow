@@ -6,7 +6,13 @@ import { cn } from "@/lib/utils";
 
 const textVariants = cva("min-w-0 wrap-break-word", {
 	variants: {
-		size: { sm: "text-sm", default: "text-base", lg: "text-[17px]" },
+		size: {
+			sm: "text-sm",
+			detail: "text-[15px]",
+			lead: "text-base md:text-[17px]",
+			default: "text-base",
+			lg: "text-[17px]",
+		},
 		tone: {
 			default: "",
 			muted: "text-ink-soft",

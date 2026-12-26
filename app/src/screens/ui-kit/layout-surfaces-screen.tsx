@@ -22,7 +22,7 @@ function LayoutSurfacesScreen() {
 
 function LayoutSurfacesExamples() {
 	return (
-		<div className="-mx-4 grid gap-12 py-6 sm:-mx-6">
+		<div className="-mx-5 grid gap-12 py-6 md:-mx-10">
 			<Container layout="aside">
 				<div className="grid gap-6">
 					<PageHeader
@@ -42,7 +42,7 @@ function LayoutSurfacesExamples() {
 					<aside aria-label="Buy">
 						<SectionHeader
 							title="Side panel"
-							description="340 px on a computer. On a phone it follows the main part."
+							description="300 px on a tablet and 380 px on a computer. On a phone it follows the main part."
 						/>
 						<Card tone="quiet" size="sm">
 							<Text size="sm" tone="muted">

@@ -3,13 +3,18 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+const hero = "text-[36px] leading-[1.1] tracking-[-.028em] md:text-[58px]";
+const large = "text-[31px] leading-[1.1] tracking-[-.028em] md:text-[38px]";
+
 const headingVariants = cva(
 	"min-w-0 font-heading font-medium text-balance wrap-break-word",
 	{
 		variants: {
 			size: {
-				hero: "text-[36px] leading-[1.1] tracking-[-.028em] md:text-[58px]",
-				lg: "text-[31px] leading-[1.1] tracking-[-.028em] md:text-[38px]",
+				hero,
+				headline: [hero, "lg:text-[64px]"],
+				section: [large, "lg:text-[46px]"],
+				lg: large,
 				md: "text-[21px] leading-[1.3] tracking-[-.018em]",
 			},
 		},

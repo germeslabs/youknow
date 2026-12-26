@@ -110,7 +110,7 @@ Each entry has the price, copies left, `envelopeReady`, `state` and, after the r
 The round has its `benchmark`: `USD`, or the asset that the others are compared with. An asset can rise in dollars and
 still not beat such a benchmark.
 
-`sellerStats` holds `rounds`, `soldRounds`, `unrevealedRounds`, `calls`, `accuracy`, `claimed` and `avgScorePercent`, from past rounds of the same
+`sellerStats` holds `rounds`, `soldRounds`, `unrevealedRounds`, `calls`, `accuracy`, `confidence` and `avgScorePercent`, from past rounds of the same
 kind. The formulas and their limits are in [backend.md, section 7](backend.md#7-seller-numbers). A seller without
 history has null, never 0%. `testWallet` names our own wallets, whose forecasts are made by a script. The summary says how many
 entries have no history, fewer than 30 rounds or calls, or a test wallet. An entry with
@@ -284,6 +284,34 @@ The server `instructions` start with a summary that fits into 512 characters: wh
 the two-step signing, never send keys. Codex recommends that length for the part it surely uses.
 
 Codex stops a tool call after 60 seconds by default, so no call may take longer than 30.
+
+**MCP Registry.** `server.json` in the repository root describes the server for the
+[official MCP Registry](https://modelcontextprotocol.io/registry/remote-servers), where catalogs and agents look for
+servers. It has only the address, because there is no package to install.
+
+- Only an owner of the `germeslabs` organization on GitHub can publish the name `io.github.germeslabs/youknow` by hand.
+  A GitHub Actions workflow in the organization could publish it too; this repository has none.
+- Publishing is a manual step, and nothing publishes the file automatically. The browser login of `mcp-publisher` gives only
+  the personal namespace ([upstream issue](https://github.com/modelcontextprotocol/registry/issues/1468)), so the owner
+  needs a personal access token: a fine-grained one with `germeslabs` as the resource owner and the organization
+  permission Members set to read-only, or a classic one with `read:org`. No repository permissions are needed. The
+  Registry refuses the token of a normal GitHub CLI login.
+- The owner runs these lines one at a time in the repository root on their own computer. `read` hides the token and keeps
+  it out of the shell history:
+
+  ```sh
+  mcp-publisher validate
+  printf 'GitHub token: '; read -rs MCP_GITHUB_TOKEN; export MCP_GITHUB_TOKEN
+  mcp-publisher login github
+  unset MCP_GITHUB_TOKEN
+  mcp-publisher publish
+  mcp-publisher logout
+  ```
+
+  Give the token a short life and delete it on GitHub afterwards: `logout` does not do that.
+- `version` is the one in `serverInfo` (`app/src/features/mcp/api/endpoint.ts`). Change both together. A published version
+  cannot be changed, so a new description needs a new version.
+- The description says that the money is test money. Change it when the network changes.
 
 ## 9. Code
 

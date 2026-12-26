@@ -58,7 +58,7 @@ export type EntryData = {
 		unrevealedRounds: number;
 		calls: number;
 		accuracy: number | null;
-		claimed: number | null;
+		confidence: number | null;
 		avgScore: string;
 	} | null;
 	testWallet: string | null;
@@ -146,7 +146,7 @@ export function describeEntry(
 			unrevealedRounds: entry.sellerStats.unrevealedRounds,
 			calls: entry.sellerStats.calls,
 			accuracy: entry.sellerStats.accuracy,
-			claimed: entry.sellerStats.claimed,
+			confidence: entry.sellerStats.confidence,
 			avgScorePercent: toPercent(entry.sellerStats.avgScore),
 		},
 	};

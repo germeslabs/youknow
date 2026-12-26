@@ -4,6 +4,7 @@ import { Heading } from "@/components/ui/heading";
 import { Icon } from "@/components/ui/icon";
 import { Label } from "@/components/ui/label";
 import { Link } from "@/components/ui/link";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { Text } from "@/components/ui/text";
 import { Example } from "./example";
 import { UiKitPage } from "./ui-kit-page";
@@ -29,6 +30,12 @@ function TypographyExamples() {
 	return (
 		<>
 			<Example number="01" title="Heading">
+				<Heading level={3} size="headline">
+					When a forecast is wrong, the seller pays
+				</Heading>
+				<Heading level={3} size="section">
+					How it works
+				</Heading>
 				<Heading level={3} size="hero">
 					Buy a forecast. If it is wrong, get paid.
 				</Heading>
@@ -40,6 +47,10 @@ function TypographyExamples() {
 			<div className="grid gap-5 md:grid-cols-2">
 				<Example number="02" title="Text">
 					<div className="grid gap-3">
+						<Text size="lead">
+							A short introduction grows on a wider screen.
+						</Text>
+						<Text size="detail">Details use 15 px.</Text>
 						<Text size="lg">Large text introduces a page.</Text>
 						<Text>
 							Body text explains one thing.{" "}
@@ -55,7 +66,12 @@ function TypographyExamples() {
 						<Text tone="bad">Bad news: the payment did not go through.</Text>
 					</div>
 				</Example>
-				<Example number="03" title="DisplayText">
+				<Example number="03" title="DisplayText and MoneyAmount">
+					<div className="flex flex-wrap items-baseline gap-4">
+						<DisplayText size="percent">80%</DisplayText>
+						<MoneyAmount value="7.52" unit="USDC" />
+						<MoneyAmount value="5.00" unit="USDC" size="coupon" />
+					</div>
 					<div className="grid gap-1">
 						<Text size="sm" tone="muted">
 							Your deposit
