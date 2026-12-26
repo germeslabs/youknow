@@ -8,6 +8,8 @@
     "allow-get-view",
     "allow-act",
     "allow-request-review",
+    "allow-find-clients",
+    "allow-connect-client",
     "allow-quit",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
