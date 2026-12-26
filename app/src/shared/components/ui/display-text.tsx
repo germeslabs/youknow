@@ -4,7 +4,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const displayTextVariants = cva(
-	"min-w-0 font-heading font-medium lining-nums tabular-nums wrap-break-word",
+	"font-heading font-medium lining-nums tabular-nums",
 	{
 		variants: {
 			size: {
@@ -18,7 +18,10 @@ const displayTextVariants = cva(
 	},
 );
 
-/** Amounts and other figures. Digits share one width, so columns line up. */
+/**
+ * Amounts and other figures. A number never breaks inside its digits: next to it the label has to wrap.
+ * Digits have almost the same width (the zero is slightly narrower at this weight).
+ */
 function DisplayText({
 	size,
 	tone,
