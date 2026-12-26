@@ -4,8 +4,7 @@ import type { Outcome, Service } from "./service";
 import { formatUsdc, nameOf, type PendingRequest, shortAddress, type View } from "./view";
 
 export function WalletPage({ view, service }: { view: View; service: Service }) {
-  if (view.request)
-    return <ConsentPreview view={view} request={view.request} service={service} />;
+  if (view.request) return <ConsentPreview view={view} request={view.request} service={service} />;
   switch (view.state) {
     case "unconfigured":
       return <Connect view={view} service={service} />;
@@ -26,8 +25,8 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
         <section>
           <h1>Purchases are off</h1>
           <p>
-            YouKnow could not prove that your keys and spending rules are safe here. Agents can still
-            read the market.
+            YouKnow could not prove that your keys and spending rules are safe here. Agents can
+            still read the market.
           </p>
           <Balance view={view} />
         </section>
@@ -44,8 +43,8 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
         <section>
           <h1>Not everything is deleted yet</h1>
           <p>
-            The wallet is off. Some of its data is still in the credential store of this computer, so
-            the removal has to be repeated.
+            The wallet is off. Some of its data is still in the credential store of this computer,
+            so the removal has to be repeated.
           </p>
         </section>
       );
