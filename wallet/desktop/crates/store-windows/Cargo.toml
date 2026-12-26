@@ -24,8 +24,19 @@ zeroize = "1"
 [target.'cfg(windows)'.dev-dependencies]
 tempfile.workspace = true
 # The example shows the dialog of Windows over the window in front.
-windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = [
+  "Security_Credentials",
+  "Security_Cryptography",
+  "Security_Cryptography_Core",
+  "Storage_Streams",
+  "Win32_UI_WindowsAndMessaging",
+] }
 youknow-wallet-import = { path = "../import", features = ["testing"] }
+
+# Its own program is also the app in the package, so it has a `main` of its own.
+[[test]]
+name = "app_container"
+harness = false
 
 [lints]
 workspace = true
