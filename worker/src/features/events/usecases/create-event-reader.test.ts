@@ -203,7 +203,8 @@ it("stops taking parts after 9 seconds, and moves on in the next step although t
 it("deletes nothing when the node is behind the cursor", async () => {
   chain.latest = 3_000;
   chain.events = [bought(2_990, "new")];
-  await createStep()();
+  const step = createStep();
+  await step();
   const caughtUpTo = () => db.prepare("SELECT caught_up_to FROM cursors").get()?.caught_up_to;
   const before = caughtUpTo();
 
@@ -211,14 +212,15 @@ it("deletes nothing when the node is behind the cursor", async () => {
   chain.latest = 2_900;
   chain.time -= 20;
   chain.events = [{ ...bought(2_890, "new"), logIndex: 4 }];
-  const step = createStep();
+  clockAhead = 10_000;
   await step();
 
   expect(stored()).toEqual(["new@2990"]);
   expect(cursor()).toBe(3_000);
   expect(caughtUpTo()).toBe(before);
 
-  // The end is still read again as soon as a node has it.
+  // The end is read again as soon as a node has it, not only after a minute.
+  clockAhead = 20_000;
   chain.latest = 3_000;
   chain.events = [bought(2_990, "other")];
   await step();
