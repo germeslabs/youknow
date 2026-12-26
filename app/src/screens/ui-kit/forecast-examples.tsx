@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import {
 	answerOf,
 	DealSummary,
@@ -58,12 +58,27 @@ function useElapsed() {
 	return elapsed;
 }
 
+/** A stage change removes the previous action, including the button that opened the payment dialog. */
+function useStageFocus(stage: string) {
+	const previous = useRef(stage);
+	const action = useRef<HTMLButtonElement>(null);
+	const firstChoice = useRef<HTMLSelectElement>(null);
+	useEffect(() => {
+		if (previous.current === stage) return;
+		previous.current = stage;
+		(action.current ?? firstChoice.current)?.focus();
+	}, [stage]);
+	return { action, firstChoice };
+}
+
 function Choice<Value extends string>({
+	ref,
 	label,
 	options,
 	value,
 	onChange,
 }: {
+	ref?: Ref<HTMLSelectElement>;
 	label: string;
 	options: readonly Value[];
 	value: Value;
@@ -72,6 +87,7 @@ function Choice<Value extends string>({
 	return (
 		<FormField label={label} className="min-w-0 flex-1 basis-48">
 			<NativeSelect
+				ref={ref}
 				value={value}
 				onChange={(event) => onChange(event.target.value as Value)}
 			>
@@ -170,6 +186,7 @@ export function BuyerExample({
 	const payment = useDemoPayment();
 	const [offerName, setOffer] = useState<OfferName>("On sale");
 	const [stage, setStage] = useState<keyof typeof buyerStatus>("sale");
+	const focus = useStageFocus(stage);
 	const { price, assets, ...sealed } = sealedForecast;
 	const offer: Partial<PurchaseCardProps> = offers[offerName];
 	const isPaying = payment.step === "sending";
@@ -190,6 +207,7 @@ export function BuyerExample({
 				{stage === "sale" ? (
 					<>
 						<Choice
+							ref={focus.firstChoice}
 							label="Offer"
 							options={keys(offers)}
 							value={offerName}
@@ -205,16 +223,25 @@ export function BuyerExample({
 				) : (
 					<>
 						{stage === "bought" ? (
-							<Button size="sm" onClick={() => setStage("ready")}>
+							<Button
+								ref={focus.action}
+								size="sm"
+								onClick={() => setStage("ready")}
+							>
 								Demo: the round starts
 							</Button>
 						) : null}
 						{stage === "open" ? (
-							<Button size="sm" onClick={() => setStage("over")}>
+							<Button
+								ref={focus.action}
+								size="sm"
+								onClick={() => setStage("over")}
+							>
 								Demo: the round ends
 							</Button>
 						) : null}
 						<Button
+							ref={stage === "over" ? focus.action : undefined}
 							size="sm"
 							variant="secondary"
 							onClick={() => setStage("sale")}
@@ -298,6 +325,7 @@ export function BuyerExample({
 							{stage === "ready" ? (
 								<DealSummary
 									stage="ready"
+									openButtonRef={focus.action}
 									price={price}
 									{...times}
 									secondsLeft={END_IN - elapsed}
@@ -369,6 +397,7 @@ export function SellerExample({
 	const [offer, setOffer] = useState<ForecastOffer | null>(null);
 	const [deposit, setDeposit] = useState(usdc(0));
 	const [stage, setStage] = useState<SaleStage>("making");
+	const focus = useStageFocus(stage);
 	const assets = rounds[roundName];
 	const isSending = payment.step === "sending";
 	const sold = offer ? Math.ceil(offer.copies * 0.6) : 0;
@@ -393,6 +422,7 @@ export function SellerExample({
 				{stage === "making" ? (
 					<>
 						<Choice
+							ref={focus.firstChoice}
 							label="Coins of the round"
 							options={keys(rounds)}
 							value={roundName}
@@ -416,13 +446,21 @@ export function SellerExample({
 				) : (
 					<>
 						{stage === "selling" ? (
-							<Button size="sm" onClick={() => setStage("live")}>
+							<Button
+								ref={focus.action}
+								size="sm"
+								onClick={() => setStage("live")}
+							>
 								Demo: start the round
 							</Button>
 						) : null}
 						{stage === "live" ? (
 							<>
-								<Button size="sm" onClick={() => setStage("right")}>
+								<Button
+									ref={focus.action}
+									size="sm"
+									onClick={() => setStage("right")}
+								>
 									Demo: end with right answers
 								</Button>
 								<Button size="sm" onClick={() => setStage("wrong")}>
@@ -430,7 +468,16 @@ export function SellerExample({
 								</Button>
 							</>
 						) : null}
-						<Button size="sm" variant="secondary" onClick={restart}>
+						<Button
+							ref={
+								stage === "right" || stage === "wrong"
+									? focus.action
+									: undefined
+							}
+							size="sm"
+							variant="secondary"
+							onClick={restart}
+						>
 							Sell again
 						</Button>
 					</>

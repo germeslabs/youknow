@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -51,6 +51,7 @@ export type DealSummaryProps = {
 	| { stage: "bought"; onRemind: () => void; onMarket: () => void }
 	| {
 			stage: "ready";
+			openButtonRef?: Ref<HTMLButtonElement>;
 			/** True while the wallet or the server answers. */
 			isOpening?: boolean;
 			refusal?: OpenRefusal;
@@ -126,7 +127,11 @@ export function DealSummary(props: DealSummaryProps) {
 						</Alert>
 					) : null}
 					{isFinal ? null : (
-						<Button disabled={props.isOpening} onClick={props.onOpen}>
+						<Button
+							ref={props.openButtonRef}
+							disabled={props.isOpening}
+							onClick={props.onOpen}
+						>
 							{props.isOpening
 								? "Waiting for your wallet"
 								: "Open the forecast"}
