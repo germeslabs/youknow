@@ -51,12 +51,12 @@ fn has(store: &MemoryStore, generation: u64, seed: u8) -> Result<bool, VaultErro
     vault(store).with_buyer_secrets(generation, |secrets| marker(seed).0.is_same(secrets))
 }
 
-/// The three parts of each named generation and the manifest, nothing else.
+/// The three parts of each named generation, the manifest and its copy, nothing else.
 fn assert_only(store: &MemoryStore, generations: &[u64], context: &str) {
     let names = store.names();
     assert_eq!(
         names.len(),
-        generations.len() * 3 + 1,
+        generations.len() * 3 + 2,
         "{context}: {names:?}"
     );
     for generation in generations {
@@ -278,8 +278,8 @@ fn an_interrupted_erase_is_finished_later_and_never_reports_success_early() {
 fn a_pending_deletion_blocks_the_profile_and_survives_a_restart() {
     let store = MemoryStore::default();
     import(&store, 1, address('a'));
-    // Calls: read the manifest, write it, read it, write it, read it, then the first deletion.
-    store.fail_at(5, Fault::StopsBefore);
+    // Calls: read the manifest, twice write and read the copy and the manifest, then the first deletion.
+    store.fail_at(9, Fault::StopsBefore);
     assert_eq!(vault(&store).erase(), Err(VaultError::DeletePending));
     assert!(store.heal());
     assert_eq!(has(&store, 1, 1), Err(VaultError::DeletePending));
@@ -358,7 +358,7 @@ fn a_missing_or_damaged_part_blocks_the_profile_until_a_new_import() {
             };
             assert_eq!(status.active, Some(active));
             // A store that does not work says nothing about the set.
-            for call in 0..5 {
+            for call in 0..6 {
                 store.fail_at(call, Fault::Fails(StoreError::Unavailable));
                 assert_eq!(
                     vault(&store).reopen(),
@@ -399,10 +399,70 @@ fn a_damaged_staged_set_is_not_committed() {
 }
 
 #[test]
-fn a_damaged_manifest_is_reported_and_not_replaced() {
+fn a_lost_or_damaged_manifest_is_restored_from_the_other_one() {
+    for name in ["/manifest", "/manifest-copy"] {
+        let damages: [&dyn Fn(&MemoryStore); 2] = [&|store| store.remove(name), &|store| {
+            store.damage(name, |bytes| bytes.push(b'1'))
+        }];
+        for damage in damages {
+            let store = MemoryStore::default();
+            import(&store, 1, address('a'));
+            let staged = vault(&store).stage(&marker(2).1).unwrap();
+            let before = vault(&store).reopen().unwrap();
+
+            damage(&store);
+            assert_eq!(has(&store, 1, 1), Ok(true), "{name}");
+            assert_eq!(vault(&store).reopen(), Ok(before), "{name}");
+            // Both are there again: the other one can go now.
+            let other = if name == "/manifest" {
+                "/manifest-copy"
+            } else {
+                "/manifest"
+            };
+            store.damage(other, Vec::clear);
+            vault(&store).commit(staged, address('b')).unwrap();
+            assert_eq!(has(&store, 2, 2), Ok(true), "{name}");
+            assert_only(&store, &[2], name);
+
+            damage(&store);
+            vault(&store).erase().unwrap();
+            assert_only(&store, &[], name);
+            // An old approval never fits a later import.
+            damage(&store);
+            assert_eq!(import(&store, 1, address('a')), 3, "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_manifest_lost_after_an_interruption_does_not_lose_a_credential() {
+    let prepare = || {
+        let store = MemoryStore::default();
+        import(&store, 1, address('a'));
+        store
+    };
+    let import_again = |store: &MemoryStore| {
+        let generation = vault(store).stage(&marker(2).1)?;
+        vault(store).commit(generation, address('b'))
+    };
+    at_every_call(prepare, import_again, |store, _, context| {
+        store.damage("/manifest", Vec::clear);
+        let status = vault(store).reopen().unwrap();
+        assert!(!status.is_damaged, "{context}");
+        let generation = status.active.unwrap().generation;
+        let seed = if generation == 1 { 1 } else { 2 };
+        assert_eq!(has(store, generation, seed), Ok(true), "{context}");
+        vault(store).erase().unwrap();
+        assert_only(store, &[], context);
+    });
+}
+
+#[test]
+fn two_damaged_manifests_are_reported_and_not_replaced() {
     let store = MemoryStore::default();
     import(&store, 1, address('a'));
     store.damage("/manifest", |bytes| bytes.push(b'1'));
+    store.damage("/manifest-copy", |bytes| bytes.push(b'1'));
     assert_eq!(vault(&store).reopen(), Err(VaultError::StorageUnavailable));
     assert_eq!(
         vault(&store).stage(&marker(2).1),
@@ -457,7 +517,7 @@ fn erasing_one_generation_leaves_the_others() {
     vault(&store).erase_generation(first).unwrap();
     vault(&store).erase_generation(third).unwrap();
     assert_eq!(vault(&store).reopen(), Ok(Status::default()));
-    assert_eq!(store.names().len(), 1, "only the manifest");
+    assert_eq!(store.names().len(), 2, "only the manifest and its copy");
 }
 
 #[test]
@@ -489,5 +549,9 @@ fn nothing_that_can_be_shown_contains_a_credential() {
 fn the_store_in_memory_passes_the_checks_for_an_adapter() {
     let store = MemoryStore::default();
     check_adapter(|| store.clone());
-    assert_eq!(store.names().len(), 2, "two manifests remain");
+    assert_eq!(
+        store.names().len(),
+        4,
+        "two manifests and their copies remain"
+    );
 }
