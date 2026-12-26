@@ -10,7 +10,7 @@ Draft implementation specification. No feature or release evidence is included i
 
 Ensure two clients, a crash or a lost response cannot cause a second payment for the same buyer and entry.
 
-**Primary paths** `wallet/desktop/src-tauri/`, `wallet/src/tools/`, `wallet/tests/recovery/`
+**Primary paths** `wallet/src/wallet/storage/`, `wallet/src/wallet/service/`, `wallet/src/tools/`, `wallet/tests/recovery/`
 
 ## Scope
 
@@ -18,7 +18,7 @@ Design a local transactional journal and `get_purchase_status(operationId)`. Res
 
 ## Atomic transitions and restart tests
 
-Use a native transactional store such as SQLite. Enforce a cross-client active reservation by chain, market, buyer and entry, plus a unique active nonce per network, token and buyer. Keep profile ownership for status reads separate from duplicate prevention. Use a versioned schema and test startup after an interrupted migration.
+Implement the SQLite journal, migrations and recovery in TypeScript under `src/wallet/storage/`. The Wallet Service is the sole database owner. The stdio process requests status by typed IPC. The Rust host and React never open the journal. Reserve the buyer and entry first, then attach the nonce atomically after the order is prepared. Enforce a cross-client active reservation by chain, market, buyer and entry, plus a unique active nonce per network, token and buyer. Keep profile ownership for status reads separate from duplicate prevention. Use a versioned schema and test startup after an interrupted migration.
 
 | Interruption point | Next safe action |
 | --- | --- |
@@ -29,7 +29,7 @@ Use a native transactional store such as SQLite. Enforce a cross-client active r
 | No signature after restart | Query chain evidence only, keep the reservation |
 | Payment used without matching purchase | Preserve a public transaction reference for manual resolution and block another payment |
 
-Exercise concurrent processes with the same buyer, two buyers sharing an entry and a guessed operation ID from another profile. Inject process loss at each row. Do not infer payment from a balance change alone.
+If the first reply containing the ID is lost, a repeated request by the same profile returns the active operation ID without another signature. A different profile sharing the address gets a safe conflict without the ID. Exercise concurrent processes with the same buyer, two buyers sharing an entry and a guessed operation ID from another profile. Inject process loss at each row. Do not infer payment from a balance change alone.
 
 ## Acceptance tests
 
