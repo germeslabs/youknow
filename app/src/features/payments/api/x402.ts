@@ -48,16 +48,21 @@ export function readAuthorization(headers: Headers): Authorization | undefined {
 	return { ...payload.authorization, signature: payload.signature };
 }
 
+/** Such a wallet rejects its own signature later, and the contract then cannot return a payment that went past it. */
+export const WALLET_WARNING =
+	"Do not pay from a smart wallet whose signature expires, such as one with a temporary session key: if somebody intercepts the payment, it cannot be returned. Ordinary wallets and smart wallets with a permanent owner key are fine.";
+
 export function toPaymentRequired(quote: Quote, url: string): string {
 	return encode({
 		x402Version: 2,
 		error: "Payment is required",
 		resource: {
 			url,
-			description:
+			description: `${
 				quote.order.kind === "commit"
 					? "Collateral for a forecast"
-					: "One copy of a forecast",
+					: "One copy of a forecast"
+			}. ${WALLET_WARNING}`,
 			mimeType: "application/json",
 		},
 		accepts: [
