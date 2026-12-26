@@ -271,6 +271,33 @@ test.each(steps)("after a restart from %s", async (step) => {
   expect((await reserve(journal)).isNew).toBe(!isSent);
 });
 
+test("lists what may have been paid and is not verified, for every profile", async () => {
+  const journal = service();
+  const list = async () =>
+    unwrap(await journal.listUnresolved()).map(({ operationId, state }) => [operationId, state]);
+  const id = await advanceTo(journal, "awaiting_consent");
+  expect(await list()).toEqual([]);
+  unwrap(await journal.advance(id, "awaiting_consent", "submitted"));
+  expect(await list()).toEqual([[id, "submitted"]]);
+  unwrap(await journal.settle(id, { ...paid, isAccounted: false }));
+  expect(await list()).toEqual([[id, "conflict"]]);
+
+  const other = { ...profile, profileId: "other" };
+  const second = unwrap(await journal.reserve({ profile: other, entry, buyer: otherBuyer }));
+  const secondId = second.operation.operationId;
+  unwrap(await journal.recordChecked(secondId, payment));
+  unwrap(await journal.advance(secondId, "checked", "awaiting_consent"));
+  unwrap(await journal.advance(secondId, "awaiting_consent", "submitted"));
+  expect(new Map((await list()) as [string, string][])).toEqual(
+    new Map([
+      [id, "conflict"],
+      [secondId, "submitted"],
+    ]),
+  );
+  unwrap(await journal.settle(secondId, { ...paid, buyer: otherBuyer }));
+  expect(await list()).toEqual([[id, "conflict"]]);
+});
+
 test("the reason of a refusal is kept", async () => {
   const journal = service();
   const id = await advanceTo(journal, "checked");
