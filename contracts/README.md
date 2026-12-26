@@ -42,6 +42,12 @@ The script that records a deployment has its own test:
 node --test test/record-deployment.test.mjs
 ```
 
+The script that runs a court market deal is tested on local Anvil nodes. It takes about a minute:
+
+```bash
+node --test test/court/deal.test.mjs
+```
+
 Signed payments and settlement are also tested against the real USDC and Pyth on a local fork of Base Sepolia, with real signed prices. Without the variable these tests are skipped:
 
 ```bash

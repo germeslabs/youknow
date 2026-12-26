@@ -170,7 +170,8 @@ contract CourtDeal is Script {
     /// @notice Pays everything that is still due, or only the chosen side or coin.
     /// @param side `both`, `seller` or `buyer`.
     /// @param coin `both`, `usdc` or `xdai`. One coin alone helps when a side cannot receive the other.
-    function claim(string calldata side, string calldata coin) external supportedChain {
+    /// @param signer `SELLER` or `BUYER`: the wallet that sends the transactions. It does not change who is paid.
+    function claim(string memory side, string memory coin, string memory signer) external supportedChain {
         _warnIfCourtChanged();
         CourtMarket market = _market();
         uint256 id = _dealId(market);
@@ -186,15 +187,16 @@ contract CourtDeal is Script {
         if (!native || d.sellerNativeClaimed) sn = 0;
         if (!native || d.buyerNativeClaimed) bn = 0;
         require(su + bu + sn + bn != 0, "CourtDeal: nothing is left to pay");
-        (uint256 key,) = _wallet("BUYER");
+        (uint256 key,) = _wallet(signer);
         vm.startBroadcast(key);
         if (su != 0) market.claimSellerUsdc(id);
         if (bu != 0) market.claimBuyerUsdc(id);
         if (sn != 0) market.claimSellerNative(id);
         if (bn != 0) market.claimBuyerNative(id);
         vm.stopBroadcast();
-        console.log("seller gets now: %s USDC units and %s wei", su, sn);
-        console.log("buyer gets now:  %s USDC units and %s wei", bu, bn);
+        console.log("deal %s", id);
+        console.log("seller %s gets now: %s USDC units and %s wei", d.seller, su, sn);
+        console.log("buyer %s gets now: %s USDC units and %s wei", d.buyer, bu, bn);
     }
 
     // --------------------------------------------------------------- Court
@@ -288,10 +290,9 @@ contract CourtDeal is Script {
     // -------------------------------------------------------------- Status
 
     function status() external view supportedChain {
-        _logWallet("seller", vm.envAddress("SELLER_ADDRESS"));
-        _logWallet("buyer", vm.envAddress("BUYER_ADDRESS"));
         address at = vm.envOr("MARKET", address(0));
         if (at == address(0)) {
+            _logConfiguredWallets();
             console.log("market: not deployed");
             return;
         }
@@ -300,12 +301,16 @@ contract CourtDeal is Script {
         console.log("court fee, wei: %s", market.courtFee());
         uint256 id = _findDeal(market);
         if (id == 0) {
+            _logConfiguredWallets();
             console.log("deal: none yet");
             return;
         }
         CourtMarket.Deal memory d = market.getDeal(id);
+        require(d.status != CourtMarket.DealStatus.None, "CourtDeal: the deal is not found");
         string[6] memory names = ["None", "Offered", "Cancelled", "Sold", "Answered", "Disputed"];
         console.log("deal %s: %s, question %s", id, names[uint8(d.status)], d.questionURI);
+        _logParticipant("seller", d.seller, vm.envAddress("SELLER_ADDRESS"));
+        _logParticipant("buyer", d.buyer, vm.envAddress("BUYER_ADDRESS"));
         if (d.status == CourtMarket.DealStatus.Offered) {
             _logDeadline("sales close", d.salesClose);
         } else if (d.status == CourtMarket.DealStatus.Sold) {
@@ -322,11 +327,16 @@ contract CourtDeal is Script {
         (bool ready, uint256 su, uint256 bu, uint256 sn, uint256 bn) = market.payouts(id);
         if (ready) {
             console.log("final. A zero amount is never paid.");
-            console.log("  seller: %s USDC units, paid: %s", su, d.sellerUsdcClaimed);
-            console.log("  seller: %s wei, paid: %s", sn, d.sellerNativeClaimed);
-            console.log("  buyer:  %s USDC units, paid: %s", bu, d.buyerUsdcClaimed);
-            console.log("  buyer:  %s wei, paid: %s", bn, d.buyerNativeClaimed);
+            console.log("  seller %s: %s USDC units, paid: %s", d.seller, su, d.sellerUsdcClaimed);
+            console.log("  seller %s: %s wei, paid: %s", d.seller, sn, d.sellerNativeClaimed);
+            console.log("  buyer %s: %s USDC units, paid: %s", d.buyer, bu, d.buyerUsdcClaimed);
+            console.log("  buyer %s: %s wei, paid: %s", d.buyer, bn, d.buyerNativeClaimed);
         }
+    }
+
+    /// @notice Reverts unless this script works with the saved market.
+    function requireMarket() external view supportedChain {
+        _market();
     }
 
     /// @notice Reverts when a new offer would replace the salt of a deal that still needs it.
@@ -454,6 +464,19 @@ contract CourtDeal is Script {
         if (token != address(0)) console.log("  USDC units: %s", IERC20(token).balanceOf(account));
     }
 
+    function _logConfiguredWallets() private view {
+        _logWallet("configured seller", vm.envAddress("SELLER_ADDRESS"));
+        _logWallet("configured buyer", vm.envAddress("BUYER_ADDRESS"));
+    }
+
+    /// @dev The money of a deal belongs to its own participant, which the wallet file may no longer name.
+    function _logParticipant(string memory role, address participant, address configured) private view {
+        _logWallet(role, participant);
+        if (configured != participant) {
+            _logWallet(string.concat("not in this deal, configured ", role), configured);
+        }
+    }
+
     function _logCase(CourtMarket market, uint256 id) private view {
         CourtCases.Case memory c = market.getCase(id);
         console.log("court dispute %s", c.disputeId);
@@ -469,7 +492,7 @@ contract CourtDeal is Script {
         }
     }
 
-    function _same(string calldata a, string memory b) private pure returns (bool) {
+    function _same(string memory a, string memory b) private pure returns (bool) {
         return keccak256(bytes(a)) == keccak256(bytes(b));
     }
 

@@ -220,6 +220,8 @@ case $step in
     ;;
   verify)
     [ "$network" = gnosis ] && [ -n "${MARKET:-}" ] || { echo "There is no market on Gnosis to verify." >&2; exit 1; }
+    # The sources here are of the current version, so a market of another one must not reach the explorer.
+    quiet --sig "requireMarket()"
     types="constructor(address,address,uint256,uint256,uint256,uint64,uint64,uint64)"
     values=()
     for getter in "usdc()(address)" "court()(address)"; do values+=("$(cast call "$MARKET" "$getter" --rpc-url "$rpc")"); done
@@ -238,7 +240,13 @@ case $step in
   claim)
     case ${1:-both} in both | seller | buyer) ;; *) usage ;; esac
     case ${2:-both} in both | usdc | xdai) ;; *) usage ;; esac
-    send BUYER "claim(string,string)" "${1:-both}" "${2:-both}"
+    # Anyone may trigger a payout, so one key is enough. A side claims with its own wallet, and the buyer's
+    # wallet claims for both. The other wallet does it when the file has no key for the first one.
+    if [ "${1:-both}" = seller ]; then signer=SELLER other=BUYER; else signer=BUYER other=SELLER; fi
+    if [ -z "$(read_var "${signer}_PRIVATE_KEY" "$env_file")" ]; then signer=$other; fi
+    signer_address=${signer}_ADDRESS
+    echo "Signed by the configured $(tr '[:upper:]' '[:lower:]' <<<"$signer"): ${!signer_address}"
+    send "$signer" "claim(string,string,string)" "${1:-both}" "${2:-both}" "$signer"
     ;;
   cancel) send SELLER "cancel()" ;;
   upload)
