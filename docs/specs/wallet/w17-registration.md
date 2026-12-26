@@ -1,0 +1,36 @@
+# W17 · Register YouKnow in Codex and Claude Code
+
+Draft implementation specification. No feature or release evidence is included in this document.
+
+**Ready for acceptance after** W03, W04, W09
+
+**Downstream work** W18
+
+## Outcome
+
+Register one installed local YouKnow server in Codex, Claude Code or both, without a plugin or terminal.
+
+**Primary paths** `wallet/desktop/`, `wallet/src/config/`, `wallet/tests/registration/`
+
+## Scope
+
+Resolve each client's supported configuration format and installation scope on all three operating systems. Show the exact proposed change in the desktop wizard. Apply only with owner approval. Keep the installed executable path and non-secret profile ID as the only YouKnow launch inputs. W18 supplies the final bundles.
+
+## Configuration transaction
+
+1. Detect client availability and supported version without reading unrelated secrets into the UI. Test against fixture home directories and isolated client configurations. Never edit a contributor's actual client config in automated tests.
+2. Distinguish an existing managed entry, an unmanaged name collision, another YouKnow connection and direct CDP access. Do not create duplicate entries. Preserve unrelated settings and permissions. Do not log or check in before/after files.
+3. Guard against concurrent modifications between preview and write. Apply each approved change atomically. Re-read and verify the installed entry. Restore the original state on failure and surface partial success per client.
+4. Exercise re-registration after an executable moves, profile replacement, update and removal. Remove only entries still owned by this installation. Removing the integration must leave the wallet profile intact.
+
+## Acceptance tests
+
+- [ ] Use a fixture executable at the expected installation path. Each selected client discovers a single local YouKnow server and can read rounds. Repeating setup is idempotent and a failed edit restores the original configuration.
+- [ ] Detect conflicting direct CDP access for the same buyer. Explain the conflict, preserve existing settings and keep only public reads enabled until isolation is established.
+- [ ] Cover absent clients, malformed configuration, non-ASCII paths, spaces, insufficient permissions and a concurrent user edit. A client that cannot be updated keeps its previous settings.
+
+## Implementation handoff
+
+Use the private `@youknow/wallet` layout from [PR 143](https://github.com/germeslabs/youknow/pull/143) and the [market protocol](../mcp.md). Reconcile with W01 and the listed prerequisites before changing code. Use fixtures for dependencies that are still under review. The release targets buyer EOAs on Base Sepolia with test USDC only. Keep credentials and raw signatures outside the model and logs.
+
+Implement only this ticket. Include the regression cases above and update the relevant English documentation. Run `pnpm --filter @youknow/wallet validate` once available, root `pnpm validate` and applicable native checks. Report commands, platform versions, results and blocked cases. Use synthetic data by default. Never perform a live signing operation without explicit owner approval.
