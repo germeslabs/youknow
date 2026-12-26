@@ -46,6 +46,7 @@ import {
 	rightText,
 	Section,
 	useOurs,
+	wide,
 } from "./parts";
 import { usePrices } from "./use-market";
 
