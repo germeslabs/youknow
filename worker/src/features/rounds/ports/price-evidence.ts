@@ -4,9 +4,10 @@ type Hex = `0x${string}`;
 
 /**
  * What the price server says now about the prices of one boundary.
- * - `none`: there is no price, and the server does have current prices of all these feeds.
+ * - `none`: the server finds no price, but it does find current prices of all these feeds, and old ones from before
+ *   and after this second. One such answer can still be a short failure.
  * - `late`: the first price came too late for the contract.
- * - `unclear`: no price, but the server does not know the current prices either, so this proves nothing.
+ * - `unclear`: no price, but the server does not find the current or other old prices either, so this proves nothing.
  * - `unknown`: the server refused the key, did not answer, answered about something else, or may not have the price yet.
  */
 export type PriceEvidence =

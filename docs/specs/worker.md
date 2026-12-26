@@ -129,8 +129,8 @@ the command says that the outcome is unknown. Nothing is ever opened after the s
 
 `revealDeadline` returns 0 for a round that is not settled or was voided, so the worker checks the status of the round
 before it compares the deadline. A round is finished when every entry is paid out, every buyer is refunded and, unless
-the round was voided, every entry has a score. A claim that is `blocked` (below) counts as done. Finished rounds are not
-checked again until the next start of the worker.
+the round was voided, every entry has a score. An entry with a `blocked` claim (below) is read on, to see when somebody
+else has paid it. Finished rounds are not checked again until the next start of the worker.
 
 ### Reveal
 
@@ -203,20 +203,28 @@ until someone does. The worker always prefers to settle, and voids only when bot
 Only these findings mean that a round cannot be settled:
 
 - Hermes answers 404 for a boundary with no stored prices, and at the same time returns a current price for every feed
-  of the round. A 404 also means that a feed is not found or not available. If any current price is missing or more than
-  a minute old, the worker does not void and reports `price_unclear`.
+  of the round, and the prices of two other seconds: one hour before the boundary and 10 minutes ago. If a current price
+  is missing or more than a minute old, or one of the two others is not found, the worker does not void and reports
+  `price_unclear`. Every check must give this result for 30 minutes and at least 10 times in a row. Any other answer, a
+  pause of more than 10 minutes between two checks and a restart of the worker start the count again.
 - Hermes returns the first price at the boundary, and it is more than 60 seconds late.
 - Both sets were fetched again, and the simulation of `settleRound` with the new sets, even if they fail the check in
-  rule 3, is rejected with `BadOraclePrice`, `ExpoMismatch` or Pyth's own `PriceFeedNotFoundWithinRange`. The last one
-  counts only if both sets contain every feed of the round and were requested for exactly `start` and `end`, and every
-  price in them has `prev_publish_time < second <= publish_time`. Pyth gives the same error for an incomplete answer or
-  a price of another second, although the price exists.
+  rule 3, is rejected with `BadOraclePrice` or `ExpoMismatch`.
 
-A 404 within 5 minutes after the boundary proves nothing, because the price may still come. The contract allows a void
+One 404 proves little. Hermes also answers 404 when it does not know a feed ("Price IDs not found") and for a second that
+is too recent, and its public code turns a failure to look up an old price into a 404 too. Current prices do not show
+that old ones can be found, so the worker also asks for a second on each side of the boundary, and it asks for half an hour. An
+archive that has stopped before the boundary then has no price of 10 minutes ago. An archive that runs again but has not
+yet filled a gap around the boundary cannot be told from a price that never existed: only the wait protects from that.
+
+Pyth's own `PriceFeedNotFoundWithinRange` does not count. The sets that reach the simulation hold prices of the right
+second, so this error means that the signed data is incomplete or does not match them. A person looks at it.
+
+A 404 within 10 minutes after the boundary proves nothing, because the price may still come. The contract allows a void
 delay of only one minute.
 
 Stored prices go first. If the worker has both sets, it voids only when the simulation of `settleRound` with them is
-refused with one of the same three errors: the settlement may be waiting only for cheaper gas. If Hermes says now that a
+refused with one of the same two errors: the settlement may be waiting only for cheaper gas. If Hermes says now that a
 stored price came too late and the other set is missing, the worker does not void.
 
 `BadOraclePrice` includes a start price published at or after the end of the round. Until the void delay has passed, a
@@ -226,7 +234,8 @@ Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` o
 `settlement_late` and goes to a person.
 
 The worker makes this check once a minute for each round, one round in a step. The round that has waited longest goes
-first, so slow answers or many overdue rounds make the checks rarer, but every round gets its turn. Only the first
+first, so slow answers or many overdue rounds make the checks rarer, but every round gets its turn. With so many overdue rounds
+that a round is checked less often than every 10 minutes, a 404 voids nothing and a person decides. Only the first
 attempt to settle a round goes ahead of the checks. Repeated attempts come after them, and take at most every second
 step, so that they do not hold up opening and marking either. Of the rounds that are due, the one whose last attempt is
 the oldest goes first, so rounds that never settle do not take the turn of the others. If the new prices are accepted
@@ -597,7 +606,7 @@ Rules:
 | `forecast_missing` | A sold entry has no matching forecast on the server | Ask the seller to reveal it |
 | `pyth_key_rejected` | Hermes answers 401 or 403, or there is a current deployment and no key | Put a new key into the env file, recreate the worker's container |
 | `pyth_unavailable`, `price_missing` | Section 3 | Check Hermes. If the price does not exist, the round will be voided |
-| `price_unclear` | The void delay has passed, and Hermes returns neither the old nor a current price | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
+| `price_unclear` | The void delay has passed, and Hermes does not find the price of the boundary, and not all of the current and other old prices that it is asked for either | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
 | `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet |
 | `events_behind`, `rpc_behind` | More than a minute behind | Check the node, switch the URL |
 | `payment_intercepted` | Section 5 | Find the USDC transaction with this signer and nonce, soon. If it holds `AuthorizationUsed`, followed directly by a `Transfer` from the signer to the market for exactly the amount of the payment, stop the worker, call `returnIntercepted` and start it again. If it holds `AuthorizationCanceled`, no money has moved: run `UPDATE payments SET reason = 'cancelled' WHERE id = '<id from the log>'` in the database. Both close the problem |
@@ -702,7 +711,7 @@ The second, the third and the fourth are team decisions, the others are *propose
 - [ ] After the `events` and `cursors` rows are deleted, the site shows the same history again.
 - [ ] With a wrong Pyth key a message arrives, and after the right key is set the round settles.
 - [ ] A round whose old price gets a 404 is not voided while a feed has no current price, and is voided after the void
-  delay when all have one.
+  delay when all have one and the 404 has lasted for 30 minutes.
 - [ ] A round that is not settled or was voided never gets `markUnrevealed`.
 - [ ] A forecast with a wrong number of probabilities is never submitted.
 - [ ] On Anvil, the queue is interrupted before storing, after storing and after broadcasting `openRound`. Each time

@@ -1,17 +1,23 @@
 import type { Deployment } from "@youknow/shared";
 import { feedsOf, type Round } from "#/platform/chain/read-rounds";
-import type { FindEvidenceFn, SettlementTrial } from "../ports/price-evidence";
+import type { FindEvidenceFn, PriceEvidence, SettlementTrial } from "../ports/price-evidence";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
 
 type Hex = `0x${string}`;
 
 const CHECK_EVERY_MS = 60_000;
+/** The server must find no price in every check for so long. A short failure on its side can look the same. */
+const MISSING_FOR_S = 30n * 60n;
+/** A longer pause between two checks starts the time again: nobody knows what the server would have said. */
+const LONGEST_PAUSE_S = 10n * 60n;
+/** The clock of the chain can jump, so the time alone is not enough. */
+const MISSING_CHECKS = 10;
 
 /**
- * Only these say that the right prices exist and the contract will never take them. The last one is Pyth's: it means the
- * same only for complete prices of the right second, and `found` is given only for such prices.
+ * Only these say that the right prices exist and the contract will never take them. Pyth's `PriceFeedNotFoundWithinRange`
+ * is not one of them: `found` prices are of the right second, so it means that the signed data is broken or incomplete.
  */
-const FINAL_ERRORS = new Set(["BadOraclePrice", "ExpoMismatch", "PriceFeedNotFoundWithinRange"]);
+const FINAL_ERRORS = new Set(["BadOraclePrice", "ExpoMismatch"]);
 
 /**
  * Says whether a round can never be settled. Voiding takes the compensation from buyers and the fee from sellers, so
@@ -34,6 +40,21 @@ export function createVoidCheck(deps: {
 }) {
   const { loadPrices, findEvidence, settlementFee, trial, savePrices, reportProblem, now } = deps;
   const nextAt = new Map<string, number>();
+  /** Since which block time every check has found no price, by boundary. Starts again after a restart. */
+  const missing = new Map<string, { since: bigint; last: bigint; checks: number }>();
+
+  /** Whether the price has been missing for long enough. Any other answer in between starts the time again. */
+  function isGone(boundary: string, evidence: PriceEvidence, time: bigint): boolean {
+    if (evidence.kind !== "none") {
+      missing.delete(boundary);
+      return false;
+    }
+    const previous = missing.get(boundary);
+    const isContinued = previous !== undefined && time - previous.last <= LONGEST_PAUSE_S;
+    const { since, checks } = isContinued ? previous : { since: time, checks: 0 };
+    missing.set(boundary, { since, last: time, checks: checks + 1 });
+    return time - since >= MISSING_FOR_S && checks + 1 >= MISSING_CHECKS;
+  }
 
   return {
     /** From when the round may be checked again. 0 for a round that was never checked. */
@@ -52,8 +73,16 @@ export function createVoidCheck(deps: {
       const [start, end] = await Promise.all([ask(round.start), ask(round.end)]);
 
       const boundaries = [
-        { name: "start", evidence: start },
-        { name: "end", evidence: end },
+        {
+          name: "start",
+          evidence: start,
+          isGone: isGone(boundaryOf(subject, round.start), start, block.time),
+        },
+        {
+          name: "end",
+          evidence: end,
+          isGone: isGone(boundaryOf(subject, round.end), end, block.time),
+        },
       ] as const;
       reportProblem(
         "price_unclear",
@@ -65,9 +94,9 @@ export function createVoidCheck(deps: {
         end: loadPrices(deployment, round, "end"),
       };
       const isMissing = boundaries.some(
-        ({ name, evidence }) =>
+        (item) =>
           // Prices that were stored once do exist, whatever the server says now.
-          (evidence.kind === "none" || evidence.kind === "late") && !stored[name],
+          (item.isGone || item.evidence.kind === "late") && !stored[item.name],
       );
       if (isMissing) return true;
       const rejection = async (prices: { start: Hex[]; end: Hex[] }) => {
@@ -96,7 +125,9 @@ export function createVoidCheck(deps: {
 
     /** The round is settled or voided. */
     forget: (deployment: Deployment, round: Round) => {
-      reportProblem("price_unclear", subjectOf(deployment, round), false);
+      const subject = subjectOf(deployment, round);
+      reportProblem("price_unclear", subject, false);
+      for (const second of [round.start, round.end]) missing.delete(boundaryOf(subject, second));
     },
   };
 }
@@ -104,3 +135,5 @@ export function createVoidCheck(deps: {
 export type VoidCheck = ReturnType<typeof createVoidCheck>;
 
 const subjectOf = ({ market }: Deployment, { id }: Round) => `${market} round ${id}`;
+/** With the second, because a chain reorganization can put another round under the same id. */
+const boundaryOf = (subject: string, second: bigint) => `${subject} at ${second}`;
