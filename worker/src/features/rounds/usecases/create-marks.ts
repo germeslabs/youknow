@@ -14,7 +14,7 @@ export function createMarks({ entries }: { entries: EntryLook }) {
   }): Promise<RoundAction | undefined> {
     const { block, isDelayed } = state;
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
-    const found = await entries.look(block.number);
+    const found = await entries.look(block);
     for (const item of found) if (!needsScore(item)) entries.finish(item);
     const action = found
       .filter((item) => needsScore(item) && time >= revealDeadline(item.round))

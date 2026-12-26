@@ -5,7 +5,7 @@ import type { ClaimAnswer, ClaimReader } from "../ports/claims";
 import type { ClosedEntry, EntryLook } from "./create-entry-look";
 
 /** Then somebody cannot be paid at all, for example because USDC has blocked the address. */
-const REJECTIONS_TO_BLOCK = 5;
+const FAILURES_TO_BLOCK = 5;
 
 /**
  * Chooses the next refund or payout, the oldest round first. Nobody has to ask for their money. Must be asked last of
@@ -24,8 +24,8 @@ export function createClaims(deps: {
   onError: (error: unknown, subject: string) => void;
 }) {
   const { entries, reader, reportProblem, onError } = deps;
-  /** How often a contract has refused each claim. Starts again after a restart. */
-  const rejections = new Map<string, number>();
+  /** How often a contract has refused each claim, before or after sending. Starts again after a restart. */
+  const failures = new Map<string, number>();
   /** Claims that are not tried any more, with the reason. */
   const blocked = new Map<string, string>();
   const isBlocked = ({ key }: RoundAction) => blocked.has(key);
@@ -38,7 +38,7 @@ export function createClaims(deps: {
     // Every time, because a problem that is not reported any more counts as gone.
     for (const [key, reason] of blocked) reportBlocked(key, reason);
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
-    const found = (await entries.look(block.number)).filter((item) => mayClaim(item, time));
+    const found = (await entries.look(block)).filter((item) => mayClaim(item, time));
 
     const ready: { action: RoundAction; end: bigint; isRefund: boolean }[] = [];
     for (const [deployment, items] of Map.groupBy(found, (item) => item.deployment)) {
@@ -66,7 +66,13 @@ export function createClaims(deps: {
       .toSorted((a, b) => Number(a.end - b.end) || Number(b.isRefund) - Number(a.isRefund))
       .find(({ action }) => !isBlocked(action) && !isDelayed(action.key));
     entries.setIdle(next === undefined);
-    return next && { ...next.action, onRejected: countRejection(next.action.key) };
+    if (!next) return undefined;
+    const { key } = next.action;
+    return {
+      ...next.action,
+      onRejected: ({ reason }: { reason: string }) => countFailure(key, reason),
+      onReverted: () => countFailure(key, "mined, but reverted"),
+    };
   };
 
   function claimsOf(deployment: Deployment, { entryId, refunds, isPayoutReady }: ClaimAnswer) {
@@ -77,15 +83,13 @@ export function createClaims(deps: {
     return claims;
   }
 
-  function countRejection(key: string) {
-    return ({ reason }: { reason: string }) => {
-      const count = (rejections.get(key) ?? 0) + 1;
-      rejections.set(key, count);
-      if (count < REJECTIONS_TO_BLOCK) return;
-      blocked.set(key, reason);
-      // At once: the worker may stop before the next look.
-      reportBlocked(key, reason);
-    };
+  function countFailure(key: string, reason: string): void {
+    const count = (failures.get(key) ?? 0) + 1;
+    failures.set(key, count);
+    if (count < FAILURES_TO_BLOCK) return;
+    blocked.set(key, reason);
+    // At once: the worker may stop before the next look.
+    reportBlocked(key, reason);
   }
 
   function reportBlocked(key: string, reason: string): void {
