@@ -6,7 +6,7 @@ export default function NotFound() {
 		<section className="space-y-4">
 			<h1 className="text-3xl font-semibold">Page not found</h1>
 			<Button asChild>
-				<Link href="/">Back to tasks</Link>
+				<Link href="/">Back to home</Link>
 			</Button>
 		</section>
 	);

@@ -5,7 +5,7 @@ const appErrorBrand = Symbol.for("youknow.AppError");
 
 /**
  * An expected failure whose message is safe to show to the caller. `kind` picks the HTTP status;
- * `code` is the stable reason clients branch on (e.g. `tasks.already_done`).
+ * `code` is the stable reason clients branch on (e.g. `rounds.already_closed`).
  */
 export type AppError = Error & {
 	kind: AppErrorKind;

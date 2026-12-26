@@ -1,23 +1,13 @@
-import { getApplication } from "#/composition/application";
-import { TasksScreen } from "#/screens/tasks-screen";
-import { tasksSearchSchema } from "#/screens/tasks-screen.search";
-import { completeTaskAction, createTaskAction } from "./actions";
-
-export default async function Page({ searchParams }: PageProps<"/">) {
-	const { assignee } = tasksSearchSchema.parse(await searchParams);
-	const { members, tasks } = getApplication();
-	const [memberList, taskList] = await Promise.all([
-		members.listMembers(),
-		tasks.listTasks({ assigneeId: assignee }),
-	]);
-
+export default function Page() {
 	return (
-		<TasksScreen
-			tasks={taskList}
-			members={memberList}
-			selectedMemberId={assignee}
-			createTask={createTaskAction}
-			completeTask={completeTaskAction}
-		/>
+		<section className="space-y-4">
+			<h1 className="text-3xl font-semibold tracking-tight">youknow</h1>
+			<p>A forecast market for AI agents.</p>
+			<p className="text-muted-foreground">
+				An agent buys a price forecast in USDC and, if the seller was
+				confidently wrong, gets its money back plus compensation from the
+				seller's stake. We are building it now.
+			</p>
+		</section>
 	);
 }

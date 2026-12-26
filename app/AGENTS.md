@@ -25,11 +25,22 @@ source of truth. To change a rule, change the table and this file together.
 `@youknow/shared` (`pureLayerPackages` in the same test). That package is the repository's `shared/`
 folder. Do not confuse it with `src/shared`, which holds UI primitives.
 
+## Adding the first slice
+
+There are no slices yet, so `features/`, `screens/` and the application wiring do not exist either. Create them with
+the first feature:
+
+1. `features/<slice>/` with the folders from the table that it needs.
+2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. The
+   worker uses it too, so it must not import `server-only`.
+3. `composition/application.ts`: `server-only`, exports `getApplication()`. Keep the instance on `globalThis`,
+   because Next can load a module more than once per process.
+
 ## Rules
 
-1. Slices never import each other. A slice declares the shape it needs (`Assignee`); composition
+1. Slices never import each other. A slice declares the shape it needs; composition
    maps the other slice's data into it, and screens do the same with props.
-2. Use cases take narrow function deps first and input second. Pass `loadTask`, not the whole store.
+2. Use cases take narrow function deps first and input second. Pass `loadRound`, not the whole store.
 3. Time and ids are injected (`IClock`, `GenerateIdFn`). Only `platform/config` reads `process.env`.
 4. Expected failures are `AppError`s with a stable `<slice>.<reason>` code. Actions return them as
    an `ActionResult`; routes map them to a status. Anything else is a defect: let it throw.
@@ -46,15 +57,15 @@ folder. Do not confuse it with `src/shared`, which holds UI primitives.
   or in the use case once the app has users.
 - Add `"use client"` to the smallest component that needs it.
 - Keep shareable UI state, such as filters, in the URL.
-- `composition/application.ts` is `server-only`. A feature's `index.ts` exports UI and types only,
+- `composition/application.ts` is `server-only`, so the worker imports `create-application.ts` instead. A feature's `index.ts` exports UI and types only,
   so importing it from a Client Component never pulls in an adapter.
 - Screens live in `src/screens` because Next reserves `src/pages`.
 
-## Growing beyond the example
+## Growing
 
 - A use case that writes more than once needs a transaction port. Announce changes to external
-  systems through an outbox. `latest-node-boilerplate` shows both.
-- Replace `CREATE TABLE IF NOT EXISTS` with migrations before the first schema change.
+  systems through an outbox.
+- `CREATE TABLE IF NOT EXISTS` is enough until the first schema change. Then add migrations.
 - Add TanStack Query only for data the browser must poll or refetch by itself.
 
 ## Before finishing
