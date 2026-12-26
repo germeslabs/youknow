@@ -1,7 +1,13 @@
 import { conflict, paymentRequired } from "#/core/errors/app-error";
 import type { IClock } from "#/core/ports/clock";
 import type { GenerateIdFn } from "#/core/ports/id-generator";
-import type { Authorization, Order, Quote } from "../domain/order";
+import {
+	type Authorization,
+	type Forecast,
+	isSameForecast,
+	type Order,
+	type Quote,
+} from "../domain/order";
 import { type Payment, type StoredPayment, toPayment } from "../domain/payment";
 import type { PaymentStore } from "../ports/payment-store";
 import {
@@ -10,6 +16,7 @@ import {
 	type LoadedOrder,
 	loadOrder,
 	type QuoteDeps,
+	servedMarket,
 } from "./quote-order";
 
 export type AcceptPaymentDeps = QuoteDeps & {
@@ -27,28 +34,40 @@ export async function acceptPayment(
 	deps: AcceptPaymentDeps,
 	order: Order,
 	authorization: Authorization,
+	/** What a buyer was shown before signing. Without it the current forecast of the entry is taken. */
+	confirmed?: Forecast,
 ): Promise<Payment> {
 	const { reader, store, generateId, clock } = deps;
-	const loaded = await loadOrder(deps, order);
-	const { deployment, quote } = loaded;
+	const deployment = servedMarket(deps, order);
 	const { from, nonce } = authorization;
-
-	if (authorization.to !== quote.payTo || authorization.value !== quote.amount)
-		throw paymentRequired(
+	const wrongPayment = () =>
+		paymentRequired(
 			"The payment is for another market or amount",
 			"payments.wrong_payment",
 		);
+
+	if (authorization.to !== deployment.market) throw wrongPayment();
 	// Before anything is said about earlier payments: otherwise a stranger could ask in the name of a participant.
 	if (!(await reader.isSignedBy(deployment, authorization)))
 		throw paymentRequired(
 			"The signature is not valid",
 			"payments.bad_signature",
 		);
+	// Before the contract is asked: a participant gets their payment whatever has happened to the entry since.
+	const repeated = await store.findByNonce(order.chainId, from, nonce);
+	if (repeated) return answerToRepeat(repeated, order);
 
-	const existing =
-		(await store.findByNonce(order.chainId, from, nonce)) ??
-		(await store.findActive(quote, from));
-	if (existing) return answerWith(existing, quote, authorization);
+	const loaded = await loadOrder(deps, order);
+	const { quote } = loaded;
+	const isSameAmount = authorization.value === quote.amount;
+	if (confirmed && !(isSameAmount && isSameForecast(confirmed, quote.forecast)))
+		throw conflict(
+			"The entry now has another forecast or price. Nothing was taken. Look at it and prepare a new order",
+			"payments.order_changed",
+		);
+	if (!isSameAmount) throw wrongPayment();
+	const active = await store.findActive(quote, from);
+	if (active) return answerToSecond(active, quote);
 	const made = await findMadeOrder(deps, loaded, from);
 	if (made) return made;
 
@@ -61,20 +80,38 @@ export async function acceptPayment(
 		{ paymentId, quote, authorization },
 		clock.now(),
 	);
-	return answerWith(payment, quote, authorization);
+	return payment.nonce === nonce
+		? answerToRepeat(payment, order)
+		: answerToSecond(payment, quote);
 }
 
-function answerWith(
+/** The same signature again. */
+function answerToRepeat(stored: StoredPayment, order: Order): Payment {
+	if (isForOrder(stored, order)) return toPayment(stored);
+	throw conflict(
+		"This signature was already used for another order",
+		"payments.signature_used",
+	);
+}
+
+/** Another signature of a participant who already has a payment for this round or entry. */
+function answerToSecond(
 	stored: StoredPayment,
-	quote: Quote,
-	{ nonce }: Authorization,
+	{ order, forecast }: Quote,
 ): Payment {
-	if (isForOrder(stored, quote)) return toPayment(stored);
-	if (stored.nonce === nonce)
+	if (order.kind === "buy") {
+		const paidFor = stored.seller && {
+			roundId: BigInt(stored.roundId),
+			seller: stored.seller,
+			commitHash: stored.commitHash,
+		};
+		if (paidFor && isSameForecast(paidFor, forecast)) return toPayment(stored);
 		throw conflict(
-			"This signature was already used for another order",
-			"payments.signature_used",
+			"You have a payment for this entry from before its forecast changed. Wait until that payment ends",
+			"payments.order_in_progress",
 		);
+	}
+	if (isForOrder(stored, order)) return toPayment(stored);
 	throw conflict(
 		"You already have another forecast in this round. It cannot be changed",
 		stored.state === "done"
@@ -83,17 +120,17 @@ function answerWith(
 	);
 }
 
-function isForOrder(stored: StoredPayment, { order, roundId }: Quote): boolean {
+function isForOrder(stored: StoredPayment, order: Order): boolean {
 	if (
 		stored.kind !== order.kind ||
 		stored.chainId !== order.chainId ||
-		stored.market !== order.market ||
-		stored.roundId !== String(roundId)
+		stored.market !== order.market
 	)
 		return false;
 	return order.kind === "buy"
 		? stored.entryId === String(order.entryId)
-		: stored.commitHash === order.commitHash &&
+		: stored.roundId === String(order.roundId) &&
+				stored.commitHash === order.commitHash &&
 				stored.price === String(order.price) &&
 				stored.collateral === String(order.collateral);
 }

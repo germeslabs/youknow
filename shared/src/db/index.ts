@@ -26,7 +26,9 @@ const schema = `
 
 	-- Signed payments. The site adds a row as 'queued', then only the worker changes it: to 'sent', 'done' or 'failed'
 	-- with a reason. id is random, because anyone who knows it can read the state. entry_id is empty for a commit until it
-	-- is done; commit_hash and collateral are empty for a purchase. valid_after and valid_before are in seconds, as in the
+	-- is done. For a purchase, round_id, commit_hash, seller and price say which forecast the buyer agreed to pay for:
+	-- after a chain reorganization the same entry_id can belong to another one, and then the payment must not be sent.
+	-- seller is empty for a commit, collateral for a purchase. valid_after and valid_before are in seconds, as in the
 	-- signature, created_at is in milliseconds. Never log or show the signature.
 	CREATE TABLE IF NOT EXISTS payments (
 		id TEXT PRIMARY KEY,
@@ -35,7 +37,8 @@ const schema = `
 		kind TEXT NOT NULL CHECK (kind IN ('commit', 'buy')),
 		round_id TEXT NOT NULL,
 		entry_id TEXT,
-		commit_hash TEXT,
+		commit_hash TEXT NOT NULL,
+		seller TEXT,
 		price TEXT NOT NULL,
 		collateral TEXT,
 		from_address TEXT NOT NULL,
@@ -47,14 +50,15 @@ const schema = `
 		reason TEXT,
 		tx_hash TEXT,
 		created_at INTEGER NOT NULL,
+		CHECK ((kind = 'buy') = (seller IS NOT NULL)),
 		UNIQUE (chain_id, from_address, nonce)
 	) STRICT;
 	CREATE INDEX IF NOT EXISTS payments_by_state ON payments (state);
 
 	-- Orders that MCP prepared for signing: only the site uses them. An order reserves nothing. With the signature of its
 	-- wallet it becomes a payment with the same nonce, so signing it twice is still one payment. entry_id is empty for a
-	-- commit; commit_hash is empty for a purchase. amount is what is paid: the collateral or the price. Times are as in
-	-- payments.
+	-- commit. commit_hash and seller are as in payments: they say which forecast a buyer has seen. amount is what is paid:
+	-- the collateral or the price. Times are as in payments.
 	CREATE TABLE IF NOT EXISTS orders (
 		id TEXT PRIMARY KEY,
 		chain_id INTEGER NOT NULL,
@@ -65,14 +69,17 @@ const schema = `
 		wallet TEXT NOT NULL,
 		amount TEXT NOT NULL,
 		price TEXT NOT NULL,
-		commit_hash TEXT,
+		commit_hash TEXT NOT NULL,
+		seller TEXT,
 		valid_after INTEGER NOT NULL,
 		valid_before INTEGER NOT NULL,
 		nonce TEXT NOT NULL,
-		created_at INTEGER NOT NULL
+		created_at INTEGER NOT NULL,
+		CHECK ((kind = 'buy') = (seller IS NOT NULL))
 	) STRICT;
 
-	-- The row 'lease' says which worker may work. Every other row is a worker loop and the time of its last
+	-- The row 'lease' says which worker may work. The row 'payments_ready' has the last time when the worker could send a
+	-- payment: the site accepts none without a fresh one. Every other row is a worker loop and the time of its last
 	-- completed step. Times are milliseconds since 1970.
 	CREATE TABLE IF NOT EXISTS worker_status (
 		name TEXT PRIMARY KEY,

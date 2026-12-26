@@ -33,7 +33,7 @@ export type PaymentResult = {
 	state: "queued" | "sent" | "done" | "failed";
 	/** Null while a new entry has no id yet. */
 	entry: Reference | null;
-	/** When a bought forecast opens. Null for a sale, and until the purchase is done. */
+	/** When a bought forecast opens. Null for a sale, until the purchase is done, and if the entry is gone. */
 	opensAt: bigint | null;
 	txHash: string | null;
 	reason: string | null;
