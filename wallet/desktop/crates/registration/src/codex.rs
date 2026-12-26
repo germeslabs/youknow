@@ -63,6 +63,7 @@ pub fn entries(text: &str) -> Option<Vec<Entry>> {
             url: text("url"),
             variables: [names("env"), strings("env_vars")].concat(),
             altered,
+            needs_update: false,
         }
     });
     Some(entries.collect())

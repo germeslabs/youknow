@@ -301,6 +301,39 @@ fn repeating_the_setup_changes_nothing() {
 }
 
 #[test]
+fn upgrades_older_claude_entries_once_and_keeps_an_explicit_choice() {
+    let client = Client::ClaudeCode;
+    let home = Home::new();
+    let launch = home.launch("youknow");
+    let receipt = home.register(client, &launch, &[]).unwrap();
+    let previous = std::slice::from_ref(&receipt);
+    let mut settings: Value = serde_json::from_str(&home.read(client)).unwrap();
+    let entry = settings["mcpServers"]["youknow"].as_object_mut().unwrap();
+    entry.remove("alwaysLoad");
+    entry.insert("timeout".into(), json!(90));
+    home.write(client, &settings.to_string());
+
+    let plan = plan_registration(&home.client(client), &launch, previous).unwrap();
+    assert_eq!(plan.change(), Change::Update);
+    assert_eq!(home.read(client), settings.to_string());
+    plan.apply().unwrap();
+    settings["mcpServers"]["youknow"]["alwaysLoad"] = json!(true);
+    assert_eq!(
+        serde_json::from_str::<Value>(&home.read(client)).unwrap(),
+        settings
+    );
+
+    for enabled in [true, false] {
+        settings["mcpServers"]["youknow"]["alwaysLoad"] = json!(enabled);
+        home.write(client, &settings.to_string());
+        let plan = plan_registration(&home.client(client), &launch, previous).unwrap();
+        assert_eq!(plan.change(), Change::Nothing);
+        plan.apply().unwrap();
+        assert_eq!(home.read(client), settings.to_string());
+    }
+}
+
+#[test]
 fn follows_a_moved_executable_and_a_new_profile_only_with_the_receipt() {
     for client in Client::ALL {
         let home = Home::new();

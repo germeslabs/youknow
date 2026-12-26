@@ -22,7 +22,7 @@ pub struct Receipt {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
     Add,
-    /// The executable moved or the profile is another one.
+    /// The executable moved, the profile changed or an earlier registration needs a new default.
     Update,
     Remove,
     /// The settings are already as they should be.
@@ -312,10 +312,12 @@ fn decide(client: Client, text: &str, action: &Action) -> Result<(Change, Vec<Pl
         Action::Register { launch, previous } => {
             let change = match ours {
                 None => Change::Add,
-                Some(entry) if entry.starts(launch) => Change::Nothing,
+                Some(entry) if entry.starts(launch) && !entry.needs_update => Change::Nothing,
                 Some(entry) if previous.iter().any(|previous| entry.starts(previous)) => {
                     Change::Update
                 }
+                // Do not rewrite an identical launch without a receipt to add a new default.
+                Some(entry) if entry.starts(launch) => Change::Nothing,
                 Some(entry) => return Err(Problem::NameTaken(entry.place.clone())),
             };
             let mut connected = Vec::new();
