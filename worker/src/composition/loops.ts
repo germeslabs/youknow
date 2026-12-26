@@ -7,11 +7,13 @@ import { createEventReader } from "#/features/events/usecases/create-event-reade
 import { createHermes } from "#/features/prices/adapters/hermes";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
 import { createPriceCollector } from "#/features/prices/usecases/create-price-collector";
+import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-round-requests";
 import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
 import type { ChooseActionFn } from "#/features/transactions/usecases/create-sender";
 import { createDeploymentSearch } from "#/platform/chain/check-deployments";
 import type { ChainClient } from "#/platform/chain/client";
+import { findMarketMistakes } from "#/platform/chain/check-market";
 import { createRoundReader, feedsOf } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
 import { createProblemLog as createProblems } from "#/platform/logging/problem-log";
@@ -93,7 +95,14 @@ export function createLoops(deps: {
             { second: Number(round[boundary]), feeds: feedsOf(round) },
           ),
         settlementFee: createSettlementFee(client),
+        requests: createSqliteRoundRequests(db),
+        findMistakes: (deployment) =>
+          findMarketMistakes(client, deployment, {
+            organizer: settings.accounts.organizer.address,
+            relayer: settings.accounts.relayer.address,
+          }),
         deployments: configured,
+        watched: deployments,
         current: settings.market,
         ...(series ? { series } : {}),
         reportProblem: createProblems(logger),

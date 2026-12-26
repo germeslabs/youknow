@@ -4,6 +4,8 @@ import type { Round, RoundReader } from "#/platform/chain/read-rounds";
 import { openKey, openRound, type RoundAction, settleKey, settleRound } from "../domain/action";
 import { nextSeriesStart } from "../domain/schedule";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
+import type { RequestResult, RoundRequest, RoundRequests } from "../ports/round-requests";
+import { parseTemplate } from "./request-round";
 
 const SETTLEMENT_LATE_S = 600n;
 /** One failed answer is normal. */
@@ -14,15 +16,20 @@ const PREPARE_RETRY_MS = 15_000;
 type Market = { deployment: Deployment; rounds: Round[] };
 
 /**
- * Chooses the next transaction of the organizer: first settling, then opening. It keeps no plan: every time it looks at
- * the contract, at the block it was given, and finds what is missing.
+ * Chooses the next transaction of the organizer: first settling, then opening what a person asked for, then the series.
+ * It keeps no plan: every time it looks at the contract, at the block it was given, and finds what is missing.
  */
 export function createOrganizerActions(deps: {
   reader: RoundReader;
   loadPrices: LoadPricesFn;
   settlementFee: SettlementFeeFn;
+  requests: Pick<RoundRequests, "queued" | "finish">;
+  /** What is wrong with a deployment, in words. Rejects when the node does not answer. */
+  findMistakes: (deployment: Deployment) => Promise<string[]>;
   /** Every deployment whose rounds must be finished. */
   deployments: Deployment[];
+  /** Those whose events and prices are collected. Others get no new round. Read in every step, because it can grow. */
+  watched: readonly Deployment[];
   /** Where the series runs. */
   current: Deployment;
   /** Not given when the series is off. `lastStart` is in seconds since 1970. */
@@ -36,8 +43,8 @@ export function createOrganizerActions(deps: {
   onError: (error: unknown, subject: string) => void;
   now: () => number;
 }) {
-  const { reader, loadPrices, settlementFee, deployments, current, series } = deps;
-  const { reportProblem, onError, now } = deps;
+  const { reader, loadPrices, settlementFee, requests, findMistakes } = deps;
+  const { deployments, watched, current, series, reportProblem, onError, now } = deps;
   /** Rounds that were settled or voided for good. They are still needed to see which starts are taken. */
   const closed = new Map<string, Map<bigint, Round>>();
   const isFinal = createFinality<string>();
@@ -64,15 +71,16 @@ export function createOrganizerActions(deps: {
       if (action) return action;
     }
 
+    for (const request of requests.queued()) {
+      const action = await prepareRequest(request, markets, time, isDelayed);
+      if (action) return action;
+    }
+
     // Without one of the markets nobody knows which starts are taken, and a second round could not be taken back.
     if (!series || markets.length < deployments.length) return undefined;
     const { hour } = roundTemplates;
     const isTaken = (start: bigint) =>
-      markets.some(({ rounds }) =>
-        rounds.some(
-          (round) => round.start === start && round.end === start + BigInt(hour.duration),
-        ),
-      );
+      markets.some(({ rounds }) => findRound(rounds, start, hour.duration) !== undefined);
     const start = nextSeriesStart(time, series.lastStart, isTaken);
     if (start === undefined || isDelayed(openKey(current, start, hour.duration))) return undefined;
     return openRound(current, start, hour);
@@ -161,4 +169,46 @@ export function createOrganizerActions(deps: {
       return undefined;
     }
   }
+
+  /** Opens a requested round, or records what became of the request when there is nothing to send. */
+  async function prepareRequest(
+    request: RoundRequest,
+    markets: Market[],
+    time: bigint,
+    isDelayed: (actionKey: string) => boolean,
+  ): Promise<RoundAction | undefined> {
+    const { id, chainId, start } = request;
+    const finish = (result: RequestResult): undefined => {
+      requests.finish(id, result);
+    };
+    const fail = (reason: string) => finish({ state: "failed", reason });
+    const deployment = deployments.find(
+      (item) => item.chainId === chainId && item.market === request.market,
+    );
+    if (!deployment) return fail("the worker does not watch this market");
+    // Not read in this step. The next one tries again.
+    const rounds = markets.find((market) => market.deployment === deployment)?.rounds;
+    if (!rounds) return undefined;
+
+    try {
+      const template = roundTemplates[parseTemplate(request.template)];
+      // Before the time: the round may have been opened just before its start.
+      const existing = findRound(rounds, start, template.duration);
+      if (existing) return finish({ state: "done", roundId: existing.id });
+      if (time >= start) return fail("the start has passed");
+      // Its contract was missing when the worker started. The request waits until it is found, or until the start.
+      if (!watched.includes(deployment)) return undefined;
+      const mistakes = await findMistakes(deployment);
+      if (mistakes.length > 0) return fail(mistakes.join(". "));
+      if (isDelayed(openKey(deployment, start, template.duration))) return undefined;
+      return openRound(deployment, start, template);
+    } catch (error) {
+      onError(error, `request ${id}`);
+      return undefined;
+    }
+  }
+}
+
+function findRound(rounds: Round[], start: bigint, duration: number): Round | undefined {
+  return rounds.find((round) => round.start === start && round.end === start + BigInt(duration));
 }

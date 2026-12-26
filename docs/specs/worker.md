@@ -1,9 +1,9 @@
 # Worker
 
-Status: approved as a draft. Built so far: the four loops, the lease, the heartbeat, a clean stop, the reading of
-contract events, the transaction queue, connected to both wallets, the loop that collects prices, and settling rounds
-and opening the hourly series. The relayer sends nothing yet. [worker/README.md](../../worker/README.md) says what works
-now.
+Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
+lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
+that collects prices, settling rounds, and opening the hourly series and requested
+rounds. The relayer sends nothing yet.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -99,7 +99,10 @@ person does not send the transaction. Instead, a command in the worker container
 running worker opens the round. The command takes a template, the delay before the start, 2 minutes by default, and the
 deployment, `current` by default. A new deployment gets its trial round this way before `current` moves to it. The
 template `demo` is 8 minutes long, with a reveal window of 10 minutes and a void delay of 1 hour. The start is fixed
-when the request is added. If the start has already passed, the request fails and is not moved to a later time.
+when the request is added, and is counted from the latest block. If the start has already passed, the request fails and is
+not moved to a later time. The command waits for the result and prints the number of the round or the reason of the
+failure. The delay is at least 30 seconds and at most 30 days, the limit of the contract. On a deployment whose contract
+the worker has not found yet, the request waits, because nobody would collect the prices of the round.
 
 ### What the worker does at each stage
 
@@ -475,7 +478,7 @@ The columns that `web` and the worker must agree on (*proposed*):
   `feeds` (JSON, the feeds that the round needs),
   `data` (JSON, the elements of `startData` or `endData`), `created_at`. Only the worker and its commands use it.
 - `round_requests`: `id`, `chain_id`, `market`, `template`, `start`, `state` (`queued`, `done`, `failed`), `reason`,
-  `round_id`.
+  `round_id`, `created_at`.
 
 Only the worker uses `transactions`: `chain_id`, `hash`, `wallet`, `nonce`, `action_key`, `signed_bytes`, `state`,
 `block_number`, `created_at`, `closed_at`. Attempts of one transaction share the wallet and the nonce, and are closed
