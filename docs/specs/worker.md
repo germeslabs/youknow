@@ -5,18 +5,17 @@ Status: draft. Nothing here is built yet.
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
 survives failures. How it is hosted is in [deployment.md](deployment.md). Contract functions, events and errors are in
-the contract specification (`contract.md`, [PR 14](https://github.com/germeslabs/youknow/pull/14), not approved yet);
-this file uses its names, as of 26 December.
+[contract.md](contract.md); this file uses its names.
 
 Decided:
 
-- One Node.js and TypeScript process in `app/worker`, in its own container, updated only by hand.
+- A separate Node.js and TypeScript application in `worker/` at the top of the repository, with its own linter and
+  Dockerfile. It runs as one process in its own container and is updated only by hand.
 - It shares one SQLite file with `web`, and only the worker has keys.
 - Contract events go into the database, and everyone reads lists and history from there.
 - Rounds settle on Pyth prices. Forecasts are revealed right after settlement. The worker sends refunds and payouts.
 - Agents pay with x402. The worker submits the payments, and a separate operational wallet pays the gas.
 - A fix to the contract is a new deployment. Old rounds finish on the old one.
-
 - The hourly template: 55 minutes, a reveal window of 1 hour, a void delay of 6 hours.
 
 Everything marked *proposed* waits for approval. Retry delays and other small numbers are starting values that the code
@@ -372,7 +371,8 @@ The columns that `web` and the worker must agree on (*proposed*):
 
 Rules:
 
-- `web` and the worker create the tables with the same code, which is safe to run twice.
+- *Proposed:* the table definitions live in `shared/`. `web` and the worker both create the tables from them, which is
+  safe to run twice.
 - Addresses and hashes are stored in lowercase.
 - Round and entry ids start at 1 on every deployment, so an id is always stored with its chain and market.
 - Amounts, scores, prices and ids are stored as decimal strings. SQLite integers in JavaScript lose precision above
@@ -427,12 +427,16 @@ They are part of the image, so a new deployment or template reaches the worker w
 
 ## 12. Code
 
-- `app/worker/main.ts` only starts and stops the loops. The logic is in `app/src/features/`, connected in
-  `composition/create-application.ts` and following [`app/AGENTS.md`](../../app/AGENTS.md).
+- The worker is its own package in `worker/`, next to `app/`. It imports nothing from `app/`, and `app/` imports nothing
+  from it. They meet only in the database and in `shared/`.
+- `shared/` holds what both must agree on: ABIs, deployments, feeds, round templates, the forecast hash and, *proposed*,
+  the table definitions. Two copies of the hash or of a table would drift apart, and a wrong hash costs a seller the
+  collateral.
+- The entry file only starts and stops the loops.
 - The choice of the next action is a pure function: state in, one action or nothing out. It has no network and no clock
   of its own, so most of the rules above can be tested without a chain.
 - viem for the chain, `node:sqlite` for the database.
-- Plain Node cannot resolve the app's `#/` imports, so the image needs a bundling step for the worker.
+- The image is built from the repository root, because it needs `shared/`.
 
 ## 13. First version and later
 
