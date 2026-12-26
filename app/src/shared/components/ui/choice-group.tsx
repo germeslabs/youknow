@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { keepDefaultChecked } from "@/lib/use-form-reset";
 import { cn } from "@/lib/utils";
 
 const ChoiceContext = React.createContext<{
@@ -60,6 +61,7 @@ function ChoiceCard({
 			{...props}
 		>
 			<input
+				ref={keepDefaultChecked(group.value === value)}
 				type="radio"
 				className="sr-only"
 				name={group.name}

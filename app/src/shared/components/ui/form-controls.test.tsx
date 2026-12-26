@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
+import { createRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { Checkbox } from "./checkbox";
@@ -25,6 +31,60 @@ function Copies() {
 			onValueChange={setCopies}
 			max={3}
 		/>
+	);
+}
+
+function SaleForm({ send }: { send: (sent: object) => void }) {
+	const [price, setPrice] = useState("1");
+	const [answer, setAnswer] = useState<"up" | "down">("up");
+	const [order, setOrder] = useState("a");
+	const [agreed, setAgreed] = useState(false);
+	const [copies, setCopies] = useState(1);
+	return (
+		<form action={async (data) => send(Object.fromEntries(data))}>
+			<ChoiceGroup
+				name="price"
+				aria-label="Price"
+				value={price}
+				onValueChange={setPrice}
+			>
+				<ChoiceCard value="1">1 USDC</ChoiceCard>
+				<ChoiceCard value="5">5 USDC</ChoiceCard>
+			</ChoiceGroup>
+			<SegmentedControl
+				name="answer"
+				aria-label="Answer"
+				value={answer}
+				onValueChange={setAnswer}
+				options={[
+					{ value: "up", label: "Up" },
+					{ value: "down", label: "Down" },
+				]}
+			/>
+			<Select
+				name="order"
+				value={order}
+				onChange={(event) => setOrder(event.target.value)}
+			>
+				<option value="a">A</option>
+				<option value="b">B</option>
+			</Select>
+			<Checkbox
+				name="agreed"
+				checked={agreed}
+				onChange={(event) => setAgreed(event.target.checked)}
+			>
+				Agreed
+			</Checkbox>
+			<NumberStepper
+				name="copies"
+				aria-label="Copies"
+				value={copies}
+				onValueChange={setCopies}
+				max={5}
+			/>
+			<button type="submit">Send</button>
+		</form>
 	);
 }
 
@@ -152,4 +212,63 @@ it("keeps a slider between its limits", () => {
 	expect(slider.value).toBe("80");
 	fireEvent.change(slider, { target: { value: "10" } });
 	expect(slider.value).toBe("50");
+});
+
+it("sends the choices on the screen again after React has reset the form", async () => {
+	const send = vi.fn();
+	render(<SaleForm send={send} />);
+	const submit = () =>
+		act(async () => screen.getByRole("button", { name: "Send" }).click());
+	fireEvent.click(screen.getByRole("radio", { name: "5 USDC" }));
+	fireEvent.click(screen.getByRole("radio", { name: "Down" }));
+	fireEvent.change(screen.getByRole("combobox"), { target: { value: "b" } });
+	fireEvent.click(screen.getByRole("checkbox", { name: "Agreed" }));
+	fireEvent.click(screen.getByRole("button", { name: "Increase" }));
+	const chosen = {
+		price: "5",
+		answer: "down",
+		order: "b",
+		agreed: "on",
+		copies: "2",
+	};
+	await submit();
+	await submit();
+	expect(send.mock.calls).toEqual([[chosen], [chosen]]);
+
+	fireEvent.click(screen.getByRole("radio", { name: "1 USDC" }));
+	fireEvent.change(screen.getByRole("combobox"), { target: { value: "a" } });
+	fireEvent.click(screen.getByRole("checkbox", { name: "Agreed" }));
+	await submit();
+	await submit();
+	const changed = { price: "1", answer: "down", order: "a", copies: "2" };
+	expect(send.mock.calls.slice(2)).toEqual([[changed], [changed]]);
+});
+
+it("still gives the caller the elements of a checkbox and a select", () => {
+	const box = createRef<HTMLInputElement>();
+	const select = createRef<HTMLSelectElement>();
+	render(
+		<>
+			<Checkbox ref={box}>Agreed</Checkbox>
+			<Select ref={select} />
+		</>,
+	);
+	expect(box.current).toBe(screen.getByRole("checkbox"));
+	expect(select.current).toBe(screen.getByRole("combobox"));
+});
+
+it("does nothing at a limit that moved below the value", () => {
+	const change = vi.fn();
+	render(
+		<NumberStepper
+			aria-label="Copies"
+			value={5}
+			onValueChange={change}
+			max={3}
+		/>,
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Increase" }));
+	expect(change).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole("button", { name: "Decrease" }));
+	expect(change).toHaveBeenCalledExactlyOnceWith(3);
 });

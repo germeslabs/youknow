@@ -7,7 +7,10 @@ import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
-/** A small whole quantity between two limits. */
+/**
+ * A small whole quantity between two limits. With `name` the form sends the number. When a limit moves past
+ * the value, the caller corrects the value: the stepper changes it only after a press.
+ */
 function NumberStepper({
 	value,
 	onValueChange,
@@ -17,6 +20,7 @@ function NumberStepper({
 	decreaseLabel = "Decrease",
 	increaseLabel = "Increase",
 	format = String,
+	name,
 	className,
 	...props
 }: Omit<React.ComponentProps<"fieldset">, "children"> & {
@@ -29,6 +33,8 @@ function NumberStepper({
 	increaseLabel?: string;
 	format?: (value: number) => string;
 }) {
+	const atMin = value <= min;
+	const atMax = value >= max;
 	const change = (next: number) => {
 		const limited = Math.min(max, Math.max(min, next));
 		if (limited !== value) onValueChange(limited);
@@ -47,21 +53,22 @@ function NumberStepper({
 			<IconButton
 				variant="secondary"
 				aria-label={decreaseLabel}
-				aria-disabled={value <= min}
+				aria-disabled={atMin}
 				className={atLimit}
-				onClick={() => change(value - step)}
+				onClick={() => atMin || change(value - step)}
 			>
 				<Icon name="minus" />
 			</IconButton>
+			{name ? <input type="hidden" name={name} value={value} /> : null}
 			<output aria-live="polite">
 				<DisplayText>{format(value)}</DisplayText>
 			</output>
 			<IconButton
 				variant="secondary"
 				aria-label={increaseLabel}
-				aria-disabled={value >= max}
+				aria-disabled={atMax}
 				className={atLimit}
-				onClick={() => change(value + step)}
+				onClick={() => atMax || change(value + step)}
 			>
 				<Icon name="plus" />
 			</IconButton>
