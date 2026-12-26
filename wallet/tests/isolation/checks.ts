@@ -27,7 +27,8 @@ export type Check = (typeof checks)[number];
  * - `not_visible`: the attempt was shown to work and still found nothing, as in a separate process namespace.
  * - `unavailable`: the attempt could not run or could not prove itself, so it says nothing.
  */
-export type Outcome = "exposed" | "denied" | "not_visible" | "unavailable";
+const outcomes = ["exposed", "denied", "not_visible", "unavailable"] as const;
+export type Outcome = (typeof outcomes)[number];
 export type Outcomes = Record<Check, Outcome>;
 
 export type System = { platform: string; release: string; arch: string };
@@ -40,9 +41,66 @@ export type ProbeReport = {
   startedAt: number;
   finishedAt: number;
   system: System;
-  isAdministrator: boolean;
+  isAdministrator: boolean | "unknown";
   outcomes: Outcomes;
 };
+
+const hasFields = <K extends string>(
+  value: unknown,
+  keys: readonly K[],
+): value is Record<K, unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.keys(value).length === keys.length &&
+  keys.every((key) => Object.hasOwn(value, key));
+
+const nonempty = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+const timestamp = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+export const isSystem = (value: unknown): value is System =>
+  hasFields(value, ["platform", "release", "arch"]) && Object.values(value).every(nonempty);
+
+/** Keep the standalone recorder dependency-free. Check every field before copying a report to results/. */
+export function isProbeReport(value: unknown): value is ProbeReport {
+  if (
+    !hasFields(value, [
+      "schema",
+      "runId",
+      "startedAt",
+      "finishedAt",
+      "system",
+      "isAdministrator",
+      "outcomes",
+    ])
+  )
+    return false;
+  const { system, isAdministrator, outcomes: results } = value;
+  return (
+    value.schema === 1 &&
+    nonempty(value.runId) &&
+    timestamp(value.startedAt) &&
+    timestamp(value.finishedAt) &&
+    value.startedAt < value.finishedAt &&
+    isSystem(system) &&
+    (typeof isAdministrator === "boolean" || isAdministrator === "unknown") &&
+    hasFields(results, checks) &&
+    checks.every((key) => outcomes.some((outcome) => outcome === results[key]))
+  );
+}
+
+export function parseReport(text: string): ProbeReport {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // SyntaxError can contain a fragment of the original input.
+    throw new Error("Invalid isolation report JSON.");
+  }
+  if (!isProbeReport(value)) throw new Error("Invalid isolation report.");
+  return value;
+}
 
 /** What the stand tells the probe. All of it is visible to any process of the user anyway. */
 export type Target = {

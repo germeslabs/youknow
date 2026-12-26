@@ -17,6 +17,16 @@ the run — it reads back a marker it planted in its own store, reads the enviro
 of its own — so a run that cannot reach its display, bus or socket answers `unavailable`, never a safe-looking "found nothing".
 Because of the window self-check, a second short-lived "self-check" dialog opens briefly during each run; do not touch it either.
 
+## Report validation
+
+The stand and recorder accept only complete schema 1 reports with the exact fields and outcomes in
+[`checks.ts`](checks.ts). Each interval must have a positive duration in whole Unix milliseconds. The decision requires
+four non-overlapping intervals in order — control before, launch, after the permission change, control after.
+A missing after-change report records `permission_change_untested`. Repeated or out-of-order runs cannot establish isolation.
+
+When Node has no `getuid()`, the report records `isAdministrator` as `"unknown"`. Unknown privileges on any run
+leave only reads available. This also applies to older Windows reports, where `false` was the default without a UID.
+
 ## Run it
 
 Use Node 26. No install is needed. Take an ordinary user account, not an administrator or root. The test uses no real
