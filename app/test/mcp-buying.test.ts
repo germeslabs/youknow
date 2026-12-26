@@ -237,7 +237,7 @@ it("limits the calls that can spend money more than the others", async () => {
 	for (let index = 0; index < 60; index++) await prepare();
 
 	expect(await prepare()).toMatchObject({
-		error: { code: "requests.too_many" },
+		error: { code: "requests.too_many", retryAfterSeconds: 60 },
 	});
 	expect(await call("get_rules", {})).toHaveProperty("summary");
 });

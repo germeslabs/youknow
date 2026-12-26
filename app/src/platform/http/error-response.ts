@@ -1,5 +1,8 @@
 import { type AppErrorKind, isAppError } from "#/core/errors/app-error";
 
+/** The rate limit counts by the minute. */
+export const RETRY_AFTER_SECONDS = 60;
+
 const statusByKind: Record<AppErrorKind, number> = {
 	validation: 400,
 	unauthorized: 401,
@@ -19,7 +22,9 @@ export function toErrorResponse(error: unknown): Response {
 			{
 				status: statusByKind[error.kind],
 				headers:
-					error.code === "requests.too_many" ? { "Retry-After": "60" } : {},
+					error.code === "requests.too_many"
+						? { "Retry-After": String(RETRY_AFTER_SECONDS) }
+						: {},
 			},
 		);
 	}
