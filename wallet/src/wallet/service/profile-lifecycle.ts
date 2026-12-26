@@ -146,6 +146,12 @@ export function createProfileLifecycle({
     problem = code;
     return refuse(code);
   };
+  /** The store knows better than our record when it has begun to delete. */
+  const blockStore = (code: ErrorCode): Result<never> => {
+    if (code !== "delete_pending") return block(code);
+    state = "delete_pending";
+    return refuse(code);
+  };
   const blockDamaged = (): Result<never> => {
     areKeysDamaged = true;
     return block("storage_unavailable");
@@ -180,7 +186,7 @@ export function createProfileLifecycle({
     // An import that was interrupted. Its credentials exist, so the owner has to finish or delete them.
     const credentials = await host.credentialState(profileId);
     if (signal.aborted) return refuse("cancelled");
-    if (!credentials.ok) return block(credentials.error.code);
+    if (!credentials.ok) return blockStore(credentials.error.code);
     const { active, staged, isDamaged } = credentials.value;
     if (isDamaged && !staged) return blockDamaged();
     candidate = staged ?? active?.profile;
@@ -196,7 +202,7 @@ export function createProfileLifecycle({
 
     const credentials = await host.credentialState(profileId);
     if (signal.aborted) return refuse("cancelled");
-    if (!credentials.ok) return block(credentials.error.code);
+    if (!credentials.ok) return blockStore(credentials.error.code);
     const { active, isDamaged } = credentials.value;
     if (isDamaged) return blockDamaged();
     areKeysDamaged = false;
@@ -402,9 +408,14 @@ export function createProfileLifecycle({
       // An import that was interrupted has a newer generation than our record. It is saved before anything is erased,
       // because a half-erased store may no longer show it.
       const before = await host.credentialState(profileId);
-      if (signal.aborted || !before.ok) return refuse("delete_pending");
-      const { active, staged } = before.value;
+      if (signal.aborted) return refuse("delete_pending");
+      // A store that is in the middle of a deletion names nothing any more, and deletes the whole profile.
+      if (!before.ok && before.error.code !== "delete_pending") return refuse("delete_pending");
+      const { active, staged } = before.ok
+        ? before.value
+        : { active: undefined, staged: undefined };
       const newest = Math.max(
+        1,
         saved.generation,
         active?.profile.generation ?? 0,
         staged?.generation ?? 0,
@@ -418,8 +429,9 @@ export function createProfileLifecycle({
       if (signal.aborted || !unbound.ok) return refuse("delete_pending");
       remaining = "credentials";
       const after = await host.credentialState(profileId);
-      if (signal.aborted || !after.ok || after.value.active || after.value.staged)
-        return refuse("delete_pending");
+      if (signal.aborted || !after.ok) return refuse("delete_pending");
+      const rest = after.value;
+      if (rest.active || rest.staged || rest.isDamaged) return refuse("delete_pending");
       // The generation stays, so that nothing made for the deleted wallet fits a later one.
       const recorded = save({ state: "unconfigured", address: undefined, heldSince: undefined });
       if (!recorded.ok) return refuse("delete_pending");
