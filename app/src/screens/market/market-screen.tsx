@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import type { MarketSnapshot } from "#/features/rounds";
 import { BottomNavigation } from "@/components/ui/bottom-navigation";
 import { Logo } from "@/components/ui/logo";
@@ -72,7 +72,10 @@ export function MarketScreen({
 						<nav aria-label="Sections" className="flex gap-7 max-md:hidden">
 							{links("inline")}
 						</nav>
-						<HeaderAction key={tab} />
+						<ConnectButton
+							size="sm"
+							className="ml-auto shrink-0 max-md:min-h-11 max-sm:px-2.5 max-sm:text-sm"
+						/>
 					</div>
 				</header>
 				{isLive ? null : (
@@ -89,38 +92,5 @@ export function MarketScreen({
 				<CardWindow mcpAddress={mcpAddress} />
 			</div>
 		</PageContext>
-	);
-}
-
-/** One main button at a time: this one waits until the buttons of the page are out of sight. */
-function HeaderAction() {
-	const [inSight, setInSight] = useState(true);
-	useEffect(() => {
-		if (typeof IntersectionObserver === "undefined") return;
-		const seen = new Set<Element>();
-		const observer = new IntersectionObserver(
-			(entries) => {
-				for (const { target, isIntersecting } of entries) {
-					if (isIntersecting) seen.add(target);
-					else seen.delete(target);
-				}
-				setInSight(seen.size > 0);
-			},
-			// A button under the header is out of sight.
-			{ rootMargin: "-72px 0px 0px" },
-		);
-		for (const node of document.querySelectorAll("[data-main-action]"))
-			observer.observe(node);
-		return () => observer.disconnect();
-	}, []);
-	return (
-		<ConnectButton
-			size="sm"
-			isMain={false}
-			className={cn(
-				"ml-auto transition-[opacity,visibility]",
-				inSight && "invisible opacity-0",
-			)}
-		/>
 	);
 }
