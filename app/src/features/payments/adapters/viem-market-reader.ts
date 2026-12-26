@@ -16,9 +16,9 @@ import {
 import {
 	askChain,
 	type ChainClient,
-	isRefusal,
 	nodeIsBehind,
 } from "#/platform/chain/client";
+import { isAcceptedByWallet } from "#/platform/chain/smart-wallet";
 import { type Authorization, usdcDomain } from "../domain/order";
 import type { MarketReader } from "../ports/market-reader";
 
@@ -38,11 +38,6 @@ export const transferTypes = {
 	],
 } as const;
 
-const smartWalletAbi = parseAbi([
-	"function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)",
-]);
-/** What a smart wallet answers to a signature it accepts (ERC-1271). */
-const VALID_SIGNATURE = "0x1626ba7e";
 const HALF_CURVE_ORDER =
 	0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
 
@@ -143,20 +138,9 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 						() => false,
 					)
 				);
-			return askChain(async () => {
-				try {
-					const answer = await client.readContract({
-						address: from,
-						abi: smartWalletAbi,
-						functionName: "isValidSignature",
-						args: [hashTypedData(signed), signature],
-					});
-					return answer === VALID_SIGNATURE;
-				} catch (error) {
-					if (isRefusal(error)) return false;
-					throw error;
-				}
-			});
+			return askChain(() =>
+				isAcceptedByWallet(client, from, hashTypedData(signed), signature),
+			);
 		},
 		loadWallet: (deployment, { from, nonce }) =>
 			askChain(async () => {

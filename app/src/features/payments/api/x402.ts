@@ -5,6 +5,7 @@ import {
 	addressSchema,
 	bytes32Schema,
 	parseInput,
+	signatureSchema,
 } from "#/platform/http/parse";
 import {
 	type Authorization,
@@ -35,10 +36,7 @@ const payloadSchema = z.object({
 			validBefore: uintSchema,
 			nonce: bytes32Schema,
 		}),
-		signature: z
-			.string()
-			.regex(/^0x([0-9a-fA-F]{2})+$/)
-			.transform((value) => value as `0x${string}`),
+		signature: signatureSchema,
 	}),
 });
 

@@ -15,6 +15,11 @@ export const idSchema = z
 	.regex(/^[1-9]\d{0,17}$/)
 	.transform((value) => BigInt(value));
 
+/** Longer than 65 bytes for a smart wallet. */
+export const signatureSchema = z
+	.string()
+	.regex(/^0x([0-9a-fA-F]{2})+$/)
+	.transform((value) => value as `0x${string}`);
 /** A chain id in an address. */
 export const chainIdSchema = z
 	.string()

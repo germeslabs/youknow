@@ -16,9 +16,9 @@ import type { MarketReader } from "../ports/market-reader";
 
 type Deps = {
 	findMarket: (chainId: number, market: string) => Deployment | undefined;
-	reader: MarketReader;
+	reader: Pick<MarketReader, "loadRound" | "loadCommitHash">;
 	checkNodeKnows: CheckNodeKnows;
-	store: EnvelopeStore;
+	store: Pick<EnvelopeStore, "has" | "save">;
 	generateSalt: () => `0x${string}`;
 	clock: IClock;
 };

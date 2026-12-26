@@ -3,6 +3,8 @@ import type { IClock } from "#/core/ports/clock";
 import type { GenerateIdFn } from "#/core/ports/id-generator";
 import { createSqliteEnvelopeStore } from "#/features/envelopes/adapters/sqlite-envelope-store";
 import { createViemMarketReader } from "#/features/envelopes/adapters/viem-market-reader";
+import type { OpenRequest } from "#/features/envelopes/domain/envelope";
+import { openForecast } from "#/features/envelopes/usecases/open-forecast";
 import {
 	type SubmitEnvelopeInput,
 	submitEnvelope,
@@ -47,6 +49,7 @@ export function createApplication(deps: ApplicationDeps) {
 		store: createSqliteEnvelopeStore(db),
 		generateSalt,
 		clock,
+		logError: (message: string) => console.error(message),
 	};
 	const payments = {
 		findMarket,
@@ -64,6 +67,7 @@ export function createApplication(deps: ApplicationDeps) {
 		checkRate: createRateLimit(clock),
 		submitEnvelope: (input: SubmitEnvelopeInput) =>
 			submitEnvelope(envelopes, input),
+		openForecast: (request: OpenRequest) => openForecast(envelopes, request),
 		quoteOrder: (order: Order) => quoteOrder(payments, order),
 		acceptPayment: (order: Order, authorization: Authorization) =>
 			acceptPayment(payments, order, authorization),
