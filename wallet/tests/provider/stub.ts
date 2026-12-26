@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { onTestFinished } from "vitest";
 import { ok, refuse } from "#/contracts/public";
 import type { NativeHost } from "#/contracts/service";
-import { createAccountReader, type ReadReport } from "#/wallet/providers/coinbase";
+import { type CdpReport, createAccountReader, createSigner } from "#/wallet/providers/coinbase";
 import { marker, usdc } from "../support/fakes";
 import cdpTools from "./cdp-tools-2.0.182.json";
 
@@ -25,6 +25,7 @@ export type Scenario = {
   balances?: readonly unknown[][];
   projectPolicies?: readonly unknown[][];
   accountPolicies?: Record<string, unknown>;
+  signature?: string;
 };
 
 export const signal = new AbortController().signal;
@@ -46,13 +47,13 @@ export function processHost(script: string): Pick<NativeHost, "openCdp"> & {
     sent,
     stopped: () => Promise.all(processes),
     openCdp: async (purpose) => {
-      if (purpose.kind !== "read_account") return refuse("cancelled");
       const env = {
         CDP_CONFIG_DIR: join(script, "nowhere"),
         CDP_ENV: "live-youknow-test",
         CDP_KEY_ID: marker.keyId,
         CDP_KEY_SECRET: marker.keySecret,
         CDP_NO_UPDATE_CHECK: "1",
+        ...(purpose.kind === "sign" && { CDP_WALLET_SECRET: marker.walletSecret }),
       };
       const child = spawn(process.execPath, [script, "mcp"], {
         env,
@@ -99,7 +100,17 @@ export function stubHost(scenario: Scenario = {}) {
 
 export function stubReader(scenario: Scenario = {}) {
   const host = stubHost(scenario);
-  const reports: ReadReport[] = [];
+  const reports: CdpReport[] = [];
   const reader = createAccountReader({ host, report: (entry) => reports.push(entry) });
   return { reader, reports, host };
+}
+
+export function stubSigner(
+  toTypedData: Parameters<typeof createSigner>[0]["toTypedData"],
+  scenario: Scenario = {},
+) {
+  const host = stubHost(scenario);
+  const reports: CdpReport[] = [];
+  const signer = createSigner({ host, toTypedData, report: (entry) => reports.push(entry) });
+  return { signer, reports, host };
 }

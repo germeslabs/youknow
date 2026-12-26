@@ -1,4 +1,4 @@
-//! What the Wallet Service may ask the CLI while the owner's API key is in it. A message is parsed and written again, so
+//! What the Wallet Service may ask the CLI while the owner's keys are in it. A message is parsed and written again, so
 //! the CLI never gets the text that came in. Adding a tool is a security decision.
 
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,44 @@ use serde_json::{Value, json};
 
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 
-pub struct Approved {
+/// The two tools for which a process may get the Wallet Secret.
+const SIGNING_TOOLS: [&str; 2] = [
+    "cdp_evm_accounts_sign_typed_data",
+    "cdp_evm_accounts_sign_message",
+];
+
+/// What the tools of one process may do.
+pub(crate) enum Rights {
+    Read,
+    /// The `params` of the one approved call. Empty after it was sent: there is no second one.
+    SignOnce(Option<Value>),
+}
+
+impl Rights {
+    /// `None` for every tool that is not one of the two.
+    pub(crate) fn sign_once(tool: &str, arguments: &Value) -> Option<Self> {
+        SIGNING_TOOLS
+            .contains(&tool)
+            .then(|| Self::SignOnce(Some(json!({ "name": tool, "arguments": arguments }))))
+    }
+
+    pub(crate) fn are_used_up(&self) -> bool {
+        matches!(self, Self::SignOnce(None))
+    }
+
+    fn approve_call(&mut self, params: Value) -> Option<Value> {
+        match self {
+            Self::Read => {
+                let read: Read = serde_json::from_value(params).ok()?;
+                read.has_safe_values()
+                    .then(|| serde_json::to_value(read).ok())?
+            }
+            Self::SignOnce(call) => call.take().filter(|approved| *approved == params),
+        }
+    }
+}
+
+pub(crate) struct Approved {
     pub(crate) line: String,
     pub(crate) has_answer: bool,
 }
@@ -97,7 +134,7 @@ impl Read {
 }
 
 /// `None` for everything that is not on the list. Nothing is said about why.
-pub fn approve(line: &str) -> Option<Approved> {
+pub(crate) fn approve(line: &str, rights: &mut Rights) -> Option<Approved> {
     if line.len() > MAX_REQUEST_BYTES {
         return None;
     }
@@ -115,13 +152,7 @@ pub fn approve(line: &str) -> Option<Approved> {
         }
         ("initialize", Some(_), Some(params)) if params == hello() => params,
         ("tools/list", Some(_), Some(params)) if params == json!({}) => params,
-        ("tools/call", Some(_), Some(params)) => {
-            let read: Read = serde_json::from_value(params).ok()?;
-            if !read.has_safe_values() {
-                return None;
-            }
-            serde_json::to_value(read).ok()?
-        }
+        ("tools/call", Some(_), Some(params)) => rights.approve_call(params)?,
         _ => return None,
     };
     let request = json!({ "jsonrpc": "2.0", "id": message.id, "method": method, "params": params });
@@ -171,7 +202,8 @@ mod tests {
     #[test]
     fn passes_on_every_read_unchanged() {
         for message in vectors().approved {
-            let approved = approve(&message.to_string()).unwrap_or_else(|| panic!("{message}"));
+            let approved = approve(&message.to_string(), &mut Rights::Read)
+                .unwrap_or_else(|| panic!("{message}"));
             assert_eq!(
                 serde_json::from_str::<Value>(&approved.line).unwrap(),
                 message
@@ -184,7 +216,10 @@ mod tests {
     #[test]
     fn refuses_everything_else() {
         for message in vectors().refused {
-            assert!(approve(&message.to_string()).is_none(), "{message}");
+            assert!(
+                approve(&message.to_string(), &mut Rights::Read).is_none(),
+                "{message}"
+            );
         }
         for text in [
             "",
@@ -197,7 +232,74 @@ mod tests {
                 " ".repeat(MAX_REQUEST_BYTES)
             ),
         ] {
-            assert!(approve(text).is_none(), "{text}");
+            assert!(approve(text, &mut Rights::Read).is_none(), "{text}");
+        }
+    }
+
+    fn calls() -> Vec<(String, Value)> {
+        let text = include_str!("../../../../tests/vectors/approvals.json");
+        let vectors: Value = serde_json::from_str(text).unwrap();
+        ["pay", "open"]
+            .map(|kind| {
+                let call = &vectors["calls"][kind];
+                let tool = call["tool"].as_str().unwrap().to_owned();
+                (tool, call["arguments"].clone())
+            })
+            .into()
+    }
+
+    fn call(tool: &str, arguments: &Value) -> String {
+        let params = json!({ "name": tool, "arguments": arguments });
+        json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": params }).to_string()
+    }
+
+    #[test]
+    fn passes_on_the_approved_signature_once() {
+        for (tool, arguments) in calls() {
+            let mut rights = Rights::sign_once(&tool, &arguments).unwrap();
+            for message in &vectors().approved[..3] {
+                assert!(approve(&message.to_string(), &mut rights).is_some());
+            }
+            let line = call(&tool, &arguments);
+            let approved = approve(&line, &mut rights).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&approved.line).unwrap(),
+                serde_json::from_str::<Value>(&line).unwrap()
+            );
+            assert!(approve(&line, &mut rights).is_none());
+        }
+    }
+
+    #[test]
+    fn a_wrong_call_uses_the_signature_up() {
+        let [(pay, typed), (open, message)] = calls().try_into().unwrap();
+        let mut more = typed.clone();
+        more["message"]["value"] = json!("50001");
+        let mut extra = typed.clone();
+        extra["url"] = json!("https://example.com");
+        for wrong in [
+            call(&pay, &more),
+            call(&pay, &extra),
+            call(&open, &message),
+            call("cdp_evm_accounts_sign_hash", &typed),
+            call("cdp_evm_accounts_list", &json!({})),
+        ] {
+            let mut rights = Rights::sign_once(&pay, &typed).unwrap();
+            assert!(approve(&wrong, &mut rights).is_none(), "{wrong}");
+            assert!(approve(&call(&pay, &typed), &mut rights).is_none());
+        }
+    }
+
+    #[test]
+    fn has_no_right_for_another_tool() {
+        for tool in [
+            "cdp_evm_accounts_sign_hash",
+            "cdp_evm_accounts_sign_transaction",
+            "cdp_evm_accounts_export",
+            "cdp_evm_accounts_list",
+            "",
+        ] {
+            assert!(Rights::sign_once(tool, &json!({})).is_none(), "{tool}");
         }
     }
 }

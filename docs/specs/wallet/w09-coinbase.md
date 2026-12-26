@@ -32,15 +32,15 @@ Use W05 fakes and the W01 ChainReader fixture for parallel development. Complete
 | MCP client, TypeScript | `wallet/src/wallet/providers/coinbase/` | Speaks MCP, checks the CLI's version and tools, reads all pages, decodes answers. Never sees a credential |
 | Process, Rust | `wallet/desktop/crates/coinbase/` | Checks the build, starts the CLI with the API key, passes on only approved messages, ends the process |
 
-The client implements the reads of `WalletProvider`: `listAccounts`, `getAccount`, `usdcBalance` and `readPolicies`. Signing
-is W12, the meaning of policies is W10.
+The client implements the reads of `WalletProvider`: `listAccounts`, `getAccount`, `usdcBalance` and `readPolicies`. The
+meaning of policies is W10. `createSigner` implements `signPayment` and `signOpening` for the coordinator of W12.
 
 **The build.** `@coinbase/cdp-cli` 2.0.182, shipped with the desktop app. `release.json` in the crate has the hash of the npm
 archive and of the four files that `cdp mcp` loads. The host compares the files before every start. The installer has to keep
 the folder out of reach of other programs.
 
 **The process.** One for each read. `Cli::open_for_reading` takes the API key from the vault of W05 and needs it only for the
-start, so a slow answer cannot block a disconnect. There is no parameter for the Wallet Secret. A session ends after 120
+start, so a slow answer cannot block a disconnect. A reading process has no parameter for the Wallet Secret. A session ends after 120
 seconds at the latest, an answer after 15.
 
 | Danger | What stops it |
@@ -48,8 +48,8 @@ seconds at the latest, an answer after 15.
 | Another CLI profile, a changed address, history | The environment is built from nothing. The settings folder is one that must not exist, `CDP_URL` is fixed, and history and update checks are off |
 | A Wallet Secret of another login | The CLI looks for it in the OS keychain under the name of its environment, also with a separate settings folder. The name is random for every start, and Node's permission model forbids the CLI to start the keychain program |
 | Files and programs of the owner | `node --permission` with the network and reads of the package folder only |
-| Another tool, address of a service or argument | The host parses every message and writes it again. It knows five read tools and their exact arguments: `request.rs` |
-| The key in an answer | The host drops an answer that repeats it and ends the CLI. Standard error is not connected to anything |
+| Another tool, address of a service or argument | The host parses every message and writes it again. It knows five read tools and their exact arguments, and for a signature one exact call: `request.rs` |
+| A key in an answer | The host drops an answer that repeats one and ends the CLI. Standard error is not connected to anything |
 | Text of Coinbase reaching the model or a log | The client uses only the HTTP status. A report has the operation, a code and the time |
 
 **The exchange.** The client opens a connection with `NativeHost.openCdp({ kind: "read_account", profile })`. The CLI answers
@@ -63,6 +63,15 @@ channel in `wallet/src/ipc/host/`.
 fields to an answer: they are dropped, except in policies, which go to W10 as they are. A list is read to the last page or
 refused, because an owner must not choose from a part. No USDC in a complete list of tokens is a balance of zero.
 
+**One signature.** `Cli::open_for_signing` starts a process with the Wallet Secret for one call. The host takes the call from
+the permit of W12, not from the service. The process can make a typed-data or a text signature and nothing else, not even
+a read. A call that differs in anything is refused and ends the process, and so does the finished signature: there is no
+second try. The host calls `claim` of the permit before the call, drops the session when the permit is cancelled or its
+deadline comes, and passes the answer on through `release`. The client sends the call that it has made from the checked
+order, so the process signs only what both sides have built alike: `wallet/tests/vectors/approvals.json`. Of a refusal of
+Coinbase it uses the status and the type `policy_violation`, which is `policy_denied`. Signing stays off: no owner check
+exists yet, so no permit does either, and all tests use a stand-in for the CLI.
+
 **The buyer.** `checkBuyer` takes a full address, also when the project has one account. It asks Coinbase for this address
 and our own node for the network and the code. A missing account and one with code are separate answers, and another
 account is never offered instead. An API key sees only its own project, so finding the address also shows that the
@@ -70,10 +79,10 @@ project is the same. `describeWallet` makes the answer of `get_wallet`.
 
 ### Open
 
-- The Rust end of the channel, from W04: `open_cdp`, `cdp_exchange` and `close_cdp` have to call this crate with the key from
-  the vault of W05. Until then the client and the crate meet only in tests.
-- The local tool `get_wallet` in `wallet/src/tools/`: it waits for the common wrapper of wallet tools from W04. The choice
-  of the address in the window waits for the Wallet Service.
+- The Rust end of the channel, from W04: `open_cdp`, `cdp_exchange` and `close_cdp` have to call this crate with the keys
+  from the vault of W05 and the permit of W12. Until then the client and the crate meet only in tests.
+- `createSigner` gets `toTypedData` of `src/security` (W11) from whoever puts the service together.
+- The local tool `get_wallet` comes with W05 (#194). The choice of the address in the window waits for the Wallet Service.
 - On Linux a program of the same user can read the environment of a running child, and the API key is there while a read
   runs. W02 measured it (#205) and found two ways out: a separate system user, or a runtime that users can start but not
   read. Both need the installer of W18, and the owners have not chosen yet. The CLI takes a key only from the

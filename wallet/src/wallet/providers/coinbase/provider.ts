@@ -1,11 +1,13 @@
 import { z } from "zod";
-import { addressSchema, ok, refuse, type Result } from "#/contracts/public";
-import type { Account, NativeHost, ProfileKey, WalletProvider } from "#/contracts/service";
+import { addressSchema, refuse, type Result } from "#/contracts/public";
+import type { Account, ProfileKey, WalletProvider } from "#/contracts/service";
+import { type CdpAccess, createAsk } from "./ask";
 import { CDP_NETWORK, USDC, USDC_DECIMALS } from "./network";
 import { type CdpFailure, done, failed, type Outcome, refuseFor } from "./outcome";
-import { type CdpSession, openSession } from "./session";
+import type { CdpSession } from "./session";
+import { readTools } from "./tools";
 
-/** Signatures come with ticket W12. Until then nothing here can sign. */
+/** Its processes have no Wallet Secret, so nothing here can sign. `signer.ts` does that. */
 export type AccountReader = Omit<WalletProvider, "signPayment" | "signOpening">;
 
 /**
@@ -18,13 +20,6 @@ export type PolicyEvidence = {
   project: readonly unknown[];
   /** The policies that the account names, in its order. */
   attached: readonly unknown[];
-};
-
-/** Safe for a log: no address, no text of Coinbase, no key. */
-export type ReadReport = {
-  operation: keyof AccountReader;
-  outcome: "ok" | CdpFailure;
-  elapsedMs: number;
 };
 
 type Hex = `0x${string}`;
@@ -68,42 +63,20 @@ const noEvidence: readonly CdpFailure[] = [
   "unknown_shape",
 ];
 
-/** Each read has its own process at the host. */
-export function createAccountReader({
-  host,
-  report = () => {},
-}: {
-  host: Pick<NativeHost, "openCdp">;
-  report?: (entry: ReadReport) => void;
-}): AccountReader {
-  async function read<Value>(
-    operation: ReadReport["operation"],
+export function createAccountReader(access: CdpAccess): AccountReader {
+  const ask = createAsk(access);
+
+  const read = <Value>(
+    operation: keyof AccountReader,
     profile: ProfileKey,
     signal: AbortSignal,
-    ask: (session: CdpSession) => Promise<Outcome<Value>>,
-  ): Promise<Result<Value>> {
-    if (signal.aborted) return refuseFor("cancelled");
-    const startedAt = performance.now();
-    const connection = await host.openCdp({ kind: "read_account", profile });
-    if (!connection.ok) return connection;
-
-    let outcome: Outcome<Value>;
-    try {
-      const session = await openSession(connection.value, signal);
-      outcome = session.ok ? await ask(session.value) : session;
-    } finally {
-      connection.value.close();
-    }
-    report({
-      operation,
-      outcome: outcome.ok ? "ok" : outcome.failure,
-      elapsedMs: Math.round(performance.now() - startedAt),
-    });
-    if (outcome.ok) return ok(outcome.value);
-    return operation === "readPolicies" && noEvidence.includes(outcome.failure)
-      ? refuse("policy_unverified")
-      : refuseFor(outcome.failure);
-  }
+    work: (session: CdpSession<keyof typeof readTools>) => Promise<Outcome<Value>>,
+  ): Promise<Result<Value>> =>
+    ask(operation, { kind: "read_account", profile }, readTools, signal, work, (failure) =>
+      operation === "readPolicies" && noEvidence.includes(failure)
+        ? refuse("policy_unverified")
+        : refuseFor(failure),
+    );
 
   return {
     listAccounts: (profile, signal) =>

@@ -7,7 +7,11 @@ export type CdpFailure =
   | "malformed"
   | "unknown_shape"
   | "cancelled"
+  /** The approval ended while the CLI was signing. */
+  | "expired"
   | "key_refused"
+  /** A policy at Coinbase does not allow this signature. */
+  | "policy_refused"
   | "not_found"
   | "rate_limited"
   | "request_failed";
@@ -25,7 +29,9 @@ const codes: Readonly<Record<CdpFailure, ErrorCode>> = {
   malformed: "provider_unavailable",
   unknown_shape: "provider_unavailable",
   cancelled: "cancelled",
+  expired: "consent_expired",
   key_refused: "provider_unavailable",
+  policy_refused: "policy_denied",
   not_found: "not_found",
   rate_limited: "rate_limited",
   request_failed: "provider_unavailable",

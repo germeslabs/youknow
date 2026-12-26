@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { openSession } from "#/wallet/providers/coinbase/session";
 import release from "../../desktop/crates/coinbase/release.json";
 import { hostOperations, parseHostRequest, parseHostResponse } from "#/ipc/host";
+import { readTools, signTools } from "#/wallet/providers/coinbase/tools";
 import { profileKey } from "../support/fakes";
 import { processHost, signal } from "./stub";
 
@@ -36,7 +37,7 @@ it("the real CLI has the known version and tools", async () => {
     expect(parseHostResponse(hostOperations, "cdp_exchange", response)).toBeDefined();
     return answer;
   };
-  const session = await openSession({ exchange }, signal);
+  const session = await openSession({ exchange }, { ...readTools, ...signTools }, signal);
   connection.value.close();
   expect(session.ok).toBe(true);
 });

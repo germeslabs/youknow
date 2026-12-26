@@ -28,6 +28,7 @@ function inspectStart() {
     "CDP_NO_UPDATE_CHECK",
     "CDP_URL",
     "HOME",
+    ...(scenario.signs ? ["CDP_WALLET_SECRET"] : []),
   ];
   // The system adds the first one on macOS, and SystemRoot is ours on Windows.
   const allowed = [...expected, "__CF_USER_TEXT_ENCODING", "SystemRoot"];
@@ -35,7 +36,7 @@ function inspectStart() {
   const names = Object.keys(process.env);
   if (process.platform !== "win32" && names.some((name) => !allowed.includes(name)))
     return "environment-inherited";
-  if (names.some((name) => /wallet/i.test(name))) return "wallet-secret";
+  if (!scenario.signs && names.some((name) => /wallet/i.test(name))) return "wallet-secret";
   if (process.argv.slice(2).join(" ") !== "mcp") return "arguments";
   const refuses = (action) => {
     try {
@@ -78,6 +79,10 @@ function page(pages, token) {
 }
 
 function callTool(name, input) {
+  if (name === "cdp_evm_accounts_sign_typed_data" || name === "cdp_evm_accounts_sign_message") {
+    if (!process.env.CDP_WALLET_SECRET) return text("HTTP 401: unauthorized — no secret", true);
+    return text({ signature: scenario.signature, start: scenario.signs && inspectStart() });
+  }
   if (scenario.probe)
     return text({ accounts: [{ address: scenario.probe, name: inspectStart() }] });
   if (name === "cdp_evm_accounts_list") {

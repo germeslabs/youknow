@@ -1,7 +1,7 @@
 //! The private process of the Coinbase CLI. Only this crate gives it a credential.
 //!
 //! The Wallet Service, which is TypeScript, speaks MCP through [`Session::exchange`] without seeing the key: it gets the
-//! lines of the CLI, and its own lines pass only when they are one of the reads in [`request`].
+//! lines of the CLI, and its own lines pass only when they are one of the reads in `request.rs` or the one approved signature.
 //!
 //! ```ignore
 //! // The key is used only to start the CLI, so the vault is free again at once.
@@ -11,7 +11,7 @@
 //! ```
 
 mod release;
-pub mod request;
+mod request;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -24,7 +24,10 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::time::{Instant, timeout_at};
 use zeroize::Zeroizing;
 
+use serde_json::Value;
+
 pub use release::Release;
+use request::{Approved, Rights};
 
 const CDP_URL: &str = "https://api.cdp.coinbase.com/platform/v2";
 /// The list of tools takes 120 KB, a page of accounts far less.
@@ -37,8 +40,8 @@ pub enum CliError {
     ArtifactMismatch,
     #[error("the Coinbase CLI cannot be started")]
     NotStarted,
-    /// Nothing was sent, and the session goes on.
-    #[error("this request is not one of the approved reads")]
+    /// Nothing was sent. A reading session goes on, a signing one ends with a wrong call.
+    #[error("this request is not approved")]
     Refused,
     #[error("the Coinbase CLI sent something that cannot be passed on")]
     Malformed,
@@ -69,6 +72,15 @@ pub struct ApiKey<'a> {
     pub secret: &'a [u8],
 }
 
+/// For one signature. `tool` and `arguments` are the call that the host has built from the approved request, never
+/// something that the Wallet Service has sent.
+#[derive(Clone, Copy)]
+pub struct Signing<'a> {
+    pub wallet_secret: &'a [u8],
+    pub tool: &'a str,
+    pub arguments: &'a Value,
+}
+
 /// Files that are installed with the desktop app, as absolute paths. None of them may come from a setting, the Wallet
 /// Service or an agent.
 #[derive(Debug, Clone)]
@@ -95,6 +107,26 @@ impl Cli {
 
     /// Checks the files and starts the CLI. Call it inside a Tokio runtime.
     pub fn open_for_reading(&self, key: ApiKey<'_>) -> Result<Session, CliError> {
+        self.open(key, None, Rights::Read)
+    }
+
+    /// Starts a CLI that can make one signature and nothing else: no read, no other text, no second try. The caller has to
+    /// drop the session when the approval is withdrawn or its time is over.
+    pub fn open_for_signing(
+        &self,
+        key: ApiKey<'_>,
+        signing: Signing<'_>,
+    ) -> Result<Session, CliError> {
+        let rights = Rights::sign_once(signing.tool, signing.arguments).ok_or(CliError::Refused)?;
+        self.open(key, Some(signing.wallet_secret), rights)
+    }
+
+    fn open(
+        &self,
+        key: ApiKey<'_>,
+        wallet_secret: Option<&[u8]>,
+        rights: Rights,
+    ) -> Result<Session, CliError> {
         let package = self.release.verify(&self.package)?;
         if !self.node.is_absolute() {
             return Err(CliError::NotStarted);
@@ -126,6 +158,15 @@ impl Cli {
             // Warnings and texts of Coinbase. Nobody reads them, so they cannot leak.
             .stderr(Stdio::null())
             .kill_on_drop(true);
+        // With its final size, because growing would leave a copy in memory.
+        let length = key.secret.len() + wallet_secret.map_or(0, |secret| secret.len() + 1);
+        let mut secrets = Zeroizing::new(Vec::with_capacity(length));
+        secrets.extend_from_slice(key.secret);
+        if let Some(secret) = wallet_secret {
+            command.env("CDP_WALLET_SECRET", text(secret)?);
+            secrets.push(b'\n');
+            secrets.extend_from_slice(secret);
+        }
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -146,7 +187,8 @@ impl Cli {
             child,
             stdin,
             stdout: BufReader::new(stdout),
-            secret: Zeroizing::new(key.secret.to_vec()),
+            secrets,
+            rights,
             answer_timeout: self.answer_timeout,
             ends_at: Instant::now() + self.session_timeout,
             is_usable: true,
@@ -174,8 +216,9 @@ pub struct Session {
     child: Child,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
-    /// Only to make sure that the CLI never sends it back.
-    secret: Zeroizing<Vec<u8>>,
+    /// One in a line, only to make sure that the CLI never sends them back.
+    secrets: Zeroizing<Vec<u8>>,
+    rights: Rights,
     answer_timeout: Duration,
     ends_at: Instant,
     is_usable: bool,
@@ -183,23 +226,34 @@ pub struct Session {
 
 impl Session {
     /// Passes one MCP message to the CLI and returns its one answer, or `None` for a notification. Every error but
-    /// [`CliError::Refused`] ends the CLI, and so does dropping the future before it is ready: a late answer would belong
+    /// [`CliError::Refused`] ends the CLI, and so do a signature and dropping the future before it is ready: a late answer would belong
     /// to an older question.
     pub async fn exchange(&mut self, line: &str) -> Result<Option<String>, CliError> {
-        let request = request::approve(line).ok_or(CliError::Refused)?;
         if !self.is_usable {
             return Err(CliError::Exited);
         }
+        let Some(request) = request::approve(line, &mut self.rights) else {
+            if self.rights.are_used_up() {
+                self.end();
+            }
+            return Err(CliError::Refused);
+        };
         self.is_usable = false;
         let until = self.ends_at.min(Instant::now() + self.answer_timeout);
         let result = timeout_at(until, self.pass(&request))
             .await
             .unwrap_or(Err(CliError::Timeout));
         self.is_usable = result.is_ok();
-        if result.is_err() {
-            let _ = self.child.start_kill();
+        // The Wallet Secret has done its work.
+        if result.is_err() || self.rights.are_used_up() {
+            self.end();
         }
         result
+    }
+
+    fn end(&mut self) {
+        self.is_usable = false;
+        let _ = self.child.start_kill();
     }
 
     /// Kills the CLI and waits until it is gone.
@@ -207,7 +261,7 @@ impl Session {
         let _ = self.child.kill().await;
     }
 
-    async fn pass(&mut self, request: &request::Approved) -> Result<Option<String>, CliError> {
+    async fn pass(&mut self, request: &Approved) -> Result<Option<String>, CliError> {
         self.stdin
             .write_all(request.line.as_bytes())
             .await
@@ -231,7 +285,7 @@ impl Session {
             });
         }
         let line = String::from_utf8(line).map_err(|_| CliError::Malformed)?;
-        if repeats_secret(&line, &self.secret) {
+        if repeats_secret(&line, &self.secrets) {
             return Err(CliError::Malformed);
         }
         Ok(Some(line))

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
-use youknow_wallet_coinbase::{ApiKey, Cli, CliError, Release, Session};
+use youknow_wallet_coinbase::{ApiKey, Cli, CliError, Release, Session, Signing};
 
 const KEY: ApiKey<'_> = ApiKey {
     id: b"MARKER-KEY-ID",
@@ -171,4 +171,64 @@ async fn needs_an_installed_node_and_a_key_that_is_text() {
         let refused = installed.cli.open_for_reading(KEY).err();
         assert_eq!(refused, Some(CliError::NotStarted));
     }
+}
+
+const SIGN: &str = "cdp_evm_accounts_sign_message";
+
+fn message(text: &str) -> Value {
+    json!({ "address": format!("0x{}", "b1".repeat(20)), "message": text })
+}
+
+fn call(tool: &str, arguments: &Value) -> String {
+    let params = json!({ "name": tool, "arguments": arguments });
+    json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": params }).to_string()
+}
+
+fn open_signer(installed: &Installed, tool: &str) -> Result<Session, CliError> {
+    let signing = Signing {
+        wallet_secret: b"MARKER-WALLET-SECRET",
+        tool,
+        arguments: &message("approved"),
+    };
+    installed.cli.open_for_signing(KEY, signing)
+}
+
+#[tokio::test]
+async fn signs_the_approved_call_and_ends() {
+    let installed = install(&json!({ "signs": true, "signature": "0x51" }));
+    let mut session = open_signer(&installed, SIGN).unwrap();
+    let answer = session.exchange(&call(SIGN, &message("approved"))).await;
+    let answer = answer.unwrap().unwrap();
+    assert!(answer.contains("0x51"), "{answer}");
+    assert!(answer.contains(r#"\"start\":\"clean\""#), "{answer}");
+    let again = session.exchange(&call(SIGN, &message("approved"))).await;
+    assert_eq!(again, Err(CliError::Exited));
+}
+
+#[tokio::test]
+async fn a_changed_call_signs_nothing() {
+    for wrong in [
+        call(SIGN, &message("changed")),
+        call("cdp_evm_accounts_sign_hash", &message("approved")),
+        LIST.to_owned(),
+    ] {
+        let installed = install(&json!({ "signs": true, "signature": "0x51" }));
+        let mut session = open_signer(&installed, SIGN).unwrap();
+        assert_eq!(session.exchange(&wrong).await, Err(CliError::Refused));
+        let right = session.exchange(&call(SIGN, &message("approved"))).await;
+        assert_eq!(right, Err(CliError::Exited));
+    }
+}
+
+#[tokio::test]
+async fn gives_the_wallet_secret_to_no_other_tool_and_never_back() {
+    let fault = json!({ "kind": "error", "text": "a MARKER-WALLET-SECRET comes back" });
+    let installed = install(&json!({ "faults": { SIGN: fault } }));
+    for tool in ["cdp_evm_accounts_sign_hash", "cdp_evm_accounts_list"] {
+        let refused = open_signer(&installed, tool).err();
+        assert_eq!(refused, Some(CliError::Refused));
+    }
+    let mut session = open_signer(&installed, SIGN).unwrap();
+    let answer = session.exchange(&call(SIGN, &message("approved"))).await;
+    assert_eq!(answer, Err(CliError::Malformed));
 }

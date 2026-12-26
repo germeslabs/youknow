@@ -1,7 +1,7 @@
 [
   {
     "name": "cdp_data_evm_token_balances",
-    "description": "GET /v2/data/evm/token-balances/{network}/{address} \u2014 List EVM token balances",
+    "description": "GET /v2/data/evm/token-balances/{network}/{address} — List EVM token balances",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -28,7 +28,7 @@
   },
   {
     "name": "cdp_evm_accounts_list",
-    "description": "GET /v2/evm/accounts \u2014 List EVM accounts",
+    "description": "GET /v2/evm/accounts — List EVM accounts",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -45,7 +45,7 @@
   },
   {
     "name": "cdp_evm_accounts_get",
-    "description": "GET /v2/evm/accounts/{address} \u2014 Get EVM account by address",
+    "description": "GET /v2/evm/accounts/{address} — Get EVM account by address",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -58,8 +58,27 @@
     }
   },
   {
+    "name": "cdp_evm_accounts_sign_message",
+    "description": "POST /v2/evm/accounts/{address}/sign/message — Sign EIP-191 message (1 fields, 1 required)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "The 0x-prefixed address of the EVM account."
+        },
+        "message": {
+          "type": "string",
+          "description": "The message to sign.",
+          "example": "Hello, world!"
+        }
+      },
+      "required": ["address", "message"]
+    }
+  },
+  {
     "name": "cdp_evm_accounts_sign_typed_data",
-    "description": "POST /v2/evm/accounts/{address}/sign/typed-data \u2014 Sign EIP-712 typed data (4 fields, 4 required)",
+    "description": "POST /v2/evm/accounts/{address}/sign/typed-data — Sign EIP-712 typed data (4 fields, 4 required)",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -148,7 +167,7 @@
   },
   {
     "name": "cdp_policy_engine_policies_list",
-    "description": "GET /v2/policy-engine/policies \u2014 List policies",
+    "description": "GET /v2/policy-engine/policies — List policies",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -175,7 +194,7 @@
   },
   {
     "name": "cdp_policy_engine_policies_get",
-    "description": "GET /v2/policy-engine/policies/{policyId} \u2014 Get policy by ID",
+    "description": "GET /v2/policy-engine/policies/{policyId} — Get policy by ID",
     "inputSchema": {
       "type": "object",
       "properties": {

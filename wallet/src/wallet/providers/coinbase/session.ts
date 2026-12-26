@@ -1,17 +1,15 @@
 import { z } from "zod";
+import type { ErrorCode } from "#/contracts/public";
 import type { CdpConnection } from "#/contracts/service";
 import { type CdpFailure, done, failed, type Outcome } from "./outcome";
-import { hasKnownShape, type ReadArguments, type ReadTool } from "./tools";
+import { hasKnownShape, type Tool, type ToolArguments, type ToolShapes } from "./tools";
 
 const PROTOCOL = "2024-11-05";
 const CLI_VERSION = "2.0.182";
 
 /** Calls go one after another. */
-export type CdpSession = {
-  call: <Tool extends ReadTool>(
-    tool: Tool,
-    input: ReadArguments[Tool],
-  ) => Promise<Outcome<unknown>>;
+export type CdpSession<Name extends Tool> = {
+  call: <One extends Name>(tool: One, input: ToolArguments[One]) => Promise<Outcome<unknown>>;
 };
 
 const answerSchema = z.union([
@@ -29,15 +27,16 @@ const toolResultSchema = z.strictObject({
 });
 
 /** Makes sure that this is the CLI we know, before it gets the first real question. */
-export async function openSession(
+export async function openSession<Name extends Tool>(
   { exchange }: Pick<CdpConnection, "exchange">,
+  tools: ToolShapes<Name>,
   signal: AbortSignal,
-): Promise<Outcome<CdpSession>> {
+): Promise<Outcome<CdpSession<Name>>> {
   let lastId = 0;
 
   async function send(message: Record<string, unknown>): Promise<Outcome<unknown>> {
     const answer = await exchange(message);
-    return answer.ok ? done(answer.value) : failed("disconnected");
+    return answer.ok ? done(answer.value) : failed(readHostRefusal(answer.error.code));
   }
 
   async function request(method: string, params: object): Promise<Outcome<unknown>> {
@@ -62,9 +61,9 @@ export async function openSession(
   );
   if (!noted.ok) return noted;
 
-  const tools = await request("tools/list", {});
-  if (!tools.ok) return tools;
-  if (!hasKnownShape(tools.value)) return failed("unknown_shape");
+  const list = await request("tools/list", {});
+  if (!list.ok) return list;
+  if (!hasKnownShape(list.value, tools)) return failed("unknown_shape");
 
   return done({
     call: async (name, input) => {
@@ -83,9 +82,16 @@ function readToolResult(value: unknown): Outcome<unknown> {
   return content === undefined ? failed("malformed") : done(content);
 }
 
-/** Only the status is used. The rest of the text is written by Coinbase and stays here. */
+/** The host ends a signing process when its approval ends. Anything else means that there is no CLI any more. */
+function readHostRefusal(code: ErrorCode): CdpFailure {
+  if (code === "consent_expired") return "expired";
+  return code === "cancelled" ? "cancelled" : "disconnected";
+}
+
+/** Only the status and one known type of error are used. The rest is a text of Coinbase and stays here. */
 function readRefusal(text: string): CdpFailure {
-  const status = /^HTTP (\d{3}): /.exec(text)?.[1];
+  const [, status, type] = /^HTTP (\d{3}): (?:([a-z_]+) — )?/.exec(text) ?? [];
+  if (type === "policy_violation") return "policy_refused";
   if (status === "401" || status === "403") return "key_refused";
   if (status === "404") return "not_found";
   return status === "429" ? "rate_limited" : "request_failed";
