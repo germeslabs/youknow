@@ -73,13 +73,15 @@ After the seller's answer, and within the dispute window:
 3. The script checks that every value the model quotes is in the source, and compares the answer with the seller's.
 4. The same answer: nothing to dispute. The other answer: the agent writes the evidence, and `deal.sh` uploads it and opens the dispute. A person types `yes` for each of the two payments.
 
-If the answer is unclear, a source does not open or a quote is not in its source, the agent stops and a person decides. Such a stop is not a reason to skip the dispute: check the answer by hand and use `dispute`, the window is only 15 minutes.
+If the answer is unclear, a source does not open, the question has a link that the agent does not support or a quote is not in its source, the agent stops and a person decides. Such a stop is not a reason to skip the dispute: check the answer by hand and use `dispute`, the window is only 15 minutes.
 
 The model can be wrong, and a seller can write a question that tries to steer it. It is told to refuse such questions, but nothing guarantees that it will. The seller also chooses the sources, and a dishonest server can show the agent other values than it shows to people. The check of quotes proves only that the values were in the source, not that the reasoning is right.
 
 So before you pay, and also before you accept an answer, read the explanation, open the sources in a browser and compare the quoted values. In a purchase, prefer questions whose sources neither side controls.
 
 The model runs through [Claude Code](https://code.claude.com/docs), which must be installed and signed in. `AGENT_MODEL` changes the model, `opus` by default.
+
+The window is checked again before the upload is paid. In its last two minutes nothing is paid: dispute without evidence.
 
 A rehearsal on a finished deal costs nothing and sends nothing. `REPLAY` is the answer that the seller is pretended to have stated. For case 1162, `yes` leads to a dispute and `no` does not:
 

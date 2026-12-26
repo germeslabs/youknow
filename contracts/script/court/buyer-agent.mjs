@@ -3,6 +3,7 @@
 // Run through deal.sh, which asks a person before anything is paid. This process has no keys and sends no transactions.
 // Usage: node buyer-agent.mjs <market> <deal id> <rpc url> <evidence file to write>
 // REPLAY=yes|no pretends that the seller stated this answer, for a rehearsal on a deal that is already over.
+//        node buyer-agent.mjs window <market> <deal id> <rpc url>
 // Exit code 0: the seller's answer is right. 10: dispute it. 20: a person has to decide. 1: an error.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -21,19 +22,29 @@ const MIN_QUOTE = 8; // A shorter quote, such as a part of a number, can be foun
 export const plain = (text) => String(text).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ");
 
 // The question is written by the seller, so its links are not trusted: only public https names, no ports or logins.
+// The rest is returned as skipped, because an answer without a source that the rule needs is a guess.
 export function sourceLinks(text) {
   const links = new Set();
-  for (const [match] of text.matchAll(/https:\/\/[^\s"'<>()]+/g)) {
+  const skipped = new Set();
+  const full = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi;
+  // An address without https://, such as www.example.com or example.com/page, is a source too, but not a link to open.
+  for (const [match] of text.replace(full, " ").matchAll(/\bwww\.[^\s"'<>]+|\b([a-z0-9-]+\.)+[a-z]{2,}\/[^\s"'<>]*/gi)) skipped.add(match);
+  for (const [match] of text.matchAll(full)) {
+    let link = match.replace(/[.,;:]+$/, "");
+    // The bracket after "(see https://example.com/a)" is not a part of the link, the one in ".../Mercury_(planet)" is.
+    while (link.endsWith(")") && link.split(")").length > link.split("(").length) link = link.slice(0, -1).replace(/[.,;:]+$/, "");
     let url;
     try {
-      url = new URL(match.replace(/[.,;:]+$/, ""));
+      url = new URL(link);
     } catch {
+      skipped.add(link);
       continue;
     }
     const isName = /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(url.hostname) && !/\.(local|localhost|internal|test)$/.test(url.hostname);
-    if (isName && !url.port && !url.username && !url.password) links.add(url.href);
+    if (url.protocol === "https:" && isName && !url.port && !url.username && !url.password) links.add(url.href);
+    else skipped.add(link);
   }
-  return [...links];
+  return { links: [...links], skipped: [...skipped] };
 }
 
 export async function readSource(url) {
@@ -153,27 +164,52 @@ export function evidenceFile(verdict, sources, sellerSaidYes) {
   };
 }
 
+function reader(market, deal, rpc) {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(market) || !/^[1-9]\d*$/.test(deal) || !rpc) throw new Error("Wrong arguments");
+  const cast = (...args) => execFileSync("cast", [...args, "--rpc-url", rpc], { encoding: "utf8" });
+  const call = (signature, ...args) => JSON.parse(cast("call", market, signature, ...args, "--json"));
+  const read = {
+    deal: () =>
+      call(
+        "getDeal(uint256)((address,address,uint8,bool,bool,bool,bool,bool,uint16,uint64,uint64,uint64,uint64,uint128,uint256,uint256,bytes32,string,string))",
+        deal,
+      )[0],
+    isFinal: () => call("payouts(uint256)(bool,uint256,uint256,uint256,uint256)", deal)[0] === true,
+    // By the time of the chain, as the contract counts it.
+    secondsLeft: () => {
+      const data = read.deal();
+      if (Number(data[2]) !== 4) throw new Error(`Deal ${deal} has no answer to dispute now, its status is ${data[2]}`);
+      const now = Number.parseInt(cast("block", "latest", "--field", "timestamp"), 10);
+      const left = Number(data[11]) + Number(call("disputeWindow()(uint64)")[0]) - now;
+      if (!(left > 0)) throw new Error("The dispute window is closed");
+      return left;
+    },
+  };
+  return read;
+}
+
 async function main() {
+  // "window" prints how many seconds are left to dispute, for a new check right before a payment.
+  if (process.argv[2] === "window") {
+    console.log(reader(...process.argv.slice(3)).secondsLeft());
+    return 0;
+  }
   const [market, deal, rpc, output] = process.argv.slice(2);
-  if (!/^0x[0-9a-fA-F]{40}$/.test(market) || !/^[1-9]\d*$/.test(deal) || !rpc || !output) throw new Error("Wrong arguments");
+  const read = reader(market, deal, rpc);
+  if (!output) throw new Error("Wrong arguments");
   const replay = process.env.REPLAY || "";
   if (!["", "yes", "no"].includes(replay)) throw new Error("REPLAY must be yes or no");
 
-  const cast = (...args) => execFileSync("cast", ["call", market, ...args, "--rpc-url", rpc], { encoding: "utf8" });
-  const fields =
-    "getDeal(uint256)((address,address,uint8,bool,bool,bool,bool,bool,uint16,uint64,uint64,uint64,uint64,uint128,uint256,uint256,bytes32,string,string))";
-  const [data] = JSON.parse(cast(fields, deal, "--json"));
-  const status = Number(data[2]);
+  const data = read.deal();
   const buyer = process.env.BUYER_ADDRESS;
-  if (!replay && buyer && data[1].toLowerCase() !== buyer.toLowerCase()) {
-    throw new Error(`The buyer of deal ${deal} is ${data[1]}, not the wallet in the wallet file`);
-  }
-  if (replay && status === 4) throw new Error(`Deal ${deal} is live. Run this without REPLAY`);
   const link = data[17];
-  if (!replay) {
-    if (status !== 4) throw new Error(`Deal ${deal} has no answer to check now, its status is ${status}`);
-    const left = Number(data[11]) + Number.parseInt(cast("disputeWindow()(uint64)"), 10) - Math.floor(Date.now() / 1000);
-    if (left <= 0) throw new Error("The dispute window is closed");
+  if (replay) {
+    if (!read.isFinal()) throw new Error(`Deal ${deal} is not final yet. Run this without REPLAY`);
+  } else {
+    if (buyer && data[1].toLowerCase() !== buyer.toLowerCase()) {
+      throw new Error(`The buyer of deal ${deal} is ${data[1]}, not the wallet in the wallet file`);
+    }
+    const left = read.secondsLeft();
     console.log(`Time left to dispute: ${Math.floor(left / 60)} min ${left % 60} s`);
   }
   const sellerSaidYes = replay ? replay === "yes" : data[7] === true;
@@ -186,7 +222,14 @@ async function main() {
   const question = await response.json();
   console.log(`Question: ${plain(question.question)}`);
 
-  const links = sourceLinks(question.description);
+  // Everything the model is shown. An attachment is not shown to it, so it counts as a skipped source.
+  const shown = [question.question, question.description, ...question.rulingOptions.titles, ...question.rulingOptions.descriptions];
+  const { links, skipped } = sourceLinks(shown.join("\n"));
+  if (question.fileURI) skipped.push(question.fileURI);
+  if (skipped.length > 0) {
+    console.log(`The agent does not open these links: ${plain(skipped.join(", "))}\nDecision: a person has to decide.`);
+    return ASK;
+  }
   if (links.length > MAX_SOURCES) throw new Error(`The question names ${links.length} sources, the limit is ${MAX_SOURCES}`);
   const sources = await Promise.all(links.map(readSource));
   for (const [index, source] of sources.entries()) {
