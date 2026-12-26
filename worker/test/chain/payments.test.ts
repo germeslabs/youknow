@@ -63,6 +63,7 @@ function startWorker() {
     client: createChainClient(local.url),
     logger,
     deployments: [market],
+    current: market,
     configured: [market],
     pythApiKey: undefined,
     sending: { accounts: { organizer, relayer }, market, maxFeePerGas: 100n * 10n ** 9n },

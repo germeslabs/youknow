@@ -28,13 +28,17 @@ export function createClaims(deps: {
   const failures = new Map<string, number>();
   /** The nonces that are in `failures`. */
   const reverted = new Set<number>();
-  const isBlocked = ({ key }: RoundAction) => (failures.get(key) ?? 0) >= FAILURES_TO_BLOCK;
+  /** Claims that are not tried any more, with the reason. */
+  const blocked = new Map<string, string>();
+  const isBlocked = ({ key }: RoundAction) => blocked.has(key);
 
   async function chooseAction(state: {
     block: { number: bigint; timestampMs: number };
     isDelayed: (actionKey: string) => boolean;
   }): Promise<RoundAction | undefined> {
     const { block, isDelayed } = state;
+    // Every time, because a problem that is not reported any more counts as gone.
+    for (const [key, reason] of blocked) reportBlocked(key, reason);
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
     const found = (await entries.look(block)).filter((item) => mayClaim(item, time));
 
@@ -92,7 +96,14 @@ export function createClaims(deps: {
   function countFailure(key: string, reason: string): void {
     const count = (failures.get(key) ?? 0) + 1;
     failures.set(key, count);
-    if (count >= FAILURES_TO_BLOCK) reportProblem("claim_blocked", key, true, { reason });
+    if (count < FAILURES_TO_BLOCK) return;
+    blocked.set(key, reason);
+    // At once: the worker may stop before the next look.
+    reportBlocked(key, reason);
+  }
+
+  function reportBlocked(key: string, reason: string): void {
+    reportProblem("claim_blocked", key, true, { reason });
   }
 
   /** Paid out, scored and refunded to every buyer. A claim that nobody can receive counts as done. */
