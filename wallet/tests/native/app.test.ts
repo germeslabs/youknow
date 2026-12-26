@@ -9,7 +9,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { serviceAddress } from "#/config/launch";
 import { errorTexts } from "#/contracts/public";
-import { type Connection, connectLocal, createFrameReader, encodeFrame } from "#/ipc";
+import { type Connection, createFrameReader, encodeFrame } from "#/ipc";
+import { connectLocal } from "#/ipc/transport";
 
 /**
  * The finished app and the finished local server as two real processes. A temporary home folder keeps both away from the
@@ -22,6 +23,7 @@ const agentArgs = ["--import", path("../server/fake-network.ts"), path("../../di
 
 const home = mkdtempSync(join(tmpdir(), "yk-"));
 const env = Object.fromEntries(
+  // oxlint-disable-next-line node/no-process-env -- the app needs the desktop session of this run
   Object.entries({ ...process.env, HOME: home, USERPROFILE: home }).filter(
     (one): one is [string, string] => one[1] !== undefined,
   ),
