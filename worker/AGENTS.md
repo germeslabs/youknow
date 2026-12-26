@@ -11,7 +11,7 @@ The linter enforces that, and the rules marked with (lint).
 | `src/composition/` | The list of loops, and running them under the lease | features, platform, `@youknow/shared` |
 | `src/features/events/` | Copying contract events into the database, see `docs/specs/worker-events.md` | platform, `@youknow/shared`; other slices never import it |
 | `src/features/prices/` | Getting signed Pyth prices of open rounds and storing them | platform, `@youknow/shared`; other slices never import it |
-| `src/features/rounds/` | Choosing the next transaction for rounds: opening and settling | platform, `@youknow/shared`; other slices never import it |
+| `src/features/rounds/` | Choosing the next transaction for rounds: opening, settling and revealing | platform, `@youknow/shared`; other slices never import it |
 | `src/features/transactions/` | The queue of signed transactions of one wallet | platform, `@youknow/shared`; other slices never import it |
 | `src/features/payments/` | Which signed payment to submit, and what became of it | platform, `@youknow/shared`; other slices never import it |
 | `src/platform/` | Settings, log, node client, loop runner, database queries | `@youknow/shared`, never composition (lint) |

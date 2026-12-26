@@ -1,7 +1,7 @@
 # youknow worker
 
-The background process that runs the market. So far it copies the events of the market contract into the database, opens
-and settles rounds from the organizer wallet, and submits signed payments from the relayer wallet.
+The background process that runs the market. So far it copies the events of the market contract into the database,
+collects prices, opens and settles rounds, submits signed payments and reveals forecasts.
 
 Run from the repository root, with Node 24:
 
@@ -13,14 +13,17 @@ pnpm dev:worker
 
 ## What it does
 
-- **Five loops**: `events`, `prices`, `payments`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. The last two send
-  transactions and run only with wallet keys and a `current` market. A failing loop is
+- **Six loops**: `events`, `prices`, `payments`, `organizer`, `relayer`, `reveal-watch`, listed in
+  `src/composition/loops.ts`. `organizer` and `relayer` send transactions. They and `reveal-watch` run only with wallet
+  keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
 - **Prices.** Gets the signed Pyth prices for the start and the end of every open round and stores them. See
   [worker.md](../docs/specs/worker.md), section 3.
 - **Rounds.** Settles every round that has ended, on every market in the list, and opens the hourly series on the
   `current` one when it is switched on. Also opens the rounds that a person asks for with `request-round`.
+- **Reveal.** Sends the stored forecast of every entry from the relayer wallet as soon as its round is settled.
+  `reveal-watch` reports the sold entries that are at risk, whatever the relayer is busy with.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
   `shared/src/deployments.json` has no contract. Any other market without a contract is logged and looked for every
   30 seconds, in a loop `deployments` that runs only then. If the node does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
