@@ -11,8 +11,6 @@ export type RoundAction = {
   urgent: boolean;
   /** A contract refused the call before anything was sent. */
   onRejected?: (rejection: { reason: string }) => void;
-  /** The transaction was mined and failed. */
-  onReverted?: () => void;
 };
 
 export const openKey = ({ market }: Deployment, start: bigint, duration: number) =>
@@ -23,6 +21,9 @@ export const settleKey = ({ market }: Deployment, roundId: bigint) => `settle:${
 export const revealKey = ({ market }: Deployment, entryId: bigint) => `reveal:${market}:${entryId}`;
 
 export const voidKey = ({ market }: Deployment, roundId: bigint) => `void:${market}:${roundId}`;
+
+/** Whether the action pays somebody: `refund` or `payOut`. */
+export const isClaimKey = (key: string) => key.startsWith("refund:") || key.startsWith("payout:");
 
 export function openRound(
   deployment: Deployment,

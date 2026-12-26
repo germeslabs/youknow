@@ -76,7 +76,7 @@ function closed(entry: Partial<Entry> = {}, round: Partial<Round> = {}): ClosedE
 }
 
 function claims() {
-  const choose = createClaims({
+  const { chooseAction, onReverted } = createClaims({
     entries: {
       look: async () => found,
       finish: ({ entry }) => finished.push(entry.id),
@@ -103,11 +103,12 @@ function claims() {
       throw error;
     },
   });
-  return () =>
-    choose({
+  const next = () =>
+    chooseAction({
       block: { number: 1n, timestampMs: time * 1_000 },
       isDelayed: (key) => delayed.has(key),
     });
+  return Object.assign(next, { onReverted });
 }
 const payoutKey = (id = 1) => `payout:${deployment.market}:${id}`;
 const refundKey = (buyer: Hex, id = 1) => `refund:${deployment.market}:${id}:${buyer}`;
@@ -178,7 +179,10 @@ it("gives up after five failures also when transactions are mined and revert, un
     const action = await next();
     expect(action?.key).toBe(refundKey(alice));
     if (i === 0) action?.onRejected?.({ reason: "Blocked" });
-    else action?.onReverted?.();
+    else next.onReverted({ actionKey: refundKey(alice), nonce: i });
+    // The same nonce after a reorganization, and the transaction of something else.
+    if (i === 1) next.onReverted({ actionKey: refundKey(alice), nonce: i });
+    next.onReverted({ actionKey: "pay:1", nonce: 10 + i });
   }
   expect(problems).toEqual([`claim_blocked ${refundKey(alice)}`]);
   expect((await next())?.key).toBe(refundKey(bob));
