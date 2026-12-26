@@ -356,6 +356,14 @@ it("counts every other ending of an entry", async () => {
 		compensatedPurchases: 0,
 		averageCost: "0",
 	});
+	const { withoutTestWallets } = await deps.history.getStats(
+		[market],
+		[testSeller],
+	);
+	expect(withoutTestWallets).toMatchObject({
+		closedPurchases: 1,
+		compensatedPurchases: 0,
+	});
 });
 
 it("groups purchases by seller over all markets, the most frequent first", async () => {

@@ -99,7 +99,7 @@ that got 202 cannot learn the result. The claims are what
     more than they paid. A purchase of a voided round is closed at a cost of 0. `sellers` is how many the account bought from.
   - **`boughtFrom`:** one element for each seller the account bought from, over all markets, with the most purchases first
     and at most 50: `seller`, `testWallet` and the fields of `totals.buyer` without `sellers`. It is the same on every
-    page of the deals.
+    page of the deals. A seller who bought their own forecast is in their own list.
   - A buyer earns when a forecast was wrong, so these numbers say what forecasts cost, not how good the buyer is.
 - **Stats:** `asOf`, `rounds`, `settledRounds`, and two groups with the same numbers: `entries`, `sellers`, `purchases`, `buyers`, `volume`
   (the prices of all purchases, before refunds and with voided rounds), `closedPurchases`, `compensatedPurchases`,
