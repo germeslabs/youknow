@@ -30,8 +30,8 @@ Only the service submits the payment. It never sends the buyer's CDP credentials
 
 [`purchase.ts`](../../../wallet/src/wallet/service/purchase.ts) is the whole scenario,
 [`purchase-client.ts`](../../../wallet/src/market/service/purchase-client.ts) the private calls of the market. The service
-program creates them in [`parts.ts`](../../../wallet/src/wallet/service/parts.ts). **Nothing can be bought yet:** without the
-test signature of W02 no profile is given out.
+program creates them in [`parts.ts`](../../../wallet/src/wallet/service/parts.ts). **Nothing can be bought yet:** the wallet
+stays at public reads, see the decision in [W02](isolation-results.md), so no profile is given out.
 
 1. `buy_forecast` checks the profile and the isolation, reserves the entry in the journal and answers with the operation ID.
    The rest runs in the service and does not depend on the connection of the agent.

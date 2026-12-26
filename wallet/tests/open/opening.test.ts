@@ -115,6 +115,17 @@ describe("the forecast", () => {
   });
 });
 
+it("opens nothing on another chain, also when we have a market there", () => {
+  const [current] = deployments.all;
+  if (!current) throw new Error("No deployment");
+  const known: Deployments = { current, all: [{ ...current, chainId: 8453 }] };
+  const { question } = sceneOf();
+  const elsewhere = { ...question, entry: { ...question.entry, chainId: 8453 } };
+  expect(inspectPurchase(elsewhere, known)).toEqual({
+    refusal: { code: "not_found", field: "entry" },
+  });
+});
+
 it("opens a purchase of an older market that takes no payments any more", () => {
   const old = `0x${"0d".repeat(20)}` as const;
   const [current] = deployments.all;

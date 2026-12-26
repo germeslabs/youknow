@@ -52,8 +52,8 @@ in [`openings.json`](../../../wallet/tests/vectors/openings.json).
 
 [`open-forecast.ts`](../../../wallet/src/wallet/service/open-forecast.ts) joins the steps, and the two calls of the market are
 in [`forecast-client.ts`](../../../wallet/src/market/service/forecast-client.ts). The service program
-creates them in [`main.ts`](../../../wallet/src/wallet/service/main.ts). **Nothing can be opened yet:** without the test
-signature of W02 no profile is given out, and the Coinbase part is still a stand-in that refuses.
+creates them in [`main.ts`](../../../wallet/src/wallet/service/main.ts). **Nothing can be opened yet:** the wallet
+stays at public reads, see the decision in [W02](isolation-results.md), so no profile is given out.
 
 1. Read the profile, the policy and the chain. Before the round starts the answer is `wait`, and neither the market nor the
    owner is asked.
