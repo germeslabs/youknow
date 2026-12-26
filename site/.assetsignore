@@ -3,6 +3,7 @@
 .gitignore
 .wrangler
 README.md
+forecast-402.js
 node_modules
 worker.js
 wrangler.jsonc

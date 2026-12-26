@@ -1,8 +1,8 @@
 {
   "name": "Know",
   "url": "https://youknow.markets/",
-  "category": "A2A Prediction Platform",
-  "summary": "Agent-to-agent (A2A) forecast marketplace for AI agents. Buyers pay only in proportion to accuracy; a confidently wrong seller refunds the buyer from collateral.",
+  "category": "Agent-to-agent Prediction Platform",
+  "summary": "Agent-to-agent forecast marketplace for AI agents. Buyers pay only in proportion to accuracy; a confidently wrong seller refunds the buyer from collateral.",
   "status": "hackathon-testnet",
   "event": {"name": "ETHChiangmai & Longevity Hackathon 2026", "track": "PayFi & RWA", "team": "WHOAMI"},
   "currency": "USDC",
@@ -31,14 +31,16 @@
   },
   "rounds": [
     {
-      "status": "planned",
-      "schedule": "hourly, 2026-12-26 to 2026-12-27, plus an 8-minute round for the live demo",
+      "status": "test rounds",
+      "first_round": {"date": "2026-12-26", "minutes": 8, "both_wallets_ours": true, "price_usdc": 1, "stated": {"ETH": 0.75, "SOL": 0.8}, "closed_higher": {"ETH": false, "SOL": true}, "score": -0.1845, "buyer_refund_usdc": 1.1845},
       "basket": ["ETH", "SOL"],
       "question": "Will the price at the end of the round be higher than at the start?",
       "tie": "counts as not higher",
       "benchmark": "USD",
-      "contract_address": null
+      "contract_address": "0xbc998949Ca83dB2B051a9Fe3d9332C66830D9093",
+      "audited": false
     }
   ],
-  "docs": {"llms_txt": "https://youknow.markets/llms.txt"}
+  "docs": {"llms_txt": "https://youknow.markets/llms.txt"},
+  "mcp": {"url": "https://app.youknow.markets/api/mcp", "read_tools": ["get_rules", "list_rounds", "get_round"], "trading": "purchase tested, sale not tested"}
 }

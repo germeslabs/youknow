@@ -1,17 +1,22 @@
 # Team site
 
-The presentation site at https://youknow.markets. It is one static page without a build step. The product itself is in [`app/`](../app).
+The presentation site at https://youknow.markets. It is static pages without a build step. The product itself is in [`app/`](../app).
 
 A push to `main` that changes this folder publishes it to Cloudflare: see [`site.yml`](../.github/workflows/site.yml).
 If a publish fails, the previous version stays online.
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The whole page: markup, styles and scripts |
+| `index.html` | The main page: markup, styles and scripts |
+| `old/` | The previous main page, hidden from search engines |
+| `app/` | Preview of the market, https://youknow.markets/app/ |
+| `402.html`, `forecast-402.js` | The answer of `/forecast`: HTTP 402 Payment Required |
+| `404.html` | The page for an unknown address |
+| `_redirects`, `_headers` | Redirects and headers for Cloudflare. `/new` was the test address of the main page |
 | `earnings.json` | The number shown on the page and in the phone widgets. While `note` contains "test", it is labeled as a test value |
 | `llms.txt`, `market.json` | The market rules for AI agents |
-| `video/`, `music/`, `team/` | Media. To replace a file, keep its name |
-| `worker.js` | Serves video and music in parts, which Safari needs |
+| `fonts/`, `video/`, `music/`, `team/` | Fonts and media. To replace a file, keep its name |
+| `worker.js` | Serves video and music in parts, which Safari needs, and `/forecast` |
 | `.assetsignore` | Files that are not served publicly |
 
 Run it locally with `npx wrangler@4.177.0 dev` in this folder.

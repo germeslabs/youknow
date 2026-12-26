@@ -1,7 +1,11 @@
 // Serves /video/* and /music/* in parts (HTTP Range, status 206). Safari on iPhone and Mac doesn't play them without it,
 // and Cloudflare static files don't support ranges. The rest of the site bypasses this code, see run_worker_first in wrangler.jsonc.
+// /forecast answers HTTP 402 Payment Required: JSON for an agent, the page 402.html for a browser (forecast-402.js).
+import { forecast402 } from './forecast-402.js';
+
 export default {
   async fetch(request, env) {
+    if (new URL(request.url).pathname === '/forecast') return forecast402(request, env);
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') || '');
     if (request.method !== 'GET' || !range || (!range[1] && !range[2])) {
       return withHeaders(await env.ASSETS.fetch(request));
