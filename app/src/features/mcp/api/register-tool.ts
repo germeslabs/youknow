@@ -1,6 +1,7 @@
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import { isAppError } from "#/core/errors/app-error";
+import { RETRY_AFTER_SECONDS } from "#/platform/http/error-response";
 import { generateId } from "#/platform/runtime/generate-id";
 
 type CheckRate = (headers: Headers, kind: "read" | "write") => void;
@@ -17,7 +18,11 @@ type Tool<Input extends z.ZodObject, Output extends z.ZodObject> = {
 	run: (input: z.output<Input>) => z.input<Output> | Promise<z.input<Output>>;
 };
 
-function errorResult(error: { code: string; message: string }) {
+function errorResult(error: {
+	code: string;
+	message: string;
+	retryAfterSeconds?: number;
+}) {
 	return {
 		isError: true,
 		content: [{ type: "text" as const, text: JSON.stringify({ error }) }],
@@ -26,14 +31,19 @@ function errorResult(error: { code: string; message: string }) {
 
 /**
  * The type and the places in the code, without the message: messages of failed contract calls
- * contain the arguments, and those can be a forecast or a signature.
+ * contain the arguments, and those can be a forecast or a signature. The stack repeats the message, and a line of it can
+ * look like a place in the code, so the message is cut off first. If it is not found there, no place is logged.
  */
 function describeFailure(error: unknown) {
 	if (!(error instanceof Error)) return { type: typeof error };
-	const places = error.stack
-		?.split("\n")
+	const stack = error.stack ?? "";
+	const messageAt = stack.indexOf(error.message);
+	const places = (
+		messageAt < 0 ? "" : stack.slice(messageAt + error.message.length)
+	)
+		.split("\n")
 		.filter((line) => /^\s+at /.test(line));
-	return { type: error.name, places: places?.slice(0, 8) };
+	return { type: error.name, places: places.slice(0, 8) };
 }
 
 /**
@@ -70,7 +80,13 @@ export function registerTool<
 		} catch (error) {
 			if (isAppError(error)) {
 				console.info(log("refused", { code: error.code }));
-				return errorResult({ code: error.code, message: error.message });
+				return errorResult({
+					code: error.code,
+					message: error.message,
+					...(error.code === "requests.too_many" && {
+						retryAfterSeconds: RETRY_AFTER_SECONDS,
+					}),
+				});
 			}
 			const errorId = generateId("err");
 			console.error(log("failed", { errorId, ...describeFailure(error) }));
