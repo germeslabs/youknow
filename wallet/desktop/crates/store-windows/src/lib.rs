@@ -5,7 +5,8 @@
 //! - [`owner`] asks Windows Hello for the owner, for one request.
 //!
 //! The Credential Manager does not separate applications: every process of the same user can read these credentials, and a
-//! test proves it. This crate alone is therefore no reason to turn on wallet actions, see `docs/specs/wallet/w07-windows.md`.
+//! test proves it. The process that uses this crate therefore has to run under an account of its own before wallet actions
+//! can be turned on, see `docs/specs/wallet/w07-windows.md`.
 #![cfg(windows)]
 
 pub mod owner;

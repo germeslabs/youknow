@@ -45,15 +45,42 @@ Atomic imports, readback and partial writes belong to the vault of W05, and the 
 
 **Any program of the same user can read these credentials.** The Credential Manager separates users, not applications. A test shows it: another program file reads a marker that the adapter wrote. An agent with a terminal is such a program. So an environment where the agent can start programs as the same user is blocked, and only public market reads remain.
 
-Two other points for the decision of W02:
+### Ways out
 
-- Windows Hello can prove the owner, but it does not protect a credential that is readable without it. One way out is to encrypt the set with a key that Windows Hello releases. It is not designed or tested.
-- The pipe of W04 is closed to other users. The program file of a peer has to be checked by its signature, and there is no signed build yet (W18). `is_same_session` finds a wrong session and nothing more.
+Measured on Windows Server 2025, x64, on a GitHub runner with markers only. The tests run in CI: `separate_account.rs`, `app_container.rs` and `store.rs`.
+
+| Way | Does it keep the secret from other programs of the user? | How we know |
+| --- | --- | --- |
+| Credential Manager of the user, as today | No | Test |
+| A packaged app (MSIX), even in an AppContainer | No. A usual program read the file and the credential locker of the app | Test. Microsoft also [says so](https://learn.microsoft.com/uwp/api/windows.security.credentials.passwordvault) about the locker |
+| A key that Windows Hello releases (`KeyCredentialManager`) | Not enough. The owner has to confirm each use, but another program can ask in place of the wallet | [A report](https://learn.microsoft.com/en-us/answers/questions/5912130/what-is-the-security-boundary-of-windows-hello-key) of another developer. Not tested by us: the runner has no Windows Hello. See step 7 below |
+| **A Windows service with an account of its own** | **Yes, for a user without administrator rights** | Test |
+
+In the last test the same probe ran as the same ordinary user twice.
+
+| Target | Holder is a program of the user | Holder is the service `NT SERVICE\...` |
+| --- | --- | --- |
+| Entry in the Credential Manager | reached | not visible |
+| File | reached | refused |
+| Memory of the process | reached | refused |
+| Environment of its child, as for the Coinbase CLI | reached | refused |
+| Rights to put code into the process | reached | refused |
+| Folder of the program | reached | refused |
+| Settings of the service | does not apply | refused |
+
+**Proposal for W02 and W04:** the keys, the check of the order, the journal and the start of the Coinbase CLI live in a Windows service with an account of its own. The window stays a usual program of the user. This adapter works there too: the service could use the Credential Manager of its account. The check of the session has to change, because a service runs in a session without a user and gets `storage_unavailable` today.
+
+What the service does not solve:
+
+- **Who asks.** Every program of the user can connect to the service, so the service must treat every request as one of the agent.
+- **The answer of the owner.** The service cannot show Windows Hello, and a program of the user could forge a plain "yes" of the window. The service can check a signature of a Windows Hello key instead. But the agent can also ask for this signature, and the owner sees only the text of Windows, so the service has to limit what one confirmation allows. This is not designed or tested.
+- **Administrators.** An agent with administrator rights reaches everything. User Account Control is no protection if the owner confirms its question.
+- **The installer** needs administrator rights once (W18).
 
 | Environment | Result |
 | --- | --- |
-| Codex, agent runs as the same user | Blocked by the point above. Not tested with the client |
-| Claude Code, agent runs as the same user | Blocked by the point above. Not tested with the client |
+| Codex, agent runs as the same user | Blocked until the service exists. Not tested with the client |
+| Claude Code, agent runs as the same user | Blocked until the service exists. Not tested with the client |
 
 ## Checks by hand
 
@@ -70,6 +97,8 @@ cargo run -p youknow-wallet-store-windows --example check -- import two
 4. Turn Windows Hello off in the settings, or connect with a remote desktop, and run `owner`. Write down the answer.
 5. Run `owner` and let the agent try to confirm the dialog. It must not succeed.
 6. Run `erase one`. `read one` prints `wallet_not_configured`, and `read two` still `Ok(true)`. Then run `erase two`.
+
+7. Run `hello-key` and confirm. Copy `target/debug/examples/check.exe` to another folder under another name and run the copy with `hello-key`. If both print the same hash, another program can use the key of the wallet after one confirmation. Write down what the dialog says about the program that asks. Then run `hello-key-delete`.
 
 Write down the Windows version, the architecture, the client and its permission mode. Two manifests without credentials remain. Delete the entries with `check-by-hand` in Credential Manager, Windows Credentials.
 

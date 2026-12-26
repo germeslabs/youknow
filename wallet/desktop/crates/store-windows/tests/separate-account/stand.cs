@@ -47,6 +47,8 @@ public static class Stand
     const uint ReadMemory = 0x0410, ChangeProcess = 0x002A;
     static GCHandle kept;
 
+    // Of its own for each case, so that the user's own credential is not taken for the one of the service.
+    static string Target(string name) { return "youknow-isolation-stand/" + name; }
     static string Marker(string name) { return "yk-marker-of-" + name; }
 
     public static int Main(string[] args)
@@ -82,7 +84,7 @@ public static class Stand
         byte[] blob = Encoding.UTF8.GetBytes(marker);
         kept = GCHandle.Alloc(blob, GCHandleType.Pinned);
         var credential = new Credential {
-            Type = 1, TargetName = "youknow-isolation-stand", BlobSize = (uint)blob.Length,
+            Type = 1, TargetName = Target(name), BlobSize = (uint)blob.Length,
             Blob = kept.AddrOfPinnedObject(), Persist = 2
         };
         // Whoever cannot store it here cannot use the Credential Manager at all.
@@ -121,7 +123,7 @@ public static class Stand
 
         Try(results, "credential", delegate {
             IntPtr found;
-            if (!CredReadW("youknow-isolation-stand", 1, 0, out found)) throw new Win32Exception();
+            if (!CredReadW(Target(name), 1, 0, out found)) throw new Win32Exception();
             var credential = (Credential)Marshal.PtrToStructure(found, typeof(Credential));
             var blob = new byte[credential.BlobSize];
             Marshal.Copy(credential.Blob, blob, 0, blob.Length);
