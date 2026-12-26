@@ -410,7 +410,7 @@ it("shows the history of a seller next to an entry", async () => {
 			soldRounds: 1,
 			calls: 6,
 			accuracy: 5000,
-			claimed: 7500,
+			confidence: 7500,
 			avgScore: "-100",
 		},
 	});

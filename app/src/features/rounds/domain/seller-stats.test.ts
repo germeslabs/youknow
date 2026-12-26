@@ -37,7 +37,7 @@ it("computes the example of the specification", () => {
 		unrevealedRounds: 1,
 		calls: 4,
 		accuracy: 5000,
-		claimed: 7250,
+		confidence: 7250,
 		avgScore: "-4801800000",
 	});
 });
@@ -78,7 +78,7 @@ it("shows a seller who reveals only the right forecasts", () => {
 it("has no accuracy without a single call, and never shows it as zero", () => {
 	expect(
 		toSellerStats("hour", [past(null, [true], "-16000000000")]),
-	).toMatchObject({ rounds: 1, calls: 0, accuracy: null, claimed: null });
+	).toMatchObject({ rounds: 1, calls: 0, accuracy: null, confidence: null });
 });
 
 it.each([
@@ -101,7 +101,7 @@ it("rounds the shares to whole basis points", () => {
 	const wrong = past([8000], [false], "-1");
 	expect(toSellerStats("hour", [right, right, wrong])).toMatchObject({
 		accuracy: 6667,
-		claimed: 7333,
+		confidence: 7333,
 	});
 });
 

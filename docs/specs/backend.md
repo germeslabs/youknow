@@ -302,9 +302,9 @@ with equal prices "not higher" is right.
 | `rounds` | How many entries count. An address has at most one in a round |
 | `soldRounds` | In how many of them another address bought a copy |
 | `unrevealedRounds` | In how many of them the forecast was never revealed |
-| `calls` | How many calls there are. `accuracy` and `claimed` are about these |
+| `calls` | How many calls there are. `accuracy` and `confidence` are about these |
 | `accuracy` | The share of right calls, in basis points. Null without calls |
-| `claimed` | The mean probability that the seller gave to the side of these calls, in basis points. Null without calls |
+| `confidence` | The mean probability that the seller gave to the side of these calls, in basis points. Null without calls |
 | `avgScore` | The mean score, where 10,000,000,000 is 100% of the price, rounded toward zero. An unrevealed entry is −160% |
 
 **Example** with ETH and SOL:
@@ -316,12 +316,12 @@ with equal prices "not higher" is right.
 | never revealed | | −160% | 0 | none |
 | 90%, 50% | not higher, higher | −75.2% | 3 | one wrong, counted as 80% |
 
-`rounds` 4, `soldRounds` 2, `unrevealedRounds` 1, `calls` 4, `accuracy` 5000, `claimed` 7250, `avgScore` −4801800000, which is −48.018%.
+`rounds` 4, `soldRounds` 2, `unrevealedRounds` 1, `calls` 4, `accuracy` 5000, `confidence` 7250, `avgScore` −4801800000, which is −48.018%.
 
 **How to read them**
 
-- `claimed` well above `accuracy` means an overconfident seller.
-- `accuracy` and `claimed` can be faked with one wallet: a seller of unsold forecasts can reveal only the right ones.
+- `confidence` well above `accuracy` means an overconfident seller.
+- `accuracy` and `confidence` can be faked with one wallet: a seller of unsold forecasts can reveal only the right ones.
   `unrevealedRounds` and `avgScore` show it. Three random forecasts of 80% that are never revealed for each right one
   give an accuracy of 100% and a mean of −98.6%.
 - `avgScore` gives every counted forecast the same weight regardless of price or copies sold, including unsold forecasts.
@@ -337,7 +337,7 @@ with equal prices "not higher" is right.
   | 80% | 38.4% | −32.4% |
 
 - Unsold forecasts just outside the band, such as 55.01%, still count and score close to zero on average. Many of them
-  can bring a bad mean toward zero, and then `claimed` is close to 5500.
+  can bring a bad mean toward zero, and then `confidence` is close to 5500.
 - These numbers are information and no rating. They count unsold entries, which cost the seller nothing.
 - Null can also mean that the 200 newest entries were all in rounds of other kinds.
 - A short history proves little. Somebody who guesses is right in at least 7 of 10 calls one time in six, and in at
