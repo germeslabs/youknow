@@ -52,10 +52,9 @@ export function createRounds(deps: {
     onError,
     now: Date.now,
   });
-  const createLook = () => createEntryLook({ reader, deployments, onError, now: Date.now });
   const forecasts = createSqliteForecasts(db);
   // The relayer reads the entries once for reveals and claims.
-  const entries = createLook();
+  const entries = createEntryLook({ reader, deployments, onError, now: Date.now });
   const reveals = createReveals({
     entries,
     forecasts,
@@ -70,9 +69,11 @@ export function createRounds(deps: {
   });
   const watchReveals = createRevealWatch({
     reader,
-    entries: createLook(),
+    deployments,
     forecasts,
     reportProblem: createProblemLog(logger),
+    onError,
+    now: Date.now,
   });
   return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all, claims, watchReveals };
 }
