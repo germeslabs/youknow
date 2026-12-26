@@ -70,6 +70,7 @@ fn collect(owner: &Value, scope: &Scope, found: &mut Vec<Entry>) -> Option<()> {
                 .flat_map(|variables| variables.keys().cloned())
                 .collect(),
             altered,
+            needs_update: entry.get("alwaysLoad").is_none(),
         });
     }
     Some(())
@@ -96,7 +97,14 @@ pub fn with_entry(text: &str, launch: &Launch) -> Option<String> {
                 value_of(&members(&command)?, "args")?,
                 &args(launch),
             );
-            replace(servers, entry, &args)
+            // Earlier registrations did not wait for a slow server. Keep an explicit user choice.
+            let fields = members(&args)?;
+            let updated = if value_of(&fields, "alwaysLoad").is_none() {
+                insert(&args, &fields, "alwaysLoad", "true", 3)?
+            } else {
+                args
+            };
+            replace(servers, entry, &updated)
         }
     };
     Some(replace(text, servers, &servers_after))

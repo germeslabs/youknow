@@ -25,6 +25,8 @@ pub(crate) struct Entry {
     pub variables: Vec<String>,
     /// Something besides the command and its arguments changes what is started, or we do not know that it does not.
     pub altered: bool,
+    /// A default added after this entry was registered. It does not change the identity of the launch.
+    pub needs_update: bool,
 }
 
 pub(crate) enum Kind {
