@@ -1,6 +1,6 @@
 import { deployments } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
-import { loops } from "#/composition/loops";
+import { createLoops } from "#/composition/loops";
 import { runWorker } from "#/composition/run-worker";
 import { checkDeployments } from "#/platform/chain/check-deployments";
 import { createChainClient } from "#/platform/chain/client";
@@ -31,6 +31,7 @@ try {
   await checkDeployments({ client, logger, deployments: deployments.all }, stop.signal);
 
   const db = openDatabase(config.sqlitePath);
+  const loops = createLoops({ db, client, logger, deployments: deployments.all });
   const result = await runWorker({ db, logger, loops }, stop.signal);
   db.close();
 

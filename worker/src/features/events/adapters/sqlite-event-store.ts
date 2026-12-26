@@ -1,0 +1,59 @@
+import type { SqliteDatabase } from "@youknow/shared/db";
+import { inTransaction } from "#/platform/sqlite/transaction";
+import type { EventStore } from "../ports/event-store";
+
+export function createSqliteEventStore(db: SqliteDatabase): EventStore {
+  const selectCursor = db.prepare(
+    "SELECT block_number, caught_up_to FROM cursors WHERE chain_id = ? AND market = ?",
+  );
+  const deleteEvents = db.prepare(
+    "DELETE FROM events WHERE chain_id = ? AND market = ? AND block_number BETWEEN ? AND ?",
+  );
+  // A reorganized chain can move a transaction to a block of another range. Then its row is still here.
+  const insertEvent = db.prepare(
+    `INSERT OR REPLACE INTO events
+       (chain_id, market, block_number, block_time, tx_hash, log_index, name, round_id, entry_id, account, data)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const moveCursor = db.prepare(
+    `INSERT INTO cursors (chain_id, market, block_number) VALUES (?, ?, ?)
+     ON CONFLICT (chain_id, market) DO UPDATE SET block_number = MAX(block_number, excluded.block_number)`,
+  );
+  const updateCaughtUp = db.prepare(
+    `UPDATE cursors SET caught_up_to = MAX(COALESCE(caught_up_to, 0), ?) WHERE chain_id = ? AND market = ?`,
+  );
+
+  return {
+    loadCursor: ({ chainId, market }) => {
+      const row = selectCursor.get(chainId, market);
+      if (!row) return undefined;
+      return {
+        blockNumber: Number(row.block_number),
+        caughtUpTo: row.caught_up_to === null ? null : Number(row.caught_up_to),
+      };
+    },
+    replaceEvents: ({ chainId, market }, { from, to }, events) =>
+      inTransaction(db, () => {
+        deleteEvents.run(chainId, market, from, to);
+        for (const event of events) {
+          insertEvent.run(
+            chainId,
+            market,
+            event.blockNumber,
+            event.blockTime,
+            event.txHash,
+            event.logIndex,
+            event.name,
+            event.roundId,
+            event.entryId,
+            event.account,
+            JSON.stringify(event.data),
+          );
+        }
+        moveCursor.run(chainId, market, to);
+      }),
+    saveCaughtUp: ({ chainId, market }, time) => {
+      updateCaughtUp.run(time, chainId, market);
+    },
+  };
+}

@@ -9,7 +9,8 @@ The linter enforces that, and the rules marked with (lint).
 | --- | --- | --- |
 | `src/main.ts` | The process: settings, signals, exit code | everything |
 | `src/composition/` | The list of loops, and running them under the lease | platform, `@youknow/shared` |
-| `src/platform/` | Settings, log, loop runner, database queries | `@youknow/shared`, never composition (lint) |
+| `src/features/events/` | Copying contract events into the database, see `docs/specs/worker-events.md` | platform, `@youknow/shared`; other slices never import it |
+| `src/platform/` | Settings, log, node client, loop runner, database queries | `@youknow/shared`, never composition (lint) |
 
 Product code goes into `src/features/<slice>/` with the first slice, with the same layers inside as in
 [`app/AGENTS.md`](../app/AGENTS.md): `domain`, `ports`, `usecases`, `adapters`. Slices meet only in `composition`.
