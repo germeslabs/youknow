@@ -148,6 +148,9 @@ function CatalogScreen() {
 				<Link href="/ui-kit/landing">
 					Landing examples <Icon name="arrow-up-right" className="inline" />
 				</Link>
+				<Link href="/ui-kit/market">
+					Market examples <Icon name="arrow-up-right" className="inline" />
+				</Link>
 				<Link href="/ui-kit/compare">
 					Compare prototypes <Icon name="arrow-up-right" className="inline" />
 				</Link>

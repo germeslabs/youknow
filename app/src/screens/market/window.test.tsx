@@ -7,6 +7,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -14,7 +15,7 @@ import type { MarketRound } from "#/features/rounds";
 import { type Market, toMarket } from "./model";
 import { PageContext } from "./page-context";
 import { useView } from "./view";
-import { CardWindow } from "./window";
+import { MarketWindow } from "./window";
 
 /** Next follows the address after a change of the history. */
 const listeners = new Set<() => void>();
@@ -78,7 +79,7 @@ function Screen({ value }: { value: Market }) {
 	return (
 		<PageContext value={{ market: value, now: value.now, navigation }}>
 			<a {...navigation.linkTo({ card: first?.card })}>First</a>
-			<CardWindow mcpAddress="https://example.com/mcp" />
+			<MarketWindow mcpAddress="https://example.com/mcp" />
 		</PageContext>
 	);
 }
@@ -146,4 +147,102 @@ it("starts another card at its top", () => {
 	act(() => window.history.pushState({ depth: 1 }, "", second.path));
 	screen.getByRole("dialog", { name: second.title });
 	expect(dialog.scrollTop).toBe(0);
+});
+
+it("says so when the market does not have the card", () => {
+	renderAt("/sellers/seller-nobody");
+	const dialog = screen.getByRole("dialog", { name: "Nothing is here" });
+	expect(dialog.textContent).toContain("We do not have this one");
+	expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+});
+
+const mcp = "https://example.com/mcp";
+const setup = () => {
+	const dialog = screen.getByRole("dialog", { name: "Connect my agent" });
+	return { dialog, ...within(dialog) };
+};
+const setClipboard = (writeText: (text: string) => Promise<void>) =>
+	vi.stubGlobal("navigator", { clipboard: { writeText } });
+
+it.each(["deals", "buyers", "sellers"])(
+	"opens the setup from its address and closes it to %s",
+	async (tab) => {
+		renderAt(`/${tab}/connect`);
+		const { dialog, getByText, queryByRole } = setup();
+		getByText(/Add youknow to your agent as an MCP server/);
+		expect(queryByRole("button", { name: "Back" })).toBeNull();
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(window.location.pathname).toBe(`/${tab}`);
+	},
+);
+
+it("goes back from a direct link of the setup to its card, then closes to the page", async () => {
+	renderAt(`${first.path}/connect`);
+	setup().getByText(/^Look at forecast 1 in round 1 on youknow/);
+	fireEvent.click(screen.getByRole("button", { name: "Back" }));
+	await screen.findByRole("dialog", { name: first.title });
+	expect(window.location.pathname).toBe(first.path);
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(window.location.pathname).toBe("/deals");
+});
+
+it("closes a direct link of the setup over a card to the page", async () => {
+	renderAt(`${first.path}/connect`);
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(window.location.pathname).toBe("/deals");
+});
+
+it("leaves a click with Ctrl on the setup link to the browser", () => {
+	renderAt(first.path);
+	const link = screen.getByRole("link", { name: "Connect my agent" });
+	expect(link.getAttribute("href")).toBe(`${first.path}/connect`);
+	// jsdom can’t open a tab, so the click ends here.
+	const stop = (event: Event) => event.preventDefault();
+	window.addEventListener("click", stop, { once: true });
+	fireEvent.click(link, { ctrlKey: true });
+	expect(window.location.pathname).toBe(first.path);
+});
+
+it("copies the text of every client and forgets the last copy when the client changes", async () => {
+	const writeText = vi.fn(async (_text: string) => {});
+	setClipboard(writeText);
+	renderAt("/deals/connect");
+	const { getByRole, getAllByRole, queryByRole } = setup();
+	const texts = {
+		"Claude Code": `claude mcp add --transport http youknow ${mcp}`,
+		Codex: `codex mcp add youknow --url ${mcp}`,
+		Cursor: `{ "mcpServers": { "youknow": { "url": "${mcp}" } } }`,
+		// These three copy the same address, and each of them starts without "Copied".
+		Claude: mcp,
+		ChatGPT: mcp,
+		"Another agent": mcp,
+	};
+	expect(getAllByRole("radio")).toHaveLength(Object.keys(texts).length);
+	for (const [name, text] of Object.entries(texts)) {
+		fireEvent.click(getByRole("radio", { name }));
+		expect(queryByRole("button", { name: "Copied" })).toBeNull();
+		fireEvent.click(getByRole("button", { name: "Copy" }));
+		await waitFor(() => getByRole("button", { name: "Copied" }));
+		expect(writeText).toHaveBeenLastCalledWith(text);
+	}
+});
+
+it("selects the text to copy by hand when the browser refuses", async () => {
+	setClipboard(() => Promise.reject(new Error("Denied")));
+	renderAt("/deals/connect");
+	const { getByRole, findByRole, queryByRole } = setup();
+	fireEvent.click(getByRole("button", { name: "Copy" }));
+	const hint = await findByRole("alert");
+	expect(hint.textContent).toContain("Select the text and copy it yourself");
+	expect(window.getSelection()?.toString()).toBe(
+		`claude mcp add --transport http youknow ${mcp}`,
+	);
+	fireEvent.click(getByRole("radio", { name: "Codex" }));
+	expect(queryByRole("alert")).toBeNull();
+	fireEvent.click(getByRole("button", { name: "Copy question" }));
+	await findByRole("alert");
+	expect(window.getSelection()?.toString()).toMatch(/^What is on sale/);
 });
