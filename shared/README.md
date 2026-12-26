@@ -10,8 +10,8 @@ The `@youknow/shared` package: everything the contracts, site, MCP and worker mu
 deployed, first raise the number in `scripts/abi.mjs` and add the new file to `src/abi/index.ts`: old rounds still
 need the old one.
 
-`src/deployments.json` lists the deployed markets, and `current` is the address of the one that gets new rounds. The contract
-deployment adds a row with `chainId`, `market`, `abi` (its version), `deployBlock`, `usdc` and `priceSource`. While the list is empty, the worker
+`src/deployments.json` lists the deployed markets, and `current` is the address of the one that gets new rounds. After a
+deployment, `contracts/script/record-deployment.mjs` adds a row with `chainId`, `market`, `abi` (its version), `deployBlock`, `usdc` and `priceSource`. While the list is empty, the worker
 reads nothing.
 
 `src/` also has the forecast hash, the text a buyer signs, the phase of a round and the state of an entry, and the price
