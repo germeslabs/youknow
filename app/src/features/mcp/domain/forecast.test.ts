@@ -1,6 +1,6 @@
-import { feeds } from "@youknow/shared";
+import { feeds, isUnsure } from "@youknow/shared";
 import { expect, it } from "vitest";
-import { describeForecast, isUnsure, orderProbabilities } from "./forecast";
+import { describeForecast, orderProbabilities } from "./forecast";
 
 const [eth, sol] = feeds.map((feed) => feed.id) as [string, string];
 const unknown = `0x${"9".repeat(64)}`;

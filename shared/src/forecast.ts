@@ -14,6 +14,11 @@ export type Envelope = {
 
 const hashedFields = parseAbiParameters("uint256 roundId, address seller, uint16[] probs, bytes32 salt");
 
+/** Between 45% and 55% a seller takes no side: such a forecast earns almost nothing on average. */
+export function isUnsure(probability: number): boolean {
+	return probability >= 4500 && probability <= 5500;
+}
+
 /**
  * The same hash as `commitHashOf` in the contract. The market is not part of it. A wrong value is refused here, because
  * the library would put it into its message or, for some salts, hash something else.

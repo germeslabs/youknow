@@ -17,6 +17,12 @@ export type RoundStore = {
 		round: Pick<RoundRecord, "chainId" | "market" | "roundId">,
 		page: Page,
 	) => Promise<EntryRecord[]>;
+	/** All entries of a seller in one market, newest first, and how many copies other addresses bought. */
+	listSellerEntries: (
+		market: Pick<RoundRecord, "chainId" | "market">,
+		seller: Hex,
+		limit: number,
+	) => Promise<(EntryRecord & { soldToOthers: number })[]>;
 	getEntry: (
 		chainId: number,
 		market: Hex,

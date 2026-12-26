@@ -16,7 +16,7 @@ const id = { ...market, roundId: 1n };
 function setup(now = 50n) {
 	const db = openDatabase();
 	const insert = db.prepare(
-		"INSERT INTO events VALUES (84532, ?, ?, 0, ?, 0, ?, ?, ?, NULL, ?)",
+		"INSERT INTO events VALUES (84532, ?, ?, 0, ?, 0, ?, ?, ?, ?, ?)",
 	);
 	let block = 0;
 	/** Stored like the worker does it: integers are decimal strings. */
@@ -26,6 +26,7 @@ function setup(now = 50n) {
 		entryId: number | null,
 		data: object = {},
 		from: string = market.market,
+		account: string | null = null,
 	) => {
 		block++;
 		insert.run(
@@ -35,6 +36,7 @@ function setup(now = 50n) {
 			name,
 			String(roundId),
 			entryId === null ? null : String(entryId),
+			account,
 			JSON.stringify(data),
 		);
 	};
@@ -359,4 +361,135 @@ it("answers over HTTP", async () => {
 		Promise.resolve({ ...params, entryId: "9" }),
 	);
 	expect(entry.status).toBe(404);
+});
+
+/** Rounds 1 to `count` of the seller, each with one entry of the same number. */
+function setupHistory(count: number) {
+	const base = setup(1_000n);
+	const { add, open } = base;
+	const settled = {
+		outcomes: "2",
+		settledAt: "210",
+		revealDeadline: "260",
+		startPrices: ["1", "1"],
+		endPrices: ["1", "2"],
+	};
+	const commit = (round: number, by: string, from?: string) =>
+		add(
+			"ForecastCommitted",
+			round,
+			round,
+			{ seller: by, commitHash, price: "5", collateral: "8", maxCopies: "1" },
+			from,
+			by,
+		);
+	for (let round = 1; round <= count; round++) {
+		open(round);
+		commit(round, seller);
+		add("RoundSettled", round, null, settled);
+		add("ForecastRevealed", round, round, {
+			probs: ["9500", "7000"],
+			score: "-100",
+		});
+	}
+	return { ...base, settled, commit };
+}
+
+it("shows the history of a seller next to an entry", async () => {
+	const { deps, add } = setupHistory(3);
+	add("ForecastBought", 1, 1, {}, undefined, seller);
+	add("ForecastBought", 2, 2, {}, undefined, seller);
+	add("ForecastBought", 2, 2, {}, undefined, address("2"));
+	const { entries } = await readRound(deps, id);
+	expect(entries[0]).toMatchObject({
+		testWallet: null,
+		sellerStats: {
+			kind: "demo",
+			rounds: 3,
+			soldRounds: 1,
+			calls: 6,
+			accuracy: 5000,
+			claimed: 7500,
+			avgScore: "-100",
+		},
+	});
+	const entry = await readEntry(deps, { ...market, entryId: 1n });
+	expect(entry.sellerStats).toEqual(entries[0]?.sellerStats);
+});
+
+it("counts a hidden forecast against its seller from the deadline", async () => {
+	const { deps, open, commit, add, settled, chain, caughtUpTo } =
+		setupHistory(1);
+	open(2);
+	commit(2, seller);
+	add("RoundSettled", 2, null, settled);
+	const rounds = async (now: bigint) => {
+		chain.now = now;
+		return (await readRound(deps, id)).entries[0]?.sellerStats?.rounds;
+	};
+	caughtUpTo(260);
+	expect(await rounds(259n)).toBe(1);
+	expect(await rounds(260n)).toBe(2);
+	// Our data ends before the deadline: the reveal can be in the chain already.
+	caughtUpTo(259);
+	expect(await rounds(500n)).toBe(1);
+	add("MarkedUnrevealed", 2, 2);
+	expect(await rounds(500n)).toBe(2);
+});
+
+it("counts all markets we serve and no other", async () => {
+	const { deps, open, commit, add, settled } = setupHistory(1);
+	const other = address("d");
+	open(1, {}, other);
+	commit(1, seller, other);
+	add("RoundSettled", 1, null, settled, other);
+	add("MarkedUnrevealed", 1, 1, {}, other);
+	const rounds = async (markets: (typeof market)[]) =>
+		(await readRound({ ...deps, markets }, id)).entries[0]?.sellerStats?.rounds;
+	expect(await rounds([market])).toBe(1);
+	expect(await rounds([market, { ...market, market: other }])).toBe(2);
+});
+
+it("reads the history of a seller once for a page, and names our test wallets", async () => {
+	const { deps, commit, open } = setupHistory(1);
+	open(9);
+	const ours = "0x7430adafcaf53b3a4d988e4f009fc4830d0e36a8";
+	commit(9, ours);
+	commit(9, seller);
+	commit(9, seller);
+	const asked: string[] = [];
+	const store: typeof deps.store = {
+		...deps.store,
+		listSellerEntries: (from, who, limit) => {
+			asked.push(who);
+			return deps.store.listSellerEntries(from, who, limit);
+		},
+	};
+	const { entries } = await readRound(
+		{ ...deps, store },
+		{ ...id, roundId: 9n },
+	);
+	expect(asked.sort()).toEqual([seller, ours].sort());
+	expect(entries.map(({ testWallet }) => testWallet)).toEqual([
+		null,
+		null,
+		"youknow test seller",
+	]);
+	expect(entries[2]?.sellerStats).toBeNull();
+});
+
+it("leaves out an entry whose round is gone, and still shows the page", async () => {
+	const { deps, commit } = setupHistory(1);
+	commit(77, seller);
+	const { entries } = await readRound(deps, id);
+	expect(entries[0]?.sellerStats?.rounds).toBe(1);
+});
+
+it("shows only the newest 200 rounds of a seller", async () => {
+	const { deps, add } = setupHistory(201);
+	// Only the oldest round and the newest one were sold.
+	add("ForecastBought", 1, 1, {}, undefined, address("2"));
+	add("ForecastBought", 201, 201, {}, undefined, address("2"));
+	const { entries } = await readRound(deps, id);
+	expect(entries[0]?.sellerStats).toMatchObject({ rounds: 200, soldRounds: 1 });
 });

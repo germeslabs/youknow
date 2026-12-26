@@ -51,6 +51,17 @@ export type EntryData = {
 	state: string;
 	probs: readonly number[] | null;
 	score: string | null;
+	/** Null for a seller without history. Probabilities are in basis points. */
+	sellerStats: {
+		rounds: number;
+		soldRounds: number;
+		unrevealedRounds: number;
+		calls: number;
+		accuracy: number | null;
+		claimed: number | null;
+		avgScore: string;
+	} | null;
+	testWallet: string | null;
 };
 
 export type RoundEntries = {
@@ -127,9 +138,44 @@ export function describeEntry(
 		state: entry.state,
 		commitHash: entry.commitHash,
 		forecast,
-		scorePercent:
-			entry.score === null
-				? null
-				: (Number(entry.score) * 100) / Number(SCORE_SCALE),
+		scorePercent: entry.score === null ? null : toPercent(entry.score),
+		testWallet: entry.testWallet,
+		sellerStats: entry.sellerStats && {
+			rounds: entry.sellerStats.rounds,
+			soldRounds: entry.sellerStats.soldRounds,
+			unrevealedRounds: entry.sellerStats.unrevealedRounds,
+			calls: entry.sellerStats.calls,
+			accuracy: entry.sellerStats.accuracy,
+			claimed: entry.sellerStats.claimed,
+			avgScorePercent: toPercent(entry.sellerStats.avgScore),
+		},
 	};
+}
+
+const toPercent = (score: string) =>
+	(Number(score) * 100) / Number(SCORE_SCALE);
+
+/** Below this a good result says little: a guess is right in at least 7 of 10 calls one time in six. */
+const SHORT_HISTORY = 30;
+
+/** What a buyer must hear about the sellers on a page, because the numbers alone look more certain than they are. */
+export function describeSellers(
+	entries: readonly Pick<EntryData, "sellerStats" | "testWallet">[],
+): string {
+	const without = entries.filter((entry) => !entry.sellerStats).length;
+	const short = entries.filter(
+		({ sellerStats }) =>
+			sellerStats &&
+			Math.min(sellerStats.rounds, sellerStats.calls) < SHORT_HISTORY,
+	).length;
+	const tests = entries.filter((entry) => entry.testWallet).length;
+	return [
+		without && ` No history in rounds of this kind: ${without} of them.`,
+		short &&
+			` Fewer than ${SHORT_HISTORY} rounds or calls, which proves little: ${short} of them.`,
+		tests &&
+			` From our own test wallets, with random forecasts: ${tests} of them.`,
+	]
+		.filter(Boolean)
+		.join("");
 }

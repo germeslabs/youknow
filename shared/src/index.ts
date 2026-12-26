@@ -3,7 +3,8 @@ export { COMMIT_NONCE_TAG, commitNonce } from "./commit-nonce";
 export { type Deployment, type Deployments, deployments, parseDeployments } from "./deployments";
 export { findDeployment } from "./find-deployment";
 export { type Feed, feeds, findFeed } from "./feeds";
-export { belongsToEntry, type Envelope, hashForecast } from "./forecast";
+export { belongsToEntry, type Envelope, hashForecast, isUnsure } from "./forecast";
+export { findTestWallet } from "./test-wallets";
 export { type RoundTemplate, type RoundTemplateName, roundTemplates } from "./round-templates";
 export { openForecastMessage } from "./open-message";
 export {

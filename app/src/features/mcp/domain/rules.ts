@@ -76,7 +76,7 @@ export function describeMarketRules(): MarketRules {
 			`If the score is below zero, you get the whole price back and a compensation of up to ${worst} of the price. If the forecast was not revealed in time, the compensation is ${unrevealed} of the price.`,
 			"A forecast is an opinion about probabilities. A right one can still lose you money in your own trade.",
 			"You can buy one copy of an entry. You do not see the forecast before the round starts.",
-			"A short history proves little: a lucky seller looks like a good one.",
+			"get_round shows the past results of each seller. A short history proves little: a lucky seller looks like a good one, and anyone can make many wallets and keep the lucky one.",
 		],
 		trust: [
 			"The server cannot take more than you signed or send it anywhere but the market contract. A buyer's signature does not name the entry yet, so a buyer trusts the server to buy the entry they asked for.",
