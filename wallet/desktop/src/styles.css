@@ -153,6 +153,9 @@ button.primary {
 button.second {
   margin-top: 12px;
 }
+button + button.beside {
+  margin-left: 12px;
+}
 button.primary:hover:enabled {
   background: var(--blue);
 }

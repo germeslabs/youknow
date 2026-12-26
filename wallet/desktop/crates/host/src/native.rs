@@ -103,7 +103,8 @@ impl Credentials for NoCredentials {
 
 /// Our entries in the settings of Codex and Claude Code, W17.
 pub trait Registration: Send + Sync {
-    /// Looks for the clients of this user and prepares an entry for each one that is there. It writes nothing.
+    /// Looks for the clients of this user and prepares the entry and its removal for each one that is there. It writes
+    /// nothing.
     /// `launch_profile` is the value of `--profile` in the entry.
     fn find<'a>(
         &'a self,
@@ -117,6 +118,9 @@ pub trait Registration: Send + Sync {
 pub struct FoundClient {
     pub client: Client,
     pub offer: Result<Offer, RegistrationProblem>,
+    /// `None` when there is no entry that this app wrote. It does not depend on `offer`: an app that cannot connect a client
+    /// any more can still disconnect it.
+    pub removal: Option<Removal>,
 }
 
 /// One exact change of the settings of one client, for the owner to agree to.
@@ -129,6 +133,16 @@ pub struct Offer {
     /// Servers in the same settings that give the agent a Coinbase wallet past the checks of YouKnow.
     pub direct_wallets: Vec<Place>,
     /// Writes the change, and refuses if it would now be another one. It may block for some seconds.
+    pub write: Box<dyn FnOnce() -> Result<(), RegistrationProblem> + Send>,
+}
+
+/// Takes our entry out of the settings of one client. The wallet, its keys and the other client stay as they are.
+pub struct Removal {
+    /// The path of the settings file.
+    pub settings: String,
+    /// The entry as the app wrote it.
+    pub entry: String,
+    /// Removes the entry, and refuses if somebody changed it since. It may block for some seconds.
     pub write: Box<dyn FnOnce() -> Result<(), RegistrationProblem> + Send>,
 }
 

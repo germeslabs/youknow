@@ -50,8 +50,8 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - Before a disconnect or a deletion the page lists the payments that are not settled, `unresolved` in the view.
 - The settings have buttons to disconnect and to delete, and both ask once more. What they do is in
   [W16](w16-disconnect.md). A deletion that is not finished says what is left: `remaining` in the view.
-- The page "Agents" connects Codex and Claude Code. The host looks for them and prepares the changes, `Registration::find`.
-  The page shows each entry as it will be written and sends back only the id of a change, so it cannot make one of its own.
+- The page "Agents" connects and disconnects Codex and Claude Code, each on its own. The host looks for them and prepares the changes, `Registration::find`.
+  The page shows each entry as it will be written or removed and sends back only the id of a change, so it cannot make one of its own.
   An id works once, and only until the next look. Writing can wait for a client, so it has a thread of its own. Until W17 is
   joined the page says that the app could not look for clients.
 - Direct access of a client to a Coinbase wallet is shown before the consent and after it. The entries stay. The page does

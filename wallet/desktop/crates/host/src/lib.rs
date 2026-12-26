@@ -17,7 +17,7 @@ pub use channel::Service;
 pub use native::{
     Approvals, Cdp, Change, Client, Credentials, FoundClient, Native, NoApprovals, NoCdp,
     NoCredentials, NoRegistration, Offer, Place, Platform, Readiness, Registration,
-    RegistrationProblem, Reply, Unproven, Unready, Window,
+    RegistrationProblem, Removal, Reply, Unproven, Unready, Window,
 };
 pub use operations::{
     CdpId, CdpPurpose, CredentialState, InvalidateReason, ProfileKey, Scope, ServiceRequest,

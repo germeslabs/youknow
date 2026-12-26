@@ -1,30 +1,39 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { FoundClient, Offer, Place, RegistrationProblem, Service, Written } from "./service";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import type {
+  FoundClient,
+  Offer,
+  Place,
+  RegistrationProblem,
+  Removal,
+  Service,
+  Written,
+} from "./service";
 import { clientNames } from "./view";
 
 type Client = FoundClient["client"];
+type Step = "connect" | "disconnect";
+type Ended = { step: Step; written: Written };
 
-/** Connects Codex and Claude Code. The owner sees the exact change before it is written. */
+/** Connects and disconnects Codex and Claude Code. The owner sees the exact change before it is written. */
 export function AgentsPage({ service }: { service: Service }) {
   const { found, look } = useClients(service);
-  const [chosen, setChosen] = useState<Client>();
-  const [results, setResults] = useState<Partial<Record<Client, Written>>>({});
-  const offered = found?.find((one) => one.client === chosen);
+  const [chosen, setChosen] = useState<{ client: Client; step: Step }>();
+  const [results, setResults] = useState<Partial<Record<Client, Ended>>>({});
+  const one = found?.find(({ client }) => client === chosen?.client);
 
-  if (offered && "offer" in offered)
-    return (
-      <Consent
-        client={offered.client}
-        offer={offered.offer}
-        service={service}
-        onEnd={(result) => {
-          setChosen(undefined);
-          if (result === undefined) return;
-          setResults((others) => ({ ...others, [offered.client]: result }));
-          void look();
-        }}
-      />
-    );
+  if (one && chosen) {
+    const { client, step } = chosen;
+    const onEnd = (written?: Written) => {
+      setChosen(undefined);
+      if (written === undefined) return;
+      setResults((others) => ({ ...others, [client]: { step, written } }));
+      void look();
+    };
+    if (step === "disconnect" && one.removal)
+      return <Disconnect {...{ client, service, onEnd }} removal={one.removal} />;
+    if (step === "connect" && "offer" in one)
+      return <Connect {...{ client, service, onEnd }} offer={one.offer} />;
+  }
   return (
     <section>
       <h1>Connect your agents</h1>
@@ -45,13 +54,14 @@ export function AgentsPage({ service }: { service: Service }) {
             client={client}
             found={found.find((one) => one.client === client)}
             result={results[client]}
-            onConnect={() => setChosen(client)}
+            onChoose={(step) => setChosen({ client, step })}
           />
         ))
       )}
       {found !== undefined && (
         <button
           type="button"
+          className="second"
           onClick={() => {
             setResults({});
             void look();
@@ -73,7 +83,7 @@ function useClients(service: Service) {
     const mine = newest.current;
     setFound(undefined);
     const answer = await service.findClients();
-    // An older answer has offers that are void by now.
+    // An older answer has changes that are void by now.
     if (newest.current === mine) setFound(answer);
   }, [service]);
   useEffect(() => {
@@ -86,29 +96,31 @@ function ClientState({
   client,
   found,
   result,
-  onConnect,
+  onChoose,
 }: {
   client: Client;
   found: FoundClient | undefined;
-  result: Written | undefined;
-  onConnect: () => void;
+  result: Ended | undefined;
+  onChoose: (step: Step) => void;
 }) {
   const name = clientNames[client];
   return (
     <section aria-label={name}>
       <h2>{name}</h2>
-      {result !== undefined && <Result name={name} result={result} />}
+      {result !== undefined && <Result name={name} {...result} />}
       {found === undefined ? (
         <p>Not found on this computer.</p>
       ) : "problem" in found ? (
         // The same reason twice would look like two problems.
-        typeof result !== "object" && <Problem name={name} problem={found.problem} />
+        typeof result?.written !== "object" && (
+          <Problem name={name} step="connect" problem={found.problem} />
+        )
       ) : (
         <>
           {found.offer.change === "nothing" ? (
             <p>Connected.</p>
           ) : (
-            <button type="button" onClick={onConnect}>
+            <button type="button" onClick={() => onChoose("connect")}>
               {found.offer.change === "add" ? `Connect ${name}…` : `Update the entry in ${name}…`}
             </button>
           )}
@@ -117,46 +129,63 @@ function ClientState({
           )}
         </>
       )}
+      {found?.removal && (
+        <button type="button" className="beside" onClick={() => onChoose("disconnect")}>
+          Disconnect {name}…
+        </button>
+      )}
     </section>
   );
 }
 
-function Result({ name, result }: { name: string; result: Written }) {
-  if (typeof result === "object") return <Problem name={name} problem={result.problem} />;
+function Result({ name, step, written }: { name: string } & Ended) {
+  if (typeof written === "object")
+    return <Problem name={name} step={step} problem={written.problem} />;
+  const isConnect = step === "connect";
   const texts = {
-    done: `The entry is written. Start ${name} again so that it finds YouKnow.`,
-    stale: "The settings were looked at again in the meantime. Nothing was written.",
-    failed: "YouKnow Wallet did not answer. The entry may or may not be written.",
+    done: isConnect
+      ? `The entry is written. Start ${name} again so that it finds YouKnow.`
+      : `The entry is removed. If ${name} is running, it keeps YouKnow until you close it.`,
+    stale: "The settings were looked at again in the meantime. Nothing was changed.",
+    failed: `YouKnow Wallet did not answer. The entry may or may not be ${isConnect ? "written" : "removed"}.`,
   };
-  return <p role="status">{texts[result]}</p>;
+  return <p role="status">{texts[written]}</p>;
 }
 
-const Problem = ({ name, problem }: { name: string; problem: RegistrationProblem }) => (
+const Problem = ({
+  name,
+  step,
+  problem,
+}: {
+  name: string;
+  step: Step;
+  problem: RegistrationProblem;
+}) => (
   <div className="problem" role="alert">
     <p>
-      {name} could not be connected: {problem.reason}.
+      {name} could not be {step}ed: {problem.reason}.
     </p>
     <Places places={problem.places} />
   </div>
 );
 
-function Consent({
-  client,
-  offer,
-  service,
-  onEnd,
-}: {
+type Shown = {
   client: Client;
-  offer: Offer;
   service: Service;
   /** Without a result when the owner goes back. */
-  onEnd: (result?: Written) => void;
-}) {
-  const [isWriting, setIsWriting] = useState(false);
+  onEnd: (written?: Written) => void;
+};
+
+function Connect({ client, offer, service, onEnd }: Shown & { offer: Offer }) {
   const name = clientNames[client];
   return (
-    <section>
-      <h1>{offer.change === "add" ? `Connect ${name}` : `Update the entry in ${name}`}</h1>
+    <Consent
+      title={offer.change === "add" ? `Connect ${name}` : `Update the entry in ${name}`}
+      button="Write this entry"
+      busy={`Writing. This can take some seconds if ${name} is running.`}
+      write={() => service.changeClient(offer)}
+      onEnd={onEnd}
+    >
       <p>
         {offer.change === "add"
           ? "This entry is added to the file "
@@ -170,16 +199,64 @@ function Consent({
         nothing is paid through it without your consent.
       </p>
       <DirectWallets name={name} places={offer.directWallets} />
+    </Consent>
+  );
+}
+
+function Disconnect({ client, removal, service, onEnd }: Shown & { removal: Removal }) {
+  const name = clientNames[client];
+  return (
+    <Consent
+      title={`Disconnect ${name}`}
+      button="Remove this entry"
+      busy={`Removing. This can take some seconds if ${name} is running.`}
+      write={() => service.changeClient(removal)}
+      onEnd={onEnd}
+    >
+      <p>
+        This entry is removed from the file <code>{removal.settings}</code>
+      </p>
+      <pre>{removal.entry}</pre>
+      <p>
+        Time limits and tool settings that you added to this entry go with it. Everything else in
+        the file stays. {name} can no longer use YouKnow after you start it again. Your wallet, its
+        keys and other agents stay as they are, and you can connect {name} again here.
+      </p>
+    </Consent>
+  );
+}
+
+/** Shows one exact change. Nothing is written before the click on `button`. */
+function Consent({
+  title,
+  button,
+  busy,
+  write,
+  onEnd,
+  children,
+}: {
+  title: string;
+  button: string;
+  busy: string;
+  write: () => Promise<Written>;
+  onEnd: Shown["onEnd"];
+  children: ReactNode;
+}) {
+  const [isWriting, setIsWriting] = useState(false);
+  return (
+    <section>
+      <h1>{title}</h1>
+      {children}
       <button
         type="button"
         className="primary"
         disabled={isWriting}
         onClick={() => {
           setIsWriting(true);
-          void service.connectClient(offer).then(onEnd);
+          void write().then(onEnd);
         }}
       >
-        Write this entry
+        {button}
       </button>
       {!isWriting && (
         <button type="button" className="second" onClick={() => onEnd()}>
@@ -187,7 +264,7 @@ function Consent({
         </button>
       )}
       <p className="notice" role="status">
-        {isWriting && `Writing. This can take some seconds if ${name} is running.`}
+        {isWriting && busy}
       </p>
     </section>
   );
