@@ -5,17 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Heading } from "@/components/ui/heading";
-import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
-import { example, refunds } from "./example";
+import { example, stakes } from "./example";
 import { Figure, Ribbon } from "./figures";
 import { HeroNote } from "./hero-note";
-import { RefundFan } from "./refund-fan";
+import { StakeSlider } from "./stake-slider";
 import { StartHeader } from "./start-header";
 
 const width =
 	"mx-auto w-[calc(100%-40px)] max-w-[1200px] md:w-[calc(100%-80px)]";
-const section = "scroll-mt-10 pt-[60px] md:pt-[104px]";
+const section = "-scroll-mt-7 pt-[60px] md:-scroll-mt-10 md:pt-[104px]";
 
 const steps = [
 	{
@@ -126,7 +125,7 @@ export function StartScreen({
 
 			<section id="how" className={cn(width, section)}>
 				<SectionTitle title="How it works">
-					Rounds last 8 or 55 minutes. A contract on Base Sepolia holds the
+					Rounds last 10 or 55 minutes. A contract on Base Sepolia holds the
 					money.
 				</SectionTitle>
 				<ol className="grid gap-9 md:grid-cols-3 md:gap-10">
@@ -143,10 +142,7 @@ export function StartScreen({
 			</section>
 
 			<section id="refunds" className={cn(width, section)}>
-				<SectionTitle title="The more confident the seller, the more they pay">
-					The buyer paid {example.price} USDC. All three calls were wrong.
-				</SectionTitle>
-				<RefundFan refunds={refunds} />
+				<StakeSlider price={example.price} stakes={stakes} />
 			</section>
 
 			<section
@@ -204,15 +200,9 @@ export function StartScreen({
 				</div>
 				<Ribbon />
 				<footer className="border-t border-ink/30 text-sm">
-					<div
-						className={cn(
-							width,
-							"flex flex-wrap items-center justify-between gap-x-7 gap-y-2 py-4 md:min-h-[72px]",
-						)}
-					>
-						<Logo />
-						<p>Base Sepolia test network. All payments use test USDC.</p>
-					</div>
+					<p className={cn(width, "py-6")}>
+						Base Sepolia test network. All payments use test USDC.
+					</p>
 				</footer>
 			</div>
 		</div>

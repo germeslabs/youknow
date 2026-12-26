@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 
@@ -17,25 +17,41 @@ const sections = [
 function useActionInSight() {
 	// The page opens with its main button on the screen.
 	const [inSight, setInSight] = useState(true);
+	const headerRef = useRef<HTMLElement>(null);
 	useEffect(() => {
-		if (typeof IntersectionObserver === "undefined") return;
-		const seen = new Set<Element>();
-		const observer = new IntersectionObserver(
-			(entries) => {
-				for (const { target, isIntersecting } of entries) {
-					if (isIntersecting) seen.add(target);
-					else seen.delete(target);
-				}
-				setInSight(seen.size > 0);
-			},
-			// A button under the header is out of sight.
-			{ rootMargin: "-72px 0px 0px" },
-		);
-		for (const node of document.querySelectorAll("[data-main-action]"))
-			observer.observe(node);
-		return () => observer.disconnect();
+		const header = headerRef.current;
+		if (
+			!header ||
+			typeof IntersectionObserver === "undefined" ||
+			typeof ResizeObserver === "undefined"
+		)
+			return;
+		let buttons: IntersectionObserver | undefined;
+		// It also reports the first size, so the buttons are watched from the start.
+		const size = new ResizeObserver(() => {
+			buttons?.disconnect();
+			const seen = new Set<Element>();
+			buttons = new IntersectionObserver(
+				(entries) => {
+					for (const { target, isIntersecting } of entries) {
+						if (isIntersecting) seen.add(target);
+						else seen.delete(target);
+					}
+					setInSight(seen.size > 0);
+				},
+				// A button under the header is out of sight.
+				{ rootMargin: `-${header.offsetHeight}px 0px 0px` },
+			);
+			for (const node of document.querySelectorAll("[data-main-action]"))
+				buttons.observe(node);
+		});
+		size.observe(header);
+		return () => {
+			size.disconnect();
+			buttons?.disconnect();
+		};
 	}, []);
-	return inSight;
+	return { headerRef, inSight };
 }
 
 export function StartHeader({
@@ -46,9 +62,14 @@ export function StartHeader({
 	action: ReactNode;
 	className?: string;
 }) {
-	const actionInSight = useActionInSight();
+	const { headerRef, inSight } = useActionInSight();
 	return (
-		<header className="sticky top-0 z-5 bg-field">
+		// `data-sticky-header` makes the page scroll a focused control clear of the header: globals.css.
+		<header
+			ref={headerRef}
+			data-sticky-header
+			className="sticky top-0 z-20 bg-field"
+		>
 			<div
 				className={cn(
 					"flex h-[60px] items-center gap-6 md:h-[72px] md:gap-10",
@@ -75,7 +96,7 @@ export function StartHeader({
 				<div
 					className={cn(
 						"ml-auto transition-[opacity,visibility]",
-						actionInSight && "invisible opacity-0",
+						inSight && "invisible opacity-0",
 					)}
 				>
 					{action}

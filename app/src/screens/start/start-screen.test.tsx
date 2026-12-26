@@ -17,6 +17,7 @@ const command = `claude mcp add --transport http youknow ${mcp}`;
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 function clipboard() {
@@ -51,14 +52,25 @@ it("says in text who pays and how much, as the contract counts it", () => {
 	screen.getByText("If all three calls are wrong, the buyer gets 12.52 USDC", {
 		exact: false,
 	});
-	const refunds = document.querySelector("#refunds ol");
-	expect(
-		[...(refunds?.children ?? [])].map((slip) => slip.textContent),
-	).toEqual([
-		"60% confidence:7.48 USDC",
-		"70% confidence:9.82 USDC",
-		"80% confidence:12.52 USDC",
-	]);
+});
+
+it("shows what a seller earns and pays at every confidence, as the contract counts it", () => {
+	render(<StartScreen mcpAddress={mcp} />);
+	const slider = screen.getByRole("slider", { name: "How sure the seller is" });
+	const section = document.querySelector("#refunds");
+	const shown = () => [
+		slider.getAttribute("aria-valuetext"),
+		...[...(section?.querySelectorAll("dd") ?? [])].map((dd) => dd.textContent),
+	];
+	const size = () =>
+		Number(section?.innerHTML.match(/width: ([\d.]+)%/)?.[1] ?? Number.NaN);
+	expect(shown()).toEqual(["80% sure", "4.28 USDC", "7.52 USDC"]);
+	expect(size()).toBe(100);
+	fireEvent.change(slider, { target: { value: "9" } });
+	expect(shown()).toEqual(["60% sure", "2.12 USDC", "2.48 USDC"]);
+	expect(size()).toBeCloseTo(100 * Math.sqrt(2.48 / 7.52), 3);
+	fireEvent.change(slider, { target: { value: "0" } });
+	expect(shown()).toEqual(["51% sure", "0.68 USDC", "0.68 USDC"]);
 });
 
 it("leads only to its own sections and to connecting an agent", () => {
@@ -103,23 +115,46 @@ it("gives every agent its own text in one window without steps", async () => {
 
 it("keeps the button of the header away while one on the page is in sight", async () => {
 	let report: IntersectionObserverCallback = () => {};
-	const watched: Element[] = [];
+	let resize = () => {};
+	let margin: string | undefined;
+	let watched: Element[] = [];
+	const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get");
+	height.mockReturnValue(60);
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			constructor(callback: () => void) {
+				resize = callback;
+			}
+			observe() {
+				resize();
+			}
+			disconnect() {}
+		},
+	);
 	vi.stubGlobal(
 		"IntersectionObserver",
 		class {
-			constructor(callback: IntersectionObserverCallback) {
+			constructor(
+				callback: IntersectionObserverCallback,
+				options?: IntersectionObserverInit,
+			) {
 				report = callback;
+				margin = options?.rootMargin;
 			}
 			observe(node: Element) {
 				watched.push(node);
 			}
-			disconnect() {}
+			disconnect() {
+				watched = [];
+			}
 		},
 	);
 	render(<StartScreen mcpAddress={mcp} />);
 	const header = within(screen.getByRole("banner"));
 	const box = header.getByText("Connect your agent").parentElement;
 	expect(watched).toHaveLength(3);
+	expect(margin).toBe("-60px 0px 0px");
 	expect(box?.className).toContain("invisible");
 	const see = (isIntersecting: boolean) =>
 		report(
@@ -130,4 +165,10 @@ it("keeps the button of the header away while one on the page is in sight", asyn
 	await waitFor(() => expect(box?.className).not.toContain("invisible"));
 	see(true);
 	await waitFor(() => expect(box?.className).toContain("invisible"));
+
+	// A wider window has a taller header.
+	height.mockReturnValue(72);
+	resize();
+	expect(watched).toHaveLength(3);
+	expect(margin).toBe("-72px 0px 0px");
 });
