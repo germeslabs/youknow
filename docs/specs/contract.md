@@ -216,7 +216,7 @@ Bit `i` of `outcomes` is 1 when asset `i` ended higher. Round and entry ids star
 - `PayoutClaimed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, uint256 amount)`
 - `RoundVoided(uint256 indexed roundId)`
 - `InterceptedReturned(address indexed authorizer, bytes32 indexed nonce, uint256 amount)`
-- `BalanceDeposited(address indexed owner, uint256 amount, uint256 balance)`
+- `BalanceDeposited(address indexed owner, bytes32 indexed nonce, uint256 amount, uint256 balance)`. `nonce` is the one from the authorization, and zero after `deposit`
 - `BalanceWithdrawn(address indexed owner, uint256 amount, uint256 balance)`
 - `DailyLimitSet(address indexed owner, uint256 dailyLimit, uint256 nonce)`, with the nonce that this change used
 - `BalanceSpent(address indexed owner, uint256 indexed entryId, uint256 amount, uint256 spentToday, uint256 balance)`
@@ -241,7 +241,7 @@ The Pyth adapter calls `parsePriceFeedUpdatesUnique`, which accepts only the fir
 
 ## 9. Signed payments (x402)
 
-An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it and pays the gas. The agent needs neither ETH nor `approve`. This is the message x402 clients sign, which is why the market does not use `ReceiveWithAuthorization`.
+An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it and pays the gas. The agent needs neither ETH nor `approve`. This is the message x402 clients sign, which is why commits and purchases do not use `ReceiveWithAuthorization`. Deposits to an agent balance do (section 10).
 
 - The contract sets the payee (itself) and the amount (the collateral or the price). They are never taken from the request. The only exception is the amount of a deposit (section 10).
 - It uses the USDC variant with `bytes signature`, which also accepts smart wallets through EIP-1271.
@@ -258,19 +258,19 @@ An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it 
 
 It marks the pair as accounted before the transfer. USDC does not distinguish a used authorization from a cancelled one, and it does not store the amount: the same nonce could have been signed for a different one. So only the organizer can call this function, after finding the transaction and checking that it holds a USDC `Transfer` from the signer to the market for exactly this amount. Otherwise the caller would pay out someone else's surplus. Deposits of entries and purchases and agent balances are never at risk.
 
-**Next version.** The nonce will carry a hash of the action: a commit with its round, forecast hash and price, a purchase with its entry, or a deposit. The contract computes the hash from the call and rejects another nonce, so the relayer cannot replace what a participant signed for.
+**Next version.** The nonce will carry a hash of the order, so that the relayer cannot replace the forecast or the entry a participant signed for.
 
 ## 10. Agent balances
 
 A person gives their agent a budget instead of a wallet. The person deposits USDC into the market and sets how much of it can be spent per day. The agent asks the server for a purchase, and the relayer buys the copy from the balance. The contract enforces the limit on every purchase from the balance, whatever the agent or the server does.
 
-Agent balances belong to the second version of the contract and ship only together with nonces that carry a hash of the action (section 9), for commits, purchases and deposits alike. Without that, the limit does not protect a signed deposit: a dishonest relayer could use the signature for a commit in the owner's name instead, with a forecast that nobody can reveal, and an accomplice who buys the copy would get the whole amount.
+Agent balances belong to the second version of the contract.
 
 The agent holds no key and needs no ETH. An agent that has its own wallet does not need a balance: it signs payments itself (section 9).
 
 **What the money can do.** A balance has two exits: a purchase of a copy in the owner's name, and a withdrawal to the owner's address. No function sends it anywhere else.
 
-**Deposit.** `deposit` takes USDC after `approve`. `depositWithAuthorization` takes one signed `TransferWithAuthorization`, so the owner needs no ETH; it follows the rules of section 9 with two differences. The amount comes with the call, and the owner's signature covers it. The contract does not limit `validBefore`, so clients sign deposits that expire within 10 minutes. Otherwise a deposit nobody submitted could be sent to USDC weeks later and would have to be returned by hand. Only the owner's own payment adds to a balance: nobody can deposit for another address.
+**Deposit.** `deposit` takes USDC after `approve`. `depositWithAuthorization` takes one signed `ReceiveWithAuthorization`, so the owner needs no ETH, and calls USDC's `receiveWithAuthorization` with `bytes signature`. It is a different message from the one in section 9, for two reasons. USDC accepts it only from the payee, the market itself, so nobody can send the money past the balance and there is nothing to return. And the relayer cannot use it for a commit or a purchase, which accept only `TransferWithAuthorization`. The amount comes with the call, and the owner's signature covers it. A deposit has no round, so the contract does not limit `validBefore`; clients sign deposits that expire within 10 minutes. Only the owner's own payment adds to a balance: nobody can deposit for another address.
 
 **Daily limit.**
 
@@ -345,8 +345,8 @@ Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardRe
 
 - After `end + voidDelay`, whoever is losing can void a round that nobody settled and avoid the loss. Settlement stays possible after that moment until someone voids. The protection is operational: the void delay is much longer than the time needed to settle.
 - The delivery server sees forecasts before the round starts and may fail to deliver one. The contract does not compensate for that.
-- Until payments are bound to orders, the relayer is trusted with every signed payment: a dishonest relayer could use an authorization for a different entry, purchase or deposit of the same amount, including a commit in the signer's name.
-- The same trust covers purchases from agent balances, up to the daily limit. A signed deposit is exposed in full until nonces carry a hash of the action, which is why balances wait for that (section 10). A deposit through `approve` and `deposit` does not have this problem. A dishonest relayer, or an agent that was tricked, can buy a bad forecast, including one from a seller it colludes with. A copy can cost its buyer at most 85.6% of the price. Neither can withdraw the money to itself or go over the limit; the way to profit from it is a colluding seller, see the next item.
+- Until payments are bound to orders, the relayer is trusted with every signed payment: a dishonest relayer could use an authorization for a different entry or purchase of the same amount, including a commit in the signer's name. A signed deposit cannot be misused like this (section 10).
+- The same trust covers purchases from agent balances, up to the daily limit. A dishonest relayer, or an agent that was tricked, can buy a bad forecast, including one from a seller it colludes with. A copy can cost its buyer at most 85.6% of the price. Neither can withdraw the money to itself or go over the limit; the way to profit from it is a colluding seller, see the next item.
 - The organizer chooses the baskets and the durations. An organizer and a relayer acting together can open a round with an almost certain outcome and make that loss almost certain, within every owner's daily limit. The worker holds both keys.
 - The relayer can return any balance to its owner at any time, which stops the owner's agent. An owner without ETH also depends on the relayer to withdraw; with ETH the owner calls `withdraw` directly.
 - An address with code, including a wallet with an EIP-7702 delegation, is checked only through EIP-1271. If its code does not support that, the owner sets the limit with a transaction.
@@ -415,13 +415,13 @@ Agent balances:
 - A limit raised during the day frees only the difference.
 - When both the limit and the balance are too small, the error is `DailyLimitExceeded`.
 - A limit lowered below what is already spent blocks purchases until the next day.
-- An authorization signed for a deposit is rejected by a commit and a purchase, and the other way round.
+- An authorization signed for a deposit is rejected by a signed commit and purchase, and the other way round.
 - The digest of a signed limit matches the test vector.
 - A signed limit works once. It is rejected with a wrong signer, owner, amount, contract or chain, after its deadline, and after any later change of the limit. A smart wallet (EIP-1271) sets a limit too.
 - Only the relayer can call `depositWithAuthorization`, `buyFromBalance` and `withdrawFor`, and `withdrawFor` pays the owner.
 - A copy bought from the wallet cannot be bought again from the balance, and the other way round.
 - A refund of a copy bought from a balance goes to the balance in a scored, an unrevealed and a voided round. A refund of a copy bought from the wallet goes to the wallet.
-- An authorization already used by a deposit cannot be returned, and an intercepted deposit can. A signed deposit also passes on a Base Sepolia fork with the real USDC.
+- A signed deposit passes on a Base Sepolia fork with the real USDC. Nobody but the market can submit it to USDC, it cannot be used twice, and `returnIntercepted` rejects it.
 - One owner's deposits, purchases and withdrawals never change another owner's balance.
 - A fuzz test: after any order of deposits, purchases from both sources, claims and withdrawals, `escrowed` equals the unpaid deposits plus all balances, and ends at zero when everyone has claimed and withdrawn.
 
@@ -435,4 +435,4 @@ Each stage is a separate pull request.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
 5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path. With every function in place, the market is declared as `contract YouKnowMarket is IYouKnowMarket`, so the compiler checks the complete interface, including return types.
 6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
-7. Agent balances: their interfaces, functions, events, errors and tests. Until this stage the ABI does not have them. A deployment that has them is written to `shared/deployments.json` with `agentBalances: true`. A deployed contract cannot change, so they come with the second version, together with nonces that carry a hash of the action, after the first version is deployed and has completed a full round. Old rounds finish on the old contract.
+7. Agent balances: their interfaces, functions, events, errors and tests. Until this stage the ABI does not have them. A deployment that has them is written to `shared/deployments.json` with `agentBalances: true`. A deployed contract cannot change, so they come with the second version, after the first version is deployed and has completed a full round. Old rounds finish on the old contract.

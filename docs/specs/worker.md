@@ -334,15 +334,17 @@ owner. The worker cannot check that.
 **Deposits** are signed payments. They are rows in `payments` with the kind `deposit`, and the rules above apply, with
 these differences:
 
+- The owner signs USDC's `ReceiveWithAuthorization`, not `TransferWithAuthorization`. Only the market can submit it, so
+  a deposit cannot be intercepted, and the check for `intercepted` in rule 7 is not needed.
 - There is no round and no forecast to check. `validBefore` must not have passed, and `web` rejects a deposit that
   expires more than 10 minutes ahead.
 - The relayer pays the gas, so `web` accepts a deposit of at least 1 USDC, at most 20 a day from one owner, and none
   while 20 deposits of all owners together are `queued`.
 - A deposit becomes `failed` because of time only when `accounted` is false at a block after `validBefore`, also if it
   was never sent.
-- When `accounted(from, nonce)` is already true, the deposit is `done`, unless the chain has an `InterceptedReturned`
-  event with this `from` and `nonce`. Then it is `failed`, reason `returned`. The worker decides this only after event
-  reading has passed the block in which it read `accounted`.
+- When `accounted(from, nonce)` is already true, the worker looks for `BalanceDeposited` with this owner and nonce.
+  Found means `done`. Not found means that the owner used the nonce for another payment: `failed`, reason `nonce_used`.
+  It decides only after event reading has passed the block in which it read `accounted`.
 
 **Everything else** that an owner or an agent asks for is a row in `balance_requests`. `web` adds it as `queued`. The
 states have the same names as for payments, and rules 4 and 6 above apply, with two differences. Where rule 4 reads
