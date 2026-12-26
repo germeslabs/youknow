@@ -154,7 +154,7 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
 - It holds no probabilities, no salt and no signature. It reserves nothing: copies can sell out before it is signed.
 - The signature must belong to `wallet` and to exactly the stored values. Then the checks above apply without change.
 - For a purchase, the round, the seller, `commit_hash` and the price are what the buyer was shown. After a chain
-  reorganization the same entry id can belong to another forecast: then nothing is taken, and the answer is 409
+  reorganization the same entry id can belong to another forecast: then nothing is taken, the answer is 409
   `payments.order_changed`, and the agent has to look at the entry and prepare a new order. The same fields go into
   `payments`, and the worker compares them again before it sends.
 - After the broadcast nothing can be compared. The contract gets only the entry id, so a reorganization between the
@@ -162,13 +162,13 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
   the forecast hash with a purchase can close this.
 - The nonce is fixed when the order is prepared, so signing the same order twice is still one payment.
 - A repeat of the order id and the signature returns the existing payment, also after `valid_before` and when the entry
-  has changed or the node does not know it. Without one the
-  order is refused after `valid_before` and has to be prepared again. An entry then gets a new envelope too.
+  has changed or the node does not know it. Without one the order is refused after `valid_before` and has to be prepared
+  again. An entry then gets a new envelope too.
 - Preparing runs checks 7 to 9, so a paused market refuses before anybody signs.
-- The 402 answer warns, in its message and in the resource description, not to pay from a wallet whose signature
-  expires: the contract could not return an intercepted payment, see [contract.md](contract.md).
 - The HTTP path does not need it: there the x402 client chooses the nonce. A payment is for the forecast that the entry
   has when the payment arrives, a moment after the 402.
+- The 402 answer warns, in its message and in the resource description, not to pay from a wallet whose signature
+  expires: the contract could not return an intercepted payment, see [contract.md](contract.md).
 
 ## 5. Delivering a forecast
 
