@@ -86,6 +86,7 @@ function fakeVault() {
         return refuse("delete_pending");
       }
       profiles.delete(key.profileId);
+      vault.isDamaged = false;
       return ok(undefined);
     },
   };

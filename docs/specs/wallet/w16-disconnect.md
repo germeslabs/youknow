@@ -72,6 +72,11 @@ payments wait as after any import. Without damage an import over existing creden
 **The record of the profile** is a file of its own next to the journal. It has public data only. If it is lost, the wallet
 counts as not connected: the owner confirms the address again, and payments wait as after an import.
 
+**In the running service** `parts.ts` connects the lifecycle with the signing coordinator, the purchases and the files in
+`~/.youknow`. `profile.ts` only shows it to the window and the agents. A journal that is missing after a wallet was connected
+blocks the wallet, because a new one could hide an open payment. The view lists the payments that can still be charged before
+the owner disconnects or deletes, and `null` when the journal cannot be read.
+
 **A reconnect keeps the generation**, because a generation is one imported set of credentials. The disconnect itself ends all
 approvals and sessions of before, and the reconnect repeats every check.
 
@@ -79,7 +84,7 @@ approvals and sessions of before, and the reconnect repeats every check.
 
 - The native side of `removeBindings` is in #197. While an entry is left, also one that the owner has changed, the answer is
   `delete_pending` and the view has `remaining: "client_entry"`. The window has to say that it must be deleted by hand (W04).
-- The running service still uses `createProfile` in `wallet/src/wallet/service/profile.ts`. It refuses a disconnect, because it has
-  no record of one, and a deletion that was interrupted leaves no record either. The lifecycle has to take over its state.
+- Without a proof of the isolation (W02) `parts.ts` shows a ready wallet as blocked with `isolation_unverified`, and nothing gets a
+  profile to pay or to sign with.
 - After `purchase_conflict` there is no way to record the decision of a person, so payments stay off.
 - Not run: the real credential stores, the real channel to the native host, macOS and Windows.
