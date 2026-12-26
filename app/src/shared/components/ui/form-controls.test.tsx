@@ -272,3 +272,24 @@ it("does nothing at a limit that moved below the value", () => {
 	fireEvent.click(screen.getByRole("button", { name: "Decrease" }));
 	expect(change).toHaveBeenCalledExactlyOnceWith(3);
 });
+
+it("shows two lines in each option and reports one choice", () => {
+	const change = vi.fn();
+	render(
+		<SegmentedControl
+			variant="detailed"
+			aria-label="Coin"
+			value="btc"
+			onValueChange={change}
+			options={[
+				{ value: "btc", label: "BTC", detail: "+0.074%", leading: <i>₿</i> },
+				{ value: "sol", label: "SOL", detail: "…" },
+			]}
+		/>,
+	);
+	expect(screen.getByText("₿")).toBeTruthy();
+	const chosen = screen.getByRole<HTMLInputElement>("radio", { name: /BTC/ });
+	expect(chosen.checked).toBe(true);
+	fireEvent.click(screen.getByText("…"));
+	expect(change.mock.calls).toEqual([["sol"]]);
+});

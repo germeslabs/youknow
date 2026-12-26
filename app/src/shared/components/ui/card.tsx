@@ -14,11 +14,16 @@ const cardVariants = cva(
 				highlight: "border-[#b5dfd0] bg-mint",
 				/** A group of facts inside another card. */
 				quiet: "border-line bg-ground",
+				/** Paper that lies on the coloured top of a page: a result and its chart. */
+				paper:
+					"rounded-[12px] border-0 bg-paper-mint drop-shadow-[0_6px_16px_rgb(10_14_50/.07)]",
 			},
 			size: {
 				default: "gap-4 p-[18px] md:p-[22px]",
 				roomy: "gap-4 p-4 md:p-7",
 				sm: "gap-3 px-4 py-3.5",
+				/** The content sets its own distances. */
+				summary: "px-4 py-5 md:px-8 md:py-[30px]",
 			},
 		},
 		defaultVariants: { tone: "default", size: "default" },
