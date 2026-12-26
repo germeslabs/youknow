@@ -4,8 +4,8 @@ import { inTransaction } from "#/platform/sqlite/transaction";
 import type { EventStore } from "../ports/event-store";
 
 /**
- * Short, because the waits of several deployments add up and a step must end within 25 seconds. What was not saved is
- * read again in the next step.
+ * Short, because the waits of all deployments add up and a step must end within 25 seconds: enough for three of them.
+ * What was not saved is read again in the next step.
  */
 const LOCK_TIMEOUT_MS = 1_000;
 
