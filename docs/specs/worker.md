@@ -226,14 +226,16 @@ Order in the organizer queue: settle, void, open, mark.
    data. If not, report `gas_empty` and send nothing.
 4. Choose the nonce, sign, and store the row in `transactions`: wallet, nonce, hash, signed bytes and an action key such
    as `open:<market>:<start>:<duration>`. The same database transaction checks that this worker still holds the lease
-   and that the wallet has no other open nonce. If either check fails, nothing is stored or broadcast.
+   and that the wallet has no other open nonce. If either check fails, nothing is stored or broadcast. The lease is
+   checked in the same way when another attempt is stored and when rows are closed.
 5. Only then broadcast the stored bytes.
 6. Wait for the receipt. If it is a success, close the row. If the transaction reverted, the nonce is used: close the
    row as failed and read the state again.
 7. No receipt after 30 seconds: broadcast the same bytes again. After 60 seconds sign the same call with the same nonce
-   and gas limit and with both fees at least 20% higher, store it as another attempt and broadcast it. Do this at most
-   five times, only while the node answers with a fresh block and the nonce is unused, and never above `MAX_FEE_GWEI`.
-   Then only repeat the last attempt and report `transaction_stuck`.
+   and gas limit and with higher fees, store it as another attempt and broadcast it. Each fee is the larger of 20% more
+   and a fresh calculation by rule 2, and never above `MAX_FEE_GWEI`. Do this only while the node answers with a fresh
+   block and the nonce is unused, and at most five times since this process started: the stored attempts do not count,
+   so a restart allows five more. Then only repeat the last attempt and report `transaction_stuck`.
 8. Any attempt may be the one that is mined, so look for the receipts of all of them.
 
 Storing before broadcasting is what makes a restart safe. A lost answer from the node says nothing about the
@@ -244,8 +246,8 @@ never be executed twice.
 not closed, the worker opens nothing else.
 
 **One step of a sender** either moves the open transaction forward or starts a new one. It waits for a receipt for up to
-10 seconds and then returns; the next step continues from the database. So a step stays within its 25 seconds, and a
-restart and an ordinary next step use the same code.
+10 seconds and then returns; the next step continues from the database, and so does a restart. All requests of a step
+share one deadline of 22 seconds. After it the step fails and does nothing more, so it stays within its 25 seconds.
 
 **What the queue does not know.** It takes an action from the code of rounds, payments or payouts: the action key, the
 call, the value, and the contract errors that mean "already done". That code may also change its own rows in the two
@@ -272,11 +274,16 @@ itself has no rules about rounds or money.
    minute.
 3. If an open row has a nonce that is already used, and for a minute none of its attempts has a receipt, another
    transaction took the nonce. Close the row as `superseded`, read the state again and report `foreign_transaction`.
-   Otherwise this row would block the queue forever.
-4. After a transaction is mined, the worker reads only at that block or later. Different nodes stand behind a public
+   Otherwise this row would block the queue forever. The row keeps the number of the block that showed the nonce as
+   used, and rule 4 applies to it: a node that is behind could hide a round that was in fact opened.
+4. After a transaction is mined or `superseded`, the worker reads only at that block or later. Different nodes stand behind a public
    address, and one that is behind would show the old state. If a node does not know the block yet, repeat the read.
-5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as mined. A lower count means
-   that the node is behind: wait and read it again.
+5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as used. A lower count usually
+   means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
+   after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
+   broadcast their stored bytes again and report `transaction_dropped`. If that nonce was `superseded` or is not in the
+   table, there is nothing safe to repeat, because the action may have been sent again with a later nonce: report
+   `foreign_transaction`, send nothing and leave it to a person.
 
 ### Failures
 
@@ -332,7 +339,8 @@ itself has no rules about rounds or money.
    not accounted it, the reason becomes `intercepted` and a person is called. USDC does not tell a used authorization
    from a cancelled one, so the person first checks the transaction as [contract.md](contract.md) requires, and only
    then returns the money with `returnIntercepted`.
-8. *Proposed:* `web` accepts no new payments while the worker has been silent for a minute or `payments_paused` is open.
+8. *Proposed:* `web` accepts no new payments while the worker has been silent for a minute, or `payments_paused` or
+   `no_wallet_keys` is open.
 
 ## 6. Reading events
 
@@ -395,6 +403,10 @@ A missing Pyth key or low gas is a problem to report, not a reason to exit: paym
 not start and have no row in `worker_status`, so they do not count as silent. This lets the event reader run on the
 server before the wallets exist. One key without the other is a mistake, and the worker exits. With both keys but no
 current deployment there is nothing to send yet, and the check of the addresses waits for the deployment.
+
+Once there is a current deployment, missing keys are a problem: rounds are not settled and payments are not sent. The
+worker reports `no_wallet_keys`, and `web` accepts no payments while it is open. On start the worker deletes the rows of
+senders that do not run from `worker_status`, otherwise old ones would look silent forever.
 
 **Keys.** The organizer and the relayer are two separate wallets, created for this market on Base Sepolia. They are used
 for nothing else and never on a main network, so a leaked key costs only test money.
@@ -495,6 +507,8 @@ Rules:
 | `payment_intercepted` | Section 5 | Stop the worker, check the transaction, call `returnIntercepted` |
 | `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
+| `transaction_dropped` | A mined transaction disappeared in a chain reorganization | Nothing at first: the worker sends it again. Look at the log if it stays open |
+| `no_wallet_keys` | There is a current deployment, but both wallet keys are missing | Put the keys into the env file, recreate the container |
 | `gas_price_high` | The gas price is above `MAX_FEE_GWEI` | Wait, or raise the limit and recreate the container |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
 
@@ -595,6 +609,8 @@ The second, the third and the fourth are team decisions, the others are *propose
   exactly one round exists after the restart.
 - [ ] On Anvil, a transaction that is not mined gets a higher fee, at most five times and never above `MAX_FEE_GWEI`.
 - [ ] On Anvil, a transaction sent from the same key by somebody else does not block the queue forever.
+- [ ] On Anvil, a mined transaction that a reorganization drops is sent again, and a reverted one is closed.
+- [ ] On Anvil, a restarted worker recovers from `transaction_stuck`.
 - [ ] A worker that has lost the lease cannot store or broadcast a new transaction.
 - [ ] Without wallet keys the worker reads events and sends nothing. With only one key it does not start.
 - [ ] With a stuck relayer transaction, a restarted worker still settles rounds.
