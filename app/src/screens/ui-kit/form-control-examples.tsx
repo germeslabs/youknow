@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCard, ChoiceGroup } from "@/components/ui/choice-group";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { NumberStepper } from "@/components/ui/number-stepper";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -32,7 +33,7 @@ function FormControlExamples() {
 		<>
 			<Example
 				number="01"
-				title="Search, Select and Checkbox"
+				title="SearchInput, Select and Checkbox"
 				controls={
 					<Checkbox
 						checked={disabled}
@@ -142,7 +143,7 @@ function FormControlExamples() {
 					</FormField>
 				</Example>
 			</div>
-			<Example number="04" title="FormField">
+			<Example number="04" title="FormField, Input and NativeSelect">
 				<div className="grid items-start gap-5 md:grid-cols-2">
 					<FormField
 						label="Name of the file"
@@ -155,11 +156,17 @@ function FormControlExamples() {
 							onChange={(event) => setName(event.target.value)}
 						/>
 					</FormField>
-					<Text tone="muted">
-						The label, the hint and the error belong to the field: a screen
-						reader reads them together. Type a name to clear the error.
-					</Text>
+					<FormField label="File format" disabled={disabled}>
+						<NativeSelect defaultValue="csv">
+							<option value="csv">CSV</option>
+							<option value="json">JSON</option>
+						</NativeSelect>
+					</FormField>
 				</div>
+				<Text tone="muted">
+					A screen reader reads the label, hint and error together. Type a name
+					to clear the error.
+				</Text>
 			</Example>
 		</>
 	);

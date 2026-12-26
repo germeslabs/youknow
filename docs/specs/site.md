@@ -13,9 +13,10 @@ Until the React pages are ready, the site serves the prototype at `/` and `/prot
 in the prototype controls to open `/journey.html`. The map links back to individual steps, for example
 `/prototype.html?s=b1`. All data is invented. Wallets, payments and agent actions are simulated.
 
-The React pages under `/ui-kit/` show the shared components group by group, for example `/ui-kit/buttons` and
-`/ui-kit/typography`. They use invented data and send nothing. Their market and forecast links open the prototype. Only
-the copy actions write to the clipboard.
+The React page at `/ui-kit/` shows all shared UI components together, grouped by purpose. Each group also has its own
+page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components stay out of the catalog. The examples
+use invented data and send nothing. Their market and forecast links open the prototype. Only the copy actions write
+to the clipboard.
 
 For offline review, download both files into one folder and open them in a browser.
 
