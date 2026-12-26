@@ -16,10 +16,10 @@ Usage: deal.sh <chiado|gnosis> <step> [arguments]
   answer <yes|no> [evidence /ipfs/CID]
   dispute [evidence /ipfs/CID]
   ruling <0|1|2>                                 Chiado: ruling of the practice court (refused, Yes, No)
-  verify                                         Gnosis: publish the source of the market in the explorer
+  verify                                         Gnosis: publish the source of the market on Sourcify
   court-step                                     Gnosis: make the next court step if the court is waiting
-  claim [seller|buyer]                           pay both sides, or only one
-  cancel                                         withdraw an unsold offer
+  claim [seller|buyer|both] [usdc|xdai|both]     pay what is due, or only one side or one coin
+  cancel                                         withdraw an unsold offer, then claim the deposits
   upload <file>                                  put a file on IPFS for 0.01 USDC on Base, paid by the buyer
 
 DEAL=<id> selects an older deal. NEW_MARKET=1 lets practice and deploy replace the saved market.
@@ -232,12 +232,13 @@ case $step in
     echo "Constructor values: ${values[*]}"
     (cd "$contracts" && forge verify-contract "$MARKET" src/court/CourtMarket.sol:CourtMarket --chain 100 \
       --constructor-args "$(cast abi-encode "$types" "${values[@]}")" --watch \
-      --verifier blockscout --verifier-url https://gnosis.blockscout.com/api/)
+      --verifier sourcify)
     ;;
   court-step) send BUYER "courtStep()" ;;
   claim)
     case ${1:-both} in both | seller | buyer) ;; *) usage ;; esac
-    send BUYER "claim(string)" "${1:-both}"
+    case ${2:-both} in both | usdc | xdai) ;; *) usage ;; esac
+    send BUYER "claim(string,string)" "${1:-both}" "${2:-both}"
     ;;
   cancel) send SELLER "cancel()" ;;
   upload)

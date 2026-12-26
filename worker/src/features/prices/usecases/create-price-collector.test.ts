@@ -69,6 +69,8 @@ function collector(deployments = [deployment("a")], broken?: string, db = openDa
         return BigInt(rounds.length);
       },
       rounds: async (_, ids) => rounds.filter(({ id }) => ids.includes(id)),
+      entryCount: async () => 0n,
+      entries: async () => [],
     },
     server: {
       pricesAt: async (feeds, second) => {
@@ -259,6 +261,18 @@ it("forgets the problems of a round that is no longer open", async () => {
   rounds = [round({ status: 3 })];
   await step();
   expect(problems.size).toBe(0);
+});
+
+it("fails when the only market it tried fails, although another one was added meanwhile", async () => {
+  const deployments = [deployment("a")];
+  const { step } = collector(deployments, deployment("a").market);
+  const running = step();
+  deployments.push(deployment("d"));
+  await expect(running).rejects.toThrow("The prices of no market could be collected");
+  expect(asked).toEqual([]);
+
+  await step();
+  expect(asked).toEqual([START]);
 });
 
 it("goes on with the other markets when one cannot be read, and fails when none can", async () => {
