@@ -117,6 +117,15 @@ it("gives every agent its own text in one window without steps", async () => {
 	expect(dialog.queryByRole("button", { name: "Next" })).toBeNull();
 });
 
+it("only says that a copy failed when the browser refuses", async () => {
+	clipboard().mockRejectedValue(new Error("Denied"));
+	render(<StartScreen mcpAddress={mcp} />);
+	const dialog = openWindow();
+	fireEvent.click(dialog.getByRole("button", { name: "Copy" }));
+	await dialog.findByRole("button", { name: "Copy failed" });
+	expect(dialog.queryByRole("alert")).toBeNull();
+});
+
 it("keeps the button of the header away while one on the page is in sight", async () => {
 	let report: IntersectionObserverCallback = () => {};
 	let resize = () => {};
