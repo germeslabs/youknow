@@ -121,10 +121,19 @@ it("starts the 5 minutes of an entry again when its round was open in between", 
   expect(await lookAndFinish(309n)).toEqual([1n]);
 });
 
-it("reads once a block, and pauses for 3 seconds after nothing was found to send", async () => {
+it("reads again in the next step although the block has the same number", async () => {
   const look = create();
-  await look.look(block(1n));
-  await look.look(block(1n));
+  expect(ids(await look.look(block(1n)))).toEqual([1n, 3n]);
+  // A reorganization has replaced the block.
+  rounds = [round(1n, 1), round(2n, 1), round(3n, 3)];
+  expect(ids(await look.look(block(1n)))).toEqual([3n]);
+});
+
+it("reads once a step, and pauses for 3 seconds after nothing was found to send", async () => {
+  const look = create();
+  const first = block(1n);
+  await look.look(first);
+  await look.look(first);
   expect(asked).toHaveLength(1);
 
   look.setIdle(true);
