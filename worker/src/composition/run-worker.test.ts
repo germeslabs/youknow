@@ -1,7 +1,13 @@
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
-import { LEASE_MS, renewLease, saveStep, takeLease } from "#/platform/sqlite/worker-status";
+import {
+  LEASE_MS,
+  forgetOtherLoops,
+  renewLease,
+  saveStep,
+  takeLease,
+} from "#/platform/sqlite/worker-status";
 import { runWorker } from "./run-worker";
 
 const timing = { leaseRetryMs: 1, leaseRenewMs: 1, stopTimeoutMs: 1_000 };
@@ -47,6 +53,29 @@ it("deletes the rows of loops that do not run, so that they do not look like han
   await vi.waitFor(() => expect(rows()).toEqual(["events", "lease"]));
   stop.abort();
   await worker;
+});
+
+it("does not write the row of a loop again after the next worker has deleted it", async () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const step = vi.fn(() => promise);
+  const slow = { ...timing, leaseRenewMs: 60_000 };
+  const stop = new AbortController();
+  const worker = runWorker(
+    { db, logger, loops: [loop("relayer", step)], timing: slow },
+    stop.signal,
+  );
+  await vi.waitFor(() => expect(step).toHaveBeenCalled());
+
+  // This worker has not noticed yet that another one took over, without a relayer loop.
+  takeLease(db, "other", Date.now() + LEASE_MS);
+  forgetOtherLoops(db, ["events"]);
+  resolve();
+  await vi.waitFor(() => expect(step.mock.calls.length).toBeGreaterThan(1));
+
+  expect(rows()).toEqual(["lease"]);
+  stop.abort();
+  await worker;
+  expect(rows()).toEqual(["lease"]);
 });
 
 it("holds the lease until the step in flight has finished", async () => {

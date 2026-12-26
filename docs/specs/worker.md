@@ -236,7 +236,8 @@ Order in the organizer queue: settle, void, open, mark.
 2. Set the fees: twice the current base fee plus the priority fee, but never above `MAX_FEE_GWEI`. If the current price
    itself is above that limit, send nothing, report `gas_price_high` and try again later.
 3. Check that the balance covers the most the transaction can cost, including the fee Base charges for publishing its
-   data. If not, report `gas_empty` and send nothing.
+   data. If not, report `gas_empty` and leave this action alone for a while, as after a failure. Other actions go on,
+   because a cheaper one may still be affordable. The problem ends with a top-up or when the same action is affordable.
 4. Choose the nonce, sign, and store the row in `transactions`: wallet, nonce, hash, signed bytes and an action key such
    as `open:<market>:<start>:<duration>`. The same database transaction checks that this worker still holds the lease
    and that the wallet has no other open nonce. If either check fails, nothing is stored or broadcast. The lease is
@@ -285,7 +286,7 @@ itself has no rules about rounds or money.
    pending block must be the same.
 2. If it is higher, somebody else sends from this key, or the database was restored from an older copy. The worker waits
    until the counts are equal, reads the state again, and reports `foreign_transaction` if that takes more than a
-   minute.
+   minute. If it is lower, the two answers come from different nodes: wait in the same way and report `rpc_behind`.
 3. If an open row has a nonce that is already used, and for a minute none of its attempts has a receipt, another
    transaction took the nonce. Close the row as `superseded`, read the state again and report `foreign_transaction`.
    Otherwise this row would block the queue forever. The row keeps the number of the block that showed the nonce as
