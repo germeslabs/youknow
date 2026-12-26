@@ -429,6 +429,23 @@ it("shows how the bought forecasts did by asset", async () => {
 	expect(pastPurchases).toHaveLength(3);
 });
 
+it("checks the reveal of each deal against its own market", async () => {
+	const { db, deps, open, commit, settle } = setup([market, other]);
+	for (const { market: from } of [market, other]) {
+		open(1, from);
+		commit(1, 1, seller, 1, from);
+		settle(1, from);
+	}
+	const catchUp = db.prepare("INSERT INTO cursors VALUES (84532, ?, 1, ?)");
+	catchUp.run(market.market, 260);
+	catchUp.run(other.market, 259);
+	const { deals } = await readAccount(deps, seller);
+	expect(deals.map(({ entry }) => [entry.market, entry.state])).toEqual([
+		[other.market, "sealed"],
+		[market.market, "unrevealed"],
+	]);
+});
+
 it("does not count a marked entry of a round without a result", async () => {
 	const { deps, open, commit, buy, settle, add } = setup();
 	open(1);

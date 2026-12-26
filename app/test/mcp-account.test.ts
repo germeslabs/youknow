@@ -158,6 +158,7 @@ it.each([
 		}
 		const { summary } = await call("get_account", { address: sold.seller });
 		expect(summary).toContain("no history that counts yet");
+		expect(summary).not.toContain("pending");
 	},
 );
 

@@ -186,7 +186,7 @@ export function summarizeAccount({
 		isShort &&
 			`As a seller it has fewer than ${SHORT_HISTORY} rounds or calls in some kind of rounds, which proves little.`,
 		pending > 0 &&
-			`The outcome of ${pending} deals here is pending: the reveal deadline has passed, but our data does not reach it yet. Ask again in a minute.`,
+			`Deals here with a pending outcome: ${pending}. The reveal deadline has passed, but our data does not reach it yet. Ask again later.`,
 	]
 		.filter(Boolean)
 		.join(" ");

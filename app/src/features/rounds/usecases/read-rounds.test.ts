@@ -477,6 +477,11 @@ it("reports the oldest market cursor but checks each reveal against its own mark
 		expect([page.asOf, entry.asOf]).toEqual([asOf, asOf]);
 		expect(entry.sellerStats?.unrevealedRounds).toBe(unrevealedRounds);
 		expect(page.entries[0]?.sellerStats).toEqual(entry.sellerStats);
+		// This market is complete, whatever the other one is.
+		expect([page.entries[0]?.state, entry.state]).toEqual([
+			"unrevealed",
+			"unrevealed",
+		]);
 	};
 	await check(null, 1);
 	caughtUpTo(259, other);
