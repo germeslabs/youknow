@@ -2,26 +2,28 @@ import { openForecastMessage } from "@youknow/shared";
 import { hashMessage } from "viem";
 import { ok, type Reference, refuse, type Result } from "#/contracts/public";
 import type {
+  ApprovalRequest,
   BoundCaller,
   ChainReader,
   CheckedOpening,
   CheckedOrder,
   Clock,
+  Listing,
+  NativeHost,
   OrderQuestion,
   OrderValidator,
-  PlatformGuard,
   PolicyScope,
   PolicyVerifier,
   Profile,
   ProfileKey,
   Quote,
+  WalletProvider,
 } from "#/contracts/service";
 import { canSendOpening, checkPurchase } from "#/security/opening";
 import { hashOrder, parseTypedData } from "#/security/typed-data";
 import { checkScope, confirmScope, type PolicyQuestion } from "#/wallet/policies";
 import { type Affected, type Attempt, createAttempts, type StartTimeout } from "./attempts";
-import type { SigningHost, SigningRequest } from "./host";
-import { paymentDeadline, toOpenAction, toPayAction } from "./request";
+import { paymentDeadline } from "./request";
 import { readSignature } from "./signature";
 
 type Hex = `0x${string}`;
@@ -31,6 +33,8 @@ export type PaymentRequest = {
   caller: BoundCaller;
   request: { entry: Reference; maxPrice: bigint };
   quote: Quote;
+  /** What the market says about the delivery of the forecast. Read together with the quote. */
+  listing: Listing;
 };
 
 /** `opening` comes from `checkOpening`. */
@@ -65,7 +69,7 @@ export type SigningCoordinator = {
  */
 export function createSigningCoordinator({
   host,
-  guard,
+  provider,
   policies,
   chain,
   validator,
@@ -73,8 +77,8 @@ export function createSigningCoordinator({
   clock,
   startTimeout = (milliseconds) => AbortSignal.timeout(milliseconds),
 }: {
-  host: SigningHost;
-  guard: Pick<PlatformGuard, "readiness">;
+  host: Pick<NativeHost, "readiness" | "requestApproval" | "withdrawApprovals">;
+  provider: Pick<WalletProvider, "signPayment" | "signOpening">;
   policies: PolicyVerifier;
   chain: Pick<ChainReader, "purchaseSnapshot">;
   validator: OrderValidator;
@@ -99,13 +103,16 @@ export function createSigningCoordinator({
   }
 
   async function findCaller(caller: BoundCaller): Promise<Result<ReadyProfile>> {
-    const readiness = await guard.readiness(caller);
-    return readiness.mode === "wallet" ? readProfile(caller) : refuse("isolation_unverified");
+    // The window has to name who gets the forecast or spends the money.
+    if (caller.client === null) return refuse("unbound");
+    const readiness = await host.readiness(caller.connectionId);
+    if (!readiness.ok) return readiness;
+    return readiness.value.mode === "wallet" ? readProfile(caller) : refuse("isolation_unverified");
   }
 
   /** `readScope` is the only difference between the first check and the later ones. */
   async function checkPayment(
-    { caller, request, quote }: PaymentRequest,
+    { caller, request, quote, listing }: PaymentRequest,
     readScope: (profile: ReadyProfile) => Promise<Result<PolicyScope>>,
   ): Promise<Result<{ order: CheckedOrder; scope: PolicyScope }>> {
     const before = await findCaller(caller);
@@ -127,6 +134,7 @@ export function createSigningCoordinator({
       request,
       profile: profile.value,
       quote,
+      listing,
       policy: scope.value,
       chain: snapshot.value,
     };
@@ -164,18 +172,17 @@ export function createSigningCoordinator({
   }
 
   /** The signature, verified. A wrong one is a fault of the signer and must not get any further. */
-  async function sign(
-    { signal, wait }: Attempt,
-    request: SigningRequest,
+  const sign = (
+    { wait }: Attempt,
+    askSigner: () => Promise<Result<Hex>>,
     expected: { digest: Hex; signer: Hex },
-  ): Promise<Result<Hex>> {
-    return wait(async () => {
-      const answer = await host.sign(request, signal);
+  ): Promise<Result<Hex>> =>
+    wait(async () => {
+      const answer = await askSigner();
       if (!answer.ok) return answer;
       const signature = await readSignature(answer.value, expected);
       return signature ? ok(signature) : refuse("provider_unavailable");
     });
-  }
 
   return {
     preparePayment: async (payment, signal) => {
@@ -203,14 +210,19 @@ export function createSigningCoordinator({
       const deadline = paymentDeadline(agreed);
 
       return attempts.run({ caller, deadline, signal }, async (attempt) => {
-        const describe = (order: CheckedOrder, { revision }: PolicyScope): SigningRequest => ({
+        const describe = (
+          order: CheckedOrder,
+          { revision }: PolicyScope,
+        ): ApprovalRequest<"pay"> => ({
           requestId: attempt.requestId,
           caller,
           policyRevision: revision,
-          deadline: Number(deadline),
-          action: toPayAction(order),
+          deadline,
+          action: { kind: "pay", order },
         });
-        const consent = await attempt.wait(() => host.ask(describe(agreed, scope), attempt.signal));
+        const consent = await attempt.wait(() =>
+          host.requestApproval(describe(agreed, scope), attempt.signal),
+        );
         if (!consent.ok) return consent;
 
         const { entry, authorization } = agreed;
@@ -228,11 +240,15 @@ export function createSigningCoordinator({
         const { order } = again.value;
         if (!validator.isSameOrder(agreed, order)) return refuse("order_mismatch");
 
-        // Built again from the second check, not copied: the native side compares it with what was shown.
-        const signature = await sign(attempt, describe(order, again.value.scope), {
-          digest: hashOrder(order),
-          signer: order.authorization.from,
-        });
+        // Built again from the second check, not copied: the native host compares it with what was shown.
+        const signature = await sign(
+          attempt,
+          () => provider.signPayment(describe(order, again.value.scope), attempt.signal),
+          {
+            digest: hashOrder(order),
+            signer: order.authorization.from,
+          },
+        );
         if (!signature.ok) return signature;
 
         // The policy has done its work: it limits what is signed, not what is sent.
@@ -264,21 +280,23 @@ export function createSigningCoordinator({
       if (!allowed.ok) return allowed;
 
       return attempts.run({ caller, deadline: expiresAt, signal }, async (attempt) => {
-        const describe = ({ revision }: PolicyScope): SigningRequest => ({
+        const describe = ({ revision }: PolicyScope): ApprovalRequest<"open"> => ({
           requestId: attempt.requestId,
           caller,
           policyRevision: revision,
-          deadline: Number(expiresAt),
-          action: toOpenAction(opening),
+          deadline: expiresAt,
+          action: { kind: "open", opening },
         });
-        const consent = await attempt.wait(() => host.ask(describe(scope), attempt.signal));
+        const consent = await attempt.wait(() =>
+          host.requestApproval(describe(scope), attempt.signal),
+        );
         if (!consent.ok) return consent;
         const again = await attempt.wait(() =>
           checkDisclosure(request, () => confirmScope(policies, scope, question, attempt.signal)),
         );
         if (!again.ok) return again;
 
-        // From the fields, like the native side, which gets no text.
+        // From the fields, like the native host, which gets no text.
         const message = openForecastMessage({
           chainId: entry.chainId,
           market: entry.market,
@@ -286,10 +304,14 @@ export function createSigningCoordinator({
           buyer,
           expiresAt: Number(expiresAt),
         });
-        const signature = await sign(attempt, describe(again.value), {
-          digest: hashMessage(message),
-          signer: buyer,
-        });
+        const signature = await sign(
+          attempt,
+          () => provider.signOpening(describe(again.value), attempt.signal),
+          {
+            digest: hashMessage(message),
+            signer: buyer,
+          },
+        );
         if (!signature.ok) return signature;
         const last = await attempt.wait(() => checkDisclosure(request, async () => again));
         return last.ok ? signature : last;

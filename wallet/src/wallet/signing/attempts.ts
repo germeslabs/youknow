@@ -1,6 +1,5 @@
 import { refuse, type Result } from "#/contracts/public";
-import type { BoundCaller, Clock } from "#/contracts/service";
-import type { SigningHost } from "./host";
+import type { BoundCaller, Clock, NativeHost } from "#/contracts/service";
 import { createRequestId } from "./request";
 
 /** Who has to be stopped: one profile, one connection, or everybody, for example when the computer is locked. */
@@ -23,7 +22,7 @@ export function createAttempts({
   clock,
   startTimeout,
 }: {
-  host: SigningHost;
+  host: Pick<NativeHost, "withdrawApprovals">;
   clock: Clock;
   startTimeout: StartTimeout;
 }) {
@@ -67,7 +66,8 @@ export function createAttempts({
       return result;
     } finally {
       live.delete(requestId);
-      if (!isSigned) host.cancel(requestId);
+      // Not awaited: the answer is already known, and the host drops the request at its deadline in any case.
+      if (!isSigned) void host.withdrawApprovals({ scope: "request", requestId }).catch(() => {});
     }
   }
 

@@ -27,8 +27,8 @@ Keep the signer child short-lived with a fresh environment. Test lock, policy re
 ## Implementation notes
 
 The coordinator in [`wallet/src/wallet/signing/`](../../../wallet/src/wallet/signing) decides, the desktop host in Rust shows
-the window, keeps the decision and starts the signer. **Nothing can be signed yet:** the only host in the package,
-`disabledSigningHost`, refuses everything.
+the window, keeps the decision and starts the signer. **Nothing can be signed yet:** there is no working host, and without its
+answer that the isolation is proven the coordinator does not even ask.
 
 A payment takes two calls, so that the purchase can write to its journal between them:
 
@@ -38,7 +38,7 @@ A payment takes two calls, so that the purchase can write to its journal between
 
 `signOpening` does the same in one call. It takes only an opening made by `checkOpening`, and a consent to pay never covers it.
 
-- **What crosses to the host.** The fields of `SigningRequest`, without a ready text or typed data: the host builds the window
+- **What crosses to the host.** The fields of `toApprovalPayload`, without a ready text or typed data: the host builds the window
   and the signed data from the same fields. Both sides are tested with
   [`approvals.json`](../../../wallet/tests/vectors/approvals.json).
 - **One use.** The service sends the whole request again, built from the second check. The host compares it with the shown
@@ -48,6 +48,7 @@ A payment takes two calls, so that the purchase can write to its journal between
   payment. Another order, seller or forecast is `order_mismatch`. A new generation or a profile that is not ready is
   `cancelled`.
 - **Deadline.** For a payment `min(submitBefore, validBefore - 1)`, for an opening `expiresAt`. The host may end it earlier.
+- **Who asks.** A client that the system could not name is `unbound`: the window could not tell the owner who it is.
 - **Stopping.** The signal of the caller, `invalidate` for a profile, a connection or everybody, the deadline and every
   failure void the decision on the host. A signature that arrives later is dropped.
 - **Signature.** 65 bytes, a low `s`, `v` of 27 or 28, and the address of the buyer. Anything else is `provider_unavailable`.
