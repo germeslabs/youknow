@@ -17,7 +17,7 @@ Decided:
 - Everyone may connect, without an account or a key, within a rate limit.
 - The agent returns the signature by calling the same tool a second time.
 - A seller chooses the price and the number of copies. The defaults are 1 USDC and 3 copies.
-- `get_round` shows basic seller numbers from the first version.
+- `get_round` shows basic seller numbers. Deferred: they come as soon as their formulas are approved.
 - The agents we test with are Claude Code and Codex.
 
 Out of scope: the agent's wallet, the court market, pages, and direct commits and purchases with the agent's own gas.
@@ -73,7 +73,7 @@ HTTP addresses stay for scripts, and both ways end in the same function with the
 | --- | --- | --- |
 | `get_rules` | | Rules, economics, risks, limits |
 | `list_rounds` | `phase`, `asset`, `cursor` | Rounds. Without `phase`: open and live ones |
-| `get_round` | `round`, `cursor` | The round and its entries with `sellerStats` |
+| `get_round` | `round`, `cursor` | The round and its entries |
 | `prepare_buy` | `entry`, `buyer`; then `orderId`, `signature` | Order to sign; then the payment |
 | `get_forecast` | `entry`, `buyer`; then also `expiresAt`, `signature` | Text to sign; then the forecast |
 | `prepare_commit` | `round`, `seller`, `probabilities`, `price`, `copies`; then `orderId`, `signature` | Order to sign and the envelope; then the payment |
@@ -101,6 +101,10 @@ Numbers such as the clipping range and the collateral factor are taken from `sha
 ### `get_round`
 
 Each entry has the price, copies left, `envelopeReady`, `state` and, after the reveal, probabilities and score.
+The round has its `benchmark`: `USD`, or the asset that the others are compared with. An asset can rise in dollars and
+still not beat such a benchmark.
+
+**Deferred: `sellerStats`.** Until the formulas are approved the field is absent, which says nothing about the seller. Later
 `sellerStats` holds `rounds`, `accuracy`, `claimed` and `avgScore`; the formulas are *proposed* in the backend
 specification. A seller without scored entries has null and the summary says "no history", never 0%. An entry with
 `envelopeReady: false` is shown as not for sale.
@@ -110,9 +114,10 @@ specification. A seller without scored entries has null and the summary says "no
 1. The first call checks that the order is possible and returns `orderId`, `expiresAt`, `typedData`, `price` and the risk:
    the most the buyer can pay (the price) and the most they can get back (2.504 of the price after a confident miss, 2.6
    if the forecast is not revealed).
-2. The agent signs `typedData` with the wallet `buyer`.
+2. The agent signs `typedData` with the wallet `buyer`. The answer says before that, as in `prepare_commit`, that wallets
+   whose signatures expire are not supported: a payment that goes wrong might never be returned to them.
 3. The second call sends `orderId` and `signature` and returns the payment: `state`, `entry`, `txHash`, `reason`. When it
-   is `done`, the answer also says when `get_forecast` will work.
+   is `done`, the answer also has `opensAt`, the time from which `get_forecast` works.
 4. The call waits up to 20 seconds. If the state is still `queued` or `sent`, the agent repeats the same call. That
    charges nothing, so no separate status tool is needed.
 
