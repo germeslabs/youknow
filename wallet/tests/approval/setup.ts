@@ -112,6 +112,7 @@ export function setup() {
     scope: { ...fakes.policyScope, address: buyer } as PolicyScope,
     profile: { ...fakes.profile, address: buyer } as ReadyProfile,
     isLocked: false,
+    spending: ok(undefined) as Result<void>,
   };
   const clock = fakes.fakeClock(fakes.snapshot.head.time);
   const timeouts: { milliseconds: number; fire: () => void }[] = [];
@@ -123,6 +124,7 @@ export function setup() {
     chain: { purchaseSnapshot: async () => ok(world.chain) },
     validator: orderValidator,
     currentProfile: () => (world.isLocked ? refuse("wallet_locked") : ok(world.profile)),
+    maySpend: async () => world.spending,
     clock,
     startTimeout: (milliseconds) => {
       const controller = new AbortController();

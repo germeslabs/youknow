@@ -39,3 +39,45 @@ Handle disconnect before signature, while a child is running and after transmiss
 Use the private `@youknow/wallet` layout from [PR 143](https://github.com/germeslabs/youknow/pull/143) and the [market protocol](../mcp.md). Reconcile with W01 and the listed prerequisites before changing code. Use fixtures for dependencies that are still under review. The release targets buyer EOAs on Base Sepolia with test USDC only. Keep credentials and raw signatures outside the model and logs.
 
 Implement only this ticket. Include the regression cases above and update the relevant English documentation. Run `pnpm --filter @youknow/wallet validate` once available, root `pnpm validate` and applicable native checks. Report commands, platform versions, results and blocked cases. Use synthetic data by default. Never perform a live signing operation without explicit owner approval.
+
+## Implementation notes
+
+The Wallet Service part is in `wallet/src/wallet/service/profile-lifecycle.ts`, its record in
+`wallet/src/wallet/storage/profiles.ts` and its tests in `wallet/tests/profiles/`. The tests run the real lifecycle, signing
+coordinator, purchases and journal. The credential store, the window, Coinbase, the market and the chain are stand-ins.
+
+**Order of a disconnect.** The record says `disabled` first. Then running purchases and signatures end, every agent session
+has to start again, and the native host withdraws the approvals and stops the signer. The answer lists the payments that may
+still be charged. If the record cannot be written, everything is stopped anyway and the owner gets `storage_unavailable`,
+because a restart would then connect the wallet again.
+
+**Order of a deletion.** `delete_pending` is recorded first, then the same is stopped. The credentials are erased, the entry in
+the agent clients is removed and the store is read again. Only then does the record lose the address. Any failure leaves
+`delete_pending`, also after a restart, and the same action finishes it. An empty store is no proof: only a successful answer
+of `eraseCredentials` is. If the deletion cannot be recorded, nothing is erased.
+
+**Unfinished purchases.** Neither action writes to the journal. The chain settles an old payment without the credentials,
+and the journal keeps the entry reserved, so an import of the same address cannot pay for it twice.
+
+**After an import.** A new set of credentials or another address may not pay for 330 seconds of block time: 300 for the
+longest signature and 30 for the distance of two nodes. After that no payment of this address in the journal may be
+open, and the chain may show no payment that a purchase does not explain. Otherwise payments stay off with
+`pending_verification` or `purchase_conflict`. Opening a bought forecast is free and does not wait. A reconnect of the same
+credentials and address does not wait again.
+
+**The record of the profile** is a file of its own next to the journal. It has public data only. If it is lost, the wallet
+counts as not connected: the owner confirms the address again, and payments wait as after an import.
+
+**A difference from the shared contract.** `ProfileKey` says that a reconnect makes a new generation. Only the native host
+can make one, and it has no such operation, so a reconnect keeps the generation. All approvals and sessions of before are
+ended by the disconnect.
+
+**Open points**
+
+- The journal needs a list of unresolved operations (W13). The lifecycle takes it as `listUnresolved`.
+- The reading of the chain behind `reviewSpending` does not exist yet (W11). Without it, payments after an import stay off.
+- Removing the entry from Codex and Claude Code has no operation in the native host yet (W17, W01). It is `removeBindings`.
+- The settings page has no actions and explanations for disconnect, deletion and revocation at Coinbase (W04).
+- `main.ts` does not create the lifecycle yet.
+- After `purchase_conflict` there is no way to record the decision of a person, so payments stay off.
+- Not run: the real credential stores, the real channel to the native host, macOS and Windows.
