@@ -12,7 +12,7 @@ import {
   toHex,
 } from "viem";
 import { baseSepolia } from "viem/chains";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createChainReader, openChainReader } from "#/wallet/blockchain/chain-reader";
 import { buyer, fakeClock, seller } from "../support/fakes";
 
@@ -260,6 +260,9 @@ it("answers single questions", async () => {
 it.each([undefined, "", "sepolia.base.org", "http://sepolia.base.org", "file:///etc/hosts"])(
   "reads nothing when the settings have no safe address of a node: %s",
   async (rpcUrl) => {
+    // A failed request gives the same answer, so only this shows that none was sent.
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("No network here"));
+    onTestFinished(() => fetch.mockRestore());
     const reader = openChainReader({ rpcUrl, clock: fakeClock(now) });
     const reads = [
       reader.head(),
@@ -270,5 +273,6 @@ it.each([undefined, "", "sepolia.base.org", "http://sepolia.base.org", "file:///
       reader.isNonceUsed(buyer, nonce),
     ];
     expect(await Promise.all(reads)).toEqual(reads.map(() => unavailable));
+    expect(fetch).not.toHaveBeenCalled();
   },
 );
