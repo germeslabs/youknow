@@ -32,7 +32,7 @@ jobs:
           echo "$files"
           affects() { if grep -qE "$2" <<<"$files"; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"; }
           affects contracts '^(\.github/|\.gitmodules$|contracts/|shared/scripts/|shared/src/abi/|shared/src/deployments\.json$)'
-          affects worker-chain '^(\.github/|\.gitmodules$|\.nvmrc$|package\.json$|pnpm-|contracts/|shared/|worker/)'
+          affects worker-chain '^(\.github/|\.gitmodules$|\.nvmrc$|package\.json$|pnpm-|app/|contracts/|shared/|worker/)'
           affects site-image '^(\.github/|deploy/|package\.json$|pnpm-|[^/]+/package\.json$|app/next\.config\.)'
           affects worker-image '^(\.github/|package\.json$|pnpm-|shared/|worker/)'
   # The ruleset for main requires this job, so it always runs and depends on no other job: GitHub counts a skipped
@@ -129,3 +129,5 @@ jobs:
       - run: forge build
         working-directory: contracts
       - run: pnpm --filter @youknow/worker test:chain
+      # The site next to the real worker, with one database.
+      - run: pnpm --filter @youknow/app test:chain

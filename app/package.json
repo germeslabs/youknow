@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:chain": "vitest run --config vitest.chain.config.ts",
     "test:watch": "vitest",
     "lint": "biome lint",
     "check": "biome check",

@@ -261,7 +261,8 @@ round comes with it, or with null for a seller without scored entries: `rounds`,
   list.
 - `web` gets one new variable, `BASE_SEPOLIA_RPC_URL`. It must not contain a paid key.
 - Chain tests run on Anvil with `YouKnowMarket` and a test token, like the worker's, not on the trial contract. Anvil is
-  used only in tests.
+  used only in tests. The site and the real worker run there as two processes with one database: entries, purchases,
+  delivery, and the claims after settlement.
 
 Pull requests, each small: shared rules and tables; envelopes; rounds and entries; payments;
 delivery; the claims function and health. Second step: the claims route, history and ratings.

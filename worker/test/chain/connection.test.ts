@@ -24,7 +24,7 @@ beforeEach(async () => {
     abi: 1,
     deployBlock: 1,
     usdc: local.usdc.address,
-    priceSource: local.usdc.address,
+    priceSource: local.priceSource.address,
   };
 }, 20_000);
 afterEach(() => local.stop());
