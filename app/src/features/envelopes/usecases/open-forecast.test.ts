@@ -192,28 +192,85 @@ it("does not open a forecast for an entry of a seller who copied its hash", asyn
 	expect(log).toEqual([expect.stringContaining("entry 5")]);
 });
 
+/** The request as the route gets it: the entry in the address, the rest in the body. */
+function post(
+	open: Parameters<typeof postOpen>[0]["openForecast"],
+	{
+		entryId,
+		...body
+	}: Pick<OpenRequest, "buyer" | "expiresAt" | "entryId"> & {
+		signature: string;
+	},
+) {
+	return postOpen(
+		{ checkRate: () => {}, openForecast: open },
+		new Request("http://localhost", {
+			method: "POST",
+			body: JSON.stringify(body),
+		}),
+		Promise.resolve({
+			chainId: "84532",
+			market: deployment.market,
+			entryId: String(entryId),
+		}),
+	);
+}
+
 it("answers over HTTP with the forecast, and never lets it be cached", async () => {
 	const { open } = await setup();
-	const { expiresAt, signature } = await sign();
-	const post = (body: unknown) =>
-		postOpen(
-			{ checkRate: () => {}, openForecast: open },
-			new Request("http://localhost", {
-				method: "POST",
-				body: JSON.stringify(body),
-			}),
-			Promise.resolve({
-				chainId: "84532",
-				market: deployment.market,
-				entryId: "5",
-			}),
-		);
-	const response = await post({ buyer, expiresAt, signature });
+	const request = await sign();
+	const response = await post(open, request);
 	expect(response.status).toBe(200);
 	expect(response.headers.get("Cache-Control")).toBe("no-store");
 	expect(await response.json()).toEqual({ ...forecast, roundId: "1" });
 
-	const refused = await post({ buyer, expiresAt, signature: "0x12" });
+	const refused = await post(open, { ...request, signature: "0x12" });
 	expect(refused.status).toBe(401);
 	expect(await refused.text()).not.toMatch(/6200|0x12/);
 });
+
+// The table of section 5 in docs/specs/backend.md: a client tells the refusals apart by the status.
+it.each<[number, string, string, Partial<PurchaseFacts>, Partial<OpenRequest>]>(
+	[
+		[404, "envelopes.unknown_entry", "an unknown entry", {}, { entryId: 6n }],
+		[401, "envelopes.expired", "an old signature", {}, { expiresAt: 999 }],
+		[
+			401,
+			"envelopes.valid_too_long",
+			"a signature that is valid too long",
+			{},
+			{ expiresAt: 1301 },
+		],
+		[
+			403,
+			"envelopes.not_bought",
+			"somebody who has not bought",
+			{ hasBought: false },
+			{},
+		],
+		[
+			409,
+			"envelopes.round_not_started",
+			"a buyer before the start",
+			{ now: START - 1n },
+			{ expiresAt: Number(START) + 100 },
+		],
+		[
+			404,
+			"envelopes.not_stored",
+			"a buyer of a forecast that is not stored",
+			{ seller: address("3") },
+			{},
+		],
+	],
+)(
+	"answers %i %s over HTTP to %s, without the forecast",
+	async (status, code, _, facts, change) => {
+		const { open } = await setup(facts);
+		const response = await post(open, await sign(change));
+		expect(response.status).toBe(status);
+		const text = await response.text();
+		expect(JSON.parse(text).error.code).toBe(code);
+		expect(text).not.toMatch(/6200|4500|0x2222/);
+	},
+);
