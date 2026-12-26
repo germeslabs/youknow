@@ -1,4 +1,4 @@
-import { type Deployment, RoundStatus, youKnowMarketAbis } from "@youknow/shared";
+import { type Deployment, EntryStatus, RoundStatus, youKnowMarketAbis } from "@youknow/shared";
 import { encodeFunctionData, type Log, parseAbi, parseEventLogs } from "viem";
 import type { ChainClient } from "#/platform/chain/client";
 import type { Hex, Payment } from "../domain/payment";
@@ -48,6 +48,20 @@ export function createViemMarketChain(deps: {
       });
       if (round.status === RoundStatus.None) return undefined;
       return { start: round.start, assetCount: round.assets.length };
+    },
+
+    entry: async (entryId, payment, blockNumber) => {
+      const { address, abi } = contractOf(payment);
+      const entry = await client.readContract({
+        address,
+        abi,
+        functionName: "getEntry",
+        args: [entryId],
+        blockNumber,
+      });
+      if (entry.status === EntryStatus.None) return undefined;
+      const { roundId, price, commitHash } = entry;
+      return { roundId, seller: entry.seller.toLowerCase() as Hex, price, commitHash };
     },
 
     isAccounted: (payment, blockNumber) => {

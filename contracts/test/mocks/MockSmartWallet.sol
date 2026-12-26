@@ -35,18 +35,40 @@ contract MockWideAnswerWallet {
     }
 }
 
-/// @dev A wallet whose EIP-1271 answer USDC rejects: `answer` is returned as it is, whatever is asked.
+/// @dev A wallet whose EIP-1271 answer USDC rejects: `answer` is returned as it is, whatever is asked,
+/// or used as the revert data when the wallet is set to revert.
 contract MockRawAnswerWallet {
     bytes internal _answer;
+    bool internal _reverts;
 
-    constructor(bytes memory answer) {
+    constructor(bytes memory answer, bool reverts) {
         _answer = answer;
+        _reverts = reverts;
     }
 
     fallback() external {
         bytes memory answer = _answer;
+        bool reverts = _reverts;
         assembly {
+            if reverts { revert(add(answer, 32), mload(answer)) }
             return(add(answer, 32), mload(answer))
         }
+    }
+}
+
+/// @dev A smart wallet whose key is a session key: it accepts the key's signatures only until `sessionEnd`.
+contract MockSessionWallet is IERC1271 {
+    address public immutable sessionKey;
+    uint256 public immutable sessionEnd;
+
+    constructor(address sessionKey_, uint256 sessionEnd_) {
+        sessionKey = sessionKey_;
+        sessionEnd = sessionEnd_;
+    }
+
+    function isValidSignature(bytes32 hash, bytes memory signature) external view returns (bytes4) {
+        (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecover(hash, signature);
+        bool valid = err == ECDSA.RecoverError.NoError && recovered == sessionKey && block.timestamp < sessionEnd;
+        return valid ? IERC1271.isValidSignature.selector : bytes4(0xffffffff);
     }
 }

@@ -6,7 +6,7 @@ import {
   createSqlitePaymentChanges,
   createSqlitePaymentStore,
 } from "../adapters/sqlite-payment-store";
-import type { Hex, Payment } from "../domain/payment";
+import type { Entry, Hex, Payment } from "../domain/payment";
 import type { MarketChain } from "../ports/market-chain";
 import { createAccountedResolver } from "./create-accounted-resolver";
 import { createPaymentChecker } from "./create-payment-checker";
@@ -19,6 +19,7 @@ const HASH: Hex = `0x${"e".repeat(64)}`;
 const START = 10_000;
 const PROBS = [6200, 4000];
 const commitHash = hashForecast({ roundId: 1n, seller: SELLER, probs: PROBS, salt: SALT });
+const ENTRY: Entry = { roundId: 1n, seller: MARKET, price: 10n, commitHash: HASH };
 const ETHER = 10n ** 18n;
 
 let db: SqliteDatabase;
@@ -47,6 +48,7 @@ function createNode() {
       | { start: bigint; assetCount: number }
       | undefined,
     knows: true,
+    entry: ENTRY as Entry | undefined,
     accounted: new Set<string>(),
     used: new Set<string>(),
     requests: 0,
@@ -62,6 +64,7 @@ function createNode() {
     latestBlock: async () => ({ number: state.block, timestampMs: state.time * 1000 }),
     relayerBalance: async () => state.balance,
     round: (payment) => ask(payment, state.round),
+    entry: (_entryId, payment) => ask(payment, state.entry),
     isAccounted: (payment) => ask(payment, state.accounted.has(payment.id)),
     isUsed: (payment) => ask(payment, state.used.has(payment.id)),
     encode: () => ({ to: MARKET, data: "0x01", value: 0n }),
@@ -118,7 +121,7 @@ function addPayment(id: string, columns: Record<string, string | number | null> 
     `INSERT INTO payments (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
   ).run(...Object.values(row));
 }
-const buy = { kind: "buy", entry_id: "3", commit_hash: null, collateral: null };
+const buy = { kind: "buy", entry_id: "3", commit_hash: HASH, seller: MARKET, collateral: null };
 
 function addForecast(columns: { probs?: number[]; seller?: Hex; hash?: Hex } = {}) {
   const { probs = PROBS, seller = SELLER, hash = commitHash } = columns;
@@ -200,6 +203,19 @@ describe("choosing a payment", () => {
     expect(payment("a")).toMatchObject({ state: "failed", reason });
   });
 
+  it.each<[string, Partial<Entry>]>([
+    ["round", { roundId: 2n }],
+    ["price", { price: 15n }],
+    ["forecast", { commitHash }],
+    ["seller", { seller: SELLER }],
+  ])("does not buy an entry with another %s than agreed", async (_what, change) => {
+    addPayment("a", buy);
+    expect(await worker.choose()).toBeDefined();
+    node.state.entry = { ...ENTRY, ...change };
+    expect(await worker.choose()).toBeUndefined();
+    expect(payment("a")).toMatchObject({ state: "failed", reason: "entry_changed" });
+  });
+
   it("waits when the node does not know the round yet", async () => {
     addPayment("a");
     node.state.round = undefined;
@@ -216,6 +232,25 @@ describe("choosing a payment", () => {
     node.state.balance = ETHER;
     expect(await worker.choose()).toBeDefined();
     expect(problems.size).toBe(0);
+  });
+
+  it("tells the site that it is ready, also without payments, but not when ETH is low", async () => {
+    const readyAt = () =>
+      db.prepare("SELECT updated_at FROM worker_status WHERE name = 'payments_ready'").get()
+        ?.updated_at;
+    await worker.choose();
+    const first = node.state.time * 1000;
+    expect(readyAt()).toBe(first);
+
+    node.state.time += 20;
+    node.state.balance = 0n;
+    await worker.choose();
+    expect(readyAt()).toBe(first);
+    expect(problems).toContain("payments_paused relayer");
+
+    node.state.balance = ETHER;
+    await worker.choose();
+    expect(readyAt()).toBe(first + 20_000);
   });
 
   it("reports a contract that it does not know and sends the other payments", async () => {
@@ -349,6 +384,49 @@ describe("a payment that the contract has accounted for", () => {
     readEventsUpTo(100);
     await worker.check();
     expect(payment("a")).toMatchObject({ state: "failed", reason: "returned", tx_hash: null });
+  });
+
+  it("is sent again when a reorganization has undone it", async () => {
+    addPayment("a", buy);
+    node.state.accounted.add("a");
+    readEventsUpTo(99);
+    await worker.choose();
+    readEventsUpTo(101);
+    node.state.block = 101n;
+    // The events alone never lead to another attempt.
+    expect(await worker.choose()).toBeUndefined();
+    expect(problems).toContain("payment_unclear a");
+
+    node.state.block = 102n;
+    node.state.accounted.clear();
+    expect((await worker.choose())?.key).toBe("pay:a");
+    expect(problems.size).toBe(0);
+  });
+
+  it("expires when a reorganization has undone it and the time is over", async () => {
+    addPayment("a", buy);
+    node.state.accounted.add("a");
+    readEventsUpTo(99);
+    await worker.choose();
+    readEventsUpTo(101);
+    node.state.accounted.clear();
+    node.state.time = START;
+    await worker.check();
+    expect(payment("a")).toMatchObject({ state: "failed", reason: "expired" });
+  });
+
+  it("finds an event that a reorganization has moved to a later block", async () => {
+    addPayment("a", buy);
+    node.state.accounted.add("a");
+    readEventsUpTo(100);
+    await worker.choose();
+    node.state.block = 105n;
+    await worker.choose();
+    addEvent("ForecastBought", { entryId: "3" });
+    readEventsUpTo(105);
+    await worker.choose();
+    expect(payment("a").state).toBe("done");
+    expect(problems.size).toBe(0);
   });
 
   it("is reported when the events do not explain it", async () => {
