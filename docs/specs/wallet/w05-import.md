@@ -14,7 +14,9 @@ Let the owner connect an existing CDP buyer project without putting secrets in c
 
 ## Scope
 
-Use a native file picker and a native parser for the Secret API Key JSON plus Wallet Secret or one strictly defined buyer file with three fields. Store the complete set through an explicit OS store adapter restricted to the app. Separate installations, roles, networks and profiles. Stage imports until an address is confirmed.
+Keep credential bytes and paths inside the native import flow. Only the Rust host can read the resulting secrets for an authorized CDP child. Expose a staged profile identifier and safe state to the TypeScript Wallet Service. Test staging with a simulated W09 address selection. In integration W09 completes the binding and W10 controls spending eligibility.
+
+Use the Tauri Rust host for the native file picker, parser and OS store for the Secret API Key JSON plus Wallet Secret or one strictly defined buyer file with three fields. Store the complete set through an explicit OS store adapter restricted to the app. Separate installations, roles, networks and profiles. Stage imports until an address is confirmed.
 
 ## Import transaction
 
