@@ -149,10 +149,16 @@ reach the keys, so the app must refuse every signature.
 About 15 minutes for one system and one client. No key, no Coinbase account and no money. Never paste a key into the chat,
 also not to test it.
 
+Before you start, close all sessions of Codex and Claude Code, and copy `~/.codex/config.toml` and `~/.claude.json` to a
+private folder. You need the copies only if something goes wrong. They can hold keys: do not send them, and delete them at
+the end.
+
 1. Download `unsigned-…` for your system from the run of the candidate and compare the SHA-256 with the JSON file next to it.
 2. Install it. The packages are unsigned: on macOS allow it in System Settings, Privacy & Security, after the first start; on
    Windows choose "More info", then "Run anyway"; on Linux run `sudo apt install ./<file>.deb`. Open YouKnow Wallet once.
-3. If your client already has a server named `youknow`, remove it and note its address, to add it again at the end.
+3. If your client already has a server named `youknow`, remove it and note its address, to add it again at the end. In
+   Claude Code run `claude mcp get youknow` in the folder where you will do the check, and repeat until it finds nothing. An
+   entry of the scope `local` or `project` hides the one that step 4 adds.
 4. Take `installationId` and `profileId` from `~/.youknow/wallet.json` and register the server. The program is
    `/usr/bin/youknow-wallet-agent`, `/Applications/YouKnow Wallet.app/Contents/MacOS/youknow-wallet-agent` or
    `C:\Program Files\YouKnow Wallet\youknow-wallet-agent.exe`:
