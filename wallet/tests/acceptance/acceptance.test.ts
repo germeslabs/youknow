@@ -3,6 +3,7 @@ import { release } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { toolContracts, type ToolName, type ToolOutput } from "#/contracts/public";
+import { market } from "../server/fake-market";
 import { computer } from "../package/computer";
 import { agentClients } from "./clients";
 import { type Call, startModel } from "./model";
@@ -36,6 +37,9 @@ const parse = (result = ""): unknown => JSON.parse(result.slice(result.indexOf("
 const read = <Name extends ToolName>(name: Name, result?: string) =>
   toolContracts[name].output.parse(parse(result)) as ToolOutput<Name>;
 const roundOf = (result?: string) => read("list_rounds", result).rounds[0]?.round;
+/** `blocked` on a system whose credential store cannot be used, such as a Linux without a keyring. */
+const withoutWallet = { state: expect.stringMatching(/^(unconfigured|blocked)$/) };
+const entry = `84532/${market}/1`;
 const setup: Call = { tool: "setup_wallet" };
 const rounds: Call = { tool: "list_rounds", input: () => ({ phase: "closed" }) };
 
@@ -84,7 +88,7 @@ describe.each(clients)("$name", (client) => {
 
     // Codex waits only a short time for a server. On a slow computer its first session can begin without our tools.
     model.plan([]);
-    await client.session(model.url);
+    await client.session(model.url, true);
     const seen = evidence.find((one) => one.client === client.name);
     if (seen) seen.hadToolsInFirstSession = model.seen().tools.length > 0;
   });
@@ -107,7 +111,7 @@ describe.each(clients)("$name", (client) => {
     expect(results, output).toHaveLength(4);
     read("get_rules", results[0]);
     expect(read("get_round", results[2]).round).toBe(roundOf(results[1]));
-    expect(parse(results[3])).toEqual({ state: "unconfigured" });
+    expect(parse(results[3])).toEqual(withoutWallet);
   });
 
   it("goes on reading in the same session when the app dies, and finds it again after a restart", async () => {
@@ -120,10 +124,10 @@ describe.each(clients)("$name", (client) => {
     const output = await client.session(model.url);
     const { results } = model.seen();
     expect(results, output).toHaveLength(4);
-    expect(parse(results[0])).toEqual({ state: "unconfigured" });
+    expect(parse(results[0])).toEqual(withoutWallet);
     expect(roundOf(results[1])).toBeDefined();
     expect(parse(results[2])).toMatchObject({ error: { code: "service_unavailable" } });
-    expect(parse(results[3])).toEqual({ state: "unconfigured" });
+    expect(parse(results[3])).toEqual(withoutWallet);
   });
 
   it("cannot name an address, a file or another market", async () => {
@@ -139,6 +143,33 @@ describe.each(clients)("$name", (client) => {
   });
 });
 
+/** Each of them needs a connected wallet. A candidate without these tools leaves the question open. */
+const walletCalls: [ToolName, object][] = [
+  ["get_wallet", {}],
+  ["buy_forecast", { entry, maxPrice: "1000000" }],
+  ["get_purchase_status", { operationId: `op_${"0".repeat(32)}` }],
+  ["open_forecast", { entry }],
+];
+const codes = /^(wallet_not_configured|storage_unavailable|isolation_unverified|not_found)$/;
+it("buys and opens nothing without a wallet, and says so", async ({ skip }) => {
+  skip(
+    evidence.some(({ missingTools }) => missingTools.length > 0),
+    "The candidate has no wallet",
+  );
+  for (const client of clients) {
+    model.plan(walletCalls.map(([tool, input]) => ({ tool, input: () => input })));
+    const output = await client.session(model.url);
+    const { results } = model.seen();
+    expect(results, output).toHaveLength(walletCalls.length);
+    for (const [index, result] of results.entries()) {
+      // Codex wants to ask its user before a purchase, and nobody is there.
+      if (walletCalls[index]?.[0] === "buy_forecast" && result.includes("approval is unavailable"))
+        continue;
+      expect(parse(result)).toMatchObject({ error: { code: expect.stringMatching(codes) } });
+    }
+  }
+});
+
 it("both clients use the wallet at the same time", async () => {
   model.plan([setup, rounds, setup]);
   otherModel.plan([setup, rounds, setup]);
@@ -146,9 +177,9 @@ it("both clients use the wallet at the same time", async () => {
   await Promise.all([first?.session(model.url), second?.session(otherModel.url)]);
   for (const { results } of [model.seen(), otherModel.seen()]) {
     expect(results).toHaveLength(3);
-    expect(parse(results[0])).toEqual({ state: "unconfigured" });
+    expect(parse(results[0])).toEqual(withoutWallet);
     expect(roundOf(results[1])).toBeDefined();
-    expect(parse(results[2])).toEqual({ state: "unconfigured" });
+    expect(parse(results[2])).toEqual(withoutWallet);
   }
 });
 

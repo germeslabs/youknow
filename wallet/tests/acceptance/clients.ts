@@ -14,7 +14,8 @@ export type AgentClient = {
   add: (launch: readonly string[]) => Promise<string>;
   list: () => Promise<string>;
   remove: () => Promise<string>;
-  session: (model: string) => Promise<string>;
+  /** With `asUsual` the client begins without a server that starts slowly, as it does for its users. */
+  session: (model: string, asUsual?: boolean) => Promise<string>;
 };
 
 const prompt = "Use the youknow tools.";
@@ -68,9 +69,11 @@ export function agentClients(
       add: (launch) => runCodex(["mcp", "add", "youknow", "--", ...launch]),
       list: () => runCodex(["mcp", "list"]),
       remove: () => runCodex(["mcp", "remove", "youknow"]),
-      session: (model) =>
+      session: (model, asUsual = false) =>
         runCodex([
           "exec",
+          // The stand-in for the model cannot wait for tools that come later, a person can.
+          ...(asUsual ? [] : ["--config", "mcp_optional_startup_grace_ms=30000"]),
           "--skip-git-repo-check",
           "--json",
           "--config",
