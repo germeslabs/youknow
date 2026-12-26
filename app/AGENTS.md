@@ -25,16 +25,18 @@ source of truth. To change a rule, change the table and this file together.
 `@youknow/shared` (`pureLayerPackages` in the same test). That package is the repository's `shared/`
 folder. Do not confuse it with `src/shared`, which holds UI primitives.
 
-## Adding the first slice
+## Adding a slice
 
-There are no slices yet, so `features/`, `screens/` and the application wiring do not exist either. Create them with
-the first feature:
+`features/envelopes/` is the first one and an example to follow.
 
 1. `features/<slice>/` with the folders from the table that it needs.
 2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. It does
    not import `server-only`, so tests can use it with fakes.
-3. `composition/application.ts`: `server-only`, exports `getApplication()`. Keep the instance on `globalThis`,
+3. `composition/application.ts`: `server-only`, exports `getApplication()`. The instance is kept on `globalThis`,
    because Next can load a module more than once per process.
+
+Contract reads go through `askChain` from `platform/chain`: a node that does not answer is a 503, never "not found".
+A forecast and its salt are secret until the reveal: no message, log line or test output may contain them.
 
 ## Rules
 

@@ -1,5 +1,10 @@
 export type AppErrorKind =
-	"validation" | "forbidden" | "not_found" | "conflict";
+	| "validation"
+	| "forbidden"
+	| "not_found"
+	| "conflict"
+	| "too_many"
+	| "unavailable";
 
 const appErrorBrand = Symbol.for("youknow.AppError");
 
@@ -44,4 +49,13 @@ export function notFound(message: string, code?: string): AppError {
 
 export function conflict(message: string, code?: string): AppError {
 	return createAppError("conflict", message, code);
+}
+
+export function tooMany(message: string, code?: string): AppError {
+	return createAppError("too_many", message, code);
+}
+
+/** Something we depend on does not answer. The caller may repeat the same request later. */
+export function unavailable(message: string, code?: string): AppError {
+	return createAppError("unavailable", message, code);
 }

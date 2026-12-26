@@ -5,6 +5,8 @@ const statusByKind: Record<AppErrorKind, number> = {
 	forbidden: 403,
 	not_found: 404,
 	conflict: 409,
+	too_many: 429,
+	unavailable: 503,
 };
 
 /** Expected failures keep their code and message; everything else becomes an opaque 500. */
