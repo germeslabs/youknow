@@ -76,7 +76,14 @@ it("sends nothing from the real loops yet", async () => {
   const client = createChainClient(local.url);
   const sending = { accounts: { organizer, relayer }, market, maxFeePerGas: 100n * 10n ** 9n };
   const before = await client.getTransactionCount({ address: organizer.address });
-  for (const { step } of createLoops({ db, client, logger, deployments: [market], sending })) {
+  for (const { step } of createLoops({
+    db,
+    client,
+    logger,
+    deployments: [market],
+    pythApiKey: undefined,
+    sending,
+  })) {
     await step({ holdsLease: () => true });
   }
   expect(await client.getTransactionCount({ address: organizer.address })).toBe(before);

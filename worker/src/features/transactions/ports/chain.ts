@@ -1,14 +1,18 @@
 import type { Fees, GasPrice } from "../domain/fees";
-import type { Call, Hex } from "../domain/transaction";
+import type { Call, EventLog, Hex } from "../domain/transaction";
 
 export type Block = { number: bigint; timestampMs: number; baseFee: bigint };
 
-export type Receipt = { succeeded: boolean; blockNumber: bigint };
+export type Receipt = { succeeded: boolean; blockNumber: bigint; logs: readonly EventLog[] };
 
 /**
- * `rejectedWith`: a contract refused the call, or the node could not run it. `unfunded`: the wallet cannot pay for it.
+ * `rejectedWith`: a contract refused the call, or the node could not run it (`byNode`). `unfunded`: the wallet cannot pay
+ * for it.
  */
-export type Simulation = { gas: bigint } | { rejectedWith: string } | { unfunded: true };
+export type Simulation =
+  | { gas: bigint }
+  | { rejectedWith: string; byNode?: true }
+  | { unfunded: true };
 
 export type UnsignedTransaction = Call & { nonce: number; gas: bigint; fees: Fees };
 

@@ -3,7 +3,10 @@ import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import type { LocalAccount } from "viem";
 import { createLogProblems } from "#/features/transactions/adapters/log-problems";
-import { createSqliteTransactionStore } from "#/features/transactions/adapters/sqlite-transaction-store";
+import {
+  createSqliteTransactionStore,
+  type TransactionHooks,
+} from "#/features/transactions/adapters/sqlite-transaction-store";
 import { createViemWalletChain } from "#/features/transactions/adapters/viem-wallet-chain";
 import { type ChooseActionFn, createSender } from "#/features/transactions/usecases/create-sender";
 import type { ChainClient } from "#/platform/chain/client";
@@ -24,8 +27,10 @@ export function createSenderStep(deps: {
   sending: SenderSettings;
   account: LocalAccount;
   chooseAction: ChooseActionFn;
+  /** Changes of other tables that belong to the same database transaction as the rows of the queue. */
+  hooks?: TransactionHooks;
 }): (context: StepContext) => Promise<void> {
-  const { db, client, logger, sending, account, chooseAction } = deps;
+  const { db, client, logger, sending, account, chooseAction, hooks } = deps;
   const { chainId, abi } = sending.market;
   let holdsLease = () => false;
 
@@ -36,6 +41,7 @@ export function createSenderStep(deps: {
       chainId,
       wallet: account.address,
       holdsLease: () => holdsLease(),
+      ...(hooks ? { hooks } : {}),
     }),
     problems: createLogProblems(logger),
     chooseAction,

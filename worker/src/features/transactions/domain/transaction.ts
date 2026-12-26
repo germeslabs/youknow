@@ -18,7 +18,11 @@ export type Action = {
   doneErrors: readonly string[];
   /** Work with a deadline is tried again sooner. */
   urgent: boolean;
+  /** A contract refused the call at this block, and nothing was sent. Not called when the node is at fault. */
+  onRejected?: (rejection: { reason: string; blockNumber: bigint }) => void;
 };
+
+export type EventLog = { address: Hex; topics: readonly Hex[]; data: Hex };
 
 /** `replaced`: another attempt with the same nonce was mined. `superseded`: somebody else's transaction was. */
 export type AttemptState = "open" | "succeeded" | "reverted" | "replaced" | "superseded";
@@ -44,4 +48,6 @@ export type ClosedTransaction = {
   outcome: Outcome;
   hash?: Hex;
   blockNumber: bigint;
+  /** What the contracts have logged in the mined attempt. */
+  logs?: readonly EventLog[];
 };
