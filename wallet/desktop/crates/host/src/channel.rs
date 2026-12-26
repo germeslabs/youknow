@@ -64,6 +64,13 @@ impl Service {
 
     /// For the buttons of the page and for the signals of the system. `service_unavailable` while it is not running.
     pub async fn ask(&self, request: ServiceRequest) -> Result<Option<ProfileState>, WireError> {
+        if let ServiceRequest::Invalidate { profile_id, .. } = &request {
+            // Void also when the service is slow or gone.
+            let profile_id = profile_id.clone();
+            self.native
+                .approvals
+                .withdraw(Scope::Profile { profile_id });
+        }
         let channel = self.channel().ok_or(ErrorCode::ServiceUnavailable)?;
         match channel.ask(request).await? {
             Answer::State(answer) => Ok(Some(answer.state)),

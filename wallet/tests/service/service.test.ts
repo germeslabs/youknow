@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ok, refuse, type View, viewSchema } from "#/contracts/public";
+import { ok, refuse, type Result, type View, viewSchema } from "#/contracts/public";
 import type { WalletProvider } from "#/contracts/service";
 import { type Connection, connectIpc, createFrameReader, encodeFrame } from "#/ipc";
 import { MAX_HOST_FRAME_BYTES } from "#/ipc/host";
@@ -63,8 +63,9 @@ async function startHost(
       if (op === "agent_send") connection?.send(encodeFrame(payload.message));
       if (op === "agent_close") connection?.close();
       const answer = table[op] ?? {};
+      if (answer === "never") continue;
       if (typeof answer === "string") send({ id, op, ok: false, error: { code: answer } });
-      else if (answer !== "never") send({ id, op, ok: true, result: answer });
+      else send({ id, op, ok: true, result: answer });
     }
   });
   const onEnd = vi.fn();
@@ -271,6 +272,103 @@ describe("the window", () => {
   });
 });
 
+describe("a balance that is read slowly", () => {
+  const other = {
+    active: { profile: { ...profileKey, generation: 2 }, address: seller },
+    staged: null,
+  };
+  /** The first wallet has 111 and the second 222. While `slow` is set, the first one waits for `answer`. */
+  async function startSlow() {
+    let answer: (money: Result<bigint>) => void = () => {};
+    const control = { slow: false, answer: () => answer(ok(111n)) };
+    const usdcBalance: WalletProvider["usdcBalance"] = (_, address, signal) =>
+      new Promise((resolve) => {
+        if (address !== buyer) return resolve(ok(222n));
+        if (!control.slow) return resolve(ok(111n));
+        answer = resolve;
+        signal.addEventListener("abort", () => resolve(refuse("cancelled")));
+      });
+    const host = await startHost({ credential_state: stored }, provider({ usdcBalance }));
+    return { host, control };
+  }
+
+  it("is never shown under another address", async () => {
+    const { host, control } = await startSlow();
+    const old = await host.agent();
+    control.slow = true;
+    const late = old.call("get_wallet", {});
+    await settle();
+    host.table.credential_state = other;
+    await host.ask("invalidate", { profileId: "buyer", reason: "profile_changed" });
+    await settle();
+    const fresh = await host.agent();
+    control.answer();
+    expect(await late).toEqual(refuse("unbound"));
+    expect(await fresh.call("get_wallet", {})).toMatchObject({
+      value: { address: seller, balance: "222" },
+    });
+    await fresh.call("setup_wallet", {});
+    expect(host.views.at(-1)).toMatchObject({ address: seller, balance: "222" });
+  });
+
+  it("stays on the page when an agent cancels", async () => {
+    const { host, control } = await startSlow();
+    const agent = await host.agent();
+    control.slow = true;
+    const controller = new AbortController();
+    const answer = agent.call("get_wallet", {}, controller.signal);
+    await settle();
+    controller.abort();
+    await answer;
+    expect(host.views.at(-1)).toMatchObject({ address: buyer, balance: "111" });
+  });
+});
+
+it("does not look like no wallet while the host is asked", async () => {
+  const host = await startHost({ credential_state: stored }, provider());
+  host.table.credential_state = "never";
+  await host.ask("invalidate", { profileId: "buyer", reason: "locked" });
+  const agent = await host.agent();
+  expect(await agent.call("get_wallet", {})).toEqual(refuse("storage_unavailable"));
+  expect(host.views.at(-1)?.state).toBe("blocked");
+});
+
+it("does not use keys that are being deleted", async () => {
+  const usdcBalance = vi.fn<WalletProvider["usdcBalance"]>(async () => ok(1n));
+  const host = await startHost(
+    { credential_state: stored, erase_credentials: "delete_pending" },
+    provider({ usdcBalance }),
+  );
+  await host.press({ kind: "delete" });
+  await settle();
+  usdcBalance.mockClear();
+  expect(await (await host.agent()).call("get_wallet", {})).toMatchObject({
+    value: { state: "delete_pending", balance: null },
+  });
+  expect(usdcBalance).not.toHaveBeenCalled();
+});
+
+it("keeps the reason when the owner closes the file picker", async () => {
+  const host = await startHost({
+    credential_state: "wallet_locked",
+    import_credentials: "cancelled",
+  });
+  await host.press({ kind: "import" });
+  await settle();
+  expect(host.views.at(-1)).toMatchObject({ state: "blocked", problem: "wallet_locked" });
+});
+
+it("does not call an address verified that the project does not have", async () => {
+  const host = await startHost(
+    { credential_state: stored },
+    provider({ getAccount: async () => refuse("not_found") }),
+  );
+  expect(host.views.at(-1)).toMatchObject({
+    problem: "not_found",
+    checks: { address: false, policy: true },
+  });
+});
+
 it("purchases resume before the first agent and close at the end", async () => {
   const steps: string[] = [];
   const host = await startHost(
@@ -280,16 +378,18 @@ it("purchases resume before the first agent and close at the end", async () => {
         ...absentParts.purchases(context),
         resume: async () => void steps.push("resume"),
         disconnected: () => void steps.push("disconnected"),
+        invalidated: () => void steps.push("invalidated"),
         close: () => void steps.push("close"),
       }),
     },
   );
-  expect(steps).toEqual(["resume"]);
+  expect(steps).toEqual(["invalidated", "resume"]);
   (await host.connect()).agentEnd.close();
   await settle();
+  await host.ask("invalidate", { profileId: "buyer", reason: "locked" });
   await host.ask("stop", {});
   await settle();
-  expect(steps).toEqual(["resume", "disconnected", "close"]);
+  expect(steps).toEqual(["invalidated", "resume", "disconnected", "invalidated", "close"]);
   expect(host.onEnd).toHaveBeenCalledOnce();
 });
 
