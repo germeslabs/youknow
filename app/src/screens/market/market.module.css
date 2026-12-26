@@ -89,11 +89,6 @@
 .record .big {
 	font-weight: 500;
 }
-.coin {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
 .axis {
 	display: flex;
 	justify-content: space-between;
@@ -142,9 +137,6 @@
 .bars small {
 	color: #4f5370;
 }
-.right {
-	text-align: right;
-}
 .mark {
 	position: relative;
 	display: block;
@@ -186,154 +178,6 @@
 	font-size: 14px;
 }
 
-/* How each seller did */
-.gridSheet {
-	overflow: hidden;
-	padding: 14px 28px 26px;
-}
-.grid {
-	width: 100%;
-	border-collapse: collapse;
-}
-.grid thead th {
-	height: 46px;
-	padding-left: 14px;
-	color: #4f5370;
-	font-size: 14px;
-	font-weight: 400;
-	text-align: left;
-}
-.grid thead th:has(.coin) {
-	width: 14%;
-}
-.grid thead .coin {
-	color: #17174a;
-	font-size: 16px;
-	font-weight: 600;
-}
-.grid thead .right {
-	text-align: right;
-}
-.grid thead tr {
-	border-bottom: 1.5px solid #17174a;
-}
-.grid tbody tr {
-	border-bottom: 1px solid rgb(23 23 74 / 0.13);
-}
-.grid tbody tr:hover {
-	background: rgb(23 23 74 / 0.05);
-}
-.grid tbody th {
-	position: relative;
-	font-weight: 400;
-	text-align: left;
-}
-.grid td {
-	padding: 5px 0 5px 14px;
-}
-.grid th:first-child {
-	padding-left: 0;
-}
-.grid a {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	min-height: 60px;
-}
-/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
-.grid a::after {
-	content: "";
-	position: absolute;
-	inset: 0 -100vw 0 0;
-}
-.grid a > span:last-child {
-	min-width: 0;
-}
-.grid .mark {
-	width: 38px;
-	height: 38px;
-}
-.grid small {
-	display: block;
-	color: #4f5370;
-	line-height: 1.3;
-}
-/* The bar and the cells of a row are one line of blocks: the same height and corners. */
-.cell,
-.form {
-	height: 40px;
-	border-radius: 6px;
-	line-height: 40px;
-}
-.cell {
-	display: flex;
-	gap: 8px;
-	align-items: baseline;
-	padding-inline: 12px;
-	white-space: nowrap;
-}
-.grid .cell small {
-	line-height: inherit;
-}
-.cell b,
-.grid strong {
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 18px;
-}
-.root .cell b,
-.root .grid strong {
-	font-weight: 500;
-}
-.grid strong {
-	color: #4f5370;
-	font-size: 25px;
-}
-.grid .winner {
-	color: #17174a;
-}
-.form {
-	display: flex;
-	gap: 2px;
-	width: clamp(118px, 15vw, 190px);
-	overflow: hidden;
-}
-.form i {
-	flex-basis: 0;
-	font-size: 15px;
-	font-style: normal;
-	font-weight: 600;
-	text-align: center;
-}
-.key i {
-	width: 14px;
-	height: 14px;
-	border-radius: 4px;
-}
-/* The three differ in lightness, so also without the colour. */
-.allRight {
-	background: #0b6a55;
-	color: white;
-}
-.someRight {
-	background: #a3d6c4;
-}
-.noneRight {
-	background: #ea8d75;
-}
-.key {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 22px;
-	margin-top: 16px;
-	color: #26304f;
-	font-size: 14px;
-}
-.key span {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
 /* Cards. The window is outside of the page, so nothing here depends on `root`. */
 .stack {
 	display: grid;
@@ -371,21 +215,6 @@
 	font-size: 14px;
 }
 
-@media (max-width: 1100px) {
-	.cell small {
-		display: none;
-	}
-	.cell {
-		padding-inline: 8px;
-	}
-	.grid a {
-		gap: 10px;
-	}
-	.grid td,
-	.grid thead th:not(:first-child) {
-		padding-left: 9px;
-	}
-}
 @media (max-width: 767px) {
 	.headerRow {
 		gap: 12px;
@@ -430,47 +259,5 @@
 	.bars .mark {
 		width: 32px;
 		height: 32px;
-	}
-	.gridSheet {
-		padding: 8px 14px 18px;
-	}
-	.grid thead th:not(:first-child) {
-		padding-left: 4px;
-		font-size: 13px;
-	}
-	.grid thead th:has(.coin) {
-		width: auto;
-	}
-	.grid thead .coin {
-		flex-direction: column;
-		gap: 2px;
-		padding-block: 6px;
-		font-size: 13px;
-	}
-	.grid td {
-		padding: 4px 0 4px 4px;
-	}
-	.grid a b {
-		font-size: 14px;
-	}
-	.cell {
-		justify-content: center;
-		padding: 0;
-	}
-	.cell b {
-		font-size: 14px;
-	}
-	.grid strong {
-		font-size: 17px;
-	}
-	.form {
-		gap: 1px;
-		width: 92px;
-		height: 18px;
-		margin-top: 5px;
-		line-height: 18px;
-	}
-	.form i {
-		font-size: 12px;
 	}
 }

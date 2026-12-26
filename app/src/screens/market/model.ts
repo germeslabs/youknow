@@ -279,6 +279,50 @@ export function bySeller(deals: readonly Deal[]) {
 export const pastOf = ({ entries }: Account) =>
 	entries.filter(({ score, round }) => score !== null && !round.isVoided);
 
+/** The last rounds in which the seller took a side, the oldest first, with the calls that count. */
+export const lastCalls = (seller: Account, count: number) =>
+	pastOf(seller)
+		.sort((one, other) => one.round.end - other.round.end)
+		.map((entry) => {
+			const calls = callsOf(entry).filter((right) => right !== null);
+			return {
+				entry,
+				calls: calls.length,
+				rightCalls: calls.filter(Boolean).length,
+			};
+		})
+		.filter(({ calls }) => calls > 0)
+		.slice(-count);
+
+/** The share of right calls after each round, in percent, from the first round with enough calls to say something. */
+export function shareByRound(seller: Account, enough: number): number[] {
+	let [calls, right] = [0, 0];
+	return lastCalls(seller, Number.POSITIVE_INFINITY).flatMap((round) => {
+		calls += round.calls;
+		right += round.rightCalls;
+		return calls < enough ? [] : [(right / calls) * 100];
+	});
+}
+
+/** How sure the seller was on average, in percent, over the calls that count. */
+export function sureOf(seller: Account): number {
+	const chances = pastOf(seller).flatMap((entry) =>
+		callsOf(entry).flatMap((right, i) =>
+			right === null ? [] : (entry.probs?.[i] ?? []),
+		),
+	);
+	return (
+		sum(chances, (chance) => Math.max(chance, 100 - chance)) /
+		(chances.length || 1)
+	);
+}
+
+/** So many percent between what a seller says and how often it is right are not bad luck any more. */
+const TOO_SURE = 15;
+
+export const isTooSure = ({ share }: Account, sure: number) =>
+	sure - share >= TOO_SURE;
+
 /** What the buyers of a round got on top of their prices, in USDC. */
 export const extraOf = ({ deals }: Round) =>
 	sum(deals, ({ gain }) => Math.max(0, gain));

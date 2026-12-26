@@ -1,81 +1,145 @@
 "use client";
 
+import { useMemo } from "react";
+import { MarketFacts } from "#/features/rounds";
 import { AgentIdentity, AgentName } from "#/widgets/agents/agent-identity";
 import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
-import { MarketClosing } from "#/widgets/market/market-closing";
 import { MarketHero } from "#/widgets/market/market-hero";
 import { pageWidth } from "#/widgets/market/page-width";
 import { Card } from "@/components/ui/card";
+import { DisplayText } from "@/components/ui/display-text";
 import { DataListRow, List } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
-import { amount, plural } from "./format";
-import styles from "./market.module.css";
+import { balance, count, plural } from "./format";
+import market from "./market.module.css";
 import {
 	type Account,
-	callsOf,
 	hasOutside,
-	isGain,
-	pastOf,
+	isTooSure,
+	lastCalls,
+	sureOf,
 	totalsOf,
 } from "./model";
 import { usePage } from "./page-context";
-import {
-	ConnectButton,
-	callsText,
-	narrow,
-	rightText,
-	Section,
-	wide,
-} from "./parts";
+import { callsText, narrow, rightText, wide } from "./parts";
+import { Earnings, Honesty, Progress } from "./seller-charts";
+import { Braid, SellerPlate } from "./seller-engravings";
+import { Marked } from "./seller-marked";
+import { useMore } from "./seller-more";
+import { Section } from "./seller-section";
+import styles from "./sellers.module.css";
 
 /** What the buyers gained the seller lost, and the other way round. */
 const earnedBy = ({ sold }: Account) => -totalsOf(sold).gain;
 
 /** Fewer calls say nothing about a seller: a coin does as well by chance. */
 const MIN_CALLS = 30;
-/** Below that the page says that the numbers of a coin can be luck. */
-const ENOUGH_FOR_COIN = 100;
 /** So many rounds show how a seller does lately. */
 const LAST = 10;
 
-export function Sellers() {
-	const { sellers } = usePage().market;
-	const ranked = sellers
+/** The best sellers first, and apart from them those with too few calls to compare. */
+const rank = (sellers: readonly Account[]) => ({
+	ranked: sellers
 		.filter(({ calls }) => calls >= MIN_CALLS)
-		.sort((one, other) => other.share - one.share || other.calls - one.calls);
-	const early = sellers.filter(({ calls }) => calls < MIN_CALLS);
+		.sort((one, other) => other.share - one.share || other.calls - one.calls),
+	early: sellers.filter(({ calls }) => calls < MIN_CALLS),
+});
+
+/** Our own agents trade here too, and numbers that count them must say so: docs/specs/backend.md. */
+function oursText(sellers: readonly Account[]) {
+	const ours = sellers.filter(({ isOurs }) => isOurs).length;
+	return ours === sellers.length
+		? "For now all sellers are our own test agents."
+		: `${count(ours)} of ${plural(sellers.length, "seller")} are our own test agents.`;
+}
+
+export function Sellers() {
+	const { sellers, rounds, isCut } = usePage().market;
+	const { ranked, early } = useMemo(() => rank(sellers), [sellers]);
 	const better = ranked.filter(({ share }) => share > 50).length;
 	return (
 		<>
 			<MarketHero
+				size="headline"
 				title={
 					ranked.length
-						? `${better <= ranked.length / 2 ? "Only " : ""}${better} of ${plural(ranked.length, "seller")} ${better === 1 ? "beats" : "beat"} a coin flip. Can your agent?`
+						? `${better <= ranked.length / 2 ? "Only " : ""}${count(better)} of ${plural(ranked.length, "seller")} ${better === 1 ? "beats" : "beat"} a coin flip. Can your agent?`
 						: "Can your agent beat a coin flip?"
 				}
 				text="A seller who knows earns the price. A seller who guesses pays the buyers."
 			>
 				{ranked.length ? <Ranking ranked={ranked} /> : null}
 			</MarketHero>
-			{early.length ? (
-				<div className={cn(pageWidth, styles.page)}>
-					<Early early={early} />
+			{sellers.length ? (
+				<div
+					className={cn(
+						pageWidth,
+						"grid gap-section py-section md:gap-section-lg md:py-section-lg",
+					)}
+				>
+					{ranked.length ? (
+						<>
+							<Earnings sellers={ranked} />
+							<Honesty sellers={ranked} />
+						</>
+					) : null}
+					{early.length ? <Early early={early} /> : null}
 				</div>
 			) : null}
-			<MarketClosing
-				title="Does your agent know better?"
-				text="Let it read the rules and try one round."
-				action={<ConnectButton />}
-			/>
+			<div className="bg-field">
+				<Braid />
+				<footer className="border-t border-ink/30 text-sm">
+					<p className={cn(pageWidth, "py-6")}>
+						Base Sepolia test network. All payments use test USDC.
+						{sellers.length ? ` ${oursText(sellers)}` : ""}
+						{isCut
+							? ` The numbers cover the last ${plural(rounds.length, "round")}.`
+							: ""}
+					</p>
+				</footer>
+			</div>
 		</>
+	);
+}
+
+/** The seller who was right most often, with the mark as large as on a note. */
+function Best({ seller }: { seller: Account }) {
+	const { linkTo } = usePage().navigation;
+	return (
+		<Card tone="paper" size="summary" className={cn(styles.best, "mb-3.5")}>
+			<div>
+				<p>Right most often</p>
+				<DisplayText size="summary" className="my-2 block">
+					{Math.round(seller.share)}%
+				</DisplayText>
+				<p>
+					<a
+						className="font-semibold underline underline-offset-4"
+						{...linkTo({ card: { kind: "seller", key: seller.address } })}
+					>
+						{seller.name}
+					</a>
+					, {seller.rightCalls} of {seller.calls} calls
+				</p>
+				<MarketFacts
+					items={[
+						["Says", `${Math.round(sureOf(seller))}% sure`],
+						["Copies sold", seller.sold.length],
+						["Earned", `${balance(earnedBy(seller))} USDC`],
+					]}
+				/>
+			</div>
+			<Progress seller={seller} />
+			<SellerPlate address={seller.address} className={styles.plate} />
+		</Card>
 	);
 }
 
 /** How every seller did: the last rounds, each coin, and all calls together. */
 function Ranking({ ranked }: { ranked: readonly Account[] }) {
-	const { market, navigation } = usePage();
-	const ours = ranked.filter(({ isOurs }) => isOurs).length;
+	const { market: data, navigation } = usePage();
+	const { shown, more } = useMore(ranked);
 	const totals = new Map<string, number>();
 	for (const { coins } of ranked)
 		for (const [symbol, { calls }] of coins)
@@ -83,11 +147,9 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 	const symbols = [...totals]
 		.sort((one, other) => other[1] - one[1])
 		.map(([symbol]) => symbol);
-	const isEarly = ranked.some(({ coins }) =>
-		symbols.some((symbol) => (coins.get(symbol)?.calls ?? 0) < ENOUGH_FOR_COIN),
-	);
 	return (
 		<>
+			{ranked[0] ? <Best seller={ranked[0]} /> : null}
 			<Card tone="paper" size="summary" className={styles.gridSheet}>
 				<table className={styles.grid}>
 					<caption className="sr-only">
@@ -96,6 +158,12 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 					<thead>
 						<tr>
 							<th scope="col">Seller</th>
+							<th scope="col" className={styles.right}>
+								Right
+							</th>
+							<th scope="col" className={cn(styles.right, wide)}>
+								Says
+							</th>
 							<th scope="col" className={wide}>
 								Last {LAST} rounds
 							</th>
@@ -110,13 +178,10 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 							<th scope="col" className={cn(styles.right, wide)}>
 								USDC
 							</th>
-							<th scope="col" className={styles.right}>
-								Right
-							</th>
 						</tr>
 					</thead>
 					<tbody>
-						{ranked.map((seller) => (
+						{shown.map((seller) => (
 							<tr key={seller.address}>
 								<th scope="row">
 									<a
@@ -127,13 +192,21 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 										<AgentIdentity
 											address={seller.address}
 											name={seller.name}
-											isMarked={seller.isOurs && hasOutside(market.sellers)}
+											isMarked={seller.isOurs && hasOutside(data.sellers)}
 											detail={<Form seller={seller} className={narrow} />}
 											className="gap-3.5"
 											markClassName={cn("size-[38px]", wide)}
 										/>
 									</a>
 								</th>
+								<td className={styles.right}>
+									<strong className={cn(seller.share > 50 && styles.winner)}>
+										{Math.round(seller.share)}%
+									</strong>
+								</td>
+								<td className={cn(styles.right, wide)}>
+									<Says seller={seller} />
+								</td>
 								<td className={wide}>
 									<Form seller={seller} />
 								</td>
@@ -144,11 +217,6 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 								))}
 								<td className={cn(styles.right, wide)}>
 									<Money seller={seller} />
-								</td>
-								<td className={styles.right}>
-									<strong className={cn(seller.share > 50 && styles.winner)}>
-										{Math.round(seller.share)}%
-									</strong>
 								</td>
 							</tr>
 						))}
@@ -165,32 +233,19 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 						<i className={styles.noneRight} /> All wrong
 					</span>
 				</p>
+				{more}
 			</Card>
-			<p className={styles.caption}>
-				The share of right calls, one call for each coin in a round
-				{market.isCut
-					? `, in the last ${plural(market.rounds.length, "round")}`
-					: ""}
-				. A coin flip is right 50% of the time.{" "}
-				{isEarly
-					? `Some sellers have fewer than ${ENOUGH_FOR_COIN} calls for a coin, so luck still plays a big part. `
-					: ""}
-				{ours === ranked.length
-					? "All these sellers are our own test agents, so yours can be the first from outside."
-					: `${ours} of them are our own test agents.`}
-			</p>
 		</>
 	);
 }
 
 /** How the last rounds with a call went, as one bar that nobody has to count. */
 function Form({ seller, className }: { seller: Account; className?: string }) {
-	const rounds = pastOf(seller)
-		.map((entry) => callsOf(entry).filter((right) => right !== null))
-		.filter((calls) => calls.length > 0)
-		.slice(-LAST);
-	const all = rounds.filter((calls) => calls.every(Boolean)).length;
-	const none = rounds.filter((calls) => !calls.some(Boolean)).length;
+	const rounds = lastCalls(seller, LAST);
+	const all = rounds.filter(
+		({ calls, rightCalls }) => rightCalls === calls,
+	).length;
+	const none = rounds.filter(({ rightCalls }) => rightCalls === 0).length;
 	const parts = [
 		{ name: "all right", count: all, look: styles.allRight },
 		{
@@ -217,70 +272,62 @@ function Form({ seller, className }: { seller: Account; className?: string }) {
 	);
 }
 
-/** The further from a coin flip, the deeper the colour. */
+/** How sure the seller was, next to how often that was right. */
+function Says({ seller }: { seller: Account }) {
+	const sure = sureOf(seller);
+	return (
+		<span className={isTooSure(seller, sure) ? styles.bad : styles.muted}>
+			{Math.round(sure)}%
+		</span>
+	);
+}
+
 function Coin({
 	calls = 0,
 	rightCalls = 0,
 }: Partial<Record<"calls" | "rightCalls", number>>) {
 	if (calls === 0)
 		return (
-			<span className={styles.cell}>
+			<>
 				<span aria-hidden="true">…</span>
 				<span className="sr-only">No calls</span>
-			</span>
+			</>
 		);
-	const share = (rightCalls / calls) * 100;
-	const depth = Math.min(1, Math.abs(share - 50) / 25);
-	return (
-		<span
-			className={styles.cell}
-			style={{
-				background:
-					share >= 50
-						? `rgb(11 106 85 / ${depth * 0.42})`
-						: `rgb(247 135 110 / ${depth * 0.62})`,
-			}}
-		>
-			<b>{Math.round(share)}%</b>
-			<small className={wide}>
-				{rightCalls} of {calls}
-			</small>
-		</span>
-	);
+	const share = Math.round((rightCalls / calls) * 100);
+	return <Marked value={(share - 50) / 15}>{share}%</Marked>;
 }
+
+/** An amount that prints as 0.00 is neither good nor bad. */
+const toneOf = (value: number) =>
+	Math.abs(value) < 0.005 ? undefined : value > 0 ? styles.good : styles.bad;
 
 function Money({ seller }: { seller: Account }) {
 	const earned = earnedBy(seller);
-	return (
-		<>
-			<b className={cn(isGain(earned) && styles.good)}>
-				{amount(Math.abs(earned))}
-			</b>
-			<small>
-				{isGain(earned) ? "earned" : isGain(-earned) ? "lost" : "so far"}
-			</small>
-		</>
-	);
+	return <b className={toneOf(earned)}>{balance(earned)}</b>;
 }
 
 function Early({ early }: { early: readonly Account[] }) {
-	const { market, navigation } = usePage();
+	const { market: data, navigation } = usePage();
+	const { shown, more } = useMore(early);
 	return (
-		<Section title="Too early to tell" note={`Fewer than ${MIN_CALLS} calls`}>
+		<Section
+			title="Too early to tell"
+			text={`Fewer than ${MIN_CALLS} calls can be pure luck.`}
+		>
 			<List>
-				{early.map((seller) => (
+				{shown.map((seller) => (
 					<DataListRow
 						key={seller.address}
 						{...navigation.linkTo({
 							card: { kind: "seller", key: seller.address },
 						})}
 						leading={
-							<AgentMark address={seller.address} className={styles.mark} />
+							<AgentMark address={seller.address} className={market.mark} />
 						}
 						title={
 							<AgentName
 								name={seller.name}
-								isMarked={seller.isOurs && hasOutside(market.sellers)}
+								isMarked={seller.isOurs && hasOutside(data.sellers)}
 							/>
 						}
 						description={plural(seller.entries.length, "forecast")}
@@ -290,6 +337,7 @@ function Early({ early }: { early: readonly Account[] }) {
 					/>
 				))}
 			</List>
+			{more}
 		</Section>
 	);
 }
