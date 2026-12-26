@@ -121,7 +121,12 @@ function createSenderLoops(deps: {
         ...common,
         account: relayer,
         // The order is in docs/specs/worker.md, section 4.
-        chooseAction: firstAction([rounds.urgentReveals, payments.chooseAction, rounds.reveals]),
+        chooseAction: firstAction([
+          rounds.urgentReveals,
+          payments.chooseAction,
+          rounds.reveals,
+          rounds.claims,
+        ]),
         hooks: payments.hooks,
       }),
     },

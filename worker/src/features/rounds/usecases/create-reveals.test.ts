@@ -4,6 +4,7 @@ import { decodeFunctionData, type Hex } from "viem";
 import { beforeEach, expect, it } from "vitest";
 import type { Entry, Round } from "#/platform/chain/read-rounds";
 import { createSqliteForecasts } from "../adapters/sqlite-forecasts";
+import { createEntryLook } from "./create-entry-look";
 import { createReveals } from "./create-reveals";
 
 const deployment: Deployment = {
@@ -40,7 +41,6 @@ let delayed: Set<string>;
 let problems: Set<string>;
 let skipped: string[];
 let errors: unknown[];
-let looks: number;
 
 beforeEach(() => {
   db = openDatabase();
@@ -51,7 +51,6 @@ beforeEach(() => {
   problems = new Set();
   skipped = [];
   errors = [];
-  looks = 0;
 });
 
 /** An entry, and the forecast that its seller gave to the site. */
@@ -91,19 +90,23 @@ function commit(
 }
 
 function reveals() {
-  const { urgent, all } = createReveals({
+  const look = createEntryLook({
     reader: {
       latestBlock: () => Promise.reject(new Error("the queue gives the block")),
       roundCount: async () => {
-        looks++;
         return BigInt(rounds.length);
       },
       rounds: async (_, ids) => rounds.filter(({ id }) => ids.includes(id)),
       entryCount: async () => BigInt(entries.length),
       entries: async (_, ids) => entries.filter(({ id }) => ids.includes(id)),
     },
-    forecasts: createSqliteForecasts(db),
     deployments: [deployment],
+    onError: (error) => errors.push(error),
+    now: () => time * 1_000,
+  });
+  const { urgent, all } = createReveals({
+    entries: look,
+    forecasts: createSqliteForecasts(db),
     reportProblem: (code, subject, isOpen) => {
       const problem = `${code} ${subject.split(" ").slice(1).join(" ")}`;
       if (isOpen) problems.add(problem);
@@ -111,7 +114,6 @@ function reveals() {
     },
     onSkipped: (_, reason) => skipped.push(reason),
     onError: (error) => errors.push(error),
-    now: () => time * 1_000,
   });
   const at = (choose: typeof all) => () =>
     choose({
@@ -200,16 +202,4 @@ it("is urgent in the last quarter of the window, and at risk for a sold entry fr
   expect([...problems]).toEqual(["reveal_at_risk entry 2"]);
   time += 1;
   expect((await urgent())?.key).toBe(key(2));
-});
-
-it("reads the contract once a block, and every 3 seconds while there is nothing to send", async () => {
-  commit(1);
-  const { urgent, all } = reveals();
-  await urgent();
-  await all();
-  expect(looks).toBe(1);
-
-  entries = entries.map((entry) => ({ ...entry, status: 2 }));
-  for (time of [SETTLED + 1, SETTLED + 2, SETTLED + 3, SETTLED + 4]) await all();
-  expect(looks).toBe(3);
 });

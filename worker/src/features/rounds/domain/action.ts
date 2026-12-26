@@ -9,6 +9,8 @@ export type RoundAction = {
   call: { to: Hex; data: Hex; value: bigint };
   doneErrors: readonly string[];
   urgent: boolean;
+  /** A contract refused the call before anything was sent. */
+  onRejected?: (rejection: { reason: string }) => void;
 };
 
 export const openKey = ({ market }: Deployment, start: bigint, duration: number) =>
@@ -72,5 +74,35 @@ export function revealForecast(
     call: { to: deployment.market, data, value: 0n },
     doneErrors: ["AlreadyScored"],
     urgent: true,
+  };
+}
+
+/** Pays the buyer, whoever sends it. */
+export function refund(deployment: Deployment, entryId: bigint, buyer: Hex): RoundAction {
+  const data = encodeFunctionData({
+    abi: youKnowMarketAbis[deployment.abi],
+    functionName: "claimRefundFor",
+    args: [entryId, buyer],
+  });
+  return {
+    key: `refund:${deployment.market}:${entryId}:${buyer}`,
+    call: { to: deployment.market, data, value: 0n },
+    doneErrors: ["RefundAlreadyClaimed"],
+    urgent: false,
+  };
+}
+
+/** Pays the seller, whoever sends it. */
+export function payOut(deployment: Deployment, entryId: bigint): RoundAction {
+  const data = encodeFunctionData({
+    abi: youKnowMarketAbis[deployment.abi],
+    functionName: "claimPayoutFor",
+    args: [entryId],
+  });
+  return {
+    key: `payout:${deployment.market}:${entryId}`,
+    call: { to: deployment.market, data, value: 0n },
+    doneErrors: ["PayoutAlreadyClaimed"],
+    urgent: false,
   };
 }

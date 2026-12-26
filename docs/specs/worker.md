@@ -2,8 +2,8 @@
 
 Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
 lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
-that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, and revealing
-forecasts. Refunds, payouts, marking and voiding are not written yet.
+that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, revealing
+forecasts, refunds and payouts. Marking and voiding are not written yet.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -143,7 +143,7 @@ checked again until the next start of the worker.
 1. They are sent as soon as the contract reports them as ready. Nobody has to ask.
 2. One participant who cannot be paid, for example an address blocked by USDC, must not stop the others. After five
    failures that come from the contract or USDC, not from the node, the claim is marked `blocked` in memory and reported
-   once. It is tried again after a restart.
+   once as `claim_blocked`. It is tried again after a restart.
 3. There is no deadline: a participant can also claim directly at any time.
 
 ## 3. Prices
