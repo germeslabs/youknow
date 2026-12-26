@@ -3,7 +3,7 @@
 The background process that runs the market. So far it copies the events of the market contract into the database,
 collects prices, opens and settles rounds, submits signed payments, reveals forecasts, and sends refunds and payouts.
 
-Run from the repository root, with Node 24:
+Run from the repository root, with Node 26:
 
 ```sh
 pnpm install
