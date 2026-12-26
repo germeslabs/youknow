@@ -231,3 +231,22 @@ it("gives up on a buyer who cannot be paid after five rejections, and pays the o
   }
   expect(finished).toEqual([1n, 1n, 1n]);
 });
+
+it("closes the problem of a blocked payout when the seller has claimed it", async () => {
+  using db = openDatabase();
+  const book = createProblems({
+    db,
+    logger: createLogger({ level: "silent" }),
+    now: () => time * 1_000,
+  });
+  const open = db.prepare("SELECT code, subject FROM worker_problems WHERE resolved_at IS NULL");
+  refunds.set(alice, "refunded").set(bob, "refunded");
+  const next = claims(book);
+  for (let i = 0; i < 5; i++) (await next())?.onRejected?.({ reason: "Blocked" });
+  expect(open.all()).toHaveLength(1);
+
+  isPayoutReady = false;
+  found = [closed({ payoutClaimed: true })];
+  await next();
+  expect(open.all()).toEqual([]);
+});
