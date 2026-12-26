@@ -2,12 +2,8 @@ import type { Deployment } from "@youknow/shared";
 import { privateKeyToAccount } from "viem/accounts";
 import { expect, it } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
-import type { Authorization } from "../domain/order";
-import {
-	createViemMarketReader,
-	transferTypes,
-	usdcDomain,
-} from "./viem-market-reader";
+import { type Authorization, usdcDomain } from "../domain/order";
+import { createViemMarketReader, transferTypes } from "./viem-market-reader";
 
 const address = (digit: string) => `0x${digit.repeat(40)}` as const;
 const deployment: Deployment = {

@@ -33,6 +33,9 @@ export type Authorization = {
 	signature: Hex;
 };
 
+/** Name and version in the EIP-712 domain of USDC on Base Sepolia. Wallets sign them. */
+export const usdcDomain = { name: "USDC", version: "2" } as const;
+
 /** An order together with what the contract says about it. */
 export type Quote = {
 	order: Order;

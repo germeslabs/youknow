@@ -6,7 +6,7 @@ import {
 } from "@youknow/shared";
 import { erc20Abi, parseAbi, verifyTypedData } from "viem";
 import { askChain, type ChainClient } from "#/platform/chain/client";
-import type { Authorization } from "../domain/order";
+import { type Authorization, usdcDomain } from "../domain/order";
 import type { MarketReader } from "../ports/market-reader";
 
 const usdcAbi = parseAbi([
@@ -14,7 +14,6 @@ const usdcAbi = parseAbi([
 ]);
 
 /** The message x402 clients sign. Name and version belong to USDC on Base Sepolia. */
-export const usdcDomain = { name: "USDC", version: "2" } as const;
 export const transferTypes = {
 	TransferWithAuthorization: [
 		{ name: "from", type: "address" },
