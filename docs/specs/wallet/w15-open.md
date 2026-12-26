@@ -1,0 +1,37 @@
+# W15 · Open a purchased forecast and verify its proof
+
+Draft implementation specification. No feature or release evidence is included in this document.
+
+**Ready for acceptance after** W03, W12
+
+**Downstream work** W16
+
+## Outcome
+
+Let `open_forecast(entry)` return a wait time or a verified forecast after the owner agrees to share it with the model. No new payment is involved.
+
+**Primary paths** `wallet/src/tools/`, `wallet/src/market/`, `wallet/src/security/`, `wallet/tests/open/`
+
+## Scope
+
+Use `get_forecast({entry, buyer})` inside the service. Verify purchase and round start on-chain. For `sign`, reproduce [openForecastMessage](https://github.com/germeslabs/youknow/blob/main/shared/src/open-message.ts) byte for byte. Obtain separate disclosure consent, verify the personal signature and submit only entry, buyer, expiry and signature.
+
+## Disclosure protocol
+
+Use [the market challenge](../../../app/src/features/mcp/api/get-forecast.ts) and [delivery rules](../backend.md#5-delivering-a-forecast). Verify the exact UTF-8 sequence of six LF-separated lines, in order: `youknow open`, chainId, market, entryId, buyer and expiresAt. Lowercase both addresses and use decimal numbers. Require a future expiry and reject any trailing newline or additional data.
+
+Verify a matching purchased entry and started round before requesting approval. Treat the returned proof fields as untrusted. Compare seller and round to chain data, check the asset count and ordering, and hash the raw probabilities and salt before clipping values or computing uncertainty. Compute the model response from verified fields, never the upstream summary.
+
+Use an already purchased fixture so this work can proceed independently of W14. Cover a historical deployment that may no longer accept new payments. Assert no transfer signature or payment submission occurs.
+
+## Acceptance tests
+
+- [ ] `wait` returns retry timing without approval or signing. Reject a changed line, address, whitespace, trailing newline or expiry outside the 240-second issuance and 300-second server windows. Test rejection and expired consent.
+- [ ] For `open`, verify round, seller and asset order against the contract. Recompute [hashForecast](https://github.com/germeslabs/youknow/blob/main/shared/src/forecast.ts) with raw probabilities and salt before applying display rules. Any mismatch returns `forecast_mismatch` and no data.
+- [ ] A verified result follows market clipping and uncertainty rules. Never forward the proof salt, raw wallet output or signature. Confirm a purchase from an older permitted deployment can still open.
+
+## Implementation handoff
+
+Use the private `@youknow/wallet` layout from [PR 143](https://github.com/germeslabs/youknow/pull/143) and the [market protocol](../mcp.md). Reconcile with W01 and the listed prerequisites before changing code. Use fixtures for dependencies that are still under review. The release targets buyer EOAs on Base Sepolia with test USDC only. Keep credentials and raw signatures outside the model and logs.
+
+Implement only this ticket. Include the regression cases above and update the relevant English documentation. Run `pnpm --filter @youknow/wallet validate` once available, root `pnpm validate` and applicable native checks. Report commands, platform versions, results and blocked cases. Use synthetic data by default. Never perform a live signing operation without explicit owner approval.
