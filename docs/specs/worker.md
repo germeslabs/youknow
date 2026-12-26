@@ -3,7 +3,7 @@
 Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
 lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
 that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, revealing
-forecasts, refunds, payouts, marking unrevealed entries and voiding.
+forecasts, refunds, payouts, marking unrevealed entries, voiding and the table of problems.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -47,7 +47,7 @@ flowchart LR
   rel -->|transactions| chain
 ```
 
-Six loops run in one process. A slow or failing one does not stop the others.
+Eight loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
@@ -57,6 +57,8 @@ Six loops run in one process. A slow or failing one does not stop the others.
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
 | Reveal watch | 10 seconds | Reports sold entries at risk (`reveal_at_risk`, `forecast_missing`). Sends nothing, so a busy relayer queue does not hide a deadline |
+| Problems | 10 seconds | Reports missing keys and closes the problems that nobody reports any more |
+| Balances | 60 seconds | Warns before a wallet runs out of ETH |
 
 A sender repeats one cycle: read the state, choose the single most urgent action, send it, wait for the result. It never
 prepares a list of transactions in advance, because the state changes after each one.
@@ -448,7 +450,7 @@ can rise at any time, so the limits below leave a wide margin.
 
 | Balance (*proposed*) | What happens |
 | --- | --- |
-| Below 0.002 ETH on either wallet | `gas_low`: a person tops it up |
+| Below 0.002 ETH on either wallet, checked every minute | `gas_low`: a person tops it up |
 | Relayer below 0.0005 ETH | `payments_paused`: the worker sends no payments, and `web` accepts none. The rest is kept for reveals, refunds and payouts |
 | Not enough for the next transaction | `gas_empty`: the worker keeps checking and continues by itself after a top-up |
 
@@ -564,11 +566,17 @@ Rules:
    whether to accept payments, but at `payments_ready` (section 5, rule 8). A worker that
    cannot submit payments does not renew this row, and it is too old after a minute.
 2. Every network request has a timeout: 10 seconds for the node, 15 for Hermes.
-3. `/api/health` reports the oldest of these times, how far event reading is behind, and the codes of open problems. It
+3. Every problem is a row in `worker_problems`: its code, its subject (a round, an entry, a wallet or a payment), since
+   when, and when it was resolved. The worker writes only changes. A problem is resolved when its cause is gone, or when
+   nobody has reported it for 15 minutes: a person may have settled the round, or the worker was restarted. This time
+   does not run while a loop is failing, because then silence says nothing.
+4. On start every loop gets a row in `worker_status`, unless it has an old one. So a loop that never completes a step,
+   and a worker that crashes again and again, look silent.
+5. `/api/health` reports the oldest of these times, how far event reading is behind, and the codes of open problems. It
    shows no addresses, keys or error texts, because it is public.
-4. *Proposed:* the check on the host reads this answer and sends the message to the team's Telegram group, once when a
+6. *Proposed:* the check on the host reads this answer and sends the message to the team's Telegram group, once when a
    problem appears and once when it is gone. The bot token stays out of the worker.
-5. The container log has one line per transaction (action key, hash, result) and per problem. It never contains keys,
+7. The container log has one line per transaction (action key, hash, result) and per problem. It never contains keys,
    signed bytes, payment signatures, salts or unrevealed probabilities.
 
 | Code | When | What a person does |
@@ -578,7 +586,7 @@ Rules:
 | `settlement_late` | A round is not settled 10 minutes after its end | Look at the error in the log, run the `settle` command |
 | `reveal_at_risk` | A sold entry is not revealed and half of the window has passed | Run the `reveal` command |
 | `forecast_missing` | A sold entry has no matching forecast on the server | Ask the seller to reveal it |
-| `pyth_key_rejected` | Hermes answers 401 or 403 | Put a new key into the env file, recreate the worker's container |
+| `pyth_key_rejected` | Hermes answers 401 or 403, or there is a current deployment and no key | Put a new key into the env file, recreate the worker's container |
 | `pyth_unavailable`, `price_missing` | Section 3 | Check Hermes. If the price does not exist, the round will be voided |
 | `price_unclear` | The void delay has passed, and Hermes returns neither the old nor a current price | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
 | `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet |

@@ -16,7 +16,7 @@ import type { ChainClient } from "#/platform/chain/client";
 import { findMarketMistakes } from "#/platform/chain/check-market";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
-import { createProblemLog } from "#/platform/logging/problem-log";
+import type { ProblemBook } from "#/platform/problems/create-problems";
 import type { createPrices } from "./prices";
 import type { SenderSettings } from "./sender-step";
 
@@ -25,6 +25,7 @@ export function createRounds(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
+  problems: ProblemBook;
   deployments: Deployment[];
   /** Every market in `shared/`, see `createLoops`. */
   configured: Deployment[];
@@ -32,7 +33,7 @@ export function createRounds(deps: {
   series: { lastStart: bigint } | undefined;
   prices: ReturnType<typeof createPrices>;
 }) {
-  const { db, client, logger, deployments, configured, sending, series, prices } = deps;
+  const { db, client, logger, problems, deployments, configured, sending, series, prices } = deps;
   const reader = createRoundReader(client);
   const onError = (error: unknown, subject: string) =>
     logger.error({ err: error, subject }, "could not prepare the work on rounds");
@@ -48,7 +49,7 @@ export function createRounds(deps: {
       settlementFee,
       trial: createSettlementTrial(client, sending.accounts.organizer.address),
       savePrices: prices.save,
-      reportProblem: createProblemLog(logger),
+      reportProblem: problems.set,
       now: Date.now,
     }),
     requests: createSqliteRoundRequests(db),
@@ -61,7 +62,7 @@ export function createRounds(deps: {
     watched: deployments,
     current: sending.market,
     ...(series ? { series } : {}),
-    reportProblem: createProblemLog(logger),
+    reportProblem: problems.set,
     onError,
     now: Date.now,
   });
@@ -77,14 +78,14 @@ export function createRounds(deps: {
   const claims = createClaims({
     entries,
     reader: createClaimReader(client, db),
-    reportProblem: createProblemLog(logger),
+    reportProblem: problems.set,
     onError,
   });
   const watchReveals = createRevealWatch({
     reader,
     deployments,
     forecasts,
-    reportProblem: createProblemLog(logger),
+    reportProblem: problems.set,
     onError,
     now: Date.now,
   });

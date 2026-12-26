@@ -75,6 +75,7 @@ it("opens one round of the series, settles it with the exact fee and opens the n
       client: chain,
       logger,
       deployments: [deployment],
+      current: deployment,
       configured: [deployment],
       pythApiKey: undefined,
       series: { lastStart: 10n ** 11n },
@@ -148,6 +149,7 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
     deployments: [lowercase],
+    current: lowercase,
     configured: [lowercase],
     pythApiKey: undefined,
     sending: {
@@ -245,6 +247,7 @@ it("marks an unsold entry that nobody has revealed, from the organizer wallet", 
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: () => {} } }),
     deployments: [deployment],
+    current: deployment,
     configured: [deployment],
     pythApiKey: undefined,
     sending: {
@@ -336,6 +339,7 @@ it("opens nothing when the node did not show the contract of another market at t
       logger,
       deployments: usable,
       configured,
+      current: deployment,
       pythApiKey: undefined,
       series: { lastStart: 10n ** 11n },
       sending: {
@@ -372,6 +376,7 @@ it("gets the events and the prices of a market that the node did not show at the
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
     deployments: [],
+    current: undefined,
     configured: [deployment],
     // The collector then reports the missing key for every price it needs.
     pythApiKey: undefined,

@@ -13,9 +13,9 @@ pnpm dev:worker
 
 ## What it does
 
-- **Six loops**: `events`, `prices`, `payments`, `organizer`, `relayer`, `reveal-watch`, listed in
-  `src/composition/loops.ts`. `organizer` and `relayer` send transactions. They and `reveal-watch` run only with wallet
-  keys and a `current` market. A failing loop is
+- **Eight loops**: `events`, `prices`, `payments`, `problems`, `balances`, `organizer`, `relayer`, `reveal-watch`, listed in
+  `src/composition/loops.ts`. `organizer` and `relayer` send transactions. They, `reveal-watch` and `balances`, which
+  warns before a wallet runs out of ETH, run only with wallet keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
 - **Prices.** Gets the signed Pyth prices for the start and the end of every open round and stores them. See
@@ -35,6 +35,9 @@ pnpm dev:worker
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
   the lease, or cannot renew it for 25 seconds, exits with code 1.
+- **Problems.** What the worker cannot solve alone is a row in `worker_problems` and a line in the log, once when it
+  appears and once when it is gone. The codes and what to do are in
+  [section 10 of the specification](../docs/specs/worker.md#10-health-and-problems).
 - **Heartbeat.** Each loop writes the time of its last completed step to `worker_status`.
 - **Transaction queue**, `src/features/transactions/`: the only way to send from a wallet. It saves the signed bytes
   before it broadcasts them, sends one transaction at a time and raises the fee of one that is not mined. The rules are
