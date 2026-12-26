@@ -25,7 +25,7 @@ const schema = `
 	CREATE INDEX IF NOT EXISTS envelopes_by_round ON envelopes (chain_id, market, round_id);
 
 	-- Signed payments. The site adds a row as 'queued', then only the worker changes it: to 'sent', 'done' or 'failed'
-	-- with a reason. id is random, because anyone who knows it can read the state. entry_id is empty for a commit until it
+	-- with a reason. After a chain reorganization it can move back, from 'done' to 'sent' and from 'sent' to 'queued'. id is random, because anyone who knows it can read the state. entry_id is empty for a commit until it
 	-- is done. For a purchase, round_id, commit_hash, seller and price say which forecast the buyer agreed to pay for:
 	-- after a chain reorganization the same entry_id can belong to another one, and then the payment must not be sent.
 	-- seller is empty for a commit, collateral for a purchase. valid_after and valid_before are in seconds, as in the
@@ -50,7 +50,9 @@ const schema = `
 		reason TEXT,
 		tx_hash TEXT,
 		created_at INTEGER NOT NULL,
-		CHECK ((kind = 'buy') = (seller IS NOT NULL))
+		CHECK ((kind = 'buy') = (seller IS NOT NULL)),
+		CHECK (kind = 'commit' OR entry_id IS NOT NULL),
+		CHECK ((kind = 'commit') = (collateral IS NOT NULL))
 	) STRICT;
 	CREATE INDEX IF NOT EXISTS payments_by_state ON payments (state);
 	-- The nonce of a commit depends only on the order. A seller whose payment failed signs the same nonce again with a later
