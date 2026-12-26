@@ -73,9 +73,9 @@ prepares a list of transactions in advance, because the state changes after each
 
 1. The first version runs one series: hourly rounds from the template `hour`, 55 minutes long, with ETH and SOL against
    the dollar, a reveal window of 1 hour and a void delay of 6 hours.
-2. *Proposed:* rounds start on the hour, HH:00, and end at HH:55. The five minutes in between are for settlement.
-3. *Proposed:* the next round is opened when the current one starts. Sellers and buyers get about an hour, and exactly
-   one round is open for them at any time.
+2. Rounds start on the hour, HH:00, and end at HH:55. The five minutes in between are for settlement.
+3. The next round is opened when the current one starts. Sellers and buyers get about an hour, and exactly one round of
+   the series is open for them until the last one starts.
 4. If less than 10 minutes are left before the next hour, the worker skips it and opens the one after it (*proposed*).
 5. Before opening a round of the series, the worker checks every deployment for a round with the same start and
    duration. If there is one, it opens nothing. A requested round (below) is checked the same way on its own deployment,
@@ -84,20 +84,24 @@ prepares a list of transactions in advance, because the state changes after each
    deployment in that list until its rounds are finished.
 7. The series is off by default and is switched on with `ROUND_SERIES=hour` in the worker's env file. A new deployment
    must not start opening rounds before a trial round has passed.
+8. The last hourly round is 10:00 to 10:55 on Sunday, 27 December, Chiang Mai time (03:00 to 03:55 UTC). It is later
+   than the submission at 08:00 because the demo needs a live round. The worker opens no round of the series that starts
+   later than `ROUND_SERIES_LAST_START`. After that the worker keeps running: it finishes the open rounds and still
+   opens requested ones.
 
 **The jury round.** Only the organizer key can open a round, and only the worker may use that key while it runs. So a
-person does not send the transaction. *Proposed:* a command in the worker container adds a row to `round_requests`, and
-the running worker opens the round. The command takes a template, the delay before the start and the deployment,
-`current` by default. A new deployment gets its trial round this way before `current` moves to it. The template `demo`
-is 8 minutes long and starts 2 minutes after the request, with a reveal window of 10 minutes and a void delay of 1 hour.
-The start is fixed when the request is added. If the start has already passed, the request fails and is not moved to a
-later time.
+person does not send the transaction. Instead, a command in the worker container adds a row to `round_requests`, and the
+running worker opens the round. The command takes a template, the delay before the start and the deployment, `current`
+by default. A new deployment gets its trial round this way before `current` moves to it. The template `demo` is 8
+minutes long and starts 2 minutes after the request, with a reveal window of 10 minutes and a void delay of 1 hour. The
+start is fixed when the request is added. If the start has already passed, the request fails and is not moved to a later
+time.
 
 ### What the worker does at each stage
 
 | The contract shows | Action | Wallet | Safe to repeat because |
 | --- | --- | --- | --- |
-| No round for the next hour | `openRound` | Organizer | See section 4: the contract itself would accept a second one |
+| The series is on, the next start is not after `ROUND_SERIES_LAST_START`, and it has no round; or a round was requested | `openRound` | Organizer | See section 4: the contract itself would accept a second one |
 | Round open, `now >= start`, no start prices stored | Get and store the start prices | None | Same row in `price_updates` |
 | Round open, `now >= end` | Get the end prices, `settleRound` | Organizer | `RoundNotOpen` |
 | Round settled, entry without a score, reveal deadline not reached | `revealForecast` | Relayer | `AlreadyScored` |
@@ -117,7 +121,9 @@ start of the worker.
 2. A forecast belongs to an entry only if the deployment, `commitHash`, `roundId` and `seller` all match. The contract
    lets anyone commit a copied hash. Matching by hash alone could publish another seller's forecast before its round
    starts.
-3. Before sending, the worker computes the hash again and checks the number of probabilities.
+3. Before sending, the worker checks that the round is settled, computes the hash again, checks the number of
+   probabilities and, last, simulates the call. If any check fails, nothing is broadcast. The simulation comes last
+   because it already sends the forecast to the node.
 4. If the server has no forecast for an entry, the worker cannot reveal it and reports a problem. The seller can still
    reveal it directly.
 5. The seller's collateral depends on this step. A missed reveal window costs 1.6 of the price for every sold copy, even
@@ -160,8 +166,8 @@ Without a working key nobody can settle: the contract is open to everyone, but o
 short outage costs nothing, because old prices stay available and can be fetched later. The team saw this work for
 prices 45 days old.
 
-**Voiding** (*proposed*). After `end + voidDelay` anyone may void a round, including the side that is losing. Settling
-stays possible until someone does. The worker always prefers to settle, and voids only when both are true:
+**Voiding.** After `end + voidDelay` anyone may void a round, including the side that is losing. Settling stays possible
+until someone does. The worker always prefers to settle, and voids only when both are true:
 
 - the void delay has passed;
 - the round cannot be settled. Either Hermes has answered that the price does not exist (the second row above), or
@@ -318,6 +324,7 @@ and keeps trying if the node does not answer:
 - the node reports chain 84532;
 - on the current deployment `organizer()` and `relayer()` equal the addresses of its two keys, the two differ, and
   `usdc()` and `priceSource()` match `shared/deployments.json`;
+- if `ROUND_SERIES=hour`, `ROUND_SERIES_LAST_START` is a valid time with a time zone;
 - the database can be written.
 
 A requested round on another deployment is opened only if that deployment passes the same checks.
@@ -409,9 +416,15 @@ Rules:
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
 
 Nobody sends transactions from the worker's keys by hand while it runs. Two commands help in an emergency:
-`settle <round>` and `reveal <entry>`. They run in the worker's image, read the prices and the forecast from the
-database, or the prices from Hermes, and sign with a different wallet whose key the person supplies. They print no
-forecast. The contract accepts both calls from anyone.
+`settle <round>` and `reveal <entry>`. Both take the deployment, `current` by default. They run in the worker's image,
+read the prices and the forecast from the database, or the prices from Hermes, and sign with a different wallet whose
+key the person supplies. They print no forecast. The contract accepts both calls from anyone.
+
+`reveal` makes the same checks as the worker (section 2, Reveal, rules 2 and 3), in the same order, and has no option to
+skip one: the deployment, `commitHash`, `roundId` and `seller` match, the round is settled, the hash and the length are
+right, and the simulation succeeds. If it looked a forecast up by hash alone, an entry with a copied hash would find
+another seller's forecast. Broadcasting it would publish that forecast before its round starts, even if the call
+reverts.
 
 ## 11. Configuration
 
@@ -421,6 +434,7 @@ forecast. The contract accepts both calls from anyone.
 | `PYTH_API_KEY` | The Hermes key |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets |
 | `ROUND_SERIES` | `off` (default) or `hour`. To be added to the example env file with the code |
+| `ROUND_SERIES_LAST_START` | Start of the last round of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required when the series is on |
 | `DATA_STORE`, `SQLITE_PATH` | The database. Set in `deploy/compose.yaml` |
 
 Deployments, ABIs, feeds and round templates come from `shared/`; the contract deployment writes the addresses there.
@@ -482,12 +496,15 @@ The second and the third are team decisions, the others are *proposed*.
   start, and nobody was paid or charged twice.
 - [ ] One payment submitted twice gives one entry and one charge.
 - [ ] A seller who disappears right after committing still gets the forecast revealed and the payout.
-- [ ] A copied hash committed by another seller does not make the worker reveal the original forecast.
+- [ ] A copied hash committed by another seller does not make the worker or the `reveal` command broadcast the original
+  forecast.
 - [ ] After the `events` and `cursors` rows are deleted, the site shows the same history again.
 - [ ] With a wrong Pyth key a message arrives, and after the right key is set the round settles.
 - [ ] With the relayer below its limit no payments are sent, but reveals and payouts continue.
 - [ ] A second worker started on the server sends nothing.
 - [ ] An old round finishes on the old deployment after `current` has moved to a new one.
+- [ ] After the round that starts at `ROUND_SERIES_LAST_START` the worker opens no more rounds of the series and
+  finishes the open ones.
 - [ ] The jury round goes from the request to payouts, and its refunds arrive within 2 minutes after the end (target,
   not measured yet).
 - [ ] The log and `/api/health` contain no keys, signatures or unrevealed forecasts.
