@@ -20,6 +20,7 @@ import type {
   WalletService,
 } from "#/contracts/service";
 import { checkOpening, checkPurchase, verifyForecast } from "#/security/opening";
+import { isSameProfile } from "#/security/profile";
 import type { ReadyProfile, SigningCoordinator } from "#/wallet/signing";
 
 type Opened = ToolOutput<"open_forecast">;
@@ -196,11 +197,7 @@ function readProfile(
   const profile = currentProfile(wanted);
   if (!profile.ok) return profile;
   const { key, state } = profile.value;
-  const isSame =
-    key.installationId === wanted.installationId &&
-    key.profileId === wanted.profileId &&
-    key.generation === wanted.generation;
-  if (!isSame) return refuse("unbound");
+  if (!isSameProfile(key, wanted)) return refuse("unbound");
   return state === "ready" ? profile : refuse(refusalOf[state]);
 }
 
