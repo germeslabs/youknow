@@ -1,6 +1,6 @@
 # Court market contract
 
-Status: draft, waiting for approval.
+Status: approved.
 
 `CourtMarket` sells forecasts on yes-or-no questions that no price oracle can answer. The seller backs the forecast with collateral and states the answer when it is known. If the buyer disagrees, a Kleros court decides, and its ruling decides who gets the money.
 
