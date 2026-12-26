@@ -49,7 +49,7 @@ Four loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
-| Event reader | 3 seconds | Copies contract events into the database |
+| Event reader | 10 seconds, decided | Copies contract events into the database |
 | Prices | 3 seconds | Gets the missing signed prices of every open round, however old the boundary is |
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
@@ -318,25 +318,13 @@ not closed, the worker opens nothing else.
 
 ## 6. Reading events
 
-The public node `https://sepolia.base.org` returns events for at most 200 blocks per request, which is 40 seconds.
-Measured on 25 and 26 December.
+The reader has its own specification: [worker-events.md](worker-events.md). The other sections rely on this:
 
-1. Each deployment has its own cursor: the last block whose events are stored. The first read starts at its
-   `deployBlock`.
-2. Each step reads the latest block number, then requests events from the block after the cursor to that block, 200
-   blocks at a time. The end of a range is always a number. The node then answers with an error if it has not seen that
-   block, instead of a shorter list.
-3. Events and the new cursor are saved in one database transaction. An event is unique by chain, transaction hash and
-   log index.
-4. Every minute the worker reads the last 1,500 blocks (5 minutes) again and replaces the stored events of that range,
-   in one transaction and only after all requests succeeded. This corrects a reorganized chain. On 26 December the
-   `safe` block was 27 to 129 seconds behind the latest one. On start, each cursor moves back by the same 1,500 blocks.
-5. After a stop, the worker catches up with up to 5 requests at a time. A day of history is about 2,160 requests. In a
-   test, 1,350 requests took 38 seconds.
-6. On errors and limits it waits longer each time, up to 30 seconds, and keeps the cursor where it was.
-7. The event time is `blockTimestamp`, which comes with each event. Asking for the block separately is not needed.
-8. Several contract reads go into one request through Multicall3.
-9. Deleting the `events` and `cursors` rows is safe: the worker builds them again from the chain.
+1. Each deployment has its own cursor. After a stop the reader continues from it, and the last 5 minutes are read again
+   every minute, which corrects a reorganized chain.
+2. Events and the cursor are saved in one database transaction. Deleting the `events` and `cursors` rows is safe: the
+   worker builds them again from the chain.
+3. Several contract reads go into one request through Multicall3.
 
 If the latest block is more than a minute older than the server clock, the node is stuck. The worker reports
 `rpc_behind` and opens no rounds until it recovers.
