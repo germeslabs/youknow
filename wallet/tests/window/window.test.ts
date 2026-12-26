@@ -101,7 +101,9 @@ let state: keyof typeof pages;
 it("opens with the page that connects a wallet, or says why there is none", async () => {
   await vi.waitFor(async () => {
     const page = await texts();
-    const isBlocked = process.platform !== "win32" && page.includes(pages.blocked[0] ?? "");
+    const mayBeBlocked =
+      process.platform === "darwin" || (process.platform === "linux" && keyring.length === 0);
+    const isBlocked = mayBeBlocked && page.includes(pages.blocked[0] ?? "");
     state = isBlocked ? "blocked" : "unconfigured";
     for (const text of ["Wallet", "Agents", "Settings", ...pages[state]])
       expect(page).toContain(text);

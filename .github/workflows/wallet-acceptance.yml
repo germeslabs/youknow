@@ -59,6 +59,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb dbus dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 openbox wmctrl imagemagick gnome-keyring libglib2.0-bin
+          # Where a person who logged in has the bus of their session. The window test puts a keyring there.
+          [ -d "/run/user/$UID" ] || sudo install -d -o "$USER" -m 700 "/run/user/$UID"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
