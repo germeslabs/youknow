@@ -88,6 +88,11 @@ impl Service {
         self.window.update(&view);
     }
 
+    /// What the owner has to decide next. One at a time.
+    pub fn set_request(&self, request: Option<PendingRequest>) {
+        self.change(|view| view.request = request);
+    }
+
     pub fn show(&self) {
         self.window.show();
     }

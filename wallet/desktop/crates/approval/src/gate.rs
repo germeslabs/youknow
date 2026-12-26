@@ -24,6 +24,8 @@ pub enum Refusal {
     ConsentDeclined,
     #[error("the time for the decision is over")]
     ConsentExpired,
+    #[error("the desktop or the credential store is locked")]
+    WalletLocked,
     #[error("the presence of the owner cannot be verified here")]
     IsolationUnverified,
     #[error("the approval does not exist, is used up or was withdrawn")]
@@ -38,30 +40,60 @@ impl Refusal {
             Self::OrderMismatch => "order_mismatch",
             Self::ConsentDeclined => "consent_declined",
             Self::ConsentExpired => "consent_expired",
+            Self::WalletLocked => "wallet_locked",
             Self::IsolationUnverified => "isolation_unverified",
             Self::Cancelled => "cancelled",
         }
     }
 }
 
+/// What the system asks the owner. Its dialog has room for one line, the window behind it shows the rest.
+#[derive(Debug, Clone)]
+pub struct OwnerQuestion {
+    pub request_id: RequestId,
+    pub generation: u32,
+    /// Such as `pay 0.05 USDC for forecast 7`. It goes on after the name of the app: "YouKnow Wallet wants to".
+    pub text: String,
+    /// Unix seconds.
+    pub deadline: u64,
+    /// Fires when the request is withdrawn. The dialog closes then, and also at the deadline.
+    pub cancelled: CancellationToken,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnerRefusal {
     Declined,
+    Expired,
+    Cancelled,
+    /// The desktop or the credential store is locked.
+    Locked,
     /// The system cannot tell the owner from a program.
     Unverified,
 }
 
-/// The check by the operating system that the owner is at the computer, such as Touch ID or Windows Hello. It may block
-/// while it waits. It should give up when `cancelled` fires.
-pub trait OwnerCheck {
-    fn verify(&self, summary: &Summary, cancelled: &CancellationToken) -> Result<(), OwnerRefusal>;
+impl From<OwnerRefusal> for Refusal {
+    fn from(refusal: OwnerRefusal) -> Self {
+        match refusal {
+            OwnerRefusal::Declined => Self::ConsentDeclined,
+            OwnerRefusal::Expired => Self::ConsentExpired,
+            OwnerRefusal::Cancelled => Self::Cancelled,
+            OwnerRefusal::Locked => Self::WalletLocked,
+            OwnerRefusal::Unverified => Self::IsolationUnverified,
+        }
+    }
+}
+
+/// The check by the operating system that the owner is at the computer, such as Touch ID or Windows Hello. It blocks
+/// while it waits, so it never runs on the thread of the windows. An earlier success does not count.
+pub trait OwnerCheck: Send + Sync {
+    fn verify(&self, question: &OwnerQuestion) -> Result<(), OwnerRefusal>;
 }
 
 /// The only check until W06, W07 and W08 have a proven one: nothing can be approved.
 pub struct NoOwnerCheck;
 
 impl OwnerCheck for NoOwnerCheck {
-    fn verify(&self, _: &Summary, _: &CancellationToken) -> Result<(), OwnerRefusal> {
+    fn verify(&self, _: &OwnerQuestion) -> Result<(), OwnerRefusal> {
         Err(OwnerRefusal::Unverified)
     }
 }
@@ -132,6 +164,7 @@ impl Gate {
         }
         let deadline = request.deadline.min(now.saturating_add(MAX_SECONDS));
         let summary = Summary::new(&request, deadline);
+        let generation = request.caller.profile.generation;
         let id = request.request_id.clone();
         let cancelled = CancellationToken::new();
 
@@ -164,7 +197,11 @@ impl Gate {
             cancelled,
             is_left: false,
         };
-        Ok(Prompt { ticket, summary })
+        Ok(Prompt {
+            ticket,
+            summary,
+            generation,
+        })
     }
 
     /// Uses the approval up. `request` is the whole request, made again after everything was checked again. Any difference
@@ -301,6 +338,7 @@ impl Drop for Ticket {
 pub struct Prompt {
     ticket: Ticket,
     summary: Summary,
+    generation: u32,
 }
 
 impl Prompt {
@@ -316,14 +354,17 @@ impl Prompt {
     /// The owner agreed in the window. The check of the system can take a while, so time and request are looked at again.
     pub fn approve(mut self, owner: &dyn OwnerCheck) -> Result<(), Refusal> {
         self.ticket.find(&mut self.ticket.shared.lock())?;
-        let answer = owner.verify(&self.summary, &self.ticket.cancelled);
+        let answer = owner.verify(&OwnerQuestion {
+            request_id: self.ticket.id.clone(),
+            generation: self.generation,
+            text: self.summary.sentence(),
+            deadline: self.ticket.deadline,
+            cancelled: self.ticket.cancelled.clone(),
+        });
         {
             let mut records = self.ticket.shared.lock();
             let record = self.ticket.find(&mut records)?;
-            answer.map_err(|refusal| match refusal {
-                OwnerRefusal::Declined => Refusal::ConsentDeclined,
-                OwnerRefusal::Unverified => Refusal::IsolationUnverified,
-            })?;
+            answer?;
             record.stage = Stage::Approved;
         }
         self.ticket.is_left = true;

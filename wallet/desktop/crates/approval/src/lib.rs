@@ -11,7 +11,9 @@ mod request;
 mod summary;
 mod values;
 
-pub use gate::{Gate, NoOwnerCheck, OwnerCheck, OwnerRefusal, Prompt, Refusal, SigningPermit};
+pub use gate::{
+    Gate, NoOwnerCheck, OwnerCheck, OwnerQuestion, OwnerRefusal, Prompt, Refusal, SigningPermit,
+};
 pub use request::{Action, Authorization, Caller, Client, Opening, Payment, Profile, Request};
 pub use request::{SIGN_MESSAGE, SIGN_TYPED_DATA, SignCall};
 pub use summary::{Details, Summary};

@@ -4260,6 +4260,7 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tokio-util",
+ "youknow-wallet-approval",
  "youknow-wallet-ipc",
 ]
 

@@ -30,9 +30,10 @@ tauri = "2.13"
 tauri-plugin-single-instance = "2.5"
 tempfile.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 tokio-util = "0.7"
+youknow-wallet-approval = { path = "../crates/approval" }
 youknow-wallet-ipc = { path = "../crates/ipc" }
 
 [dev-dependencies]
 tauri = { version = "2.13", features = ["test"] }
-tokio.workspace = true

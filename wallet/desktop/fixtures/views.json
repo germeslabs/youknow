@@ -197,7 +197,6 @@
         "client": "claude-code"
       },
       "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
-      "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
       "deadline": 1800000070
     },
     "isSimulated": true

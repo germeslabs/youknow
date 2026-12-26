@@ -59,7 +59,6 @@ pub enum PendingRequest {
         request_id: RequestId,
         asked_by: Asker,
         entry: Reference,
-        seller: Address,
         deadline: u32,
     },
 }

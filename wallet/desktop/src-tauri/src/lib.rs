@@ -2,10 +2,12 @@
 //!
 //! The page in the window is not trusted. It gets a `View` and may press four buttons, see `capabilities/main.json`.
 
+mod consent;
 mod service;
 mod settings;
 mod view;
 
+pub use consent::{ConsentDesk, Decision, Screen, Serial, serve_page};
 pub use service::{
     AnyProgramOfThisUser, Caller, NoPrompts, Platform, ProfileGuard, Prompts, Service, Window,
 };
@@ -17,6 +19,7 @@ use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent, webview::NewWindowResponse,
 };
+use youknow_wallet_approval::NoOwnerCheck;
 use youknow_wallet_ipc::{BindError, Endpoint, RequestId};
 
 const WINDOW: &str = "main";
@@ -95,14 +98,26 @@ pub fn run() -> Result<(), StartError> {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             app.state::<Arc<Service>>().show();
         }))
+        .register_uri_scheme_protocol(consent::SCHEME, |context, request| {
+            match context.app_handle().try_state::<ConsentDesk>() {
+                Some(desk) => serve_page(&desk, context.webview_label(), request.uri().path()),
+                None => tauri::http::Response::default(),
+            }
+        })
         .setup(move |app| {
             let handle = app.handle();
             let service = Arc::new(Service::new(
                 view,
                 Box::new(TauriWindow(handle.clone())),
-                Box::new(NoPrompts),
+                Box::new(consent::ConsentPrompts(handle.clone())),
             ));
             app.manage(Arc::clone(&service));
+            // The host channel will call `ask` here. Without a proven check of the owner every answer is a refusal.
+            app.manage(ConsentDesk::new(
+                unix_now,
+                Box::new(NoOwnerCheck),
+                Box::new(consent::TauriScreen(handle.clone())),
+            ));
             let bound = tauri::async_runtime::block_on(async { endpoint.bind() });
             let listener = match bound {
                 Ok(listener) => listener,
@@ -114,6 +129,8 @@ pub fn run() -> Result<(), StartError> {
                 Err(error) => return Err(error.into()),
             };
             open_window(handle)?;
+            #[cfg(feature = "simulation")]
+            simulate_request(handle);
             let guard = ProfileGuard {
                 settings,
                 platform: Box::new(AnyProgramOfThisUser),
@@ -127,8 +144,11 @@ pub fn run() -> Result<(), StartError> {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // The service goes on for the agents. "Quit" in the settings ends it.
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            // The service goes on for the agents. "Quit" in the settings ends it. A closed consent window is no answer: the
+            // main window still shows the request.
+            if window.label() == WINDOW
+                && let WindowEvent::CloseRequested { api, .. } = event
+            {
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -166,6 +186,40 @@ fn is_own_page(url: &tauri::Url) -> bool {
         ("http", Some("localhost")) => cfg!(debug_assertions) && url.port() == Some(5183),
         _ => false,
     }
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |time| time.as_secs())
+}
+
+/// `YOUKNOW_WALLET_ASK` names a request of `wallet/tests/vectors/approvals.json`. It gets 60 seconds from now.
+#[cfg(feature = "simulation")]
+fn simulate_request<R: Runtime>(app: &AppHandle<R>) {
+    let Ok(name) = std::env::var("YOUKNOW_WALLET_ASK") else {
+        return;
+    };
+    let vectors: serde_json::Value =
+        serde_json::from_str(include_str!("../../../tests/vectors/approvals.json"))
+            .expect("the vectors are JSON");
+    let mut request = vectors["requests"][&name].clone();
+    let deadline = unix_now() + 60;
+    request["deadline"] = deadline.into();
+    let (field, end) = match name.as_str() {
+        "pay" => ("/action/authorization/validBefore", deadline + 25),
+        _ => ("/action/expiresAt", deadline),
+    };
+    if let Some(value) = request.pointer_mut(field) {
+        *value = end.to_string().into();
+    }
+    let desk = app.state::<ConsentDesk>().inner().clone();
+    tauri::async_runtime::spawn(async move {
+        match serde_json::from_value(request) {
+            Ok(request) => eprintln!("The owner's answer: {:?}", desk.ask(request).await),
+            Err(error) => eprintln!("No simulated request {name}: {error}"),
+        }
+    });
 }
 
 #[cfg(not(feature = "simulation"))]

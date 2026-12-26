@@ -72,4 +72,12 @@ impl Summary {
             details,
         }
     }
+
+    /// One line for the dialog of the system.
+    pub(crate) fn sentence(&self) -> String {
+        match &self.details {
+            Details::Pay { amount, .. } => format!("pay {amount} for forecast {}", self.entry),
+            Details::Open { .. } => format!("show forecast {} to {}", self.entry, self.agent),
+        }
+    }
 }

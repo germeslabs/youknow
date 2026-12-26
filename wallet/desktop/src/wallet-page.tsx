@@ -155,9 +155,11 @@ function ConsentPreview({
             {shortAddress(request.entry.split("/")[1] ?? "")}
           </code>
         </Fact>
-        <Fact name="Seller">
-          <code title={request.seller}>{shortAddress(request.seller)}</code>
-        </Fact>
+        {request.kind === "pay" && (
+          <Fact name="Seller">
+            <code title={request.seller}>{shortAddress(request.seller)}</code>
+          </Fact>
+        )}
         <Fact name="Confirm before">
           {new Date(request.deadline * 1000).toLocaleTimeString("en-GB")}
         </Fact>

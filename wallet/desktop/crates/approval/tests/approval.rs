@@ -10,9 +10,8 @@ use std::{
     },
     thread,
 };
-use tokio_util::sync::CancellationToken;
 use youknow_wallet_approval::{
-    Amount, Gate, NoOwnerCheck, OwnerCheck, OwnerRefusal, Prompt, Refusal, Request, Summary,
+    Amount, Gate, NoOwnerCheck, OwnerCheck, OwnerQuestion, OwnerRefusal, Prompt, Refusal, Request,
 };
 
 #[derive(Deserialize)]
@@ -63,15 +62,15 @@ fn request(kind: &str) -> Request {
 
 struct Present;
 impl OwnerCheck for Present {
-    fn verify(&self, _: &Summary, _: &CancellationToken) -> Result<(), OwnerRefusal> {
+    fn verify(&self, _: &OwnerQuestion) -> Result<(), OwnerRefusal> {
         Ok(())
     }
 }
 
 /// Something happens while the system waits for the owner, who agrees in the end.
 struct Meanwhile<F: Fn()>(F);
-impl<F: Fn()> OwnerCheck for Meanwhile<F> {
-    fn verify(&self, _: &Summary, _: &CancellationToken) -> Result<(), OwnerRefusal> {
+impl<F: Fn() + Send + Sync> OwnerCheck for Meanwhile<F> {
+    fn verify(&self, _: &OwnerQuestion) -> Result<(), OwnerRefusal> {
         (self.0)();
         Ok(())
     }
@@ -187,6 +186,25 @@ fn no_field_can_change_after_the_approval() {
             let again = parse(&again).unwrap_or_else(|_| panic!("{path} is still well formed"));
             assert!(gate.take(&again).is_err(), "{path}");
         }
+    }
+}
+
+#[test]
+fn the_system_asks_about_the_same_request() {
+    struct Asks(&'static str);
+    impl OwnerCheck for Asks {
+        fn verify(&self, question: &OwnerQuestion) -> Result<(), OwnerRefusal> {
+            assert_eq!(question.text, self.0);
+            assert_eq!(question.generation, 1);
+            Err(OwnerRefusal::Locked)
+        }
+    }
+    for (kind, text) in [
+        ("pay", "pay 0.05 USDC for forecast 7"),
+        ("open", "show forecast 7 to Claude Code"),
+    ] {
+        let refusal = ask(&gate().0, &request(kind)).approve(&Asks(text));
+        assert_eq!(refusal, Err(Refusal::WalletLocked));
     }
 }
 

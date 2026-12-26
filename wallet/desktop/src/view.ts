@@ -22,11 +22,15 @@ const request = {
   requestId: z.string().regex(/^[0-9a-f]{32}$/),
   askedBy: askerSchema,
   entry: referenceSchema,
-  seller: addressSchema,
   deadline: unixSecondsSchema,
 };
 const pendingRequestSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("pay"), ...request, price: positiveUsdcSchema }),
+  z.strictObject({
+    kind: z.literal("pay"),
+    ...request,
+    seller: addressSchema,
+    price: positiveUsdcSchema,
+  }),
   z.strictObject({ kind: z.literal("open"), ...request }),
 ]);
 export type PendingRequest = z.infer<typeof pendingRequestSchema>;
