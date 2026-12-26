@@ -237,6 +237,7 @@ fn error_code(refusal: Refusal) -> ErrorCode {
         Refusal::ConsentExpired => ErrorCode::ConsentExpired,
         Refusal::WalletLocked => ErrorCode::WalletLocked,
         Refusal::IsolationUnverified => ErrorCode::IsolationUnverified,
+        Refusal::RateLimited => ErrorCode::RateLimited,
         Refusal::Cancelled => ErrorCode::Cancelled,
     }
 }

@@ -68,7 +68,8 @@ text. The formats and the refusals are in [`approvals.json`](../../../wallet/tes
 - A changed order is `order_mismatch`. A changed caller, generation, policy or deadline, a repeat and a withdrawn request
   are `cancelled`. Too late is `consent_expired`.
 - The page of the main window announces the first waiting request, and its button opens the consent window. Requests wait in
-  a queue, so the owner decides about one at a time.
+  a queue, so the owner decides about one at a time. At most 16 wait, 4 of them from one connection of an agent. The next
+  one is `rate_limited`, and the owner is not asked.
 - Rust draws the consent window. It is a web view of its own for the layout only: no script, no React, no permission of
   Tauri. Rust sees the answer as an attempt to follow one of its two links. A dialog of the system could not show whole
   addresses in order, and could not be closed at the deadline or after a withdrawal.
