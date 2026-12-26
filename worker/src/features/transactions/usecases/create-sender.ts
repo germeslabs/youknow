@@ -126,11 +126,10 @@ export function createSender(deps: {
   async function nextNonce(block: Block): Promise<number | undefined> {
     const nonce = await ask(chain.transactionCount(block.number));
     if (nonce <= (store.lastUsed()?.nonce ?? -1)) {
-      droppedSince ??= now();
-      if (now() - droppedSince >= timing.droppedMs) repeatDropped(nonce);
+      waitForDropped(nonce);
       return undefined;
     }
-    droppedSince = undefined;
+    nothingIsDropped();
     nodeIsCurrent();
 
     // More transactions are waiting than this worker knows of: somebody else uses the key, or the database is old.
@@ -146,15 +145,23 @@ export function createSender(deps: {
     return nonce;
   }
 
-  /** The node is not behind: the chain was reorganized, and a mined transaction is gone. The next step broadcasts it. */
-  function repeatDropped(nonce: number): void {
+  /**
+   * The node has the block with the last transaction, and still counts fewer of them. When this lasts, the chain was
+   * reorganized and a mined transaction is gone. `nonce` is the first one missing. The next step broadcasts it again.
+   */
+  function waitForDropped(nonce: number): void {
+    droppedSince ??= now();
+    if (now() - droppedSince < timing.droppedMs) return;
     const result = store.reopen(nonce);
     if (result === "lease lost") return onEvent("not reopened", { nonce, reason: result });
-    if (result === "not ours") {
-      return problems.report("foreign_transaction", wallet, { nonce, reason: "dropped" });
-    }
-    droppedSince = undefined;
+    if (result === "not safe") return problems.report("nonce_gap", wallet, { nonce });
+    nothingIsDropped();
     problems.report("transaction_dropped", wallet, { nonce });
+  }
+
+  function nothingIsDropped(): void {
+    droppedSince = undefined;
+    problems.clear("nonce_gap", wallet);
   }
 
   async function startTransaction(action: Action, nonce: number, block: Block): Promise<void> {
@@ -204,7 +211,12 @@ export function createSender(deps: {
     if (!newest) return;
     const { nonce, actionKey } = newest;
 
-    if ((await ask(chain.transactionCount(block.number))) > nonce) {
+    const count = await ask(chain.transactionCount(block.number));
+    // An earlier transaction is gone, and without it this one can never be mined, whatever the fee.
+    if (count < nonce) return waitForDropped(count);
+    nothingIsDropped();
+
+    if (count > nonce) {
       // The receipt of one of the attempts may come late. After that, the nonce went to somebody else's transaction.
       nonceUsedSince ??= now();
       if (now() - nonceUsedSince < timing.foreignMs) return;
