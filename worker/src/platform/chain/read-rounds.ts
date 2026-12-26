@@ -1,4 +1,5 @@
 import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
+import { zeroHash } from "viem";
 import type { ChainClient } from "./client";
 
 /** The same address on every network. One request instead of one for each round. */
@@ -30,6 +31,11 @@ export type Entry = {
   commitHash: Hex;
   sold: bigint;
 };
+
+/** The Pyth feeds whose prices settle this round. The dollar is the zero feed and has no price. */
+export function feedsOf({ assets, benchmark }: Pick<Round, "assets" | "benchmark">): Hex[] {
+  return benchmark === zeroHash ? [...assets] : [...assets, benchmark];
+}
 
 export type RoundReader = {
   latestBlock: () => Promise<{ number: bigint; time: bigint }>;

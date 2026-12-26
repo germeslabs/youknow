@@ -63,6 +63,7 @@ try {
     client,
     logger,
     deployments: usable,
+    configured: deployments.all,
     pythApiKey: config.pythApiKey,
     ...(series ? { series } : {}),
     ...(sending ? { sending } : {}),

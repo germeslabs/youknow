@@ -1,11 +1,12 @@
 import type { Deployment } from "@youknow/shared";
+import type { Round } from "#/platform/chain/read-rounds";
 
 type Hex = `0x${string}`;
 
-/** The signed prices of one boundary, if they are stored already. */
+/** The signed prices of one boundary, if exactly the ones that this round needs are stored already. */
 export type LoadPricesFn = (
   deployment: Deployment,
-  roundId: bigint,
+  round: Round,
   boundary: "start" | "end",
 ) => Hex[] | undefined;
 
