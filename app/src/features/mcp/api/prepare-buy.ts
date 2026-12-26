@@ -11,7 +11,7 @@ import {
 	toHex,
 	toReference,
 } from "./fields";
-import { describePayment, paymentOutput } from "./payment-answer";
+import { describePayment, paymentOutput, walletLimit } from "./payment-answer";
 import { registerTool } from "./register-tool";
 
 const output = z.object({
@@ -70,7 +70,7 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 			const refunds = largestRefunds(order.price);
 			return {
 				state: "sign" as const,
-				summary: `You pay ${formatUsdc(order.price)} now and get back the part the forecast does not earn. After a confident miss you get back up to ${formatUsdc(refunds.afterMiss)}, and ${formatUsdc(refunds.ifNotRevealed)} if it is not revealed in time. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}.`,
+				summary: `You pay ${formatUsdc(order.price)} now and get back the part the forecast does not earn. After a confident miss you get back up to ${formatUsdc(refunds.afterMiss)}, and ${formatUsdc(refunds.ifNotRevealed)} if it is not revealed in time. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
 				entry: formatReference(entry),
 				orderId: order.orderId,
 				expiresAt: Number(order.expiresAt),
