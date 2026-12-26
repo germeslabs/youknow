@@ -1,9 +1,5 @@
 import type { ReactNode } from "react";
-import {
-	GuillocheRosette,
-	type Paper,
-	Rim,
-} from "#/widgets/banknotes";
+import { GuillocheRosette, type Paper, Rim } from "#/widgets/banknotes";
 import { cn } from "@/lib/utils";
 
 export const papers = {

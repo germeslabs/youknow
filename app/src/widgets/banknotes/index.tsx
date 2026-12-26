@@ -16,13 +16,13 @@ export {
 	GuillocheRosette,
 	SellerAvatar,
 } from "./artwork";
+export { Rim } from "./large-artwork";
 export {
 	LargeBanknote,
 	type LargeBanknoteProps,
 	type NoteCoupon,
 	type NoteFace,
 } from "./large-banknote";
-export { Rim } from "./large-artwork";
 export { paperFor } from "./press";
 
 type Stub = { label?: string; amount: string; caption: string };
