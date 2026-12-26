@@ -1,4 +1,5 @@
 import { belongsToEntry, type Deployment, EntryStatus, RoundStatus } from "@youknow/shared";
+import { createFinality } from "#/platform/chain/finality";
 import type { Entry, Round, RoundReader } from "#/platform/chain/read-rounds";
 import { revealForecast, revealKey, type RoundAction } from "../domain/action";
 import { byUrgency, isAtRisk, isUrgent, revealDeadline, type Unrevealed } from "../domain/reveal";
@@ -34,8 +35,9 @@ export function createReveals(deps: {
   now: () => number;
 }) {
   const { reader, forecasts, deployments, reportProblem, onSkipped, onError, now } = deps;
-  /** What does not change any more: closed rounds, and entries that have a score or can never get one from us. */
+  /** What does not change any more, not even in a chain reorganization: closed rounds, and entries that have a score or can never get one from us. */
   const closed = new Map<Deployment, Known>();
+  const isFinal = createFinality<string>();
   const skipped = new Set<string>();
   let last: { found: Found[]; blockNumber: bigint; at: number } | undefined;
   let wasIdle = false;
@@ -103,14 +105,17 @@ export function createReveals(deps: {
       reader.rounds(deployment, idsExcept(roundCount, known.rounds), blockNumber),
       reader.entries(deployment, idsExcept(entryCount, known.entries), blockNumber),
     ]);
+    const closedNow = new Map(known.rounds);
     for (const round of rounds) {
-      if (round.status === RoundStatus.Settled || round.status === RoundStatus.Voided) {
+      const isClosed = round.status === RoundStatus.Settled || round.status === RoundStatus.Voided;
+      if (isClosed) closedNow.set(round.id, round);
+      if (isFinal(`${deployment.market} round ${round.id}`, isClosed, time)) {
         known.rounds.set(round.id, round);
       }
     }
 
     return entries.flatMap((entry) => {
-      const round = known.rounds.get(entry.roundId);
+      const round = closedNow.get(entry.roundId);
       // Its round is still open: never touch the forecast before the settlement.
       if (!round) return [];
       const canReveal =
@@ -123,8 +128,8 @@ export function createReveals(deps: {
         subject,
         canReveal && entry.sold > 0n && isAtRisk(round, time),
       );
+      if (isFinal(subject, !canReveal, time)) known.entries.set(entry.id, entry);
       if (canReveal) return [{ deployment, entry, round }];
-      known.entries.set(entry.id, entry);
       reportProblem("forecast_missing", subject, false);
       return [];
     });

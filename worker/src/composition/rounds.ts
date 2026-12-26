@@ -19,11 +19,13 @@ export function createRounds(deps: {
   client: ChainClient;
   logger: Logger;
   deployments: Deployment[];
+  /** Every market in `shared/`, see `createLoops`. */
+  configured: Deployment[];
   sending: SenderSettings;
   series: { lastStart: bigint } | undefined;
   loadPrices: LoadPricesFn;
 }) {
-  const { db, client, logger, deployments, sending, series, loadPrices } = deps;
+  const { db, client, logger, deployments, configured, sending, series, loadPrices } = deps;
   const reader = createRoundReader(client);
   const onError = (error: unknown, subject: string) =>
     logger.error({ err: error, subject }, "could not prepare the work on rounds");
@@ -38,7 +40,7 @@ export function createRounds(deps: {
         organizer: sending.accounts.organizer.address,
         relayer: sending.accounts.relayer.address,
       }),
-    deployments,
+    deployments: configured,
     current: sending.market,
     ...(series ? { series } : {}),
     reportProblem: createProblemLog(logger),

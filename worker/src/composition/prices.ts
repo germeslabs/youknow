@@ -5,7 +5,7 @@ import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-
 import { createPriceCollector } from "#/features/prices/usecases/create-price-collector";
 import type { LoadPricesFn } from "#/features/rounds/ports/prices";
 import type { ChainClient } from "#/platform/chain/client";
-import { createRoundReader } from "#/platform/chain/read-rounds";
+import { createRoundReader, feedsOf } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
 import { createProblemLog } from "#/platform/logging/problem-log";
 
@@ -19,8 +19,11 @@ export function createPrices(deps: {
 }) {
   const { db, client, logger, deployments, pythApiKey } = deps;
   const store = createSqlitePriceStore(db);
-  const load: LoadPricesFn = (deployment, roundId, boundary) =>
-    store.load({ deployment, roundId, boundary });
+  const load: LoadPricesFn = (deployment, round, boundary) =>
+    store.load(
+      { deployment, roundId: round.id, boundary },
+      { second: Number(round[boundary]), feeds: feedsOf(round) },
+    );
   return {
     load,
     collect: createPriceCollector({

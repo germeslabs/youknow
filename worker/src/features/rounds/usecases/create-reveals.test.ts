@@ -136,6 +136,23 @@ it("reveals the stored forecast of a settled round, sold entries first", async (
   expect((await all())?.key).toBe(key(1));
 });
 
+it("follows a reorganization that undoes a settlement or a reveal", async () => {
+  const entry = commit(1);
+  const { all } = reveals();
+  entry.status = 2;
+  expect(await all()).toBeUndefined();
+
+  // The reveal is gone, and so is the settlement: now nothing may be sent.
+  entry.status = 1;
+  rounds = [round({ status: 1, settledAt: 0n })];
+  time += 10;
+  expect(await all()).toBeUndefined();
+
+  rounds = [round()];
+  time += 10;
+  expect((await all())?.key).toBe(key(1));
+});
+
 it.each([
   ["is open", { status: 1, settledAt: 0n }],
   ["was voided", { status: 3, settledAt: 0n }],

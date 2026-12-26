@@ -1,6 +1,6 @@
 import { type Deployment, RoundStatus } from "@youknow/shared";
-import { zeroHash } from "viem";
-import type { Round, RoundReader } from "#/platform/chain/read-rounds";
+import { createFinality } from "#/platform/chain/finality";
+import { feedsOf, type Round, type RoundReader } from "#/platform/chain/read-rounds";
 import { withTimeout } from "#/platform/runtime/with-timeout";
 import { type Boundary, checkPrices, type Hex } from "../domain/price-set";
 import { type Failure, isMissing, priceRetryMs } from "../domain/retries";
@@ -14,6 +14,7 @@ const UNAVAILABLE_AFTER_MS = 3 * 60_000;
 
 type Waiting = {
   market: string;
+  second: number;
   failures: number;
   nextAt: number;
   /** Since when the price server has given no answer that says anything. */
@@ -39,8 +40,9 @@ export function createPriceCollector(deps: {
   now: () => number;
 }): () => Promise<void> {
   const { rounds, server, store, deployments, reportProblem, onError, onStored, now } = deps;
-  /** Rounds that were settled or voided. They need no prices, so they are not read again until a restart. */
+  /** Rounds that were settled or voided for good. They need no prices, so they are not read again until a restart. */
   const closed = new Map<string, Set<bigint>>();
+  const isFinal = createFinality<string>();
   /** Boundaries that have failed at least once, by subject. */
   const waiting = new Map<string, Waiting>();
 
@@ -56,7 +58,8 @@ export function createPriceCollector(deps: {
       block.number,
     );
     for (const { id, status } of read) {
-      if (status === RoundStatus.Settled || status === RoundStatus.Voided) done.add(id);
+      const isClosed = status === RoundStatus.Settled || status === RoundStatus.Voided;
+      if (isFinal(`${deployment.market} ${id}`, isClosed, block.time)) done.add(id);
     }
     return { open: read.filter(({ status }) => status === RoundStatus.Open), time: block.time };
   }
@@ -69,15 +72,20 @@ export function createPriceCollector(deps: {
     );
     const needed = open
       .flatMap((round) => boundariesOf(deployment, round, time))
-      .filter((item) => !store.has(item));
+      .filter((item) => !store.has(item, item));
 
     // Settled by somebody else, voided, or stored in the meantime by a command.
     const subjects = new Set(needed.map(subjectOf));
     for (const [subject, { market }] of waiting) {
       if (market === deployment.market && !subjects.has(subject)) forget(subject);
     }
-    const due = needed.filter((item) => now() >= (waiting.get(subjectOf(item))?.nextAt ?? 0));
-    await Promise.all(due.map(getPrices));
+    const due = needed.filter((item) => now() >= (previousOf(item)?.nextAt ?? 0));
+    // All of them, also when one fails: nothing may be written after the step has ended.
+    const results = await Promise.allSettled(due.map(getPrices));
+    const errors = results.flatMap((result) =>
+      result.status === "rejected" ? [result.reason as unknown] : [],
+    );
+    if (errors.length > 0) throw new AggregateError(errors, "Some prices could not be saved");
   }
 
   async function getPrices(item: Needed): Promise<void> {
@@ -85,7 +93,7 @@ export function createPriceCollector(deps: {
     const result = judge(answer, item);
     if (typeof result === "object") return fail(item, result.failure, result.reason);
     if (answer.kind !== "prices") return;
-    store.save(item, item.second, answer.data, now());
+    store.save(item, item, answer.data, now());
     forget(subjectOf(item));
     onStored({
       market: item.deployment.market,
@@ -94,14 +102,21 @@ export function createPriceCollector(deps: {
     });
   }
 
+  /** Nothing when a reorganization has moved the round: its new time has not been asked for yet. */
+  function previousOf(item: Needed): Waiting | undefined {
+    const previous = waiting.get(subjectOf(item));
+    return previous?.second === item.second ? previous : undefined;
+  }
+
   function fail(item: Needed, failure: Failure, reason: string): void {
     const subject = subjectOf(item);
-    const previous = waiting.get(subject);
+    const previous = previousOf(item);
     const failures = (previous?.failures ?? 0) + 1;
     const unavailableSince =
       failure === "unavailable" ? (previous?.unavailableSince ?? now()) : undefined;
     waiting.set(subject, {
       market: item.deployment.market,
+      second: item.second,
       failures,
       nextAt: now() + priceRetryMs(failure, item.ageS, failures),
       unavailableSince,
@@ -142,9 +157,8 @@ export function createPriceCollector(deps: {
 
 /** The start and the end of a round, as soon as each has passed. `time` is the time of the latest block. */
 function boundariesOf(deployment: Deployment, round: Round, time: bigint): Needed[] {
-  const { id: roundId, start, end, assets, benchmark } = round;
-  // The dollar is the zero feed and has no price.
-  const feeds = benchmark === zeroHash ? [...assets] : [...assets, benchmark];
+  const { id: roundId, start, end } = round;
+  const feeds = feedsOf(round);
   const boundaries = [
     { boundary: "start", at: start },
     { boundary: "end", at: end },
