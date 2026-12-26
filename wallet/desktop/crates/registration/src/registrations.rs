@@ -4,8 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use youknow_wallet_host::{Registration, Reply};
-use youknow_wallet_ipc::{ErrorCode, Name};
+use youknow_wallet_ipc::Name;
 
 use crate::client::Installation;
 use crate::launch::Launch;
@@ -112,19 +111,6 @@ impl Registrations {
 
     fn locked<T>(&self, work: impl FnOnce(&Path) -> Result<T, Problem>) -> Result<T, Problem> {
         work(&self.0.lock().unwrap_or_else(PoisonError::into_inner))
-    }
-}
-
-impl Registration for Registrations {
-    fn remove<'a>(&'a self, profile_id: &'a Name) -> Reply<'a, ()> {
-        let (registrations, profile_id) = (self.clone(), profile_id.clone());
-        Box::pin(async move {
-            tokio::task::spawn_blocking(move || registrations.remove_all(&profile_id))
-                .await
-                .map_err(|_| ErrorCode::Internal)?
-                // The wallet stays off and the owner can repeat it. Which file is in the way is not for the service.
-                .map_err(|_| ErrorCode::DeletePending)
-        })
     }
 }
 

@@ -28,8 +28,9 @@ Resolve each client's supported configuration format and installation scope on a
 ## Implementation
 
 The library is [`wallet/desktop/crates/registration`](../../../wallet/desktop/crates/registration/README.md). Its README
-has the places of the settings, the supported versions and the rules for conflicts. The setup window of W04 does not call
-it yet.
+has the places of the settings, the supported versions and the rules for conflicts. `ClientSettings` is what the page
+"Agents" of the [desktop app](w04-desktop.md) needs. The app does not use it yet: it has to know the path of the installed
+server and of its private programs first.
 
 The entry is `youknow` in the user scope of each client. It starts the installed executable with `--profile <value>`,
 where the app gives the value. What stops a registration: an entry with this name that we did not write, or another

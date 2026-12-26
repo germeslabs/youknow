@@ -10,6 +10,8 @@
 //! 4. [`Registrations`] keeps a [`Receipt`]. It is not secret, and it is what proves later that an entry is ours. When
 //!    the owner deletes the wallet, the service asks the host for `remove_bindings`, which ends there too.
 //!
+//! [`ClientSettings`] does all of this for the host: it is the `Registration` that the window and the service use.
+//!
 //! The settings of a client can hold keys of other servers. Nothing here returns, prints or logs them: a finding names
 //! the server and its place, never its command, arguments or variables. Those names and places are for the window of the
 //! owner, not for the agent.
@@ -23,6 +25,7 @@ mod launch;
 mod plan;
 mod problem;
 mod registrations;
+mod window;
 
 pub use client::{Client, Installation, Locations, Version, find};
 pub use entry::{Place, Scope};
@@ -30,3 +33,4 @@ pub use launch::{Launch, SERVER_NAME};
 pub use plan::{Access, Change, Plan, Receipt, plan_registration, plan_removal};
 pub use problem::Problem;
 pub use registrations::Registrations;
+pub use window::ClientSettings;

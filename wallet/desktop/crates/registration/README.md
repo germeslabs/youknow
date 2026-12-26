@@ -29,8 +29,9 @@ the service may read. It knows nothing about the market.
 - **What we registered is on a list,** a file of the app such as `~/.youknow/registrations.json`. It is written before the
   settings of the client, so a crash cannot leave an entry that nobody knows about. A damaged list is an error, not an
   empty one.
-- **Removal is what the service asks for with `remove_bindings`.** `Registrations` implements `Registration` of the host.
-  It goes through both clients even if one fails, and answers `delete_pending` until no entry of the profile is left. That
+- **The host uses `ClientSettings`.** It implements `Registration` of the host: `find` prepares what the page "Agents"
+  shows, and the write that the page can ask for is the very change that it showed.
+- **Removal is what the service asks for with `remove_bindings`.** It goes through both clients even if one fails, and answers `delete_pending` until no entry of the profile is left. That
   is also the answer when somebody added to our entry and it still starts the wallet: the owner has to remove it.
 - **No second connection.** Another server with our name, our address or our program stops the registration, also in one
   project of Claude Code. This includes the remote server that the README of the repository tells people to add.
