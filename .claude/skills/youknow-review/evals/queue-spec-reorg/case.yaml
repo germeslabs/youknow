@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: queue-spec-reorg
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  #27 before its review. Four gaps in the text would become bugs in the code, one of them a round opened twice.
