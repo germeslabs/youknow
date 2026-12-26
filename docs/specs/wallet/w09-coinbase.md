@@ -84,7 +84,7 @@ project is the same. `describeWallet` makes the answer of `get_wallet`.
 - `createSigner` gets `toTypedData` of `src/security` (W11) from whoever puts the service together.
 - The local tool `get_wallet` comes with W05 (#194). The choice of the address in the window waits for the Wallet Service.
 - On Linux a program of the same user can read the environment of a running child, and the API key is there while a read
-  runs. W02 measured it (#205) and found two ways out: a separate system user, or a runtime that users can start but not
+  runs. **While a signature runs, the Wallet Secret is there too**, so signing must stay off until this is closed. W02 measured it (#205) and found two ways out: a separate system user, or a runtime that users can start but not
   read. Both need the installer of W18, and the owners have not chosen yet. The CLI takes a key only from the
   environment, a file or the keychain.
 - An owner can have a login of the Coinbase CLI of their own. The process of the wallet does not see it, but an agent can
