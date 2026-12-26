@@ -840,8 +840,13 @@ fn keeps_the_link_and_the_mode_of_linked_settings() {
 fn finds_clients_by_program_or_settings() {
     let home = Home::new();
     let locations = home.locations();
+    // A Codex that nobody has configured yet.
+    let codex = find(Client::Codex, &locations).unwrap();
+    assert_eq!(codex.settings, home.settings(Client::Codex));
+    fs::remove_dir(home.path(".codex")).unwrap();
     for client in Client::ALL {
         assert!(find(client, &locations).is_none());
+        fs::create_dir_all(home.settings(client).parent().unwrap()).unwrap();
         home.write(client, "");
         let found = find(client, &locations).unwrap();
         assert_eq!(
@@ -899,6 +904,23 @@ fn asks_the_program_for_its_version() {
     // A fresh Codex has no folder yet.
     fs::remove_dir(home.path(".codex")).unwrap();
     home.register(Client::Codex, &launch, &[]).unwrap();
+}
+
+/// npm installs a client on Windows as such a script.
+#[cfg(windows)]
+#[test]
+fn asks_a_script_of_npm_for_its_version() {
+    use youknow_registration::Version;
+    let home = Home::new();
+    let folder = home.path("Мои программы (1)");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("codex.cmd"), "@echo codex-cli 0.99.0\r\n").unwrap();
+    let locations = Locations {
+        programs: vec![folder],
+        ..home.locations()
+    };
+    let codex = find(Client::Codex, &locations).unwrap();
+    assert_eq!(codex.version, Some(Version(0, 99, 0)));
 }
 
 #[test]
