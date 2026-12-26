@@ -160,7 +160,7 @@ function MainRound({ round }: { round: Round }) {
 	return (
 		<Card tone="paper" size="summary">
 			<div className={styles.sheetTop}>
-				<div>
+				<div className="min-w-0">
 					<DisplayText size="summary" className="block" role="timer">
 						{isDone
 							? signed(extraOf(round))

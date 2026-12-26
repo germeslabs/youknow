@@ -28,7 +28,7 @@ const displayTextVariants = cva(
 );
 
 /**
- * Amounts and other figures. A number never breaks inside its digits: next to it the label has to wrap.
+ * Amounts and other figures. A number does not break inside its digits, except a `summary` wider than its card: next to it the label has to wrap.
  * Digits have almost the same width (the zero is slightly narrower at this weight).
  */
 function DisplayText({
