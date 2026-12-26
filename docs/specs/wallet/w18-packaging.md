@@ -44,7 +44,7 @@ the clean machine, puts the second over it, tries it and removes it. The tests a
 | `youknow-wallet-agent` | `desktop/crates/agent` | Codex and Claude Code. **W17 registers this path** |
 | `runtime/node` | nodejs.org, the hash is in `packaging/node.json` | The two programs above |
 | `runtime/agent.js`, `runtime/service.js` | `tsdown`, without source maps | Node |
-| `coinbase/` | The locked npm package, only the files that `cdp mcp` loads | The app, W09 |
+| `runtime/cdp-cli/` | The locked npm package, only the files that `cdp mcp` loads | The app, W09 |
 
 - **An agent client starts one program without options.** `youknow-wallet-agent` finds Node and the script next to itself and
   gives them only `HOME`, `USERPROFILE` and `SystemRoot`. So `NODE_OPTIONS`, a proxy, extra certificates or another Node on the

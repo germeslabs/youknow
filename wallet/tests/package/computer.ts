@@ -101,7 +101,8 @@ export function copyOfAgent(root: string): { agent: string; resources: string } 
   const suffix = process.platform === "win32" ? ".exe" : "";
   const agent = join(root, programs, `youknow-wallet-agent${suffix}`);
   cpSync(computer.agent, agent);
-  for (const folder of ["runtime", "coinbase"])
-    cpSync(join(computer.resources, folder), join(root, resources, folder), { recursive: true });
+  cpSync(join(computer.resources, "runtime"), join(root, resources, "runtime"), {
+    recursive: true,
+  });
   return { agent, resources: join(root, resources) };
 }

@@ -43,7 +43,7 @@ const desktop = join(wallet, "desktop");
 const build = join(desktop, "target");
 const staged = join(build, "package");
 const runtime = join(staged, "runtime");
-const coinbase = join(staged, "coinbase");
+const coinbase = join(runtime, "cdp-cli");
 const candidate = join(build, "candidate");
 
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");

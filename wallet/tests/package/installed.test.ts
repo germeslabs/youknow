@@ -151,7 +151,8 @@ it("an update keeps the installation, its data and the registered path", async (
 
 it("has exactly the planned files, and Node and the Coinbase CLI are the pinned ones", () => {
   const { resources } = computer;
-  expect(filesOf(join(resources, "runtime"))).toEqual(
+  const own = filesOf(join(resources, "runtime")).filter((file) => !file.startsWith("cdp-cli/"));
+  expect(own).toEqual(
     [
       isWindows ? "node.exe" : "node",
       "NODE-LICENSE.txt",
@@ -164,7 +165,7 @@ it("has exactly the planned files, and Node and the Coinbase CLI are the pinned 
     `v${nodeRelease.version}`,
   );
   const pinned = join(wallet, "node_modules/@coinbase/cdp-cli");
-  const cli = filesOf(join(resources, "coinbase"));
+  const cli = filesOf(join(resources, "runtime/cdp-cli"));
   expect(cli).toEqual([
     "LICENSE",
     "dist/index.js",
@@ -173,7 +174,7 @@ it("has exactly the planned files, and Node and the Coinbase CLI are the pinned 
     "package.json",
   ]);
   for (const file of cli)
-    expect(sha256(join(resources, "coinbase", file)), file).toBe(sha256(join(pinned, file)));
+    expect(sha256(join(resources, "runtime/cdp-cli", file)), file).toBe(sha256(join(pinned, file)));
 });
 
 it("shows no folder of the developer, no test data and no development setting", () => {
@@ -241,6 +242,7 @@ it.runIf(process.platform === "linux")(
     expect(services).toHaveLength(1);
     expect(read(services[0], "cmdline")).toEqual([
       node,
+      "--disable-sigusr1",
       join(computer.resources, "runtime/service.js"),
     ]);
   },
@@ -249,16 +251,16 @@ it.runIf(process.platform === "linux")(
 it("public reads go on with a missing or changed Coinbase CLI and service, also in a folder with other letters", async () => {
   const root = join(home, "Моя папка (1)");
   const { agent, resources } = copyOfAgent(root);
-  writeFileSync(join(resources, "coinbase/dist/index.js"), "process.exit(1)");
+  writeFileSync(join(resources, "runtime/cdp-cli/dist/index.js"), "process.exit(1)");
   await expectRounds((await startAgent(agent)).client);
-  rmSync(join(resources, "coinbase"), { recursive: true });
+  rmSync(join(resources, "runtime/cdp-cli"), { recursive: true });
   rmSync(join(resources, "runtime/service.js"));
   await expectRounds((await startAgent(agent)).client);
 });
 
 it("the installed Coinbase CLI starts on the installed Node and lists its tools", async () => {
   // As the host of W09 starts it. The tools come from its own files, so nothing goes to Coinbase.
-  const folder = realpathSync(join(computer.resources, "coinbase"));
+  const folder = realpathSync(join(computer.resources, "runtime/cdp-cli"));
   const nowhere = join(folder, "no-config");
   const client = new Client({ name: "test", version: "1" });
   const root = environment["SystemRoot"];
