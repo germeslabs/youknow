@@ -30,6 +30,7 @@ pnpm dev:worker
 | --- | --- | --- |
 | `SQLITE_PATH` | none, required | The same file as the site |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | none | Two different wallets. Set both, or neither: then the worker sends no transactions |
 
 ## Commands
 
