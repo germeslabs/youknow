@@ -40,7 +40,8 @@
 .bad {
 	color: #b5331a;
 }
-.root a:focus-visible,
+/* The links of the menus have their own outline: this one would leave the bar at the bottom of a phone. */
+.root a:not([data-slot="nav-item"]):focus-visible,
 .root button:focus-visible,
 .chart:focus-visible {
 	outline: 2px solid #2b34b5;
@@ -63,25 +64,6 @@
 }
 .logo {
 	padding: 6px 0;
-}
-.header nav {
-	display: flex;
-	gap: 28px;
-	margin-right: auto;
-}
-.header nav a {
-	display: grid;
-	align-items: center;
-	height: 44px;
-}
-.header nav a:hover span,
-.header nav [aria-current] span {
-	text-decoration: underline;
-	text-decoration-thickness: 2px;
-	text-underline-offset: 8px;
-}
-.header nav [aria-current] {
-	font-weight: 600;
 }
 .stale {
 	padding: 10px 40px;
@@ -501,8 +483,7 @@
 	height: 18px;
 	background: var(--blend);
 }
-.track i,
-.race i {
+.track i {
 	mask:
 		linear-gradient(black, black) right / 2.25px 100% no-repeat,
 		repeating-linear-gradient(
@@ -512,202 +493,152 @@
 		);
 }
 
-/* Sellers against a coin flip */
-.ranking {
-	padding: 28px 30px 24px;
-}
-.ranking > p {
-	display: flex;
-	justify-content: center;
-	margin: 0 230px 8px 244px;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 17px;
-	font-weight: 500;
-	line-height: 1;
-	white-space: nowrap;
-}
-.ranking a {
-	display: grid;
-	grid-template-columns: 36px 172px minmax(0, 1fr) 96px 66px 14px;
-	gap: 18px;
-	align-items: center;
-	min-height: 58px;
-	border-radius: 6px;
-}
-.ranking a:hover {
-	background: rgb(23 23 74 / 0.06);
-}
-.ranking .mark {
-	width: 36px;
-	height: 36px;
-}
-.ranking a > span:not(.mark, .race, .go) {
-	display: grid;
-	line-height: 1.35;
-}
-.ranking a b,
-.gaps a > b,
-.grid th b {
+/* How each seller did */
+.gridSheet {
 	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	padding: 14px 28px 26px;
 }
-.ranking small,
-.grid small {
-	color: #4f5370;
-}
-.ranking strong {
-	color: #4f5370;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 24px;
-	line-height: 1;
-	text-align: right;
-}
-.root .ranking strong {
-	font-weight: 500;
-}
-.root .ranking strong.winner {
-	color: #17174a;
-	font-weight: 600;
-}
-.race {
-	position: relative;
-	align-self: stretch;
-	display: flex;
-	align-items: center;
-}
-/* The rows touch each other, so their pieces make one dotted line. */
-.race::after {
-	content: "";
-	position: absolute;
-	inset: 0 auto 0 50%;
-	border-left: 1.5px dotted #17174a;
-}
-.race i {
-	height: 30px;
-	background: #7f86a8;
-}
-.race .winner {
-	background: linear-gradient(90deg, #2b34b5, #c8607a) no-repeat #c8607a;
-}
-
-/* How sure a seller is against how often they are right */
-.key {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-}
-.key i:not(:first-child) {
-	margin-left: 13px;
-}
-.said,
-.real {
-	flex: none;
-	width: 13px;
-	height: 13px;
-	border: 2.5px solid #17174a;
-	border-radius: 50%;
-	background: white;
-}
-.real {
-	background: #17174a;
-}
-.gaps {
-	border-top: 1.5px solid #17174a;
-}
-.gaps li {
-	border-bottom: 1px solid #d3dbd9;
-}
-.gaps a {
-	display: grid;
-	grid-template-columns: 36px 172px minmax(0, 1fr) 168px;
-	gap: 18px;
-	align-items: center;
-	min-height: 54px;
-}
-.gaps a:hover {
-	background: rgb(23 23 74 / 0.05);
-}
-.gaps .mark,
-.grid .mark {
-	width: 36px;
-	height: 36px;
-}
-.gap {
-	position: relative;
-	height: 13px;
-	margin-inline: 7px;
-}
-.gap::before {
-	content: "";
-	position: absolute;
-	inset: 6px -7px auto;
-	border-top: 1px solid rgb(23 23 74 / 0.18);
-}
-.gap i {
-	position: absolute;
-}
-.gap .said,
-.gap .real {
-	margin-left: -6.5px;
-}
-.between {
-	top: 4.5px;
-	height: 4px;
-	background: #db4527;
-}
-.between.kept {
-	background: #0b6a55;
-}
-
-/* Right calls by coin */
 .grid {
 	width: 100%;
-	table-layout: fixed;
-	border-top: 1.5px solid #17174a;
 	border-collapse: collapse;
 }
 .grid thead th {
-	padding: 10px 0;
-	font-weight: 600;
+	height: 46px;
+	padding-left: 14px;
+	color: #4f5370;
+	font-size: 14px;
+	font-weight: 400;
 	text-align: left;
 }
-.grid thead th:first-child {
-	width: 244px;
-	color: #4f5370;
-	font-weight: 400;
+.grid thead th:has(.coin) {
+	width: 14%;
 }
-.grid thead th:not(:first-child) {
-	padding-left: 18px;
+.grid thead .coin {
+	color: #17174a;
+	font-size: 16px;
+	font-weight: 600;
 }
-.grid tr {
-	border-bottom: 1px solid #d3dbd9;
+.grid thead .right {
+	text-align: right;
+}
+.grid thead tr {
+	border-bottom: 1.5px solid #17174a;
+}
+.grid tbody tr {
+	border-bottom: 1px solid rgb(23 23 74 / 0.13);
+}
+.grid tbody tr:hover {
+	background: rgb(23 23 74 / 0.05);
 }
 .grid tbody th {
+	position: relative;
 	font-weight: 400;
 	text-align: left;
 }
-.grid a {
-	display: grid;
-	grid-template-columns: 36px minmax(0, 1fr);
-	gap: 18px;
-	align-items: center;
-	min-height: 54px;
-}
-.grid a:hover b {
-	text-decoration: underline;
-	text-underline-offset: 3px;
-}
 .grid td {
-	padding: 4px 0 4px 6px;
+	padding: 5px 0 5px 14px;
 }
-.grid td > span {
+.grid th:first-child {
+	padding-left: 0;
+}
+.grid a {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 60px;
+}
+/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
+.grid a::after {
+	content: "";
+	position: absolute;
+	inset: 0 -100vw 0 0;
+}
+.grid a > span:last-child {
+	min-width: 0;
+}
+.grid .mark {
+	width: 38px;
+	height: 38px;
+}
+.grid small {
+	display: block;
+	color: #4f5370;
+	line-height: 1.3;
+}
+/* The bar and the cells of a row are one line of blocks: the same height and corners. */
+.cell,
+.form {
+	height: 40px;
+	border-radius: 6px;
+	line-height: 40px;
+}
+.cell {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	padding-inline: 12px;
+	white-space: nowrap;
+}
+.grid .cell small {
+	line-height: inherit;
+}
+.cell b,
+.grid strong {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 18px;
+}
+.root .cell b,
+.root .grid strong {
+	font-weight: 500;
+}
+.grid strong {
+	color: #4f5370;
+	font-size: 25px;
+}
+.grid .winner {
+	color: #17174a;
+}
+.form {
+	display: flex;
+	gap: 2px;
+	width: clamp(118px, 15vw, 190px);
+	overflow: hidden;
+}
+.form i {
+	flex-basis: 0;
+	font-size: 15px;
+	font-style: normal;
+	font-weight: 600;
+	text-align: center;
+}
+.key i {
+	width: 14px;
+	height: 14px;
+	border-radius: 4px;
+}
+/* The three differ in lightness, so also without the colour. */
+.allRight {
+	background: #0b6a55;
+	color: white;
+}
+.someRight {
+	background: #a3d6c4;
+}
+.noneRight {
+	background: #ea8d75;
+}
+.key {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0 10px;
-	padding: 9px 12px;
-	border-radius: 6px;
+	gap: 6px 22px;
+	margin-top: 16px;
+	color: #26304f;
+	font-size: 14px;
+}
+.key span {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 .closing {
@@ -900,33 +831,28 @@
 	border-top: 1px solid #d3dbd9;
 }
 
+@media (max-width: 1100px) {
+	.cell small {
+		display: none;
+	}
+	.cell {
+		padding-inline: 8px;
+	}
+	.grid a {
+		gap: 10px;
+	}
+	.grid td,
+	.grid thead th:not(:first-child) {
+		padding-left: 9px;
+	}
+}
 @media (max-width: 767px) {
 	.width {
 		width: calc(100% - 40px);
 	}
-	.root {
-		padding-bottom: calc(57px + env(safe-area-inset-bottom));
-	}
 	.headerRow {
-		justify-content: space-between;
 		gap: 12px;
 		height: 60px;
-	}
-	/* The sections are at the bottom, under the thumb. */
-	.header nav {
-		position: fixed;
-		inset: auto 0 0;
-		z-index: 20;
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0;
-		padding-bottom: env(safe-area-inset-bottom);
-		border-top: 1px solid #d3dbd9;
-		background: white;
-	}
-	.header nav a {
-		height: 56px;
-		text-align: center;
 	}
 	.stale {
 		padding-inline: 20px;
@@ -1040,73 +966,47 @@
 		width: 32px;
 		height: 32px;
 	}
-	.ranking {
-		padding: 22px 14px 18px;
-	}
-	.ranking > p {
-		margin: 0 56px 4px 148px;
-		font-size: 15px;
-	}
-	.ranking a {
-		grid-template-columns: 28px 104px minmax(0, 1fr) 48px;
-		gap: 8px;
-		min-height: 50px;
-	}
-	.ranking a b,
-	.gaps a > b,
-	.grid th b {
-		font-size: 14px;
-	}
-	.gaps a {
-		grid-template-columns: 28px minmax(0, 1fr) auto;
-		gap: 6px 10px;
-		padding: 11px 0 14px;
-		font-size: 14px;
-	}
-	.gap {
-		grid-area: 2 / 1 / auto / -1;
-	}
-	.gaps .mark {
-		width: 28px;
-		height: 28px;
-	}
-	/* Three coins and the longest name need the whole width. */
-	.grid .mark {
-		display: none;
-	}
-	.grid thead th:first-child {
-		width: 36%;
+	.gridSheet {
+		padding: 8px 14px 18px;
 	}
 	.grid thead th:not(:first-child) {
-		padding-left: 7px;
-		font-size: 14px;
+		padding-left: 4px;
+		font-size: 13px;
 	}
-	.grid .coin {
-		gap: 4px;
+	.grid thead th:has(.coin) {
+		width: auto;
 	}
-	.grid a {
-		grid-template-columns: minmax(0, 1fr);
+	.grid thead .coin {
+		flex-direction: column;
+		gap: 2px;
+		padding-block: 6px;
+		font-size: 13px;
 	}
 	.grid td {
-		padding-left: 3px;
+		padding: 4px 0 4px 4px;
 	}
-	.grid td > span {
-		padding: 5px 4px;
-		line-height: 1.35;
+	.grid a b {
+		font-size: 14px;
 	}
-	.root .grid small {
+	.cell {
+		justify-content: center;
+		padding: 0;
+	}
+	.cell b {
+		font-size: 14px;
+	}
+	.grid strong {
+		font-size: 17px;
+	}
+	.form {
+		gap: 1px;
+		width: 92px;
+		height: 18px;
+		margin-top: 5px;
+		line-height: 18px;
+	}
+	.form i {
 		font-size: 12px;
-		white-space: nowrap;
-	}
-	.ranking .mark {
-		width: 28px;
-		height: 28px;
-	}
-	.ranking strong {
-		font-size: 19px;
-	}
-	.race i {
-		height: 24px;
 	}
 	.closingRow {
 		padding: 32px 0 26px;

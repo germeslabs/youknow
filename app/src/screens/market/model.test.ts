@@ -42,22 +42,21 @@ const sellerOf = (rounds: MarketRound[]) => {
 	return toMarket(snapshot).sellers[0];
 };
 
-it("counts right calls and how sure the seller was, also by coin", () => {
+it("counts right calls, also by coin", () => {
 	const account = sellerOf([
 		round("1", [7000, 6000]),
 		round("2", [2000, 3000]),
 	]);
 	expect(account).toMatchObject({ calls: 4, rightCalls: 2, share: 50 });
-	expect(account?.sure).toBeCloseTo((70 + 60 + 80 + 70) / 4);
 	expect(account?.coins.get("ETH")).toEqual({ calls: 2, rightCalls: 1 });
 	expect(account?.coins.get("BTC")).toEqual({ calls: 2, rightCalls: 1 });
 });
 
-it("takes 45 to 55% as no side and counts a chance only up to 80%", () => {
+it("takes 45 to 55% as no side", () => {
 	const account = sellerOf([
 		round("1", [4500, 5500]),
 		round("2", [9500, 5600]),
 	]);
 	expect(account).toMatchObject({ calls: 2, rightCalls: 1 });
-	expect(account?.sure).toBeCloseTo((80 + 56) / 2);
+	expect(account?.coins.get("ETH")).toEqual({ calls: 1, rightCalls: 1 });
 });
