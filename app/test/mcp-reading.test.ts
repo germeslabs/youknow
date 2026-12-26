@@ -63,6 +63,7 @@ it("leads an agent from the list of rounds to an order", async () => {
 				assets: [
 					{ asset: "ETH", startPrice: null, endedHigher: null },
 					{ asset: "SOL" },
+					{ asset: "BTC" },
 				],
 				entryCount: 1,
 				purchaseCount: 1,
@@ -102,11 +103,11 @@ it("shows results, forecasts and scores after the reveal", async () => {
 		outcomes: "1",
 		settledAt: String(START + 3400n),
 		revealDeadline: String(START + 7000n),
-		startPrices: ["345012000000", "12000000000"],
-		endPrices: ["346000000000", "11950000000"],
+		startPrices: ["345012000000", "12000000000", "4935700000000"],
+		endPrices: ["346000000000", "11950000000", "4900000000000"],
 	});
 	addEvent("ForecastRevealed", "5", {
-		probs: ["6200", "4900"],
+		probs: ["6200", "4900", "3800"],
 		score: "2715000000",
 	});
 	chain.now = START + 3500n;
@@ -120,6 +121,7 @@ it("shows results, forecasts and scores after the reveal", async () => {
 		assets: [
 			{ startPrice: "3450.12", endPrice: "3460", endedHigher: true },
 			{ startPrice: "120", endPrice: "119.5", endedHigher: false },
+			{ startPrice: "49357", endPrice: "49000", endedHigher: false },
 		],
 		entries: [
 			{
@@ -128,6 +130,7 @@ it("shows results, forecasts and scores after the reveal", async () => {
 				forecast: [
 					{ asset: "ETH", probability: 6200 },
 					{ asset: "SOL", probability: 4900, isUnsure: true },
+					{ asset: "BTC", probability: 3800, isUnsure: false },
 				],
 				scorePercent: 27.15,
 				testWallet: null,
@@ -135,7 +138,7 @@ it("shows results, forecasts and scores after the reveal", async () => {
 					rounds: 1,
 					soldRounds: 1,
 					unrevealedRounds: 0,
-					calls: 1,
+					calls: 2,
 					accuracy: 10000,
 					claimed: 6200,
 					avgScorePercent: 27.15,

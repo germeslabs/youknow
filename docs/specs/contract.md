@@ -13,6 +13,7 @@ The contract, `YouKnowMarket`, runs forecast rounds, holds buyers' payments and 
 | Oracle | Pyth, `0xA2aa501b19aff244D90cc15a4Cf739D2725B5729` |
 | ETH/USD feed | `0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace` |
 | SOL/USD feed | `0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d` |
+| BTC/USD feed | `0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43` |
 
 Not in this version: protocol fee, compensation for a forecast that was sold but not delivered, a minimum history for the rating, an on-chain registry of contract versions.
 

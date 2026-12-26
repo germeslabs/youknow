@@ -136,7 +136,7 @@ export function registerPrepareCommit(
 				)
 				.optional()
 				.describe(
-					'For every asset of the round, the probability in basis points that its price ends higher, such as {"ETH": 6200, "SOL": 4500}',
+					'For every asset of the round, the probability in basis points that its price ends higher, such as {"ETH": 6200, "SOL": 4500, "BTC": 5800}',
 				),
 			price: priceField.optional(),
 			copies: z

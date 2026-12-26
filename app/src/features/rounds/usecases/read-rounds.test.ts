@@ -206,6 +206,7 @@ it("finds rounds by phase and asset, and leaves out markets we do not serve", as
 	expect(await found({ phases: ["live"] })).toEqual(["2"]);
 	expect(await found({ phases: ["live", "open"] })).toEqual(["2", "1"]);
 	expect(await found({ symbol: "SOL" })).toEqual(["1"]);
+	expect(await found({ symbol: "BTC" })).toEqual([]);
 	expect(await found({ phases: ["closed"] })).toEqual([]);
 });
 
@@ -344,7 +345,7 @@ it("answers over HTTP", async () => {
 		items: [{ roundId: "1" }],
 		nextCursor: null,
 	});
-	for (const wrong of ["?phase=opened", "?asset=BTC", "?cursor=x"])
+	for (const wrong of ["?phase=opened", "?asset=DOGE", "?cursor=x"])
 		expect((await list(wrong)).status).toBe(400);
 
 	const params = { chainId: "84532", market: market.market };

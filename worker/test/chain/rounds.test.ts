@@ -117,7 +117,7 @@ it("opens one round of the series, settles it with the exact fee and opens the n
     const hash = await client.writeContract({
       ...priceSource,
       functionName: "setPrices",
-      args: [at, [price, price]],
+      args: [at, roundTemplates.hour.assets.map(() => price)],
     });
     await client.waitForTransactionReceipt({ hash });
     const question = { second: Number(at), feeds: roundTemplates.hour.assets };

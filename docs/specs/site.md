@@ -148,7 +148,7 @@ landing.
 1. "Won't rise" with 58% is sent as 4200: `probs` are always the chance that the price ends higher. A tie counts as "not
    higher".
 2. The deposit is 1.6 of the price for each copy. Defaults are 1 USDC and 3 copies, as in MCP: a deposit of 4.80.
-3. A skipped coin is sent as 5000. It scores zero, so a forecast for one of two coins earns or loses about half, and the
+3. A skipped coin is sent as 5000. It scores zero, so a forecast for one of three coins earns or loses about a third, and the
    check says so. Buyers learn about it only when they open the forecast, because nothing about the answer can be shown
    before. The slider starts at 56% because 45 to 55% counts as no firm opinion. MCP only warns about it.
    The limits of the form, whole USDC from 1 to 100 and up to 20 copies, are *proposed*: the contract has none of them.
@@ -194,7 +194,7 @@ enforces.
 
 ### When there are more coins
 
-*Proposed, not for the first version.* Two coins fit on two cards, twelve don't. `g7` and `s11` show what changes.
+*Proposed, not for the first version.* Three coins fit on three cards, twelve don't. `g7` and `s11` show what changes.
 
 - One forecast is about one coin, and each coin has its own hourly round. The contract allows it already: a round takes
   1 to 16 assets, and here it takes one. The worker needs more: today it runs one series
@@ -207,7 +207,7 @@ enforces.
 - The seller first picks a coin in the same list with the same search, then answers for it. Price and check do not
   change. A wallet can sell one forecast for each coin in an hour, each with its own deposit.
 
-To make this cheap later, read the coins from the round from the start and never write "ETH and SOL" into a component.
+To make this cheap later, read the coins from the round from the start and never write "ETH, SOL and BTC" into a component.
 
 ## 6. Look
 
