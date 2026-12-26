@@ -188,7 +188,8 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
 ## 5. Delivering a forecast
 
 The buyer signs this text with `personal_sign`: `\n` between lines, none at the end, lowercase addresses, `expiresAt`
-not in the past and at most 300 seconds ahead.
+not in the past and at most 300 seconds after the latest block. The block can be a little behind the clock of the
+client, so sign for 240 seconds or less.
 
 ```text
 youknow open
@@ -201,6 +202,7 @@ expiresAt: 1798268700
 
 | Check, in order | Refusal |
 | --- | --- |
+| The market has the entry | 404 |
 | The signature belongs to `buyer` and has not expired | 401 |
 | `purchaseOf` is `Bought` or `Refunded` | 403 |
 | The round has started | 409, repeat later |
@@ -222,8 +224,9 @@ Everyone may use the API and MCP, within a rate limit (Alex, 26 December).
 | Sign the same order again | Existing payment or finished result, no charge |
 | Open a forecast, read anything | Safe, nothing changes |
 
-- The limit is counted by IP address, in the memory of the single `web` process, in one place for API and MCP. A restart
-  resets it. *Proposed:* 600 reads and 60 writes a minute, high because many people at the venue share one address.
+- The limit is counted by IP address, for IPv6 by its first 64 bits, in the memory of the single `web` process, in one
+  place for API and MCP. A restart resets it. *Proposed:* 600 reads and 300 writes a minute, high because many people at
+  the venue share one address. An invalid request counts too.
 - Above it the answer is 429 `requests.too_many` with `Retry-After`. `/api/health` has no limit.
 - The address is the one nginx adds last to `X-Forwarded-For`; earlier values can be forged. If the domain goes through
   the Cloudflare proxy, that address belongs to Cloudflare. Check this before turning the limit on.

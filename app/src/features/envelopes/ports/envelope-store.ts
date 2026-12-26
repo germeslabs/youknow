@@ -1,3 +1,4 @@
+import type { Envelope } from "@youknow/shared";
 import type { StoredEnvelope } from "../domain/envelope";
 
 export type EnvelopeStore = {
@@ -15,6 +16,14 @@ export type EnvelopeStore = {
 		roundId: bigint;
 		seller?: `0x${string}`;
 	}) => Promise<boolean>;
+	/** The forecast behind an entry, matched by hash, round and seller. */
+	loadForEntry: (entry: {
+		chainId: number;
+		market: `0x${string}`;
+		commitHash: `0x${string}`;
+		roundId: bigint;
+		seller: `0x${string}`;
+	}) => Promise<Envelope | undefined>;
 	/**
 	 * Returns false and saves nothing when the round already has `limit` envelopes. Saving the same one again is not an
 	 * error and changes nothing.
