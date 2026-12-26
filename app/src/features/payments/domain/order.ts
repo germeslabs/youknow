@@ -35,6 +35,9 @@ export type Authorization = {
 	signature: Hex;
 };
 
+/** Name and version in the EIP-712 domain of USDC on Base Sepolia. Wallets sign them. */
+export const usdcDomain = { name: "USDC", version: "2" } as const;
+
 /**
  * The rule of the contract. A seller signs one certain nonce, so the payment is good for this entry only. A buyer
  * chooses the nonce, but not one that looks like a seller's.

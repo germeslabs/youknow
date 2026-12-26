@@ -144,8 +144,9 @@ a new salt.
 
 **The nonce of an entry over HTTP.** An ordinary x402 client signs a random nonce, so it can buy copies but not pay for
 an entry. A seller's client computes the nonce itself from the order it sends, with the formula in
-[contract.md](contract.md), section 9. The 402 answer has our result in `accepts[0].extra.commitNonce`, only to compare:
-a nonce taken unchecked from a server protects nothing. `shared/` has the function `commitNonce`.
+[contract.md](contract.md), section 9. The 402 answer has our result in `accepts[0].extra.commitNonce`, only to
+compare: a nonce taken unchecked from a server protects nothing. The answer says so in its message and in the resource
+description. `shared/` has the function `commitNonce`.
 
 | Answer | When |
 | --- | --- |
