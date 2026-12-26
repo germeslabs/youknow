@@ -108,6 +108,13 @@ test.each<[string, (answer: ReturnType<typeof evidence>) => unknown, string]>([
   expect(judge(change(evidence(policy())))).toEqual(unverified(reason));
 });
 
+test("the ids of Coinbase have no version, and their case does not matter", () => {
+  const id = "ABCDEF12-aaaa-0000-0000-abcdefabcdef";
+  const answer = evidence(policy(undefined, { id }));
+  answer.account.policies = [id.toLowerCase()];
+  expect(judge(answer)).toMatchObject(both);
+});
+
 test("a second policy of the same scope is unknown to us", () => {
   const answer = evidence(accountPolicy(rejectRules), {
     ...accountPolicy([paymentRule, openingRule]),

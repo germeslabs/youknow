@@ -6,7 +6,8 @@ import { addressSchema } from "#/contracts/public";
  * policy are strict: a field that we do not know could change what a rule means, so it makes the evidence unusable.
  */
 
-const idSchema = z.uuid();
+/** Coinbase asks only for the form, not for a version of RFC 9562. */
+const idSchema = z.guid().toLowerCase();
 const actionSchema = z.enum(["accept", "reject"]);
 const wholeNumberSchema = z.string().regex(/^\d{1,78}$/);
 const listOperatorSchema = z.enum(["in", "not in"]);
