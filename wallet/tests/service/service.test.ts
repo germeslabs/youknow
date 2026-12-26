@@ -1,0 +1,315 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ok, refuse, type View, viewSchema } from "#/contracts/public";
+import type { WalletProvider } from "#/contracts/service";
+import { type Connection, connectIpc, createFrameReader, encodeFrame } from "#/ipc";
+import { MAX_HOST_FRAME_BYTES } from "#/ipc/host";
+import { HELLO_TIMEOUT_MS } from "#/wallet/service/agents";
+import { absentParts } from "#/wallet/service/absent-parts";
+import { type ServiceParts, startService } from "#/wallet/service/service";
+import { connectionPair } from "#test/connection";
+import {
+  buyer,
+  entry,
+  fakePolicyVerifier,
+  fakeWalletProvider,
+  marker,
+  profileKey,
+  seller,
+} from "#test/fakes";
+
+type Message = Record<string, unknown> & { op: string; payload: Record<string, unknown> };
+type Reply = { ok: true; result: unknown } | { ok: false; error: { code: string } };
+
+const { installationId } = profileKey;
+const profile = { installationId, profileId: "buyer" };
+const provider = (overrides: Partial<WalletProvider> = {}) => ({
+  provider: () => ({ ...fakeWalletProvider(), ...overrides }),
+  policies: () => fakePolicyVerifier(),
+});
+const stored = { active: { profile: profileKey, address: buyer }, staged: null };
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+/** Plays the native host by hand: Rust has the same part in `desktop/crates/host`. */
+async function startHost(
+  answers: Record<string, unknown> = {},
+  parts: Partial<ServiceParts> = {},
+  chunkBytes?: number,
+) {
+  const [serviceEnd, hostEnd] = connectionPair(chunkBytes);
+  const binding = "b1".repeat(32);
+  const asked: Message[] = [];
+  const views: View[] = [];
+  const waiting = new Map<string, (reply: Reply) => void>();
+  const agents = new Map<string, Connection>();
+  const table: Record<string, unknown> = {
+    credential_state: { active: null, staged: null },
+    readiness: { mode: "reads_only", reason: "unproven_isolation" },
+    ...answers,
+  };
+  const send = (message: object) =>
+    hostEnd.send(encodeFrame({ v: 1, binding, ...message }, MAX_HOST_FRAME_BYTES));
+
+  const read = createFrameReader(MAX_HOST_FRAME_BYTES);
+  hostEnd.onData((bytes) => {
+    for (const message of read(bytes) as (Message & Reply & { id: string })[]) {
+      const { id, op, payload } = message;
+      if ("ok" in message) {
+        waiting.get(id)?.(message);
+        continue;
+      }
+      asked.push(message);
+      if (op === "publish_view") views.push(viewSchema.parse(payload.view));
+      const connection = agents.get(payload.connectionId as string);
+      if (op === "agent_send") connection?.send(encodeFrame(payload.message));
+      if (op === "agent_close") connection?.close();
+      const answer = table[op] ?? {};
+      if (typeof answer === "string") send({ id, op, ok: false, error: { code: answer } });
+      else if (answer !== "never") send({ id, op, ok: true, result: answer });
+    }
+  });
+  const onEnd = vi.fn();
+  startService(serviceEnd, { ...absentParts, ...parts }, onEnd);
+
+  const ask = (op: string, payload: object) => {
+    const id = crypto.randomUUID().replaceAll("-", "");
+    const reply = new Promise<Reply>((resolve) => waiting.set(id, resolve));
+    send({ id, op, payload });
+    return reply;
+  };
+  const press = (action: object, generation = views.at(-1)?.generation) =>
+    ask("window_action", { profileId: "buyer", generation, action });
+  /** A real client of an agent, whose connection goes through the host. */
+  const connect = async (client: "codex" | null = "codex") => {
+    const [agentEnd, socket] = connectionPair();
+    const connectionId = crypto.randomUUID().replaceAll("-", "");
+    agents.set(connectionId, socket);
+    const readAgent = createFrameReader();
+    socket.onData((bytes) => {
+      for (const message of readAgent(bytes)) void ask("agent_message", { connectionId, message });
+    });
+    socket.onClose(() => void ask("agent_closed", { connectionId }));
+    await ask("agent_opened", { connectionId, client });
+    return { agentEnd, connectionId };
+  };
+  const agent = async (client?: "codex" | null) => {
+    const { agentEnd } = await connect(client);
+    const connected = await connectIpc(agentEnd, profile);
+    if (!connected.ok) throw new Error(connected.error.code);
+    return connected.value;
+  };
+  await ask("start", { installationId });
+  await settle();
+  const count = (op: string) => asked.filter((one) => one.op === op).length;
+  return { ask, press, connect, agent, views, asked, count, table, onEnd, hostEnd };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("an agent", () => {
+  it("opens the setup of the one window, as often as it asks", async () => {
+    const host = await startHost();
+    const [codex, unknown] = [await host.agent(), await host.agent(null)];
+    for (const agent of [codex, codex, unknown])
+      expect(await agent.call("setup_wallet", {})).toEqual(ok({ state: "unconfigured" }));
+    expect(host.count("show_window")).toBe(3);
+    expect(host.views.map((view) => view.setupAskedBy)).toEqual([
+      null,
+      null,
+      { client: "codex" },
+      { client: null },
+    ]);
+  });
+
+  it("works also when the bytes come in pieces", async () => {
+    const host = await startHost({}, {}, 7);
+    const agent = await host.agent();
+    expect(await agent.call("setup_wallet", {})).toEqual(ok({ state: "unconfigured" }));
+  });
+
+  it("gets no money without a wallet", async () => {
+    const agent = await (await startHost()).agent();
+    const absent = refuse("wallet_not_configured");
+    expect(await agent.call("buy_forecast", { entry, maxPrice: "1" })).toEqual(absent);
+    expect(await agent.call("open_forecast", { entry })).toEqual(absent);
+    const status = { operationId: `op_${"0a".repeat(16)}` };
+    expect(await agent.call("get_purchase_status", status)).toEqual(refuse("not_found"));
+    expect(await agent.call("get_wallet", {})).toMatchObject({
+      value: { state: "unconfigured", address: null, balance: null, canBuy: false },
+    });
+  });
+
+  it("is refused with another installation or profile", async () => {
+    const host = await startHost();
+    for (const wrong of [
+      { ...profile, installationId: "install-2" },
+      { ...profile, profileId: "seller" },
+    ]) {
+      const { agentEnd } = await host.connect();
+      expect(await connectIpc(agentEnd, wrong)).toEqual(refuse("unbound"));
+    }
+  });
+
+  it("is sent away when it does not introduce itself", async () => {
+    const host = await startHost();
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const { connectionId } = await host.connect();
+    await vi.advanceTimersByTimeAsync(HELLO_TIMEOUT_MS);
+    vi.useRealTimers();
+    await settle();
+    expect(host.asked.at(-1)).toMatchObject({ op: "agent_close", payload: { connectionId } });
+  });
+
+  it("sees the wallet, and that purchases are off", async () => {
+    const host = await startHost({ credential_state: stored }, provider());
+    const agent = await host.agent();
+    expect(await agent.call("get_wallet", {})).toMatchObject({
+      value: {
+        state: "blocked",
+        address: buyer,
+        balance: "1000000",
+        canBuy: false,
+        checks: { address: true, policy: true, signature: false },
+      },
+    });
+    expect(await agent.call("buy_forecast", { entry, maxPrice: "1" })).toEqual(
+      refuse("isolation_unverified"),
+    );
+  });
+});
+
+describe("the window", () => {
+  const staged = { ...profileKey, generation: 2 };
+
+  it("leads from the files to a chosen address", async () => {
+    const host = await startHost({ import_credentials: { staged } }, provider());
+    const agent = await host.agent();
+    expect(await host.press({ kind: "import" })).toMatchObject({ result: { state: "importing" } });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({
+      state: "choosing_address",
+      generation: 2,
+      accounts: [{ address: buyer, name: "buyer" }],
+    });
+    // Drawn before the import, or not in the list.
+    const choose = (address: string) => ({ kind: "choose_address", address });
+    expect(await host.press(choose(buyer), 0)).toMatchObject({ error: { code: "unbound" } });
+    expect(await host.press(choose(seller))).toMatchObject({ error: { code: "unbound" } });
+    expect(host.count("commit_credentials")).toBe(0);
+
+    expect(await host.press(choose(buyer))).toMatchObject({
+      result: { state: "verifying_policy" },
+    });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({
+      state: "blocked",
+      address: buyer,
+      accounts: [],
+      problem: "isolation_unverified",
+      balance: "1000000",
+    });
+    // The agent was let in for another wallet.
+    expect(await agent.call("get_wallet", {})).toEqual(refuse("unbound"));
+    expect(await (await host.agent()).call("setup_wallet", {})).toEqual(ok({ state: "blocked" }));
+  });
+
+  it.each([
+    ["storage_unavailable", "storage_unavailable"],
+    ["cancelled", null],
+  ])("goes back after %s", async (code, problem) => {
+    const host = await startHost({ import_credentials: code });
+    await host.press({ kind: "import" });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", problem });
+  });
+
+  it("does not take a store that is closed for an empty one", async () => {
+    const host = await startHost({ credential_state: "wallet_locked" }, provider());
+    expect(host.views.at(-1)).toMatchObject({ state: "blocked", problem: "wallet_locked" });
+    const agent = await host.agent();
+    expect(await agent.call("setup_wallet", {})).toEqual(ok({ state: "blocked" }));
+    expect(await agent.call("get_wallet", {})).toEqual(refuse("wallet_locked"));
+    expect(await agent.call("open_forecast", { entry })).toEqual(refuse("wallet_locked"));
+    host.table.credential_state = stored;
+    await host.press({ kind: "reconnect" });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ address: buyer, problem: "isolation_unverified" });
+  });
+
+  it("says when not everything is deleted", async () => {
+    const host = await startHost({ credential_state: stored, erase_credentials: "delete_pending" });
+    const agent = await host.agent();
+    await host.press({ kind: "delete" });
+    await settle();
+    expect(host.views.at(-1)?.state).toBe("delete_pending");
+    expect(await agent.call("setup_wallet", {})).toEqual(refuse("unbound"));
+
+    host.table.erase_credentials = {};
+    host.table.credential_state = { active: null, staged: null };
+    await host.press({ kind: "delete" });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", address: null });
+  });
+
+  it("ignores an answer about a former wallet", async () => {
+    let answer:
+      | ((accounts: Awaited<ReturnType<WalletProvider["listAccounts"]>>) => void)
+      | undefined;
+    const listAccounts = () =>
+      new Promise<Awaited<ReturnType<WalletProvider["listAccounts"]>>>((resolve) => {
+        answer = resolve;
+      });
+    const host = await startHost(
+      { credential_state: { active: null, staged } },
+      provider({ listAccounts }),
+    );
+    host.table.credential_state = { active: null, staged: null };
+    await host.ask("invalidate", { profileId: "buyer", reason: "locked" });
+    await settle();
+    answer?.(ok([{ address: buyer, name: "late" }]));
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", accounts: [] });
+  });
+});
+
+it("purchases resume before the first agent and close at the end", async () => {
+  const steps: string[] = [];
+  const host = await startHost(
+    {},
+    {
+      purchases: (context) => ({
+        ...absentParts.purchases(context),
+        resume: async () => void steps.push("resume"),
+        disconnected: () => void steps.push("disconnected"),
+        close: () => void steps.push("close"),
+      }),
+    },
+  );
+  expect(steps).toEqual(["resume"]);
+  (await host.connect()).agentEnd.close();
+  await settle();
+  await host.ask("stop", {});
+  await settle();
+  expect(steps).toEqual(["resume", "disconnected", "close"]);
+  expect(host.onEnd).toHaveBeenCalledOnce();
+});
+
+it("ends without its host", async () => {
+  const host = await startHost();
+  host.hostEnd.close();
+  await settle();
+  expect(host.onEnd).toHaveBeenCalledOnce();
+});
+
+it("an unexpected error says nothing", async () => {
+  const failing = provider({
+    usdcBalance: async () => {
+      throw new Error(marker.keySecret);
+    },
+  });
+  const host = await startHost({}, failing);
+  host.table.credential_state = stored;
+  await host.ask("invalidate", { profileId: "buyer", reason: "locked" });
+  await settle();
+  expect(host.views.at(-1)).toMatchObject({ state: "blocked", problem: "internal" });
+  expect(JSON.stringify(host.asked)).not.toContain("MARKER");
+});

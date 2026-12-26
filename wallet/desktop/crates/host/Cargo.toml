@@ -1,0 +1,22 @@
+[package]
+name = "youknow-wallet-host"
+description = "Starts the wallet service, connects agents to it and does the native work that it asks for"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+youknow-wallet-ipc = { path = "../ipc" }
+
+[dev-dependencies]
+interprocess = { version = "2.4", features = ["tokio"] }
+tempfile.workspace = true

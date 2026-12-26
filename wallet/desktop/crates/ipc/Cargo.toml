@@ -1,6 +1,6 @@
 [package]
 name = "youknow-wallet-ipc"
-description = "Frames, envelope and peer checks of the channel between the agent process and the wallet service"
+description = "Frames, values and the endpoint of the private channels of the wallet"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,7 +16,6 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = "0.7"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["process"] }

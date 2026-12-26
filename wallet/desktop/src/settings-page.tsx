@@ -1,5 +1,6 @@
+import type { View } from "#/contracts/public";
 import type { Service } from "./service";
-import { formatUsdc, shortAddress, type View } from "./view";
+import { formatUsdc, shortAddress } from "./view";
 import { Fact, Facts } from "./wallet-page";
 
 export function SettingsPage({ view, service }: { view: View; service: Service }) {
