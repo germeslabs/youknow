@@ -18,9 +18,12 @@ export type Profile = {
   maxPrice: bigint;
 };
 
-/** Who asks. Made only by the service after `PlatformGuard` has verified the process, never read from a message. */
+/**
+ * Who asks. Made only by the service from what the native host says about the process, never read from a message. A
+ * `null` client is not proven: it may ask for the setup and the state, and nothing more.
+ */
 export type BoundCaller = {
   connectionId: string;
-  client: "codex" | "claude-code";
+  client: "codex" | "claude-code" | null;
   profile: ProfileKey;
 };

@@ -14,6 +14,8 @@ Let a buyer inspect the market from a single local server before connecting a wa
 
 ## Scope
 
+Build the TypeScript stdio target independently from the TypeScript Wallet Service. Share public schemas only. Exercise the three reads on the public module and the final eight-tool registry in W19. Never import privileged market methods, the CDP client or SQLite here. Use local descriptions that refer only to available tools, even if upstream metadata mentions raw payment steps.
+
 Implement `wallet/src/server/`, `src/tools/` and the public client in `src/market/`. Follow [the market protocol](https://github.com/germeslabs/youknow/blob/main/docs/specs/mcp.md) for `get_rules`, `list_rounds` and `get_round`. Use a fixed HTTPS destination, refuse redirects, validate results and translate errors into safe local responses.
 
 ## Transport cases

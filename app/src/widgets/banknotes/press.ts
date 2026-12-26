@@ -1,5 +1,6 @@
 /** Draws the engraving of a banknote on a canvas. The geometry comes from docs/design/prototype.html, in CSS pixels. */
-export type Ctx = CanvasRenderingContext2D;
+import { type Ctx, canvasFor } from "@/lib/canvas";
+
 type Radius = (angle: number) => number;
 type Tier = keyof typeof PLATES;
 /** The same id and tier always print the same rosette. */
@@ -111,25 +112,6 @@ function outline(c: Ctx, f: Radius, back = false) {
 		c.lineTo(r * Math.sin(th), -r * Math.cos(th));
 	}
 	c.closePath();
-}
-
-function context(node: HTMLCanvasElement): Ctx {
-	const c = node.getContext("2d");
-	if (!c) throw new Error("Canvas unavailable");
-	return c;
-}
-
-/** Sizes the canvas for sharp lines and clears it. */
-export function canvasFor(node: HTMLCanvasElement, w: number, h: number) {
-	if (node.width !== Math.round(w * 2) || node.height !== Math.round(h * 2)) {
-		node.width = Math.round(w * 2);
-		node.height = Math.round(h * 2);
-	}
-	const c = context(node);
-	c.setTransform(2, 0, 0, 2, 0, 0);
-	c.clearRect(0, 0, w, h);
-	c.lineJoin = "round";
-	return c;
 }
 
 export function blend(c: Ctx, x0: number, x1: number, ...inks: string[]) {

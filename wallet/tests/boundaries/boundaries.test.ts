@@ -32,6 +32,7 @@ describe("a program that breaks the rules", () => {
       "agent: src/ipc/helper.ts imports src/security/signer.ts",
       "agent: src/server/main.ts imports a module whose name is computed",
       "agent: src/server/main.ts imports src/market/service/client.ts",
+      "agent: src/tools/host.ts imports src/ipc/host/channel.ts",
       "agent: src/tools/reexport.ts imports src/security/signer.ts",
       "agent: src/tools/unused.ts imports src/security/signer.ts",
     ]);
@@ -42,6 +43,13 @@ describe("a program that breaks the rules", () => {
       "webview: desktop/src/main.tsx imports @tauri-apps/plugin-shell",
       "webview: desktop/src/main.tsx imports node:fs/promises",
       "webview: src/contracts/public/state.ts imports src/contracts/service/secret.ts",
+    ]);
+  });
+
+  it("is caught in the service, which must not start processes or mix with the agent", () => {
+    expect(findViolations(fixture("service-privileged"), targets.service)).toEqual([
+      "service: src/wallet/service/main.ts imports node:child_process",
+      "service: src/wallet/service/main.ts imports src/server/main.ts",
     ]);
   });
 
