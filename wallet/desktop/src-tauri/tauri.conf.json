@@ -3,8 +3,8 @@
   "productName": "YouKnow Wallet",
   "identifier": "markets.youknow.wallet",
   "build": {
-    "beforeDevCommand": "pnpm exec vite --config desktop/vite.config.ts",
-    "beforeBuildCommand": "pnpm build:window",
+    "beforeDevCommand": "pnpm build:service && pnpm exec vite --config desktop/vite.config.ts",
+    "beforeBuildCommand": "pnpm build",
     "devUrl": "http://localhost:5183",
     "frontendDist": "../dist"
   },
@@ -39,6 +39,7 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": ["runtime/*"]
   }
 }
