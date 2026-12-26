@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCard, ChoiceGroup } from "@/components/ui/choice-group";
+import { Countdown } from "@/components/ui/countdown";
+import { DisplayText } from "@/components/ui/display-text";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -21,6 +23,7 @@ function FormControlExamples() {
 	const [query, setQuery] = useState("");
 	const [name, setName] = useState("");
 	const [answer, setAnswer] = useState<"rise" | "fall">("rise");
+	const [coin, setCoin] = useState("BTC");
 	const [level, setLevel] = useState<"60" | "70" | "80">("80");
 	const [sure, setSure] = useState(64);
 	const [price, setPrice] = useState("2");
@@ -110,6 +113,23 @@ function FormControlExamples() {
 							{ value: "80", label: "80% sure", tone: "mint" },
 						]}
 					/>
+					<div className="grid gap-4 rounded-xl bg-paper-mint p-4">
+						<DisplayText size="lg">
+							<Countdown format="compact" seconds={65} />
+						</DisplayText>
+						<SegmentedControl
+							variant="detailed"
+							aria-label="Coin on the chart"
+							disabled={disabled}
+							value={coin}
+							onValueChange={setCoin}
+							options={[
+								{ value: "BTC", label: "BTC", detail: "+0.074%" },
+								{ value: "ETH", label: "ETH", detail: "−0.007%" },
+								{ value: "SOL", label: "SOL", detail: "…" },
+							]}
+						/>
+					</div>
 				</Example>
 				<Example number="03" title="ChoiceGroup and NumberStepper">
 					<FormField label="Price of a copy, USDC" disabled={disabled}>
