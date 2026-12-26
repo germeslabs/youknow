@@ -7,7 +7,8 @@ export type Loop = {
 
 /**
  * Repeats `step`, one at a time, with a pause of `intervalMs` in between. A failed step goes to `onError` and the
- * loop continues; the pause doubles with every failure in a row, up to `maxPauseMs`.
+ * loop continues; the pause then doubles with every failure in a row, but is never longer than
+ * `maxPauseMs`.
  */
 export function startLoop(options: {
   intervalMs: number;
@@ -28,7 +29,7 @@ export function startLoop(options: {
         failures++;
         onError(error);
       }
-      const pause = Math.min(intervalMs * 2 ** failures, maxPauseMs);
+      const pause = failures === 0 ? intervalMs : Math.min(intervalMs * 2 ** failures, maxPauseMs);
       await sleep(pause, undefined, { signal: stopping.signal }).catch(() => {});
     }
   }
