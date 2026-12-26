@@ -488,6 +488,27 @@ describe("the checker", () => {
     expect(problems.size).toBe(0);
   });
 
+  it("looks only at the newest payment when the same order was signed again", async () => {
+    addPayment("a", { nonce: "0x1", state: "failed", reason: "expired" });
+    addPayment("b", { nonce: "0x1", state: "done" });
+    node.state.accounted.add("a");
+    addEvent("ForecastCommitted", { entryId: "4", data: { commitHash } });
+    readEventsUpTo(100);
+    await worker.check();
+    expect(payment("a")).toMatchObject({ state: "failed", reason: "expired" });
+  });
+
+  it("completes the live payment when the transaction of an expired one is mined after all", () => {
+    addPayment("a", { nonce: "0x1", state: "failed", reason: "expired" });
+    addPayment("b", { nonce: "0x1" });
+    const log = { address: MARKET, topics: [], data: "0x" as const };
+    worker.inQueue((hooks) =>
+      hooks.onClosed({ actionKey: "pay:a", outcome: "succeeded", hash: HASH, logs: [log] }),
+    );
+    expect(payment("a").state).toBe("failed");
+    expect(payment("b")).toMatchObject({ state: "done", entry_id: "7", tx_hash: HASH });
+  });
+
   it("closes the problem when a person finds that the authorization was cancelled", async () => {
     addPayment("a", { ...buy, state: "failed", reason: "expired" });
     node.state.used.add("a");

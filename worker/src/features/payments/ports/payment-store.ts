@@ -15,7 +15,8 @@ export type PaymentStore = {
   queued: () => QueuedPayment[];
   /**
    * Payments whose end may have to be decided: open ones that expire before `time` (seconds since 1970), and failed ones,
-   * because their authorization can still be used by others. Ordered by id, which never changes.
+   * because their authorization can still be used by others. A seller who signs the same order again uses the same
+   * nonce, and then only the newest payment with it counts. Ordered by id, which never changes.
    */
   toCheck: (time: number) => Payment[];
   /** Tells the site that payments can be sent now. Without this for a minute it accepts no new ones. */
@@ -35,7 +36,10 @@ export type PaymentChanges = {
   find: (id: string) => Payment | undefined;
   /** False when the payment is not `queued` any more. */
   markSent: (id: string) => boolean;
-  /** Whatever the state was: the money has moved. */
+  /**
+   * Whatever the state was: the money has moved. When the same order was signed again in the meantime, the live payment
+   * with this nonce is the one that is done.
+   */
   markDone: (id: string, result: { entryId: bigint; txHash: Hex }) => void;
   /** Changes only a `sent` payment. One that has expired in the meantime stays `failed`. */
   requeue: (id: string) => void;
