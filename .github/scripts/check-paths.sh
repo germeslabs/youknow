@@ -27,7 +27,7 @@ else
       .gitmodules|contracts/*) contracts=true chain=true ;;
       shared/scripts/*|shared/src/abi/*|shared/src/deployments.json) contracts=true chain=true worker=true ;;
       shared/*|worker/*) chain=true worker=true ;;
-      .nvmrc) chain=true ;;
+      .nvmrc) contracts=true chain=true site=true worker=true ;;
       package.json|pnpm-*) chain=true site=true worker=true ;;
     esac
     # A workspace manifest can also affect the site image.

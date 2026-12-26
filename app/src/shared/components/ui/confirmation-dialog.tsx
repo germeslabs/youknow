@@ -6,11 +6,12 @@ import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { dialogClass, overlayClass, panelClass } from "@/components/ui/dialog";
 import { Heading } from "@/components/ui/heading";
+import { useReturnFocus } from "@/lib/use-return-focus";
 import { cn } from "@/lib/utils";
 
 /**
  * Asks before a step that cannot be undone. A press outside does nothing, so nobody answers by accident.
- * Escape cancels. The focus starts on the cancel button.
+ * Escape cancels. The focus starts on the cancel button. Long details scroll above the buttons.
  */
 function ConfirmationDialog({
 	trigger,
@@ -41,6 +42,7 @@ function ConfirmationDialog({
 	children?: React.ReactNode;
 	className?: string;
 }) {
+	const returnFocus = useReturnFocus({});
 	return (
 		<AlertDialogPrimitive.Root {...props}>
 			{trigger ? (
@@ -52,17 +54,25 @@ function ConfirmationDialog({
 				<AlertDialogPrimitive.Overlay className={overlayClass} />
 				<AlertDialogPrimitive.Content
 					data-slot="confirmation-dialog"
-					className={cn(panelClass, dialogClass, className)}
+					className={cn(
+						panelClass,
+						dialogClass,
+						"flex flex-col overflow-hidden",
+						className,
+					)}
 					onEscapeKeyDown={() => onCancel?.()}
+					{...returnFocus}
 				>
-					<AlertDialogPrimitive.Title asChild>
-						<Heading className="text-2xl leading-[1.2]">{title}</Heading>
-					</AlertDialogPrimitive.Title>
-					<AlertDialogPrimitive.Description className="text-ink-soft">
-						{description}
-					</AlertDialogPrimitive.Description>
-					{children}
-					<div className="grid gap-2.5">
+					<div className="-m-1 grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-1 *:min-w-0">
+						<AlertDialogPrimitive.Title asChild>
+							<Heading className="text-2xl leading-[1.2]">{title}</Heading>
+						</AlertDialogPrimitive.Title>
+						<AlertDialogPrimitive.Description className="text-ink-soft">
+							{description}
+						</AlertDialogPrimitive.Description>
+						{children}
+					</div>
+					<div className="grid shrink-0 gap-2.5">
 						<AlertDialogPrimitive.Action asChild>
 							<Button
 								fullWidth

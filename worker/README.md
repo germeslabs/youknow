@@ -3,7 +3,7 @@
 The background process that runs the market. So far it copies the events of the market contract into the database,
 collects prices, opens and settles rounds, submits signed payments, reveals forecasts, and sends refunds and payouts.
 
-Run from the repository root, with Node 24:
+Run from the repository root, with Node 26:
 
 ```sh
 pnpm install
@@ -13,9 +13,9 @@ pnpm dev:worker
 
 ## What it does
 
-- **Six loops**: `events`, `prices`, `payments`, `organizer`, `relayer`, `reveal-watch`, listed in
-  `src/composition/loops.ts`. `organizer` and `relayer` send transactions. They and `reveal-watch` run only with wallet
-  keys and a `current` market. A failing loop is
+- **Eight loops**: `events`, `prices`, `payments`, `problems`, `balances`, `organizer`, `relayer`, `reveal-watch`, listed in
+  `src/composition/loops.ts`. `organizer` and `relayer` send transactions. They, `reveal-watch` and `balances`, which
+  warns before a wallet runs out of ETH, run only with wallet keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
 - **Prices.** Gets the signed Pyth prices for the start and the end of every open round and stores them. See
@@ -26,6 +26,7 @@ pnpm dev:worker
   `reveal-watch` reports the sold entries that are at risk, whatever the relayer is busy with.
 - **Refunds and payouts.** Sends the money to every buyer and seller as soon as the contract allows it.
 - **Marking.** Gives the worst score to an entry that nobody has revealed in time, also when nobody has bought it.
+- **Voiding.** Only when a round can never be settled, checked again after the void delay. See section 3 there.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
   `shared/src/deployments.json` has no contract. Any other market without a contract is logged and looked for every
   30 seconds, in a loop `deployments` that runs only then. If the node does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
@@ -34,6 +35,9 @@ pnpm dev:worker
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
   the lease, or cannot renew it for 25 seconds, exits with code 1.
+- **Problems.** What the worker cannot solve alone is a row in `worker_problems` and a line in the log, once when it
+  appears and once when it is gone. The codes and what to do are in
+  [section 10 of the specification](../docs/specs/worker.md#10-health-and-problems).
 - **Heartbeat.** Each loop writes the time of its last completed step to `worker_status`.
 - **Transaction queue**, `src/features/transactions/`: the only way to send from a wallet. It saves the signed bytes
   before it broadcasts them, sends one transaction at a time and raises the fee of one that is not mined. The rules are
@@ -70,6 +74,24 @@ docker compose exec worker node dist/commands.js request-round demo --delay 120
 `demo` lasts 8 minutes, `hour` 55. `--market <address>` chooses another market from `shared/src/deployments.json`. The
 command waits and prints the number of the round, or the reason why it was not opened. If it says that there is no answer
 yet, look at the market before asking again: the round may exist.
+
+## When the worker does not settle or reveal
+
+First look at its log and restart it: it continues by itself. If a round stays unsettled, or a sold entry unrevealed
+while its window runs out, a person can send the transaction. The contract accepts both from anyone, so use your own
+wallet with a little ETH on Base Sepolia, never a key of the worker. The key is typed, not written into a file or the
+command:
+
+```sh
+read -rs HELPER_PRIVATE_KEY && export HELPER_PRIVATE_KEY
+docker compose run --rm --no-deps -e HELPER_PRIVATE_KEY worker node dist/commands.js settle 12
+docker compose run --rm --no-deps -e HELPER_PRIVATE_KEY worker node dist/commands.js reveal 34
+unset HELPER_PRIVATE_KEY
+```
+
+`settle` takes the number of the round, `reveal` the number of the entry. They work while the worker runs and while it is
+stopped, make the same checks as the worker, print no forecast and can be repeated: the contract accepts each only once.
+`--market <address>` chooses another market.
 
 ## Commands
 

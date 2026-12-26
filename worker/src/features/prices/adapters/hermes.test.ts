@@ -73,3 +73,12 @@ it("sends nothing without a key, and never shows the key", async () => {
   const { answer } = await ask(() => Promise.reject(new Error("Bearer secret")), "secret");
   expect(answer).toEqual({ kind: "unavailable", reason: "no answer from Hermes: Error" });
 });
+
+it("reads when the newest prices were published, and says nothing when it is not sure", async () => {
+  const latest = (response: Response) =>
+    createHermes({ apiKey: "secret", fetch: async () => response }).latestTimes([`0x${eth}`]);
+
+  expect(await latest(Response.json(body))).toEqual(new Map([[`0x${eth}`, 1_798_185_534]]));
+  expect(await latest(new Response("", { status: 404 }))).toBeUndefined();
+  expect(await latest(Response.json({}))).toBeUndefined();
+});

@@ -12,7 +12,7 @@
     "validate": "pnpm --filter @youknow/shared validate && pnpm --filter @youknow/app validate && pnpm --filter @youknow/worker validate"
   },
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=26 <27"
   },
   "packageManager": "pnpm@10.23.0"
 }

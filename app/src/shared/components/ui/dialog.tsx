@@ -6,6 +6,7 @@ import type * as React from "react";
 import { Heading } from "@/components/ui/heading";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { useReturnFocus } from "@/lib/use-return-focus";
 import { cn } from "@/lib/utils";
 
 /*
@@ -15,10 +16,10 @@ import { cn } from "@/lib/utils";
  */
 
 const overlayClass =
-	"fixed inset-0 z-30 bg-ink/50 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none";
+	"fixed inset-0 z-30 bg-ink/50 motion-safe:data-[state=open]:animate-in data-[state=open]:fade-in-0";
 
 const panelClass =
-	"fixed z-30 grid min-w-0 content-start gap-4 overflow-y-auto overscroll-contain bg-white font-sans text-base text-ink antialiased scheme-light *:min-w-0 data-[state=open]:animate-in motion-reduce:animate-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue";
+	"fixed z-30 grid min-w-0 content-start gap-4 overflow-y-auto overscroll-contain bg-white font-sans text-base text-ink antialiased scheme-light *:min-w-0 motion-safe:data-[state=open]:animate-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue";
 
 /** At the bottom of the screen, over its whole width. */
 const sheetClass =
@@ -41,6 +42,8 @@ function DialogContent({
 	hideTitle = false,
 	closeLabel = "Close",
 	placement = "center",
+	onOpenAutoFocus,
+	onCloseAutoFocus,
 	className,
 	children,
 	...props
@@ -52,6 +55,7 @@ function DialogContent({
 	closeLabel?: string;
 	placement?: "center" | "bottom";
 }) {
+	const returnFocus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
 	return (
 		<DialogPrimitive.Portal>
 			<DialogPrimitive.Overlay
@@ -67,6 +71,7 @@ function DialogContent({
 				)}
 				{...(description ? {} : { "aria-describedby": undefined })}
 				{...props}
+				{...returnFocus}
 			>
 				<div className="flex items-start justify-between gap-3">
 					<div className={cn("grid min-w-0 gap-1", hideTitle && "sr-only")}>

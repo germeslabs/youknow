@@ -45,9 +45,9 @@ shorter ones of its own, such as `/app` and `/connect`.
 | Address | Page | Steps in the prototype |
 | --- | --- | --- |
 | `/` | Landing | `g1` |
-| `/market` | Forecasts on sale, running and finished; search and filters | `g2`, `g3`, `g6`, `m1` |
+| `/market` | Forecasts on sale, running and finished; search and filters | `g2`, `g3`, `g6`, `m1`; later `g7` |
 | `/f/{entry}` | One forecast, from sale to result | `b1`, `e3`, `b5`, `b9`, `b6`, `b10`, `r1` to `r6` |
-| `/make` | Make a forecast for the next round | `s1`, `s8`, `s2`, `s3` |
+| `/make` | Make a forecast for the next round, in three steps | `s1`, `s9`, `s10`, `s8`, `s2`, `s3`; later `s11` |
 | `/f/{entry}` for its seller | The seller's own forecast, from sale to result | `s4`, `s5`, `s6`, `s7` |
 | `/me` | My deals: active ones first, then history | `x6` |
 | `/agent` | Connect an agent | `a1`, `x1`, `a6` |
@@ -78,7 +78,7 @@ contract, never typed into a text.
 | --- | --- | --- |
 | The person closes the wallet | Back to the page | Nothing was charged |
 | 503 `payments.paused` | `e6` | We did not take the money, try again in a few minutes |
-| 409 `payments.sold_out` | `e5`, `e3` | Nothing was charged, and another seller for the same hour |
+| 409 `payments.sold_out` | `e5`, `e3` | Nothing was charged, and another seller for the same hour. If none is left, the way back to the market |
 | 409 `payments.too_late` | Page | Sales are closed, with a link to the next round |
 | 409 `payments.no_forecast`, or `envelopeReady` is false | Page | Not for sale, and another seller. The market does not offer such an entry |
 | The same copy is bought again | `b8` or `b5` | The backend returns the payment that exists, nothing is charged twice |
@@ -90,7 +90,9 @@ The codes `payments.sold_out`, `payments.too_late` and `payments.no_forecast` ar
 backend. Its specification names only the reasons.
 
 "Nothing was charged" is shown only when the payment was refused or is `failed`. While it is `queued` or `sent`, the page
-says that it is still on its way.
+says that it is still on its way. The site subtracts the payments it knows in this browser from the balance it shows and
+checks, and offers no second purchase of the same forecast. The backend checks only the balance on chain, so of two
+payments above it one ends as `failed`.
 
 **Opening.** From the start of the round the buyer signs the text of `POST /api/entries/{entry}/open` (`b9`). The answer
 is kept only in the memory of the page: not in the address, in storage or in a log. After a reload the person signs again.
@@ -130,22 +132,36 @@ headline, and the headline is the money. The colour is never the only sign: ther
 
 ## 5. Selling
 
-**By hand.** `/make` asks about ETH and SOL: will rise or won't, and how sure, from 50 to 80%. The seller chooses the
-price and the number of copies, and sees at once the deposit, the gain if both calls are right and the loss if both are
-wrong, with all copies sold.
+**By hand.** `/make` has three steps, one question on each. The main button is always visible: on a phone it stays above
+the menu.
+
+| Step | Screen | What the seller does |
+| --- | --- | --- |
+| 1. Answer | `s1`, `s9` | Each coin is a card with two buttons, "Will rise" and "Won't rise". After a tap the card takes the colour of its note and a slider asks how sure, from 56 to 80%. One coin is enough, "Skip ETH" removes an answer |
+| 2. Price | `s10`, `s8` | Two numbers with minus and plus, or typed: the price of one copy, 1 to 100 USDC, and how many copies, 1 to 20. A stack of sealed notes above shows what is for sale. The deposit stands next to the button. If the wallet has less, the button is off and the page says what to do |
+| 3. Check | `s2`, `s3` | The answer, the price, the gain if the calls are right and the loss if they are wrong, with all copies sold. "Change" leads back to a step and keeps the rest. The button says how much is put in and opens the signature. Next to it stands the most a wrong forecast loses; a forecast that is never opened loses the whole deposit of every sold copy |
+
+People reach it from the menu ("Sell a forecast", on a phone "Sell"), from a line on top of the market and from the
+landing.
 
 1. "Won't rise" with 58% is sent as 4200: `probs` are always the chance that the price ends higher. A tie counts as "not
    higher".
 2. The deposit is 1.6 of the price for each copy. Defaults are 1 USDC and 3 copies, as in MCP: a deposit of 4.80.
-3. Up to 55% the page says that this counts as no firm opinion.
+3. A skipped coin is sent as 5000. It scores zero, so a forecast for one of two coins earns or loses about half, and the
+   check says so. Buyers learn about it only when they open the forecast, because nothing about the answer can be shown
+   before. The slider starts at 56% because 45 to 55% counts as no firm opinion. MCP only warns about it.
+   The limits of the form, whole USDC from 1 to 100 and up to 20 copies, are *proposed*: the contract has none of them.
 4. The browser makes the salt from 32 random bytes and offers the envelope as a file to keep: if the server loses its
    copy, only the seller can reveal the forecast. Order: `POST /api/envelopes`, then the signed payment of the entry route.
    The browser computes the hash itself and takes the nonce of the payment from `commitNonceOf`, see section 9 of
    [contract.md](contract.md). A random nonce, which a standard x402 client makes, is refused. A purchase does take a
    random nonce. Where [backend.md](backend.md) says that the client chooses the nonce, that is true for purchases only.
 5. The steps are the same as in buying: check, sign, wait. The check says that the forecast can't be changed or
-   cancelled, and that a wallet sells one forecast a round.
-6. Forecasts close 60 seconds before the start. A wallet that already has an entry in this round goes to its page.
+   cancelled. What was signed is what goes on sale: while it is `queued` or `sent`, `/make` shows that forecast and offers
+   no second one, also after the window is closed. This needs the `paymentId` in this browser; elsewhere item 9 applies.
+   Disconnecting the wallet does not stop it: the same wallet finds it again. A wallet sells one forecast a round.
+6. Forecasts close 60 seconds before the start. A wallet that already has an entry in this round goes to its page. Check
+   it again after the wallet is connected on the last step and before asking for a signature.
 7. While the round is on sale the seller sees copies sold, not who bought.
 8. The server never returns an envelope to a seller. The browser keeps it in local storage under its `commitHash`, and the
    page of the forecast shows the answers from there (`s4`). In another browser it says that the answers are in the
@@ -161,10 +177,11 @@ wrong, with all copies sold.
 | Lost (`s7`) | Lilac | You lost 3.26 USDC |
 | Never opened | Coral | You lost 1.6 of the price for each sold copy, with the reason |
 | Cancelled | Grey | You got the deposit back |
-| Nobody bought | Grey | Nobody bought it, the deposit is back |
+| Nobody bought | Grey | You got the deposit back, with the badge "Nobody bought it" |
+| Neither, less than a cent | Mint | You lost nothing and earned nothing |
 
 Earned or lost depends on the money, not on the number of right calls: with one of two right it can be either, and the
-badge says "1 of 2 right". Counting and "No price" look the same as for a buyer.
+badge says "1 of 2 right", or "1 of 1 right" after a skipped coin. Counting and "No price" look the same as for a buyer.
 
 **By an agent.** The agent uses its own wallet and the tools of the [MCP server](mcp.md), `prepare_commit` for selling and
 `prepare_buy` for buying. The page `/agent` gives the address of the server (`a1`, `x1`) and two ready messages: buy a forecast, or
@@ -173,6 +190,23 @@ make and sell one (`a6`). It tells people to give the agent a separate wallet wi
 The budget, the daily limit, the pause and "what my agent did" (`a3`, `a4`, `a5`, `x2`, `a7`, `a10`, `x3`, `a8`, `e4`, `a9`)
 need balances in the contract, which are proposed for its second version. Do not build these screens now, and do not show a limit that nothing
 enforces.
+
+### When there are more coins
+
+*Proposed, not for the first version.* Two coins fit on two cards, twelve don't. `g7` and `s11` show what changes.
+
+- One forecast is about one coin, and each coin has its own hourly round. The contract allows it already: a round takes
+  1 to 16 assets, and here it takes one. The worker needs more: today it runs one series
+  and opens nothing if a round with the same start and duration exists, so [worker.md](worker.md) section 2 has to
+  compare the coins too. Putting many coins into one round is
+  worse: the score is the mean over all of them, so a seller who knows one coin out of twelve would earn a twelfth.
+- The buyer sees the coin before paying. The market has one line of coins: all, the three main ones, and a button that
+  opens the rest with a search and the number of forecasts on sale. The search field of the market takes a coin or a
+  seller, and every row names its coin.
+- The seller first picks a coin in the same list with the same search, then answers for it. Price and check do not
+  change. A wallet can sell one forecast for each coin in an hour, each with its own deposit.
+
+To make this cheap later, read the coins from the round from the start and never write "ETH and SOL" into a component.
 
 ## 6. Look
 
@@ -210,6 +244,7 @@ The idea is a banknote. The full rules are visible in the prototype, its CSS var
 | Messages that send an agent to `youknow.markets/skill.md` | That file does not exist. The message gives the MCP address |
 | "Works with" and six agents to choose from | Only what was tested. MCP is tested with Claude Code and Codex |
 | Budget and limit of an agent | Section 5 |
+| Twelve coins (`g7`, `s11`) | Section 5, "When there are more coins" |
 | Payment on Base | Link to the transaction on Sepolia's explorer |
 | "Remind me" | A calendar file made in the browser |
 
@@ -234,6 +269,6 @@ Also needed and not in the prototype:
 - [ ] Before the start nothing in the page, its source or the network shows the forecast to anybody.
 - [ ] Closing the window or reloading during a payment never leads to a second charge.
 - [ ] Each of the five endings is told apart in a black and white screenshot.
-- [ ] A person sells a forecast by hand, and it is revealed and paid out without them.
+- [ ] A person who has never seen the site sells a forecast by hand without asking where to tap, and it is revealed and paid out without them.
 - [ ] Amounts on the pages equal the amounts of the contract to the last unit before rounding for display.
 - [ ] The pages work at 320, 375, 768 and 1280 pixels and with the keyboard only.

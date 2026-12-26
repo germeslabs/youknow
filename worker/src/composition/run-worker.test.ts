@@ -6,7 +6,13 @@ import { Worker } from "node:worker_threads";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
-import { LEASE_MS, forgetOtherLoops, renewLease, takeLease } from "#/platform/sqlite/worker-status";
+import {
+  LEASE_MS,
+  addMissingLoops,
+  forgetOtherLoops,
+  renewLease,
+  takeLease,
+} from "#/platform/sqlite/worker-status";
 import { runWorker } from "./run-worker";
 
 const timing = { leaseRetryMs: 1, leaseRenewMs: 1, stopTimeoutMs: 1_000 };
@@ -24,24 +30,32 @@ const rows = () =>
     .all()
     .map((row) => row.name);
 
+const stepAt = (name: string) =>
+  db.prepare("SELECT updated_at AS time FROM worker_status WHERE name = ?").get(name)?.time;
+
 const loop = (name: string, step = async () => {}) => ({ name, intervalMs: 1, step });
 
 it("keeps the other loops running when one fails, and records only completed steps", async () => {
   const stop = new AbortController();
+  let time = 1_000_000;
   const healthy = vi.fn(async () => {});
   const failing = vi.fn(async () => {
     throw new Error("node is down");
   });
   const loops = [loop("failing", failing), loop("healthy", healthy)];
-  const worker = runWorker({ db, logger, loops, timing }, stop.signal);
+  const worker = runWorker({ db, logger, loops, timing, now: () => time++ }, stop.signal);
+  // Every loop has a row from the start, so that one that never completes a step is missed.
+  const startedAt = stepAt("failing");
+  expect(rows()).toEqual(["failing", "healthy", "lease"]);
 
   await vi.waitFor(() => expect(failing.mock.calls.length).toBeGreaterThan(1));
   await vi.waitFor(() => expect(healthy.mock.calls.length).toBeGreaterThan(3));
-  expect(rows()).toEqual(["healthy", "lease"]);
+  expect(stepAt("failing")).toBe(startedAt);
+  expect(stepAt("healthy")).toBeGreaterThan(Number(startedAt));
 
   stop.abort();
   expect(await worker).toBe("stopped");
-  expect(rows()).toEqual(["healthy"]);
+  expect(rows()).toEqual(["failing", "healthy"]);
 });
 
 it("deletes the rows of loops that do not run, so that they do not look like hanging ones", async () => {
@@ -52,6 +66,20 @@ it("deletes the rows of loops that do not run, so that they do not look like han
   await vi.waitFor(() => expect(rows()).toEqual(["events", "lease"]));
   stop.abort();
   await worker;
+});
+
+it("keeps the old time of a loop, so that a worker that crashes again and again looks silent", async () => {
+  addMissingLoops(db, ["hanging"], 1);
+  const stop = new AbortController();
+  const step = vi.fn(() => new Promise<void>(() => {}));
+  const worker = runWorker(
+    { db, logger, loops: [loop("hanging", step)], timing: { ...timing, stopTimeoutMs: 10 } },
+    stop.signal,
+  );
+  await vi.waitFor(() => expect(step).toHaveBeenCalled());
+  stop.abort();
+  await worker;
+  expect(stepAt("hanging")).toBe(1);
 });
 
 it("does not write the row of a loop again after the next worker has deleted it", async () => {
@@ -86,7 +114,7 @@ it("holds the lease until the step in flight has finished", async () => {
 
   stop.abort();
   await new Promise((done) => setTimeout(done, 20));
-  expect(rows()).toEqual(["lease"]);
+  expect(rows()).toEqual(["lease", "slow"]);
 
   resolve();
   expect(await worker).toBe("stopped");
@@ -104,7 +132,7 @@ it("gives up on a step that hangs", async () => {
 
   stop.abort();
   expect(await worker).toBe("stop timed out");
-  expect(rows()).toEqual([]);
+  expect(rows()).toEqual(["hanging"]);
 });
 
 it("does nothing while another worker is running, and takes over once its lease is too old", async () => {

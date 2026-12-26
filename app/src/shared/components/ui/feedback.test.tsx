@@ -56,6 +56,25 @@ it("does not restart the time when only the callback changes", () => {
 	expect(dismiss).toHaveBeenCalledOnce();
 });
 
+it("treats the same text with a new number as a new note", () => {
+	vi.useFakeTimers();
+	const dismiss = vi.fn();
+	const note = (id: number) => (
+		<Toast noteId={id} onDismiss={dismiss}>
+			Saved
+		</Toast>
+	);
+	const { rerender } = render(note(1));
+	const text = screen.getByRole("status").firstChild;
+	act(() => vi.advanceTimersByTime(4000));
+	rerender(note(2));
+	expect(screen.getByRole("status").firstChild).not.toBe(text);
+	act(() => vi.advanceTimersByTime(4000));
+	expect(dismiss).not.toHaveBeenCalled();
+	act(() => vi.advanceTimersByTime(1000));
+	expect(dismiss).toHaveBeenCalledOnce();
+});
+
 it("waits while the pointer is on the toast", () => {
 	vi.useFakeTimers();
 	const dismiss = vi.fn();
@@ -74,16 +93,17 @@ it("offers a way out of an error", () => {
 	render(
 		<ErrorState
 			title="We can’t check it now"
+			retryLabel="Check again"
 			onRetry={retry}
 			action={<a href="/market">Market</a>}
 		>
-			Nothing was charged.
+			Your payment may still be on its way.
 		</ErrorState>,
 	);
 	expect(screen.getByRole("alert").textContent).toContain(
-		"Nothing was charged.",
+		"Your payment may still be on its way.",
 	);
-	fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+	fireEvent.click(screen.getByRole("button", { name: "Check again" }));
 	expect(retry).toHaveBeenCalledExactlyOnceWith();
 	expect(screen.getByRole("link", { name: "Market" })).toBeTruthy();
 });

@@ -7,6 +7,7 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ConfirmationDialog } from "./confirmation-dialog";
@@ -108,3 +109,46 @@ it.each([
 	expect(panel.dataset.slot).toBe(slot);
 	expect(trigger.getAttribute("aria-expanded")).toBe("true");
 });
+
+function OpenedByState({ window }: { window: "dialog" | "confirmation" }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<button type="button" onClick={() => setOpen(true)}>
+				Open
+			</button>
+			{window === "dialog" ? (
+				<Dialog open={open} onOpenChange={setOpen}>
+					<DialogContent title="Window" />
+				</Dialog>
+			) : (
+				<ConfirmationDialog
+					open={open}
+					onOpenChange={setOpen}
+					title="Window"
+					description="You can’t cancel it."
+					confirmLabel="Pay"
+					onConfirm={() => {}}
+				/>
+			)}
+		</>
+	);
+}
+
+it.each([
+	["dialog", "Close"],
+	["confirmation", "Not now"],
+	["confirmation", "Pay"],
+] as const)(
+	"returns the focus from a %s without a trigger after %s",
+	async (window, answer) => {
+		render(<OpenedByState window={window} />);
+		const opener = screen.getByRole("button", { name: "Open" });
+		opener.focus();
+		fireEvent.click(opener);
+		const button = screen.getByRole("button", { name: answer });
+		expect(document.activeElement).not.toBe(opener);
+		fireEvent.click(button);
+		await waitFor(() => expect(document.activeElement).toBe(opener));
+	},
+);

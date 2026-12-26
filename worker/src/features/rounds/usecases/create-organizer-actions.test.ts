@@ -41,6 +41,11 @@ let requests: RoundRequest[];
 let watched: Deployment[];
 let results: Map<string, RequestResult>;
 let mistakes: string[];
+let hopeless: Set<bigint>;
+let checked: bigint[];
+let nextCheck: Map<bigint, number>;
+/** Seconds. */
+let checkTakes: number;
 let reads: bigint[][];
 
 beforeEach(() => {
@@ -56,6 +61,10 @@ beforeEach(() => {
   watched = [current, old];
   results = new Map();
   mistakes = [];
+  hopeless = new Set();
+  checked = [];
+  nextCheck = new Map();
+  checkTakes = 0;
   reads = [];
 });
 
@@ -81,6 +90,16 @@ function actions(
     settlementFee: async ({ market }) => {
       if (withoutFee.has(market)) throw new Error("reverted");
       return 40n;
+    },
+    voidCheck: {
+      nextAt: (_, { id }) => nextCheck.get(id) ?? 0,
+      isHopeless: async (_, { id }) => {
+        checked.push(id);
+        nextCheck.set(id, (time + 60) * 1_000);
+        time += checkTakes;
+        return hopeless.has(id);
+      },
+      forget: () => {},
     },
     requests: {
       queued: () => requests.filter(({ id }) => !results.has(id)),
@@ -302,6 +321,136 @@ it("keeps a request while its market cannot be read, also after the start, and n
   time = start;
   await choose();
   expect([...results.values()]).toEqual([{ state: "done", roundId: 1n }]);
+});
+
+it("voids a hopeless round only after the void delay, and before it opens another one", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  withoutPrices.add(1n);
+  hopeless.add(1n);
+  const choose = actions();
+  time = TEN + 3_300 + 21_599;
+  await choose();
+  expect(checked).toEqual([]);
+  time += 1;
+  expect(await choose()).toMatchObject({
+    key: `void:${old.market}:1`,
+    call: { to: old.market, value: 0n },
+    doneErrors: ["RoundNotOpen"],
+  });
+});
+
+it("settles instead of voiding while it has prices, and opens rounds while it has doubts", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  hopeless.add(1n);
+  const choose = actions();
+  time = TEN + 8 * HOUR;
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+  expect(checked).toEqual([]);
+
+  withoutPrices.add(1n);
+  hopeless.clear();
+  expect((await choose())?.key).toBe(openKey(TEN + 9 * HOUR));
+  expect(checked).toEqual([1n]);
+});
+
+it("checks every overdue round in turn when the answers are slow", async () => {
+  const ids = [1n, 2n, 3n, 4n, 5n];
+  rounds.set(
+    old,
+    ids.map((id) => round(id, TEN + Number(id))),
+  );
+  withoutPrices = new Set(ids);
+  checkTakes = 12;
+  const choose = actions({});
+  time = TEN + 8 * HOUR;
+  for (let step = 0; step < 10; step++) {
+    await choose();
+    time += 3;
+  }
+  expect(checked).toEqual([...ids, ...ids]);
+});
+
+it("gives checks, voiding and opening their turn while many settlements keep failing", async () => {
+  const ids = [1n, 2n, 3n, 4n, 5n, 6n, 7n];
+  rounds.set(
+    old,
+    ids.map((id) => round(id, TEN + Number(id))),
+  );
+  const choose = actions();
+  time = TEN + 8 * HOUR;
+  const failures = new Map<string, { count: number; until: number }>();
+  const step = async () => {
+    delayed = new Set([...failures].filter(([, { until }]) => time < until).map(([key]) => key));
+    const key = (await choose())?.key ?? "nothing";
+    if (key.startsWith("settle:")) {
+      // The pauses of the queue after an urgent action has failed.
+      const count = (failures.get(key)?.count ?? 0) + 1;
+      failures.set(key, { count, until: time + Math.min(5 * 2 ** (count - 1), 15) });
+    }
+    time += 3;
+    return key;
+  };
+
+  const keys: string[] = [];
+  for (let index = 0; index < 20; index++) keys.push(await step());
+  expect(keys.slice(0, 7)).toEqual(ids.map((id) => settleKey(old, Number(id))));
+  expect(checked).toEqual(ids);
+  expect(keys).toContain(openKey(TEN + 9 * HOUR));
+  // They are still tried again.
+  expect(keys.slice(7).filter((key) => key.startsWith("settle:")).length).toBeGreaterThan(5);
+
+  hopeless.add(6n);
+  time += 60;
+  const later: string[] = [];
+  for (let index = 0; index < 7; index++) later.push(await step());
+  expect(later).toContain(`void:${old.market}:6`);
+});
+
+it("gives every failed settlement its turn, so rounds that never succeed do not hold up the others", async () => {
+  const ids = [1n, 2n, 3n, 4n];
+  rounds.set(
+    old,
+    ids.map((id) => round(id, TEN + Number(id))),
+  );
+  const choose = actions({});
+  // Before the void delay.
+  time = TEN + 2 * HOUR;
+  const pausedUntil = new Map<string, number>();
+  const chosen: string[] = [];
+  for (let step = 0; step < 100; step++) {
+    delayed = new Set([...pausedUntil].filter(([, until]) => time < until).map(([key]) => key));
+    const key = (await choose())?.key;
+    if (key) {
+      chosen.push(key);
+      // The longest pause of the queue after an urgent action has failed.
+      pausedUntil.set(key, time + 15);
+    }
+    time += 3;
+  }
+  const counts = ids.map((id) => chosen.filter((key) => key === settleKey(old, Number(id))).length);
+  expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+  expect(chosen.slice(4, 8)).toEqual(ids.map((id) => settleKey(old, Number(id))));
+});
+
+it("tries a new settlement before the ones that have failed", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  const choose = actions({});
+  time = TEN + 3_300;
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+  rounds.set(old, [round(1n, TEN), round(2n, TEN)]);
+  expect((await choose())?.key).toBe(settleKey(old, 2));
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+});
+
+it("voids a round whose stored prices the contract refuses for good", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  hopeless.add(1n);
+  const choose = actions({});
+  time = TEN + 8 * HOUR;
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+  // The queue has simulated it, sent nothing and pauses it.
+  delayed.add(settleKey(old, 1));
+  expect((await choose())?.key).toBe(`void:${old.market}:1`);
 });
 
 it("finishes a request at the first reading of its market, also when a settlement goes first", async () => {
