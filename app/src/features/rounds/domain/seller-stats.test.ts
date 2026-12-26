@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { type PastEntry, toSellerStats } from "./seller-stats";
+import { type PastEntry, toBoughtStats, toSellerStats } from "./seller-stats";
 
 /** `up` has the result of every asset. */
 function past(
@@ -13,7 +13,11 @@ function past(
 		round: {
 			kind: "hour",
 			phase: "closed",
-			assets: up.map((value) => ({ up: value })),
+			assets: up.map((value, index) => ({
+				feedId: `0x${index}`,
+				symbol: ["ETH", "SOL"][index] ?? null,
+				up: value,
+			})),
 			...round,
 		},
 		entry: { state: probs ? "revealed" : "unrevealed", probs, score },
@@ -29,6 +33,29 @@ const example = [
 	past([8000, 5000], [false, true], "-7520000000", { soldToOthers: 3 }),
 ];
 
+const exampleAssets = [
+	{
+		feedId: "0x0",
+		symbol: "ETH",
+		forecasts: 4,
+		calls: 2,
+		higherCalls: 2,
+		accuracy: 5000,
+		confidence: 7500,
+		avgScore: "-6503600000",
+	},
+	{
+		feedId: "0x1",
+		symbol: "SOL",
+		forecasts: 4,
+		calls: 2,
+		higherCalls: 1,
+		accuracy: 5000,
+		confidence: 7000,
+		avgScore: "-3100000000",
+	},
+];
+
 it("computes the example of the specification", () => {
 	expect(toSellerStats("hour", example)).toEqual({
 		kind: "hour",
@@ -39,7 +66,59 @@ it("computes the example of the specification", () => {
 		accuracy: 5000,
 		confidence: 7250,
 		avgScore: "-4801800000",
+		assets: exampleAssets,
 	});
+});
+
+it("splits the mean score between the assets of one basket", () => {
+	const scores = exampleAssets.map(({ avgScore }) => Number(avgScore));
+	expect((scores[0] ?? 0) + (scores[1] ?? 0)).toBe(-4_801_800_000 * 2);
+});
+
+it("leaves out a revealed forecast of a round whose result we do not have", () => {
+	const known = past([8000], [true], "8560000000");
+	const [asset] = known.round.assets;
+	if (!asset) throw new Error("No asset");
+	const unknown = {
+		...known,
+		round: { ...known.round, assets: [{ ...asset, up: null }] },
+	};
+	expect(toSellerStats("hour", [unknown])).toBeNull();
+	expect(toSellerStats("hour", [known, unknown])).toEqual(
+		toSellerStats("hour", [known]),
+	);
+});
+
+it("counts purchases by asset with the same rules", () => {
+	expect(toBoughtStats("hour", example)).toEqual({
+		kind: "hour",
+		assets: exampleAssets,
+	});
+	expect(toBoughtStats("demo", example)).toBeNull();
+});
+
+it("keeps an asset without a side apart from the calls", () => {
+	const { assets } =
+		toSellerStats("hour", [past([8000, 5000], [true, true], "4280000000")]) ??
+		{};
+	expect(assets).toMatchObject([
+		{ symbol: "ETH", calls: 1, accuracy: 10_000, avgScore: "8560000000" },
+		{ symbol: "SOL", forecasts: 1, calls: 0, accuracy: null, avgScore: "0" },
+	]);
+});
+
+it("puts the asset with more forecasts first, also when rounds have other baskets", () => {
+	const eth = past([8000], [true], "8560000000");
+	const both = past([8000, 3000], [true, false], "7660000000");
+	const sol = {
+		...both,
+		round: { ...both.round, assets: both.round.assets.slice(1) },
+		entry: { ...both.entry, probs: [3000] },
+	};
+	expect(toSellerStats("hour", [eth, both, sol, sol])?.assets).toMatchObject([
+		{ symbol: "SOL", forecasts: 3, higherCalls: 0, avgScore: "6760000000" },
+		{ symbol: "ETH", forecasts: 2, higherCalls: 2, avgScore: "8560000000" },
+	]);
 });
 
 it("leaves out other kinds, voided rounds and forecasts that are not known yet", () => {

@@ -1,4 +1,10 @@
-import { isUnsure } from "@youknow/shared";
+import {
+	type AssetForecast,
+	type AssetStats,
+	measureCalls,
+	toAssetStats,
+	toCall,
+} from "./asset-stats";
 import {
 	type Entry,
 	type EntryRecord,
@@ -7,12 +13,18 @@ import {
 	toEntry,
 } from "./round";
 
-/** An entry of a seller with its round, as everybody sees them. */
-export type PastEntry = {
+/** An entry with its round, as everybody sees them. */
+type KnownEntry = {
 	round: Pick<Round, "kind" | "phase"> & {
-		assets: readonly Pick<Round["assets"][number], "up">[];
+		assets: readonly Pick<
+			Round["assets"][number],
+			"feedId" | "symbol" | "up"
+		>[];
 	};
 	entry: Pick<Entry, "state" | "probs" | "score">;
+};
+
+export type PastEntry = KnownEntry & {
 	/** Copies that another address than the seller bought. */
 	soldToOthers: number;
 };
@@ -20,21 +32,31 @@ export type PastEntry = {
 /** An entry with the copies that other addresses bought. */
 export type SellerEntryRecord = EntryRecord & { soldToOthers: number };
 
-/** One past entry, or none when its state is not certain yet. `asOf` is the time up to which its market is complete. */
-export function toPastEntries(
-	record: SellerEntryRecord,
+/** The entry, or none when its state is not certain yet. `asOf` is the time up to which its market is complete. */
+export function toKnownEntries(
+	record: EntryRecord,
 	round: Round,
 	asOf: number,
-): PastEntry[] {
+): KnownEntry[] {
 	const entry = toEntry(record, round.phase, false);
 	// The reveal can be in the chain already and not in our data yet. A seller must not get −160% for our delay.
 	const isUncertain =
 		entry.state === "unrevealed" &&
 		!record.isMarkedUnrevealed &&
 		asOf < (round.revealDeadline ?? 0);
-	return isUncertain
-		? []
-		: [{ round, entry, soldToOthers: record.soldToOthers }];
+	return isUncertain ? [] : [{ round, entry }];
+}
+
+export function toPastEntries(
+	record: SellerEntryRecord,
+	round: Round,
+	asOf: number,
+): PastEntry[] {
+	const { soldToOthers } = record;
+	return toKnownEntries(record, round, asOf).map((known) => ({
+		...known,
+		soldToOthers,
+	}));
 }
 
 /** What is known about a seller from rounds of one kind. The formulas are in docs/specs/backend.md, section 7. */
@@ -51,50 +73,74 @@ export type SellerStats = {
 	confidence: number | null;
 	/** 10,000,000,000 is 100% of the price. */
 	avgScore: string;
+	/** The same entries, one element for each asset. */
+	assets: AssetStats[];
 };
+
+/** The entries that count in rounds of this kind, with their forecast of every asset. */
+function selectCounted<Known extends KnownEntry>(
+	kind: RoundKind,
+	entries: readonly Known[],
+): (Known & { forecasts: AssetForecast[] })[] {
+	return entries.flatMap((known) => {
+		const { round, entry } = known;
+		if (round.kind !== kind || round.phase === "voided") return [];
+		if (entry.state !== "revealed" && entry.state !== "unrevealed") return [];
+		// A reveal without a result: the worker missed the event of the settlement.
+		if (
+			entry.state === "revealed" &&
+			round.assets.some(({ up }) => up === null)
+		)
+			return [];
+		const forecasts = round.assets.map(({ feedId, symbol, up }, index) => ({
+			feedId,
+			symbol,
+			up,
+			probability: entry.probs?.[index] ?? null,
+		}));
+		// Free when unsold and close to zero on average: it would only make a history longer and a bad mean better.
+		if (entry.state === "revealed" && !forecasts.some(toCall)) return [];
+		return [{ ...known, forecasts }];
+	});
+}
 
 /** Null without history: that is not a zero. */
 export function toSellerStats(
 	kind: RoundKind,
 	past: readonly PastEntry[],
 ): SellerStats | null {
-	const counted = past.flatMap(({ round, entry, soldToOthers }) => {
-		if (round.kind !== kind || round.phase === "voided") return [];
-		if (entry.state === "unrevealed")
-			return [
-				{ calls: [], score: entry.score, soldToOthers, isUnrevealed: true },
-			];
-		if (entry.state !== "revealed") return [];
-		const probs = entry.probs ?? [];
-		const calls = probs.flatMap((probability, index) =>
-			isUnsure(probability)
-				? []
-				: {
-						confidence: Math.max(probability, 10_000 - probability),
-						// By the result in the contract: with equal prices "not higher" is right.
-						isRight: probability > 5000 === round.assets[index]?.up,
-					},
-		);
-		// Free when unsold and close to zero on average: it would only make a history longer and a bad mean better.
-		if (calls.length === 0) return [];
-		return [{ calls, score: entry.score, soldToOthers, isUnrevealed: false }];
-	});
+	const counted = selectCounted(kind, past);
 	if (counted.length === 0) return null;
-	const calls = counted.flatMap((entry) => entry.calls);
+	const forecasts = counted.flatMap((entry) => entry.forecasts);
 	const total = counted.reduce(
-		(sum, { score }) => sum + BigInt(score ?? 0),
+		(sum, { entry }) => sum + BigInt(entry.score ?? 0),
 		0n,
 	);
-	const right = calls.filter(({ isRight }) => isRight).length;
-	const confidence = calls.reduce((sum, call) => sum + call.confidence, 0);
 	return {
 		kind,
 		rounds: counted.length,
 		soldRounds: counted.filter(({ soldToOthers }) => soldToOthers > 0).length,
-		unrevealedRounds: counted.filter(({ isUnrevealed }) => isUnrevealed).length,
-		calls: calls.length,
-		accuracy: calls.length ? Math.round((10_000 * right) / calls.length) : null,
-		confidence: calls.length ? Math.round(confidence / calls.length) : null,
+		unrevealedRounds: counted.filter(
+			({ entry }) => entry.state === "unrevealed",
+		).length,
+		...measureCalls(forecasts.flatMap((forecast) => toCall(forecast) ?? [])),
 		avgScore: String(total / BigInt(counted.length)),
+		assets: toAssetStats(forecasts),
+	};
+}
+
+/** How the forecasts that an account bought did, from rounds of one kind. */
+export type BoughtStats = { kind: RoundKind; assets: AssetStats[] };
+
+/** Null without purchases that count. The rules are the same as for the entries of a seller. */
+export function toBoughtStats(
+	kind: RoundKind,
+	bought: readonly KnownEntry[],
+): BoughtStats | null {
+	const counted = selectCounted(kind, bought);
+	if (counted.length === 0) return null;
+	return {
+		kind,
+		assets: toAssetStats(counted.flatMap((entry) => entry.forecasts)),
 	};
 }

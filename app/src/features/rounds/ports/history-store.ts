@@ -15,7 +15,7 @@ export type HistoryStore = {
 		round: Market & { roundId: bigint },
 		page: Page,
 	) => Promise<{ asOf: number | null; trades: TradeRecord[] } | undefined>;
-	/** `page` is about the deals. At most `maxHistory` past entries are read in each market. */
+	/** `page` is about the deals. At most `maxHistory` past entries and as many purchases are read in each market. */
 	readAccount: (
 		markets: readonly Market[],
 		account: `0x${string}`,

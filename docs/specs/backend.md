@@ -80,8 +80,8 @@ that got 202 cannot learn the result. The claims are what
   deposit of the seller in a `sale`, the price in a `purchase`, what was paid out in a `refund` to the buyer or a `payout` to
   the seller, with the deposit. `asOf` of this list is about the market of the round only, and the whole answer comes
   from one state of the database.
-- **Account:** `address`, `testWallet`, `totals`, `boughtFrom`, `deals`, and `sellerStats`: a list with one element for each `kind` of
-  rounds that has a history ([section 7](#7-seller-numbers)). An address that never traded has empty lists, not 404.
+- **Account:** `address`, `testWallet`, `totals`, `boughtFrom`, `boughtStats`, `deals`, and `sellerStats`: a list with one element for
+  each `kind` of rounds that has a history ([section 7](#7-seller-numbers)). An address that never traded has empty lists, not 404.
   - **Deal:** `side` (`sold` or `bought`), `time`, `txHash`, `result`, `paidTx`, `round` and `entry`. The entry has the `testWallet` of its
     seller, but no `sellerStats`: they come with `GET /api/entries/{entry}`. `result` is what
     came back minus what went in. It is null until the money is paid. Only an entry marked as unrevealed has its final
@@ -89,7 +89,7 @@ that got 202 cannot learn the result. The claims are what
     left to pay out and `paidTx` can stay null. A deposit above the smallest one can leave a payout even when all copies
     were sold: at a price of 1 USDC and a deposit of 2 USDC one copy is for sale, and 0.4 USDC comes back.
     So `result` says how a deal ended, and `paidTx` whether money was sent.
-  - The totals, `boughtFrom`, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
+  - The totals, `boughtFrom`, `boughtStats`, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
   - **`totals.seller`:** `entries`, `copiesSold`, `closedEntries`, `result`.
   - **`totals.buyer`:** `purchases`, `spent`, `closedPurchases`, `compensatedPurchases`, `refunded`, `compensation`, `result`,
     `averageCost`, `sellers`. `compensation` is the part of the refunds above the price, and `compensatedPurchases` counts
@@ -102,6 +102,10 @@ that got 202 cannot learn the result. The claims are what
     page of the deals. A seller who bought their own forecast is in their own list.
     If the worker missed the event of an entry, its seller is unknown: the purchase counts in `totals.buyer`, but not in
     `boughtFrom` and `sellers`. A page of the deals that reaches this purchase still fails.
+  - **`boughtStats`:** how the forecasts that the account bought did, by asset: `kind` and `assets`, which are described in
+    [section 7](#7-seller-numbers). They come from the 200 newest purchases of each market with the same rules as for a seller,
+    so they can cover less than the totals. Purchases whose entry or round we do not have are left out. A forecast is sold
+    for all assets of its round together, so there is no price, volume or result by asset.
   - A buyer earns when a forecast was wrong, so these numbers say what forecasts cost, not how good the buyer is.
 - **Stats:** `asOf`, `rounds`, `settledRounds`, and two groups with the same numbers: `entries`, `sellers`, `purchases`, `buyers`, `volume`
   (the prices of all purchases, before refunds and with voided rounds), `closedPurchases`, `compensatedPurchases`,
@@ -308,6 +312,20 @@ with equal prices "not higher" is right.
 | `accuracy` | The share of right calls, in basis points. Null without calls |
 | `confidence` | The mean probability that the seller gave to the side of these calls, in basis points. Null without calls |
 | `avgScore` | The mean score, where 10,000,000,000 is 100% of the price, rounded toward zero. An unrevealed entry is −160% |
+| `assets` | The same entries by asset, see below |
+
+**By asset.** `assets` has one element for each asset in the rounds of these entries, the most forecasts first:
+
+| Field | Meaning |
+| --- | --- |
+| `feedId`, `symbol` | The asset. `symbol` is null for a feed that we do not know |
+| `forecasts` | How many of the entries were in rounds with this asset, also unrevealed ones |
+| `calls`, `accuracy`, `confidence` | As above, for this asset only |
+| `higherCalls` | How many of the calls said that the price ends higher |
+| `avgScore` | The mean of the asset's own part of the score, rounded toward zero. An unrevealed forecast is −160% for every asset |
+
+The score of an entry is the mean of the parts of its assets, so when all rounds have the same assets, the mean of these
+`avgScore` is the `avgScore` of the seller, apart from rounding.
 
 **Example** with ETH and SOL:
 
@@ -319,6 +337,13 @@ with equal prices "not higher" is right.
 | 90%, 50% | not higher, higher | −75.2% | 3 | one wrong, counted as 80% |
 
 `rounds` 4, `soldRounds` 2, `unrevealedRounds` 1, `calls` 4, `accuracy` 5000, `confidence` 7250, `avgScore` −4801800000, which is −48.018%.
+
+By asset:
+
+| Asset | `forecasts` | `calls` | `higherCalls` | `accuracy` | `confidence` | `avgScore` |
+| --- | --- | --- | --- | --- | --- | --- |
+| ETH | 4 | 2 | 2 | 5000 | 7500 | −6503600000 |
+| SOL | 4 | 2 | 1 | 5000 | 7000 | −3100000000 |
 
 **How to read them**
 
@@ -341,6 +366,8 @@ with equal prices "not higher" is right.
 - Unsold forecasts just outside the band, such as 55.01%, still count and score close to zero on average. Many of them
   can bring a bad mean toward zero, and then `confidence` is close to 5500.
 - These numbers are information and no rating. They count unsold entries, which cost the seller nothing.
+- The numbers of one asset come from fewer calls than those of the seller, so a difference between two assets proves even
+  less. Show `calls` next to them.
 - Null can also mean that the 200 newest entries were all in rounds of other kinds.
 - A short history proves little. Somebody who guesses is right in at least 7 of 10 calls one time in six, and in at
   least 20 of 30 one time in twenty. The assets of one round move together, so two calls are less than two rounds.
