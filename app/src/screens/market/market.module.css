@@ -109,12 +109,6 @@
 	margin-top: 20px;
 	font-size: 14px;
 }
-.sheet {
-	padding: 30px 32px;
-	border-radius: 12px;
-	background: #ddf3ea;
-	filter: drop-shadow(0 6px 16px rgb(10 14 50 / 0.07));
-}
 .sheetTop {
 	display: flex;
 	justify-content: space-between;
@@ -124,18 +118,14 @@
 .big {
 	display: block;
 	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 58px;
+	font-size: 42px;
 	line-height: 1;
 	letter-spacing: -0.035em;
 	font-variant-numeric: lining-nums tabular-nums;
 	white-space: nowrap;
 }
-.root .big,
 .record .big {
 	font-weight: 500;
-}
-.big + p {
-	margin-top: 4px;
 }
 .coins {
 	display: flex;
@@ -180,19 +170,6 @@
 }
 .axisNarrow {
 	padding-right: 44px;
-}
-.facts {
-	display: flex;
-	gap: 16px 56px;
-	margin-top: 24px;
-}
-.facts dt {
-	color: #26304f;
-	font-size: 14px;
-}
-.facts dd {
-	font-size: 18px;
-	font-weight: 600;
 }
 
 /* Charts */
@@ -622,9 +599,6 @@
 	gap: 16px;
 	padding: 0 20px;
 }
-.recordTop .big {
-	font-size: 42px;
-}
 .recordTop p {
 	margin: 0;
 }
@@ -821,16 +795,10 @@
 	.action small {
 		text-align: center;
 	}
-	.sheet {
-		padding: 20px 16px;
-	}
 	.sheetTop {
 		flex-direction: column;
 		align-items: stretch;
 		gap: 14px;
-	}
-	.big {
-		font-size: 46px;
 	}
 	.coins {
 		gap: 6px;
@@ -855,21 +823,6 @@
 	}
 	.axisNarrow {
 		padding-right: 38px;
-	}
-	.facts {
-		justify-content: space-between;
-		gap: 12px;
-		margin-top: 18px;
-	}
-	.facts dt {
-		font-size: 13px;
-	}
-	.facts dd {
-		font-size: 16px;
-	}
-	.factsFour {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
 	}
 	.page {
 		gap: 34px;

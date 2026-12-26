@@ -1,6 +1,7 @@
 "use client";
 
 import { CoinMark } from "#/widgets/coins/coin-mark";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { amount, plural } from "./format";
 import styles from "./market.module.css";
@@ -76,7 +77,7 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 	);
 	return (
 		<>
-			<div className={cn(styles.sheet, styles.gridSheet)}>
+			<Card tone="paper" size="summary" className={styles.gridSheet}>
 				<table className={styles.grid}>
 					<caption className="sr-only">
 						The share of right calls of each seller
@@ -150,7 +151,7 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 						<i className={styles.noneRight} /> All wrong
 					</span>
 				</p>
-			</div>
+			</Card>
 			<p className={styles.caption}>
 				The share of right calls, one call for each coin in a round
 				{market.isCut

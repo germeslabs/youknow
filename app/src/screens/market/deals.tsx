@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ColumnChart } from "@/components/ui/column-chart";
+import { DisplayText } from "@/components/ui/display-text";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
@@ -156,10 +158,10 @@ function MainRound({ round }: { round: Round }) {
 		return first && last ? move((last / first - 1) * 100) : "…";
 	};
 	return (
-		<div className={styles.sheet}>
+		<Card tone="paper" size="summary">
 			<div className={styles.sheetTop}>
 				<div>
-					<b className={styles.big} role="timer">
+					<DisplayText size="summary" className="block" role="timer">
 						{isDone
 							? signed(extraOf(round))
 							: timer(
@@ -168,8 +170,8 @@ function MainRound({ round }: { round: Round }) {
 										(now < round.start ? round.start : round.end) - now,
 									),
 								)}
-					</b>
-					<p>
+					</DisplayText>
+					<p className="mt-1">
 						{now < round.start
 							? "until the round starts"
 							: isRunning
@@ -220,7 +222,7 @@ function MainRound({ round }: { round: Round }) {
 					],
 				]}
 			/>
-		</div>
+		</Card>
 	);
 }
 

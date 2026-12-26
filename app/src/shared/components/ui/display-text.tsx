@@ -16,6 +16,9 @@ const displayTextVariants = cva(
 					"normal-nums text-[50px] leading-none font-semibold tracking-[-.04em] md:text-[68px]",
 				sm: "text-[21px] leading-tight tracking-[-.018em]",
 				default: "text-[23px] leading-tight tracking-[-.02em] md:text-[27px]",
+				/** The one number that a summary starts with. Only a number wider than the screen breaks. */
+				summary:
+					"text-[46px] leading-none tracking-[-.035em] wrap-break-word md:text-[58px]",
 				lg: "text-[40px] leading-[1.05] tracking-[-.028em] md:text-[48px]",
 			},
 			tone: { default: "", good: "text-good", bad: "text-bad" },
