@@ -9,6 +9,7 @@ import { createEventReader } from "./create-event-reader";
 const deployment = (digit: string, deployBlock = 1_000): Deployment => ({
   chainId: 84532,
   market: `0x${digit.repeat(40)}`,
+  abi: 1,
   deployBlock,
   usdc: "0xusdc",
   priceSource: "0xprices",
@@ -20,6 +21,7 @@ let chain: { latest: number; events: MarketEvent[]; time: number };
 let db: SqliteDatabase;
 let source: { [Name in keyof EventSource]: ReturnType<typeof vi.fn<EventSource[Name]>> };
 const reportProblem = vi.fn();
+const onError = vi.fn();
 
 beforeEach(() => {
   chain = { latest: 1_100, events: [], time: 1_800_000_000 };
@@ -31,6 +33,7 @@ beforeEach(() => {
     ),
   };
   reportProblem.mockReset();
+  onError.mockReset();
 });
 afterEach(() => db.close());
 
@@ -44,6 +47,7 @@ const createStep = (deployments = [market]) =>
     store: createSqliteEventStore(db),
     deployments,
     reportProblem,
+    onError,
     now: () => chain.time * 1_000 + clockAhead,
   });
 
@@ -108,6 +112,36 @@ it("reads the last blocks again after a restart", async () => {
   expect(ranges()).toEqual([[1_000, 1_100]]);
 });
 
+it("repeats a failed re-read before it moves on", async () => {
+  chain.latest = 5_000;
+  await createStep()();
+  source.getEvents.mockClear();
+
+  const step = createStep();
+  source.getEvents.mockRejectedValueOnce(new Error("timeout"));
+  await expect(step()).rejects.toThrow("No market could be read");
+  pass(100);
+  await step();
+
+  expect(ranges()).toEqual([
+    [3_501, 5_000],
+    [3_501, 5_000],
+    [5_001, 5_500],
+  ]);
+});
+
+it("stores an event once when it moved to a later block between two re-reads", async () => {
+  chain.events = [bought(1_090, "moves")];
+  const step = createStep();
+  await step();
+
+  chain.events = [bought(1_120, "moves")];
+  pass(10);
+  await step();
+
+  expect(stored()).toEqual(["moves@1120"]);
+});
+
 it("changes nothing when a part fails, keeps the parts before it, and continues from there", async () => {
   chain.latest = 4_500;
   chain.events = [bought(1_200, "a"), bought(3_000, "b"), bought(4_400, "c")];
@@ -116,7 +150,7 @@ it("changes nothing when a part fails, keeps the parts before it, and continues 
     .mockImplementationOnce(source.getEvents.getMockImplementation()!)
     .mockRejectedValueOnce(new Error("limit"));
 
-  await expect(step()).rejects.toThrow("limit");
+  await expect(step()).rejects.toThrow("No market could be read");
   expect(stored()).toEqual(["a@1200"]);
   expect(cursor()).toBe(2_499);
 
@@ -124,11 +158,11 @@ it("changes nothing when a part fails, keeps the parts before it, and continues 
   expect(stored()).toEqual(["a@1200", "b@3000", "c@4400"]);
 });
 
-it("stops taking parts after 12 seconds, and moves on in the next step although the node is slow", async () => {
+it("stops taking parts after 9 seconds, and moves on in the next step although the node is slow", async () => {
   chain.latest = 100_000;
   const fast = source.getEvents.getMockImplementation()!;
   source.getEvents.mockImplementation(async (...args) => {
-    clockAhead += 12_000;
+    clockAhead += 9_000;
     return fast(...args);
   });
   const step = createStep();
@@ -167,7 +201,7 @@ it("builds the same rows again after they are deleted", async () => {
   expect(db.prepare("SELECT * FROM events").all()).toEqual(rows);
 });
 
-it("reads the other deployments when one fails, and still reports the failure", async () => {
+it("reads the other deployments when one fails, and reports the failure without failing the step", async () => {
   const broken = deployment("b");
   const read = source.getEvents.getMockImplementation()!;
   source.getEvents.mockImplementation(async (target, range) => {
@@ -176,8 +210,12 @@ it("reads the other deployments when one fails, and still reports the failure", 
   });
   chain.events = [bought(1_010, "a")];
 
-  await expect(createStep([broken, market])()).rejects.toThrow("broken");
+  await createStep([broken, market])();
   expect(stored()).toEqual(["a@1010"]);
+  expect(onError).toHaveBeenCalledExactlyOnceWith(new Error("broken"), broken.market);
+
+  source.getEvents.mockRejectedValue(new Error("the node is down"));
+  await expect(createStep([broken, market])()).rejects.toThrow("No market could be read");
 });
 
 it("reports when the node or the reader is more than a minute behind", async () => {
@@ -193,7 +231,7 @@ it("reports when the node or the reader is more than a minute behind", async () 
 
   reportProblem.mockReset();
   source.getLatestBlock.mockRejectedValueOnce(new Error("timeout"));
-  await expect(step()).rejects.toThrow("timeout");
+  await expect(step()).rejects.toThrow("No market could be read");
   expect(reportProblem.mock.calls).toEqual([["events_behind", market.market, true]]);
 });
 

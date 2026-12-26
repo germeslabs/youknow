@@ -1,2 +1,2 @@
-export { youKnowMarketAbi } from "./abi/you-know-market";
+export { type AbiVersion, youKnowMarketAbis } from "./abi";
 export { type Deployment, type Deployments, deployments, parseDeployments } from "./deployments";

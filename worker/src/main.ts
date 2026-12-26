@@ -28,10 +28,10 @@ try {
   process.once("SIGINT", () => stop.abort());
 
   const client = createChainClient(config.rpcUrl);
-  await checkDeployments({ client, logger, deployments: deployments.all }, stop.signal);
+  const usable = await checkDeployments({ client, logger, deployments }, stop.signal);
 
   const db = openDatabase(config.sqlitePath);
-  const loops = createLoops({ db, client, logger, deployments: deployments.all });
+  const loops = createLoops({ db, client, logger, deployments: usable });
   const result = await runWorker({ db, logger, loops }, stop.signal);
   db.close();
 

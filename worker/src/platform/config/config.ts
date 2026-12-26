@@ -79,25 +79,32 @@ export function loadSecrets(env: Env = process.env): string[] {
   return [...new Set(written)].toSorted((a, b) => b.length - a.length);
 }
 
+/** Pieces of an address shorter than this, such as `v2`, are not keys. Cutting them out would spoil the rest of the log. */
+const SHORTEST_PIECE = 6;
+
 /**
  * A paid node has its key somewhere in the address: in the path, the query, the host name or the password. Libraries log
- * the address in parts, encoded or not, so every part counts by itself. Shorter ones, such as `v2`, are not keys, and
- * cutting them out would spoil the rest of the log.
+ * the address whole or in parts, encoded or not, so every part counts by itself.
  */
-const SHORTEST_KEY = 6;
-
 function secretsInUrl(value: string): string[] {
   if (publicNode.test(value)) return [];
-  const forms = [value, ...(URL.canParse(value) ? [new URL(value).href] : [])];
-  const parts = forms.flatMap((form) => [
-    form,
-    ...form.split(/[/?#&=@]+/),
-    ...form.split(/[/?#&=@:.]+/),
+  const pieces = value.split(/[/?#&=@]+/).concat(value.split(/[/?#&=@:.]+/));
+  if (!URL.canParse(value)) return bothForms([value, ...pieces.filter(isLong)]);
+
+  const url = new URL(value);
+  const { href, host, hostname, pathname, search, username, password } = url;
+  // Whatever stands in these places can be a key, however short it is.
+  const always = [username, password, ...url.searchParams.values()];
+  const parts = [href, host, hostname, pathname, search, ...pathname.split("/"), ...pieces];
+  return bothForms([
+    value,
+    ...always,
+    ...parts.filter((part) => isLong(part) && part !== url.protocol),
   ]);
-  return parts
-    .flatMap((part) => [part, decoded(part)])
-    .filter((part) => part.length >= SHORTEST_KEY);
 }
+
+const isLong = (part: string) => part.length >= SHORTEST_PIECE;
+const bothForms = (parts: string[]) => parts.flatMap((part) => [part, decoded(part)]);
 
 function decoded(part: string): string {
   try {

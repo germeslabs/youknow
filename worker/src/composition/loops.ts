@@ -37,6 +37,7 @@ export function createLoops(deps: {
     store: createSqliteEventStore(db),
     deployments,
     reportProblem: createProblemLog(logger),
+    onError: (error, market) => logger.error({ err: error, market }, "could not read a market"),
     now: Date.now,
   });
   return [

@@ -1,7 +1,12 @@
 # youknow worker
 
+<<<<<<< HEAD
 The background process that will run the market. For now it is a skeleton: four loops start, do nothing and record that
 they are alive. The transaction queue is written and tested, but not connected: nothing is sent yet.
+=======
+The background process that runs the market. So far it copies the events of the market contract into the database. The
+other three loops start, do nothing and record that they are alive.
+>>>>>>> claude/worker-event-reader
 
 Run from the repository root, with Node 24:
 
@@ -15,6 +20,10 @@ pnpm dev:worker
 
 - **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. A failing one is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
+- **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. While that list is empty, it
+  contacts no node. See [worker-events.md](../docs/specs/worker-events.md).
+- **Check at the start.** It exits if the node serves another chain or a market address has no contract, and waits if the
+  node does not answer.
 - **Settings** are checked at the start. If something is wrong, the worker names every wrong variable and exits.
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
@@ -32,7 +41,9 @@ pnpm dev:worker
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `SQLITE_PATH` | none, required | The same file as the site |
+| `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` | The node. A paid address has a key inside |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | none | Two different wallets. Set both, or neither: then the worker sends no transactions |
 
 ## Commands
 

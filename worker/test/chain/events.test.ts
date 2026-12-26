@@ -27,6 +27,7 @@ beforeEach(async () => {
   deployment = {
     chainId: CHAIN_ID,
     market: local.market.address.toLowerCase() as `0x${string}`,
+    abi: 1,
     deployBlock: 1,
     usdc: local.usdc.address,
     priceSource: local.usdc.address,
@@ -44,6 +45,7 @@ const startReader = () =>
     store: createSqliteEventStore(db),
     deployments: [deployment],
     reportProblem: () => {},
+    onError: () => {},
     now: Date.now,
   });
 
@@ -98,7 +100,11 @@ it("stores a round, an entry and a purchase with their arguments", async () => {
   await buy();
 
   await checkDeployments(
-    { client: createChainClient(local.url), logger, deployments: [deployment] },
+    {
+      client: createChainClient(local.url),
+      logger,
+      deployments: { current: deployment, all: [deployment] },
+    },
     new AbortController().signal,
   );
   await startReader()();
@@ -179,9 +185,10 @@ it("continues after a restart in the middle of a long history, without gaps or r
     store: createSqliteEventStore(db),
     deployments: [deployment],
     reportProblem: () => {},
+    onError: () => {},
     now: Date.now,
   });
-  await expect(interrupted()).rejects.toThrow("killed");
+  await expect(interrupted()).rejects.toThrow("No market could be read");
   expect(stored().map(({ name }) => name)).toEqual(["RoundOpened"]);
 
   await startReader()();
@@ -192,7 +199,11 @@ it("refuses an address without a contract", async () => {
   const wrong = { ...deployment, market: relayer.address };
   await expect(
     checkDeployments(
-      { client: createChainClient(local.url), logger, deployments: [wrong] },
+      {
+        client: createChainClient(local.url),
+        logger,
+        deployments: { current: wrong, all: [wrong] },
+      },
       new AbortController().signal,
     ),
   ).rejects.toThrow("no contract");

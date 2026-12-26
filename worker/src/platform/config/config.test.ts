@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { createLogger } from "#/platform/logging/logger";
 import { loadConfig, loadSecrets } from "./config";
 
 it("fills in defaults, also for variables that are set but empty", () => {
@@ -67,6 +68,25 @@ it("finds a key in the host name and in a value that is not an address", () => {
     "my-key-1",
   );
   expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: "pasted-key" })).toEqual(["pasted-key"]);
+});
+
+it.each([
+  ["https://node.example.com/?key=abcdefgh12+ijklmnop34", "abcdefgh12 ijklmnop34"],
+  ["https://user:pa55@node.example.com/", "pa55"],
+  ["https://node.example.com/v2/ab=cd=ef12", "/v2/ab=cd=ef12"],
+  ["https://node.example.com/v2/ab=cd=ef12", "ab=cd=ef12"],
+  ["https://ab12c.rpc.io:8545/", "ab12c.rpc.io"],
+])("keeps every part of %s out of the log: %s", (url, part) => {
+  let line = "";
+  const secrets = loadSecrets({ BASE_SEPOLIA_RPC_URL: url });
+  createLogger({ secrets, stream: { write: (text) => void (line = text) } }).info(
+    { part, url },
+    part,
+  );
+
+  expect(JSON.parse(line)).toMatchObject({ message: "[redacted]", part: "[redacted]" });
+  expect(line).not.toContain(part);
+  expect(secrets).not.toContain("https:");
 });
 
 it("leaves the public node readable", () => {
