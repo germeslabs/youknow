@@ -56,6 +56,8 @@ Measured on Windows Server 2025, x64, on a GitHub runner with markers only. The 
 | A key that Windows Hello releases (`KeyCredentialManager`) | Not enough. The owner has to confirm each use, but another program can ask in place of the wallet | [A report](https://learn.microsoft.com/en-us/answers/questions/5912130/what-is-the-security-boundary-of-windows-hello-key) of another developer. Not tested by us: the runner has no Windows Hello. See step 7 below |
 | **A Windows service with an account of its own** | **Yes, for a user without administrator rights** | Test |
 
+In the test of the package, the reading program was started by the administrator of the runner. For an ordinary user we rely on the page of Microsoft.
+
 In the last test the same probe ran as the same ordinary user twice.
 
 | Target | Holder is a program of the user | Holder is the service `NT SERVICE\...` |
