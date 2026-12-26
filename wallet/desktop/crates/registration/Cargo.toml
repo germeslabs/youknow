@@ -12,7 +12,10 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 tempfile.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 toml_edit.workspace = true
+youknow-wallet-host = { path = "../host" }
+youknow-wallet-ipc = { path = "../ipc" }
 
 [lints]
 workspace = true

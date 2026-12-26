@@ -12,7 +12,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
-use youknow_registration::{Client, Launch, Locations, find, plan_registration, plan_removal};
+use youknow_registration::{Client, Launch, Locations, Registrations, find};
+use youknow_wallet_ipc::Name;
 
 const NOWHERE: &str = "http://127.0.0.1:9";
 
@@ -108,8 +109,10 @@ fn check(client: Client, prepare: impl Fn(&Setup), session: &[&str]) {
     );
     let launch = Launch::new(&setup.home.path().join("You Know/youknow"), "main", &[]).unwrap();
 
-    let plan = plan_registration(&installation, &launch, None).unwrap();
-    let receipt = plan.apply().unwrap().unwrap();
+    let registrations = Registrations::new(setup.home.path().join("registrations.json"));
+    let profile = Name::try_from("buyer".to_owned()).unwrap();
+    let plan = registrations.plan(&installation, &launch).unwrap();
+    registrations.register(&profile, plan).unwrap();
     let listed = setup.run(&["mcp", "list"]);
     assert_eq!(listed.matches("You Know/youknow").count(), 1, "{listed}");
 
@@ -127,7 +130,7 @@ fn check(client: Client, prepare: impl Fn(&Setup), session: &[&str]) {
         );
     }
 
-    plan_removal(&receipt).unwrap().apply().unwrap();
+    registrations.remove_all(&profile).unwrap();
     let listed = setup.run(&["mcp", "list"]);
     assert!(!listed.contains("You Know/youknow"), "{listed}");
 }

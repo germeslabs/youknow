@@ -48,6 +48,15 @@ impl Entry {
             && self.args == launch.args()
     }
 
+    /// Still our program for this profile, whatever else was added.
+    pub fn reaches(&self, launch: &Launch) -> bool {
+        self.command.as_deref() == Some(launch.command())
+            && launch
+                .args()
+                .iter()
+                .all(|arg| self.args.iter().any(|given| given == arg))
+    }
+
     pub fn kind(&self, launch: &Launch) -> Kind {
         if self.starts(launch) {
             Kind::Launches

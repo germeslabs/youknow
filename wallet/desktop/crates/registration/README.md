@@ -21,10 +21,17 @@ the service may read. It knows nothing about the market.
 - **Only the server for agents can be registered.** The app passes the paths of its private programs, the wallet service
   and the Coinbase client among them, and `Launch::new` refuses each of them, also behind a link. An entry has no place for
   options of the runtime, and one that got some is no longer ours.
-- **Nothing is written before consent.** `plan_registration` returns the exact entry and what it found, `apply` writes it.
+- **Nothing is written before consent.** `Registrations::plan` returns the exact entry and what it found, `register` writes
+  it.
 - **Only our entry changes.** Comments, order, line endings, the byte order mark, links and the mode of the file stay.
-- **An entry is ours only if it starts exactly what the receipt says.** Time limits, tool lists and `enabled` may differ.
+- **An entry is ours only if it starts exactly what the list says.** Time limits, tool lists and `enabled` may differ.
   With another command, variable, folder or unknown field it stays, and the owner is told.
+- **What we registered is on a list,** a file of the app such as `~/.youknow/registrations.json`. It is written before the
+  settings of the client, so a crash cannot leave an entry that nobody knows about. A damaged list is an error, not an
+  empty one.
+- **Removal is what the service asks for with `remove_bindings`.** `Registrations` implements `Registration` of the host.
+  It goes through both clients even if one fails, and answers `delete_pending` until no entry of the profile is left. That
+  is also the answer when somebody added to our entry and it still starts the wallet: the owner has to remove it.
 - **No second connection.** Another server with our name, our address or our program stops the registration, also in one
   project of Claude Code. This includes the remote server that the README of the repository tells people to add.
 - **Direct access to a Coinbase wallet does not stop it,** but `Plan::access` then says `PublicReadsOnly`. The caller has

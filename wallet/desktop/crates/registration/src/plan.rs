@@ -12,7 +12,6 @@ use crate::problem::Problem;
 use crate::{claude, codex};
 
 /// What a registration wrote and where. Keep it: an entry counts as ours only if it starts exactly this launch.
-/// One receipt for each client. Remove the old registration first if the client moved its settings.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Receipt {
     pub client: Client,
@@ -54,23 +53,28 @@ pub struct Plan {
 enum Action {
     Register {
         launch: Launch,
-        previous: Option<Launch>,
+        previous: Vec<Launch>,
     },
     Remove {
         launch: Launch,
     },
 }
 
-/// Prepares the registration in one client. `previous` is the receipt of the last registration there, if any.
+/// Prepares the registration in one client. `previous` has the receipts of earlier registrations: an entry
+/// that starts one of them is ours and is updated. [`Registrations`](crate::Registrations) keeps them.
 pub fn plan_registration(
     installation: &Installation,
     launch: &Launch,
-    previous: Option<&Receipt>,
+    previous: &[Receipt],
 ) -> Result<Plan, Problem> {
     installation.check_version()?;
     let previous = previous
-        .filter(|receipt| receipt.client == installation.client)
-        .map(|receipt| receipt.launch.clone());
+        .iter()
+        .filter(|receipt| {
+            receipt.client == installation.client && receipt.settings == installation.settings
+        })
+        .map(|receipt| receipt.launch.clone())
+        .collect();
     Plan::new(
         installation.client,
         &installation.settings,
@@ -138,6 +142,18 @@ impl Plan {
         }
     }
 
+    /// What [`apply`](Self::apply) will return for a registration.
+    pub(crate) fn receipt(&self) -> Option<Receipt> {
+        match &self.action {
+            Action::Register { launch, .. } => Some(Receipt {
+                client: self.client,
+                settings: self.settings.clone(),
+                launch: launch.clone(),
+            }),
+            Action::Remove { .. } => None,
+        }
+    }
+
     /// Writes the change. Call it only after the owner agreed to this plan. The settings are read again: if the client
     /// changed something else meanwhile, that is kept, and if the change itself would now be another one, it is refused.
     /// Returns the receipt of a registration, and nothing for a removal.
@@ -166,14 +182,7 @@ impl Plan {
         if self.change != Change::Nothing {
             self.write(disk, &before)?;
         }
-        Ok(match self.action {
-            Action::Register { launch, .. } => Some(Receipt {
-                client: self.client,
-                settings: self.settings,
-                launch,
-            }),
-            Action::Remove { .. } => None,
-        })
+        Ok(self.receipt())
     }
 
     fn write(&self, disk: &dyn Disk, before: &Content) -> Result<(), Problem> {
@@ -297,17 +306,14 @@ fn decide(client: Client, text: &str, action: &Action) -> Result<(Change, Vec<Pl
         Action::Remove { launch } => match ours {
             None => Ok((Change::Nothing, Vec::new())),
             Some(entry) if entry.starts(launch) => Ok((Change::Remove, Vec::new())),
+            Some(entry) if entry.reaches(launch) => Err(Problem::Altered(entry.place.clone())),
             Some(entry) => Err(Problem::NameTaken(entry.place.clone())),
         },
         Action::Register { launch, previous } => {
             let change = match ours {
                 None => Change::Add,
                 Some(entry) if entry.starts(launch) => Change::Nothing,
-                Some(entry)
-                    if previous
-                        .as_ref()
-                        .is_some_and(|previous| entry.starts(previous)) =>
-                {
+                Some(entry) if previous.iter().any(|previous| entry.starts(previous)) => {
                     Change::Update
                 }
                 Some(entry) => return Err(Problem::NameTaken(entry.place.clone())),

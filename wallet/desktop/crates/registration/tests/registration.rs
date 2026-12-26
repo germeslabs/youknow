@@ -68,7 +68,7 @@ impl Home {
         &self,
         client: Client,
         launch: &Launch,
-        previous: Option<&Receipt>,
+        previous: &[Receipt],
     ) -> Result<Receipt, Problem> {
         let plan = plan_registration(&self.client(client), launch, previous)?;
         plan.apply().map(Option::unwrap)
@@ -140,7 +140,7 @@ fn adds_one_entry_and_gives_every_other_byte_back_on_removal() {
                 home.write(client, &before);
                 let launch = home.launch("App/youknow");
 
-                let plan = plan_registration(&home.client(client), &launch, None).unwrap();
+                let plan = plan_registration(&home.client(client), &launch, &[]).unwrap();
                 assert_eq!(plan.change(), Change::Add);
                 assert_eq!(plan.access(), Access::NoDirectAccessFound);
                 assert_eq!(home.read(client), before, "a plan writes nothing");
@@ -167,7 +167,7 @@ fn writes_what_the_clients_write_themselves() {
     let home = Home::new();
     let launch = home.launch("Приложения мои/You Know é/youknow");
     for client in Client::ALL {
-        home.register(client, &launch, None).unwrap();
+        home.register(client, &launch, &[]).unwrap();
     }
 
     let claude: Value = serde_json::from_str(&home.read(Client::ClaudeCode)).unwrap();
@@ -219,12 +219,12 @@ fn registers_in_every_layout_of_the_file() {
         let home = Home::new();
         home.write(client, before);
         let launch = home.launch("youknow");
-        let receipt = home.register(client, &launch, None).unwrap();
-        let again = plan_registration(&home.client(client), &launch, None).unwrap();
+        let receipt = home.register(client, &launch, &[]).unwrap();
+        let again = plan_registration(&home.client(client), &launch, &[]).unwrap();
         assert_eq!(again.change(), Change::Nothing, "{before}");
         plan_removal(&receipt).unwrap().apply().unwrap();
         // The file is still valid and has no entry of ours.
-        let empty = plan_registration(&home.client(client), &launch, None).unwrap();
+        let empty = plan_registration(&home.client(client), &launch, &[]).unwrap();
         assert_eq!(empty.change(), Change::Add, "{before}");
     }
 }
@@ -260,7 +260,7 @@ fn removes_the_entry_from_any_place_among_others() {
             .remove("youknow");
 
         // An entry that is already exactly right is taken over, for example after a lost receipt.
-        let receipt = home.register(Client::ClaudeCode, &launch, None).unwrap();
+        let receipt = home.register(Client::ClaudeCode, &launch, &[]).unwrap();
         plan_removal(&receipt).unwrap().apply().unwrap();
         let after: Value = serde_json::from_str(&home.read(Client::ClaudeCode)).unwrap();
         assert_eq!(after, expected);
@@ -273,7 +273,7 @@ fn repeating_the_setup_changes_nothing() {
         let home = Home::new();
         home.write(client, settings_of(client));
         let launch = home.launch("youknow");
-        let first = home.register(client, &launch, None).unwrap();
+        let first = home.register(client, &launch, &[]).unwrap();
         let text = home.read(client);
         let modified = home
             .settings(client)
@@ -283,7 +283,11 @@ fn repeating_the_setup_changes_nothing() {
             .unwrap();
         std::thread::sleep(Duration::from_millis(20));
 
-        assert_eq!(home.register(client, &launch, Some(&first)).unwrap(), first);
+        assert_eq!(
+            home.register(client, &launch, std::slice::from_ref(&first))
+                .unwrap(),
+            first
+        );
         assert_eq!(home.read(client), text);
         let later = home
             .settings(client)
@@ -301,7 +305,7 @@ fn follows_a_moved_executable_and_a_new_profile_only_with_the_receipt() {
         let home = Home::new();
         home.write(client, settings_of(client));
         let old = home
-            .register(client, &home.launch("old-place/youknow"), None)
+            .register(client, &home.launch("old-place/youknow"), &[])
             .unwrap();
         // A time limit that the user set stays.
         let text = home.read(client);
@@ -320,18 +324,21 @@ fn follows_a_moved_executable_and_a_new_profile_only_with_the_receipt() {
         home.write(client, &text);
         let moved = home.launch("new-place/youknow");
 
-        let problem = error(plan_registration(&home.client(client), &moved, None));
+        let problem = error(plan_registration(&home.client(client), &moved, &[]));
         assert!(matches!(problem, Problem::NameTaken(place) if place == user("youknow")));
 
         // The update and the removal work although the old executable is gone.
         fs::remove_dir_all(home.path("old-place")).unwrap();
-        let plan = plan_registration(&home.client(client), &moved, Some(&old)).unwrap();
+        let plan =
+            plan_registration(&home.client(client), &moved, std::slice::from_ref(&old)).unwrap();
         assert_eq!(plan.change(), Change::Update);
         let receipt = plan.apply().unwrap().unwrap();
         assert_eq!(home.read(client), text.replace("old-place", "new-place"));
 
         let second = Launch::new(&home.path("new-place/youknow"), "second", &[]).unwrap();
-        let receipt = home.register(client, &second, Some(&receipt)).unwrap();
+        let receipt = home
+            .register(client, &second, std::slice::from_ref(&receipt))
+            .unwrap();
         assert!(home.read(client).contains("second"));
 
         // An old receipt does not remove an entry that belongs to a later registration.
@@ -359,7 +366,7 @@ fn keeps_an_entry_that_somebody_changed() {
     for (client, addition) in additions {
         let home = Home::new();
         let launch = home.launch("youknow");
-        let receipt = home.register(client, &launch, None).unwrap();
+        let receipt = home.register(client, &launch, &[]).unwrap();
         let text = match client {
             Client::Codex => home.read(client) + addition,
             Client::ClaudeCode => home.read(client).replace("\"env\": {}", addition),
@@ -369,13 +376,10 @@ fn keeps_an_entry_that_somebody_changed() {
         let problem = error(plan_registration(
             &home.client(client),
             &launch,
-            Some(&receipt),
+            std::slice::from_ref(&receipt),
         ));
         assert!(matches!(problem, Problem::NameTaken(_)), "{addition}");
-        assert!(matches!(
-            error(plan_removal(&receipt)),
-            Problem::NameTaken(_)
-        ));
+        assert!(matches!(error(plan_removal(&receipt)), Problem::Altered(_)));
         assert_eq!(home.read(client), text);
     }
 }
@@ -407,7 +411,7 @@ fn does_not_connect_the_market_twice() {
         let problem = error(plan_registration(
             &home.client(client),
             &home.launch("youknow"),
-            None,
+            &[],
         ));
         assert!(matches!(problem, Problem::NameTaken(place) if place == user("youknow")));
         assert_eq!(home.read(client), text);
@@ -446,7 +450,7 @@ fn does_not_connect_the_market_twice() {
         let problem = error(plan_registration(
             &home.client(client),
             &home.launch("youknow"),
-            None,
+            &[],
         ));
         assert!(
             matches!(problem, Problem::AlreadyConnected(places) if places == [expected]),
@@ -487,7 +491,7 @@ fn leaves_direct_wallet_access_and_allows_only_public_reads() {
     for (client, text) in direct {
         let home = Home::new();
         home.write(client, text);
-        let plan = plan_registration(&home.client(client), &home.launch("youknow"), None).unwrap();
+        let plan = plan_registration(&home.client(client), &home.launch("youknow"), &[]).unwrap();
         assert_eq!(
             plan.access(),
             Access::PublicReadsOnly(vec![user("w")]),
@@ -516,7 +520,7 @@ fn leaves_direct_wallet_access_and_allows_only_public_reads() {
         "[mcp_servers.browser]\ncommand = \"browser-mcp\"\nargs = [\"--cdp\", \"9222\"]\n",
     );
     let plan =
-        plan_registration(&home.client(Client::Codex), &home.launch("youknow"), None).unwrap();
+        plan_registration(&home.client(Client::Codex), &home.launch("youknow"), &[]).unwrap();
     assert_eq!(plan.access(), Access::NoDirectAccessFound);
 }
 
@@ -542,7 +546,7 @@ fn keeps_malformed_settings_and_does_not_quote_them() {
         let problem = error(plan_registration(
             &home.client(client),
             &home.launch("youknow"),
-            None,
+            &[],
         ));
         assert!(matches!(problem, Problem::MalformedSettings));
         assert!(!format!("{problem} {problem:?}").contains("secret-token"));
@@ -555,7 +559,7 @@ fn one_client_can_fail_while_the_other_succeeds() {
     let home = Home::new();
     home.write(Client::Codex, "broken");
     let launch = home.launch("youknow");
-    let results = Client::ALL.map(|client| home.register(client, &launch, None));
+    let results = Client::ALL.map(|client| home.register(client, &launch, &[]));
     assert!(matches!(results, [Err(Problem::MalformedSettings), Ok(_)]));
     assert_eq!(home.read(Client::Codex), "broken");
 }
@@ -568,7 +572,7 @@ fn keeps_an_edit_between_the_preview_and_the_write() {
         let launch = home.launch("youknow");
 
         // Claude Code writes its file all the time. An unrelated edit must neither be lost nor stop the setup.
-        let plan = plan_registration(&home.client(client), &launch, None).unwrap();
+        let plan = plan_registration(&home.client(client), &launch, &[]).unwrap();
         let edited = settings_of(client).replace("docs", "manuals");
         home.write(client, &edited);
         let receipt = plan.apply().unwrap().unwrap();
@@ -579,7 +583,7 @@ fn keeps_an_edit_between_the_preview_and_the_write() {
         // The approved change would now overwrite somebody's entry, or hide a new conflict.
         for (name, command) in [("youknow", "theirs"), ("wallet", "cdp-cli")] {
             home.write(client, settings_of(client));
-            let plan = plan_registration(&home.client(client), &launch, None).unwrap();
+            let plan = plan_registration(&home.client(client), &launch, &[]).unwrap();
             let edited = match client {
                 Client::Codex => format!("{CODEX}[mcp_servers.{name}]\ncommand = \"{command}\"\n"),
                 Client::ClaudeCode => CLAUDE.replace(
@@ -609,7 +613,7 @@ fn waits_for_the_lock_of_claude_code() {
             fs::remove_dir(lock).unwrap();
         }
     });
-    home.register(Client::ClaudeCode, &launch, None).unwrap();
+    home.register(Client::ClaudeCode, &launch, &[]).unwrap();
     release.join().unwrap();
     assert!(!lock.exists());
 }
@@ -623,7 +627,7 @@ fn takes_over_a_lock_that_a_crash_left_behind() {
     fs::create_dir(&lock).unwrap();
     let old = std::time::SystemTime::now() - Duration::from_secs(60);
     fs::File::open(&lock).unwrap().set_modified(old).unwrap();
-    home.register(Client::ClaudeCode, &home.launch("youknow"), None)
+    home.register(Client::ClaudeCode, &home.launch("youknow"), &[])
         .unwrap();
     assert!(!lock.exists());
 }
@@ -638,7 +642,7 @@ fn refuses_read_only_settings() {
         permissions.set_readonly(true);
         fs::set_permissions(&settings, permissions).unwrap();
 
-        let problem = error(home.register(client, &home.launch("youknow"), None));
+        let problem = error(home.register(client, &home.launch("youknow"), &[]));
         assert!(matches!(problem, Problem::PermissionDenied));
         assert_eq!(home.read(client), settings_of(client));
         let left = fs::read_dir(settings.parent().unwrap()).unwrap();
@@ -666,7 +670,7 @@ fn keeps_the_link_and_the_mode_of_linked_settings() {
     symlink(&target, home.settings(Client::Codex)).unwrap();
     let launch = home.launch("youknow");
 
-    home.register(Client::Codex, &launch, None).unwrap();
+    home.register(Client::Codex, &launch, &[]).unwrap();
     assert!(home.settings(Client::Codex).is_symlink());
     assert!(
         fs::read_to_string(&target)
@@ -679,11 +683,7 @@ fn keeps_the_link_and_the_mode_of_linked_settings() {
     );
 
     fs::remove_file(&target).unwrap();
-    let problem = error(plan_registration(
-        &home.client(Client::Codex),
-        &launch,
-        None,
-    ));
+    let problem = error(plan_registration(&home.client(Client::Codex), &launch, &[]));
     assert!(matches!(problem, Problem::Io(_)));
     assert!(home.settings(Client::Codex).is_symlink());
 }
@@ -733,7 +733,7 @@ fn asks_the_program_for_its_version() {
     );
 
     let codex = find(Client::Codex, &locations).unwrap();
-    let problem = error(plan_registration(&codex, &launch, None));
+    let problem = error(plan_registration(&codex, &launch, &[]));
     assert!(matches!(
         problem,
         Problem::UnsupportedVersion {
@@ -750,7 +750,7 @@ fn asks_the_program_for_its_version() {
 
     // A fresh Codex has no folder yet.
     fs::remove_dir(home.path(".codex")).unwrap();
-    home.register(Client::Codex, &launch, None).unwrap();
+    home.register(Client::Codex, &launch, &[]).unwrap();
 }
 
 #[test]
@@ -825,7 +825,7 @@ fn an_entry_with_runtime_options_is_not_ours() {
         for args in options {
             let home = Home::new();
             let launch = home.launch("youknow");
-            let receipt = home.register(client, &launch, None).unwrap();
+            let receipt = home.register(client, &launch, &[]).unwrap();
             let text = home.read(client);
             let start = text.find("\"--profile\"").unwrap();
             let open = text[..start].rfind('[').unwrap();
@@ -836,7 +836,7 @@ fn an_entry_with_runtime_options_is_not_ours() {
             let problem = error(plan_registration(
                 &home.client(client),
                 &launch,
-                Some(&receipt),
+                std::slice::from_ref(&receipt),
             ));
             assert!(matches!(problem, Problem::NameTaken(_)), "{args}");
             assert_eq!(home.read(client), text);
@@ -848,7 +848,7 @@ fn an_entry_with_runtime_options_is_not_ours() {
 fn a_receipt_survives_a_restart() {
     let home = Home::new();
     let receipt = home
-        .register(Client::Codex, &home.launch("youknow"), None)
+        .register(Client::Codex, &home.launch("youknow"), &[])
         .unwrap();
     let text = serde_json::to_string(&receipt).unwrap();
     assert_eq!(serde_json::from_str::<Receipt>(&text).unwrap(), receipt);

@@ -47,7 +47,7 @@ fn plan(folder: &TempDir, client: Client, before: Option<&str>) -> Plan {
     let launch = Launch::new(&std::env::current_exe().unwrap(), "main", &[]).unwrap();
     let action = Action::Register {
         launch,
-        previous: None,
+        previous: Vec::new(),
     };
     Plan::new(client, &settings, action).unwrap()
 }

@@ -36,6 +36,9 @@ where the app gives the value. What stops a registration: an entry with this nam
 connection to YouKnow. Direct access to a Coinbase wallet does not stop it, but only public reads may stay on. The
 wallet service and the other private programs of the app cannot be registered.
 
+The app keeps a list of what it registered. When the wallet is deleted, the service sends `remove_bindings`, and the entries
+of that profile leave both clients. The answer is `delete_pending` until none of them is left.
+
 ## Acceptance tests
 
 - [ ] Use a fixture executable at the expected installation path. Each selected client discovers a single local YouKnow server and can read rounds. Repeating setup is idempotent and a failed edit restores the original configuration.
