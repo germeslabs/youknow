@@ -138,10 +138,10 @@ so two requests at once cannot store two payments for one order.
 `web` never changes a stored payment. If the agent disconnects, the payment goes on, and the same request returns it.
 Until payments are bound to orders, the signature does not name the entry or the forecast: the participant trusts us.
 
-**Prepared orders** (*proposed*). MCP prepares an order in one call and gets only its id and the signature in the next,
-so the model does not copy long fields. `web` stores it in the table `orders`: `id` (random), `chain_id`, `market`,
-`kind`, `round_id`, `entry_id`, `wallet`, `amount`, `price`, `commit_hash`, `valid_after`, `valid_before`, `nonce`,
-`created_at`.
+**Prepared orders.** MCP prepares an order in one call and gets only its id and the signature in the next (accepted by
+Alex), so the model does not copy long fields. The table is *proposed*. `web` stores it in the table `orders`: `id`
+(random), `chain_id`, `market`, `kind`, `round_id`, `entry_id`, `wallet`, `amount`, `price`, `commit_hash`,
+`valid_after`, `valid_before`, `nonce`, `created_at`.
 
 - It holds no probabilities, no salt and no signature. It reserves nothing: copies can sell out before it is signed.
 - The signature must belong to `wallet` and to exactly the stored values. Then the checks above apply without change.
