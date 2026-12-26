@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { type Ctx, canvasFor } from "./press";
+import { type Ctx, canvasFor } from "@/lib/canvas";
 
 export type Draw = (c: Ctx, w: number, h: number) => void;
 
