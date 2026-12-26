@@ -1,0 +1,4 @@
+{
+  "name": "Coinbase prices of ETH at the start and the end of the round",
+  "description": "The opening price of the one-minute ETH-USD candle on Coinbase Exchange was 1572.26 at 12:00:00 UTC on 26 December 2026 and 1572.1 at 12:55:00 UTC on 26 December 2026. The price at the end is not higher, so the correct answer is No. The seller stated Yes.\n\nCheck it. The opening price is the fourth number in the row.\nStart: https://api.exchange.coinbase.com/products/ETH-USD/candles?granularity=60&start=2026-12-26T12:00:00Z&end=2026-12-26T12:01:00Z\nEnd: https://api.exchange.coinbase.com/products/ETH-USD/candles?granularity=60&start=2026-12-26T12:55:00Z&end=2026-12-26T12:56:00Z"
+}

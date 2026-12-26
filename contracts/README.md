@@ -18,7 +18,7 @@ Smart contracts of the forecast market, built with [Foundry](https://book.getfou
 | `src/court/CourtCases.sol` | Opens Kleros cases and stores the rulings |
 | `script/Deploy.s.sol` | Deploys the price source and the market to Base Sepolia |
 | `script/record-deployment.mjs` | Writes a finished deployment to `shared/src/deployments.json` |
-| `script/court/` | Runs one court market deal step by step, see its [README](script/court/README.md). The first deal on mainnet: [Kleros case 1159](../docs/court-cases/1159/README.md) |
+| `script/court/` | Runs one court market deal step by step, see its [README](script/court/README.md). Deals on mainnet: Kleros cases [1159](../docs/court-cases/1159/README.md) and [1162](../docs/court-cases/1162/README.md) |
 | `test/` | Tests |
 | `lib/` | Dependencies, as git submodules |
 
@@ -46,6 +46,7 @@ The script that runs a court market deal is tested on local Anvil nodes. It take
 
 ```bash
 node --test test/court/deal.test.mjs
+node --test test/court/buyer-agent.test.mjs   # the checks around the AI model, without the model
 ```
 
 Signed payments and settlement are also tested against the real USDC and Pyth on a local fork of Base Sepolia, with real signed prices. Without the variable these tests are skipped:

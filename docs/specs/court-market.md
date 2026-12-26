@@ -193,7 +193,7 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 - If the court fee rises between the offer and the dispute, a buyer who wins gets back only the reserve and bears the difference.
 - Without appeals, one wrong ruling is final and can cost an honest seller the whole collateral.
 - The court fee does not depend on the price. For a deal of a few USDC it can cost more than the amount in dispute, so a buyer may accept a false answer.
-- The court is new. By 2026-12-26 it had decided one case, and one juror cast all three votes in it. Few jurors have a stake there, so one of them can decide a case alone.
+- The court is new. Before our first deal it had decided one case, and one juror cast all three votes in it. Few jurors have a stake there, so one of them can decide a case alone.
 - The court contract is upgradeable by its governor. An upgrade could change its fee or rules.
 - If the court cannot open a case during the dispute window, the buyer cannot dispute and the seller's answer stands.
 - A ruling counts only after someone executes it in the court. If nobody does before the timeout, the deal is refunded.
@@ -218,7 +218,7 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 
 ## 11. Demo and court operation
 
-A short question that is not about a price. The seller answers it falsely on purpose, the buyer opens a case with evidence, the court rules, and the buyer gets the price, the compensation and the court fee back. The question file says that the deal is a test and that both sides are ours, so the jurors know it when they decide. This makes a refusal more likely, and the demo is planned for that ruling too.
+A short question with an answer that anyone can check. The first deal asked about an Ethereum block, the second about an hourly round of ETH, the kind of forecast `YouKnowMarket` sells. The seller answers it falsely on purpose, the buyer opens a case with evidence, the court rules, and the buyer gets the price, the compensation and the court fee back. The question file says that the deal is a test and that both sides are ours, so the jurors know it when they decide. This makes a refusal more likely, and the demo is planned for that ruling too.
 
 Both parties are ours: a script prepares each step and a person signs it. The jurors are not ours. We do not stake in court 21 or ask jurors for a vote.
 
@@ -228,6 +228,7 @@ Both parties are ours: a script prepares each step and a person signs it. The ju
 - **Schedule:** a slow case can take over 4 hours, so the demo dispute is opened early enough to leave time for a second one.
 - **Who runs it:** the project owner holds both wallets and signs every transaction. A script prepares each step: checking and uploading the question and the evidence, the offer, the purchase, the answer, the dispute, the court steps and the claims. The answer and dispute windows are 15 minutes each, so both sides are attended for the whole run.
 - **Wallets:** new ones for the seller and the buyer, holding only the demo amounts. Their keys are never used on Base Sepolia, by the worker or for other deployments.
+- **Buyer's agent:** `deal.sh gnosis agent` checks the seller's answer with an AI model that sees the question and its sources but not that answer. It writes the evidence only when the two answers differ and every quoted value is in the source. If the answer is unclear or a source does not open, it leaves the decision to a person. The agent has no keys: a person confirms the upload and the dispute. Cases 1159 and 1162 were opened before the agent existed.
 - **Question:** the answer must be easy to check from public sources, and all evidence is attached when the case opens. Jurors may refuse a case that looks staged or unclear.
 - **Open offers:** our seller keeps only a few offers open at once, because each one exposes its collateral and court reserve.
 

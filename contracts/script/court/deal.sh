@@ -15,6 +15,8 @@ Usage: deal.sh <chiado|gnosis> <step> [arguments]
   buy
   answer <yes|no> [evidence /ipfs/CID]
   dispute [evidence /ipfs/CID]
+  agent                                          Gnosis: an AI agent checks the seller's answer and, if it is
+                                                 false, writes the evidence and prepares the dispute
   ruling <0|1|2>                                 Chiado: ruling of the practice court (refused, Yes, No)
   verify                                         Gnosis: publish the source of the market on Sourcify
   court-step                                     Gnosis: make the next court step if the court is waiting
@@ -213,6 +215,34 @@ case $step in
   dispute)
     require_evidence "${1:-}"
     send BUYER "dispute(string)" "${1:-}"
+    ;;
+  agent)
+    [ "$network" = gnosis ] && [ -n "${MARKET:-}" ] || { echo "There is no market on Gnosis." >&2; exit 1; }
+    quiet --sig "requireMarket()"
+    # The same deal that `dispute` finds, not the latest one: anyone can make offers in the market.
+    deal=${DEAL:-$(quiet --sig "status()" | sed -n 's/^deal \([0-9][0-9]*\): .*/\1/p' | head -1)}
+    [ -n "$deal" ] || { echo "The deal was not found. Set DEAL=<id>." >&2; exit 1; }
+    evidence=$(mktemp -d)/evidence.json result=0
+    env -u SALT -u PROBABILITY node "$here/buyer-agent.mjs" "$MARKET" "$deal" "$rpc" "$evidence" || result=$?
+    # 10 means dispute. In a rehearsal the deal is over, so there is nothing to send.
+    if [ $result -ne 10 ]; then
+      if [ $result -ne 0 ] && [ -z "${REPLAY:-}" ]; then
+        echo "No dispute was opened. If the window is open, check the answer by hand. To dispute it: DEAL=$deal deal.sh gnosis dispute [evidence /ipfs/CID]" >&2
+      fi
+      exit $result
+    fi
+    if [ -n "${REPLAY:-}" ]; then echo "Rehearsal: nothing is sent."; exit 0; fi
+    export DEAL=$deal
+    # A person confirms the upload and the dispute.
+    if ! link=$("$here/deal.sh" gnosis upload "$evidence" | tee /dev/stderr | tail -1); then
+      echo "The evidence was not uploaded and the dispute is NOT open. Before the window closes, either try again:" >&2
+      echo "  deal.sh gnosis upload $evidence" >&2
+      echo "  DEAL=$deal deal.sh gnosis dispute <the link it prints>" >&2
+      echo "or dispute without evidence:" >&2
+      echo "  DEAL=$deal deal.sh gnosis dispute" >&2
+      exit 1
+    fi
+    exec "$here/deal.sh" gnosis dispute "$link"
     ;;
   ruling)
     [[ ${1:-} =~ ^[012]$ ]] || usage

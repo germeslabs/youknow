@@ -123,6 +123,7 @@ jobs:
       - run: forge test
       - run: node --test test/record-deployment.test.mjs
       - run: node --test test/court/deal.test.mjs
+      - run: node --test test/court/buyer-agent.test.mjs
   worker-chain:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.worker-chain != 'false' }}
