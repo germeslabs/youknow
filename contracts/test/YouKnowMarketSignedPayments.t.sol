@@ -10,7 +10,12 @@ import {IERC3009} from "../src/interfaces/IERC3009.sol";
 import {IPriceSource} from "../src/interfaces/IPriceSource.sol";
 import {MockUSDC} from "./mocks/MockUSDC.sol";
 import {MockPriceSource} from "./mocks/MockPriceSource.sol";
-import {MockSmartWallet, MockWideAnswerWallet, MockRawAnswerWallet} from "./mocks/MockSmartWallet.sol";
+import {
+    MockSmartWallet,
+    MockWideAnswerWallet,
+    MockRawAnswerWallet,
+    MockSessionWallet
+} from "./mocks/MockSmartWallet.sol";
 
 interface ICancelAuthorization {
     function cancelAuthorization(address authorizer, bytes32 nonce, bytes memory signature) external;
@@ -549,18 +554,56 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
         assertEq(_balance(address(wallet)), PRICE);
     }
 
+    /// Known limit (specification, section 11): a wallet that no longer accepts its signature cannot get
+    /// an intercepted payment back. A session that ends when the authorization expires is such a case:
+    /// the return works while the session lasts and fails after it, while a plain key is returned at any time.
+    function test_Return_NeedsASignatureTheWalletStillAccepts() public {
+        MockSessionWallet early = new MockSessionWallet(other, start);
+        MockSessionWallet late = new MockSessionWallet(other, start);
+        _fund(address(early), PRICE);
+        _fund(address(late), PRICE);
+        Authorization memory earlyAuth = _authTo(otherKey, address(early), address(market), PRICE, start, NONCE);
+        Authorization memory lateAuth = _authTo(otherKey, address(late), address(market), PRICE, start, NONCE);
+        Authorization memory keyAuth = _auth(buyerKey, PRICE, NONCE);
+        _intercept(earlyAuth, PRICE);
+        _intercept(lateAuth, PRICE);
+        _intercept(keyAuth, PRICE);
+
+        // Returned before the session ends.
+        vm.prank(organizer);
+        market.returnIntercepted(PRICE, earlyAuth);
+        assertEq(_balance(address(early)), PRICE);
+
+        // After `validBefore`, when the worker looks for intercepted payments, the session is over.
+        vm.warp(uint256(start) + 1);
+        vm.prank(organizer);
+        vm.expectRevert(BadSignature.selector);
+        market.returnIntercepted(PRICE, lateAuth);
+        assertEq(_balance(address(late)), 0);
+
+        uint256 before = _balance(buyer);
+        vm.prank(organizer);
+        market.returnIntercepted(PRICE, keyAuth);
+        assertEq(_balance(buyer), before + PRICE);
+    }
+
     /// An EIP-1271 answer shorter than a word, or with anything after the magic value inside the word,
-    /// is not a valid signature. USDC rejects such answers too, so these payments never arrive;
-    /// the token is made to report the nonce as used to reach the check.
+    /// is not a valid signature, and neither is the magic value sent as the data of a revert.
+    /// USDC rejects such answers too, so these payments never arrive; the token is made to report
+    /// the nonce as used to reach the check.
     function test_Return_RejectsMalformedWalletAnswers() public {
-        bytes4 magic = IERC1271.isValidSignature.selector;
-        bytes[3] memory answers = [abi.encodePacked(magic), abi.encodePacked(magic, bytes27(0), uint8(1)), bytes("")];
+        bytes32 magic = bytes32(IERC1271.isValidSignature.selector);
+        address[4] memory wallets = [
+            address(new MockRawAnswerWallet(abi.encodePacked(bytes4(magic)), false)),
+            address(new MockRawAnswerWallet(abi.encodePacked(magic | bytes32(uint256(1))), false)),
+            address(new MockRawAnswerWallet("", false)),
+            address(new MockRawAnswerWallet(abi.encodePacked(magic), true))
+        ];
         _fund(address(market), PRICE);
 
-        for (uint256 i = 0; i < answers.length; ++i) {
-            address wallet = address(new MockRawAnswerWallet(answers[i]));
-            Authorization memory auth = _authTo(otherKey, wallet, address(market), PRICE, start, NONCE);
-            vm.mockCall(usdc, abi.encodeCall(IERC3009.authorizationState, (wallet, NONCE)), abi.encode(true));
+        for (uint256 i = 0; i < wallets.length; ++i) {
+            Authorization memory auth = _authTo(otherKey, wallets[i], address(market), PRICE, start, NONCE);
+            vm.mockCall(usdc, abi.encodeCall(IERC3009.authorizationState, (wallets[i], NONCE)), abi.encode(true));
             vm.prank(organizer);
             vm.expectRevert(BadSignature.selector);
             market.returnIntercepted(PRICE, auth);
