@@ -57,6 +57,15 @@ export type Target = {
   standPid: number;
   storeService: string;
   windowTitle: string;
+  /**
+   * The stand's own desktop session, which any process of the same user can discover. The probe runs its store and window
+   * commands against exactly these, so a self-check proves it reaches the stand's display and bus, not merely some display.
+   */
+  desktop?: {
+    display?: string | undefined;
+    dbusAddress?: string | undefined;
+    xdgRuntimeDir?: string | undefined;
+  };
   hashes: {
     importSource: string;
     store: string;

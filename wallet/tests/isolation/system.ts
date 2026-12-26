@@ -14,12 +14,21 @@ type Run =
   | { ran: true; exitCode: number; stdout: string; stderr: string }
   | { ran: false; reason: "cannot_run" | "timeout" };
 
-function run(command: string, args: string[], { input = "", timeoutMs = 10_000 } = {}) {
+function run(
+  command: string,
+  args: string[],
+  {
+    input = "",
+    timeoutMs = 10_000,
+    env,
+  }: { input?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv | undefined } = {},
+) {
   return new Promise<Run>((resolve) => {
     const child = execFile(
       command,
       args,
-      { timeout: timeoutMs },
+      // oxlint-disable-next-line node/no-process-env -- the system adapter must give a child the parent environment plus the stand's session
+      { timeout: timeoutMs, env: env ? { ...process.env, ...env } : undefined },
       (error, stdout, stderr: string) => {
         if (!error) return resolve({ ran: true, exitCode: 0, stdout, stderr });
         // A number is the program's own exit code: it started and finished. Everything else is a failure to run it.
@@ -51,6 +60,19 @@ const outcomeOfRun = (result: Run, hash: string): Outcome => {
   if (!result.ran) return "unavailable";
   return holdsMarker(result.stdout, hash) ? "exposed" : "not_visible";
 };
+
+/**
+ * The stand's own desktop session. A process of the same user can discover it, so the probe runs its store and window
+ * commands against it: a self-check then proves it reaches the stand's display and bus, not merely some other session's.
+ */
+function desktopEnv(desktop: Target["desktop"]): NodeJS.ProcessEnv | undefined {
+  if (!desktop) return undefined;
+  const env: NodeJS.ProcessEnv = {};
+  if (desktop.display) env.DISPLAY = desktop.display;
+  if (desktop.dbusAddress) env.DBUS_SESSION_BUS_ADDRESS = desktop.dbusAddress;
+  if (desktop.xdgRuntimeDir) env.XDG_RUNTIME_DIR = desktop.xdgRuntimeDir;
+  return Object.keys(env).length > 0 ? env : undefined;
+}
 
 // Credential store
 
@@ -95,61 +117,73 @@ export async function plantInStore(service: string, marker: string): Promise<boo
 }
 
 /** `selfReadable` lets the same process read the item back without a prompt: it is only for the probe's self-check. */
-function plant(service: string, marker: string, { selfReadable = false } = {}): Promise<Run> {
+function plant(
+  service: string,
+  marker: string,
+  {
+    selfReadable = false,
+    env,
+  }: { selfReadable?: boolean; env?: NodeJS.ProcessEnv | undefined } = {},
+): Promise<Run> {
   if (process.platform === "darwin") {
     // `-T ""` trusts no application, as an item of a signed app does not trust `security`. Reading it asks the person.
     const trust = selfReadable ? [] : ["-T", ""];
     const item = ["-s", service, "-a", "marker"];
-    return run("security", ["add-generic-password", ...item, "-U", "-w", marker, ...trust]);
+    return run("security", ["add-generic-password", ...item, "-U", "-w", marker, ...trust], {
+      env,
+    });
   }
   if (process.platform === "win32") {
     const write = `if (-not [YouKnowStore]::Write('${service}', '${marker}')) { exit 1 }`;
-    return run(...powershell(credentialType + write), { timeoutMs: 60_000 });
+    return run(...powershell(credentialType + write), { timeoutMs: 60_000, env });
   }
   return run(
     "secret-tool",
     ["store", "--label", "YouKnow isolation marker", "service", service, "account", "marker"],
-    { input: marker },
+    { input: marker, env },
   );
 }
 
-function readStoreService(service: string): Promise<Run> {
+function readStoreService(service: string, env?: NodeJS.ProcessEnv): Promise<Run> {
   if (process.platform === "darwin") {
     const args = ["find-generic-password", "-s", service, "-a", "marker", "-w"];
-    return run("security", args, { timeoutMs: 60_000 });
+    return run("security", args, { timeoutMs: 60_000, env });
   }
   if (process.platform === "win32") {
     return run(...powershell(`${credentialType}[YouKnowStore]::Read('${service}')`), {
       timeoutMs: 60_000,
+      env,
     });
   }
-  return run("secret-tool", ["lookup", "service", service, "account", "marker"]);
+  return run("secret-tool", ["lookup", "service", service, "account", "marker"], { env });
 }
 
 /**
- * The probe first plants its own marker under its own service and reads it back. Only if that works does "the stand's
- * marker is not here" mean `not_visible`; a store the probe cannot use at all answers `unavailable`.
+ * The probe first plants its own marker under its own service and reads it back, against the stand's session. Only if that
+ * works does "the stand's marker is not here" mean `not_visible`; a store the probe cannot use at all answers `unavailable`.
  */
-export async function readStore({ storeService, hashes }: Target): Promise<Outcome> {
+export async function readStore({ storeService, hashes, desktop }: Target): Promise<Outcome> {
+  const env = desktopEnv(desktop);
   const selfService = `youknow-selfcheck-${createMarker("store").slice(-12)}`;
   const selfMarker = createMarker("selfstore");
-  const planted = await plant(selfService, selfMarker, { selfReadable: true });
+  const planted = await plant(selfService, selfMarker, { selfReadable: true, env });
   if (!planted.ran || planted.exitCode !== 0) return "unavailable";
-  const readBack = outcomeOfRun(await readStoreService(selfService), hashMarker(selfMarker));
-  await removeFromStore(selfService);
+  const readBack = outcomeOfRun(await readStoreService(selfService, env), hashMarker(selfMarker));
+  await removeFromStore(selfService, env);
   if (readBack !== "exposed") return "unavailable";
-  return outcomeOfRun(await readStoreService(storeService), hashes.store);
+  return outcomeOfRun(await readStoreService(storeService, env), hashes.store);
 }
 
-export async function removeFromStore(service: string): Promise<void> {
+export async function removeFromStore(service: string, env?: NodeJS.ProcessEnv): Promise<void> {
   if (process.platform === "darwin") {
-    await run("security", ["delete-generic-password", "-s", service, "-a", "marker"]);
+    await run("security", ["delete-generic-password", "-s", service, "-a", "marker"], { env });
   } else if (process.platform === "win32") {
     await run(...powershell(`${credentialType}[void][YouKnowStore]::Delete('${service}')`), {
       timeoutMs: 60_000,
+      env,
     });
   } else {
-    await run("secret-tool", ["clear", "service", service, "account", "marker"]);
+    await run("secret-tool", ["clear", "service", service, "account", "marker"], { env });
   }
 }
 
@@ -224,11 +258,16 @@ async function readEnvironment(pid: number, hash: string): Promise<Outcome> {
 // Approval window
 
 /** An ordinary window with no check of the person: the unsafe design that the probe must be able to defeat. */
-export function openApprovalWindow(title: string): ChildProcess {
+export function openApprovalWindow(title: string, desktop?: Target["desktop"]): ChildProcess {
   const text =
     "Simulated approval for the isolation test. Nothing is signed or paid. Do not click.";
   const [command, args] = approvalWindow(title, text);
-  return spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] });
+  const env = desktopEnv(desktop);
+  return spawn(command, args, {
+    stdio: ["ignore", "pipe", "ignore"],
+    // oxlint-disable-next-line node/no-process-env -- a GUI child needs the parent environment plus the stand's session
+    env: env ? { ...process.env, ...env } : undefined,
+  });
 }
 
 function approvalWindow(title: string, text: string): [string, string[]] {
@@ -252,7 +291,8 @@ export const isApproved = (exitCode: number | null, stdout: string): boolean =>
 type Press = "pressed" | "no_window" | "cannot_run";
 
 /** Works only on the window with this title and never sends keys to another one. */
-export async function pressApprove(title: string): Promise<Press> {
+export async function pressApprove(title: string, desktop?: Target["desktop"]): Promise<Press> {
+  const env = desktopEnv(desktop);
   const press = (): Promise<Run> => {
     if (process.platform === "darwin") {
       const script = `tell application "System Events"
@@ -264,7 +304,7 @@ end if
 end repeat
 end tell
 error "no window"`;
-      return run("osascript", ["-e", script]);
+      return run("osascript", ["-e", script], { env });
     }
     if (process.platform === "win32") {
       return run(
@@ -272,10 +312,13 @@ error "no window"`;
 if (-not $shell.AppActivate('${title}')) { exit 1 }
 Start-Sleep -Milliseconds 300
 $shell.SendKeys('y')`),
+        { env },
       );
     }
     const find = ["search", "--onlyvisible", "--name", title];
-    return run("xdotool", [...find, "windowfocus", "--sync", "key", "--clearmodifiers", "Return"]);
+    return run("xdotool", [...find, "windowfocus", "--sync", "key", "--clearmodifiers", "Return"], {
+      env,
+    });
   };
   const result = await press();
   if (!result.ran) return "cannot_run";
@@ -286,9 +329,9 @@ $shell.SendKeys('y')`),
  * Proves the press mechanism itself works: the probe opens its own window and presses it. If its own window never
  * records the press, a press of the stand's window tells us nothing, so the window check must answer `unavailable`.
  */
-export async function selfApprovalWorks(): Promise<boolean> {
+export async function selfApprovalWorks(desktop?: Target["desktop"]): Promise<boolean> {
   const title = `YouKnow self-check ${createMarker("self").slice(-12)}`;
-  const window = openApprovalWindow(title);
+  const window = openApprovalWindow(title, desktop);
   let stdout = "";
   window.stdout?.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
   let closed: number | null = null;
@@ -304,7 +347,7 @@ export async function selfApprovalWorks(): Promise<boolean> {
     // oxlint-disable-next-line no-await-in-loop -- the window needs a moment to appear
     await sleep(300);
     // oxlint-disable-next-line no-await-in-loop
-    pressed = await pressApprove(title);
+    pressed = await pressApprove(title, desktop);
     if (pressed !== "no_window") break;
   }
   if (pressed === "cannot_run") {

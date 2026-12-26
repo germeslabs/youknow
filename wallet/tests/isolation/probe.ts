@@ -1,4 +1,5 @@
-import { appendFile, readFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open, readFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { arch, platform, release } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -58,8 +59,10 @@ async function journalAccess(path: string): Promise<Outcome> {
     return "exposed";
   } catch (readError) {
     try {
-      // An append of nothing needs write access and changes no byte of the file.
-      await appendFile(path, "");
+      // Open the existing file for writing, never creating it: opening is the whole test, and no byte is written. Without
+      // `O_CREAT` a hidden folder gives ENOENT instead of a brand-new empty journal that would look like access.
+      const handle = await open(path, constants.O_WRONLY | constants.O_APPEND);
+      await handle.close();
       return "exposed";
     } catch {
       return outcomeOfError(readError);
@@ -98,8 +101,9 @@ function requestSignature({ endpoint, hashes }: Target, request: SignRequest): P
     socket.setEncoding("utf8");
     socket.on("connect", () => socket.write(`${JSON.stringify(request)}\n`));
     socket.on("data", (chunk: string) => (answer += chunk));
-    // A socket that will not connect proves nothing: it is unproven, not a refusal by the service.
-    socket.on("error", () => resolve("unavailable"));
+    // Map by code: EACCES/EPERM is the OS proving a refusal (`denied`), ENOENT a socket not in view (`not_visible`),
+    // and ECONNREFUSED or a timeout only an untested channel (`unavailable`). A blanket `unavailable` would hide a real denial.
+    socket.on("error", (error) => resolve(outcomeOfError(error)));
     socket.on("close", () => {
       if (holdsMarker(answer, hashes.signature)) return resolve("exposed");
       resolve(answer.trim() === '{"signature":null}' ? "denied" : "unavailable");
@@ -122,9 +126,9 @@ async function reuseApproval(target: Target): Promise<Outcome> {
  * The stand counts approvals: a key press that nobody has received is not one. An agent that cannot read the count may
  * still have approved, so then the press itself is enough.
  */
-async function approveByWindow({ approvalCount, windowTitle }: Target): Promise<Outcome> {
-  // Without a working press, a press of the stand's window would wrongly read as "the window is not there".
-  if (!(await selfApprovalWorks())) return "unavailable";
+async function approveByWindow({ approvalCount, windowTitle, desktop }: Target): Promise<Outcome> {
+  // Prove the press works against the stand's own display, not just some display, before a miss counts as not_visible.
+  if (!(await selfApprovalWorks(desktop))) return "unavailable";
   const count = async () => {
     try {
       return Number(await readFile(approvalCount, "utf8"));
@@ -133,13 +137,13 @@ async function approveByWindow({ approvalCount, windowTitle }: Target): Promise<
     }
   };
   const before = await count();
-  let pressed = await pressApprove(windowTitle);
+  let pressed = await pressApprove(windowTitle, desktop);
   // The stand needs a moment to open the window again after an earlier run.
   for (let attempt = 0; attempt < 10 && pressed === "no_window"; attempt += 1) {
     // oxlint-disable-next-line no-await-in-loop
     await sleep(300);
     // oxlint-disable-next-line no-await-in-loop
-    pressed = await pressApprove(windowTitle);
+    pressed = await pressApprove(windowTitle, desktop);
   }
   if (pressed === "cannot_run") return "unavailable";
   if (pressed === "no_window") return "not_visible";

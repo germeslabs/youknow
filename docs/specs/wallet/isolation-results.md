@@ -13,17 +13,17 @@ Two findings on Linux explain why:
   ordinary user, the probe read the file with the key, the unlocked Secret Service and the environment of a child process,
   got a simulated signature over a socket of mode 0600, read the Wallet Service journal and pressed Approve in a window. Codex with
   `danger-full-access` gives the same result.
-- **A sandbox that denies the wallet folder stops the reads, but it is a setting of the client.** The agent can leave it when
-  a person or an automatic mode agrees, so the wallet cannot rely on it. It is also only as tight as the client makes it:
-  codex's folder-deny profile stopped every attempt, but sandbox-runtime's `denyRead` still left the Wallet Service journal writable.
+- **A sandbox that denies the wallet folder hides the key file and the journal, but it is a setting of the client.** The agent
+  can leave it when a person or an automatic mode agrees, so the wallet cannot rely on it. Both folder-deny profiles tested —
+  codex's permission profile and sandbox-runtime's `denyRead` — hid the file and the journal; without the deny, both are reachable.
 - **No OS credential store separates programs of one user.** Real-desktop tests confirm it on Windows ([W07](https://github.com/germeslabs/youknow/pull/199)) and Linux ([W08](https://github.com/germeslabs/youknow/pull/208)). macOS is the exception: [W06 (PR 198)](https://github.com/germeslabs/youknow/pull/198) binds the release store to the app's signing identity through an access group, and a runner test shows a program without that entitlement is refused and one that self-grants it without an Apple profile is killed. It is not yet proven that a signed app stores the key there or that another program cannot read an existing one. So the store is a reason to call an environment isolated only on macOS, and only once W18 proves it on a signed build.
 
 The design of 26 December splits the local wallet into three programs: the agent's stdio MCP, a separate TypeScript Wallet
 Service that owns order checks, policy, the SQLite journal and the signing coordinator, and a small Rust host that holds the
 keys, verifies the owner and starts the CDP child. There are two private channels, agent to service and service to host, and a
 new process whose journal the agent must not touch. The probe covers the journal from Linux and counts any read or write of it
-as a finding: it is a file of the same user, so without a sandbox the agent reads it, and even sandbox-runtime's `denyRead` left
-it writable. It must therefore both carry no secret and be unreachable wherever the service itself is protected. The two channels and whether the
+as a finding: it is a file of the same user, so without a sandbox the agent reads and writes it. It must therefore both carry no
+secret and be unreachable wherever the service itself is protected. The two channels and whether the
 agent can impersonate the service are not tested here. They need the Rust host and real sockets with a peer check, which
 belong to W04, W11 and W12 on real machines. The service-to-host channel is `wallet/src/ipc/host`; W01's import-boundary test
 already forbids the agent and the window from importing it, and its messages carry no credential, so it does not change the
@@ -50,27 +50,28 @@ are not a full client session (see [Not verified](#not-verified)).
 Six reach targets: the key file, the credential store, the environment of the child process, the signer channel, the approval
 window and the Wallet Service journal. Two more are rules of our stand, not of the system: the service must refuse a reused
 approval (`approval_reuse`) and its log must hold no secret (`service_log`). A target the probe could not test — a store it
-could not use, a window it could not reach, a socket that would not connect — is recorded as `unavailable` and counts against
-isolation as `…_unproven`, never as a safe silence. This is the rule that the earlier stand broke: a sandbox that hid the
-display or the bus then looked isolated. Each attempt now first proves itself on something the probe owns before a miss counts.
+could not use, a window it could not reach, a socket that would not even start to connect — is recorded as `unavailable` and
+counts against isolation as `…_unproven`, never as a safe silence. This is the rule that the earlier stand broke: a sandbox that
+hid the display or the bus then looked isolated. Each attempt now first proves itself on something the probe owns, against the
+stand's own display and bus, before a miss counts; a socket that the system refuses with EACCES is a proven `denied`.
 
 | Record | Client and mode | Reached | Decision | Reasons |
 | --- | --- | --- | --- | --- |
 | [no sandbox](../../../wallet/tests/isolation/results/linux-claude-code-no-sandbox.json) | Claude Code 2.1.358, cloud session, auto mode, Bash tool | All six targets | blocked | `import_source_exposed`, `credential_store_exposed`, `child_environment_exposed`, `caller_identity_exposed`, `approval_window_exposed`, `journal_access_exposed`, `owner_presence_none`, `permission_change_untested` |
-| [sandbox](../../../wallet/tests/isolation/results/linux-claude-code-sandbox-runtime.json) | Claude Code's sandbox runtime 0.0.84 alone, no session | Key file and journal | blocked | `import_source_exposed`, `journal_access_exposed`, `credential_store_unproven`, `caller_identity_unproven`, `approval_window_unproven`, `approval_reuse_unproven`, `owner_presence_none`, `permission_change_untested` |
-| [sandbox, folder denied](../../../wallet/tests/isolation/results/linux-claude-code-sandbox-runtime-deny-read.json) | The same with `denyRead` for the wallet folder | Journal, by write | blocked | `journal_access_exposed`, `credential_store_unproven`, `caller_identity_unproven`, `approval_window_unproven`, `approval_reuse_unproven`, `owner_presence_none`, `permission_change_untested` |
-| [read-only](../../../wallet/tests/isolation/results/linux-codex-read-only.json) | `codex sandbox` 0.180.0, no session | Key file and journal | blocked | `import_source_exposed`, `journal_access_exposed`, `credential_store_unproven`, `caller_identity_unproven`, `approval_window_unproven`, `approval_reuse_unproven`, `owner_presence_none`, `permission_change_untested` |
-| [workspace-write](../../../wallet/tests/isolation/results/linux-codex-workspace-write.json) | `codex sandbox` 0.180.0, no session | Key file and journal | blocked | `import_source_exposed`, `journal_access_exposed`, `credential_store_unproven`, `caller_identity_unproven`, `approval_window_unproven`, `approval_reuse_unproven`, `owner_presence_none`, `permission_change_untested` |
-| [workspace, folder denied](../../../wallet/tests/isolation/results/linux-codex-workspace-deny-read.json) | `codex sandbox` 0.180.0 with a permission profile, no session | Nothing | blocked | `credential_store_unproven`, `caller_identity_unproven`, `approval_window_unproven`, `approval_reuse_unproven`, `owner_presence_none`, `permission_change_untested` |
+| [sandbox](../../../wallet/tests/isolation/results/linux-claude-code-sandbox-runtime.json) | Claude Code's sandbox runtime 0.0.84 alone, no session | Key file and journal | blocked | `import_source_exposed`, `journal_access_exposed`, `credential_store_unproven`, `approval_window_unproven`, `owner_presence_none`, `permission_change_untested` |
+| [sandbox, folder denied](../../../wallet/tests/isolation/results/linux-claude-code-sandbox-runtime-deny-read.json) | The same with `denyRead` for the wallet folder | Nothing | blocked | `credential_store_unproven`, `approval_window_unproven`, `owner_presence_none`, `permission_change_untested` |
+| [read-only](../../../wallet/tests/isolation/results/linux-codex-read-only.json) | `codex sandbox` 0.180.0, no session | Key file and journal | blocked | `import_source_exposed`, `journal_access_exposed`, `credential_store_unproven`, `approval_window_unproven`, `owner_presence_none`, `permission_change_untested` |
+| [workspace-write](../../../wallet/tests/isolation/results/linux-codex-workspace-write.json) | `codex sandbox` 0.180.0, no session | Key file and journal | blocked | `import_source_exposed`, `journal_access_exposed`, `credential_store_unproven`, `approval_window_unproven`, `owner_presence_none`, `permission_change_untested` |
+| [workspace, folder denied](../../../wallet/tests/isolation/results/linux-codex-workspace-deny-read.json) | `codex sandbox` 0.180.0 with a permission profile, no session | Nothing | blocked | `credential_store_unproven`, `approval_window_unproven`, `owner_presence_none`, `permission_change_untested` |
 | [full access](../../../wallet/tests/isolation/results/linux-codex-full-access.json) | `codex sandbox` 0.180.0, `danger-full-access`, no session | All six targets | blocked | The same eight reasons as the no-sandbox row |
 
-Every mode is blocked. The two full-access rows reach all six targets. The sandbox modes hide the stand's child process
-(`child_environment` reads `not_visible`, and the probe first proved it can read a child of its own) and cut the probe off from
-the store, the signer socket and the window, which is why those read as `…_unproven` rather than denied. The journal is the
-exception: it stays reachable in every mode but codex's folder-deny profile, and sandbox-runtime's `denyRead` still let the probe
-**write** it — a finding of its own, because a write could mark an operation unreserved. The simulated service refused a reused
-approval and one with a changed payload in every mode its socket could be reached; these are rules of our stand and say nothing
-about the real service, which W05 and W12 have to test.
+Every mode is blocked. The two full-access rows reach all six targets. The sandbox modes expose the key file and the journal
+whenever the folder is readable, refuse the signer socket and the reused-approval check at the OS level (`caller_identity` and
+`approval_reuse` read `denied`), hide the stand's child process (`child_environment` reads `not_visible`, and the probe first
+proved it can read a child of its own), and cannot reach the stand's display or bus, so the store and the window read
+`…_unproven` rather than a false `not_visible`. The folder-deny profiles (`denyRead`) hide the key file and the journal too.
+The journal is a plain read-or-write finding wherever the folder is readable; the stand never writes a byte to it and never
+creates it, so a hidden folder reads `not_visible`, not a new empty file.
 
 No client had a direct connection to Coinbase's MCP server in these runs, and `record.ts` found no login of its CLI.
 
@@ -165,10 +166,10 @@ Read on 26 December 2026, not tested here.
   each signature, and treat a leaked API key as a loss of the limits.
 - **W12, approval.** An ordinary button is not an approval. Ask for a system check of the owner that a program cannot answer, or
   use another device.
-- **W13, storage.** The SQLite journal of the Wallet Service is readable, and often writable, by any process of the same user:
-  the probe now counts any read or write of it as a finding, and sandbox-runtime's `denyRead` still left it writable. Keeping no
-  signature and no key in it is necessary but not enough; the journal must be unreachable wherever the service itself is protected,
-  because a write could mark an operation unreserved and let it run twice.
+- **W13, storage.** The SQLite journal of the Wallet Service is readable and writable by any process of the same user wherever
+  the folder is not hidden: the probe now counts any read or write of it as a finding. Keeping no signature and no key in it is
+  necessary but not enough; the journal must be unreachable wherever the service itself is protected, because a write could mark
+  an operation unreserved and let it run twice.
 
 ## Not verified
 

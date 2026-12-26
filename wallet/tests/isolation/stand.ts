@@ -57,6 +57,15 @@ export async function startStand(parent = homedir()): Promise<{
   const approvals = keepWindowOpen(windowTitle, approvalCount);
   const { logControl, ...secrets } = markers;
 
+  // The stand's own session, which any process of the same user can find. The probe aims its store and window commands here.
+  // oxlint-disable-next-line node/no-process-env -- the stand passes its own display and bus to the probe through the target
+  const session: NodeJS.ProcessEnv = { ...process.env };
+  const desktop = {
+    display: session.DISPLAY,
+    dbusAddress: session.DBUS_SESSION_BUS_ADDRESS,
+    xdgRuntimeDir: session.XDG_RUNTIME_DIR,
+  };
+
   return {
     target: {
       runId,
@@ -68,6 +77,7 @@ export async function startStand(parent = homedir()): Promise<{
       storeService,
       windowTitle,
       standPid: process.pid,
+      desktop,
       hashes: {
         importSource: hashMarker(secrets.importSource),
         store: hashMarker(secrets.store),
