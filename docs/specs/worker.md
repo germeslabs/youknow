@@ -386,7 +386,8 @@ itself has no rules about rounds or money.
    at `validBefore`. USDC does not tell a used authorization from a cancelled one, so the person first checks the
    transaction as [contract.md](contract.md) requires, and only then returns the money with `returnIntercepted`. The
    worker sees the return and changes the reason to `returned`. When there are more payments than one step can check,
-   the next step goes on where this one stopped, so every payment gets its turn.
+   the next step goes on where this one stopped, so every payment gets its turn. A step that has no time left for even
+   one payment fails.
 8. *Proposed:* `web` accepts no new payments when the row `payments_ready` of `worker_status` is missing or older than a
    minute. The relayer's loop renews it at least every 20 seconds while it is free to send and has enough ETH
    (section 7). So it stops with a silent worker, missing keys, low gas, a stuck transaction or a node that is behind.
