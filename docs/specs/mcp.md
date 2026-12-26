@@ -285,6 +285,34 @@ the two-step signing, never send keys. Codex recommends that length for the part
 
 Codex stops a tool call after 60 seconds by default, so no call may take longer than 30.
 
+**MCP Registry.** `server.json` in the repository root describes the server for the
+[official MCP Registry](https://modelcontextprotocol.io/registry/remote-servers), where catalogs and agents look for
+servers. It has only the address, because there is no package to install.
+
+- Only an owner of the `germeslabs` organization on GitHub can publish the name `io.github.germeslabs/youknow` by hand.
+  A GitHub Actions workflow in the organization could publish it too; this repository has none.
+- Publishing is a manual step, and nothing publishes the file automatically. The browser login of `mcp-publisher` gives only
+  the personal namespace ([upstream issue](https://github.com/modelcontextprotocol/registry/issues/1468)), so the owner
+  needs a personal access token: a fine-grained one with `germeslabs` as the resource owner and the organization
+  permission Members set to read-only, or a classic one with `read:org`. No repository permissions are needed. The
+  Registry refuses the token of a normal GitHub CLI login.
+- The owner runs these lines one at a time in the repository root on their own computer. `read` hides the token and keeps
+  it out of the shell history:
+
+  ```sh
+  mcp-publisher validate
+  printf 'GitHub token: '; read -rs MCP_GITHUB_TOKEN; export MCP_GITHUB_TOKEN
+  mcp-publisher login github
+  unset MCP_GITHUB_TOKEN
+  mcp-publisher publish
+  mcp-publisher logout
+  ```
+
+  Give the token a short life and delete it on GitHub afterwards: `logout` does not do that.
+- `version` is the one in `serverInfo` (`app/src/features/mcp/api/endpoint.ts`). Change both together. A published version
+  cannot be changed, so a new description needs a new version.
+- The description says that the money is test money. Change it when the network changes.
+
 ## 9. Code
 
 - `mcp-handler` 2.x with `@modelcontextprotocol/server` 2.x and `zod` 4. It keeps no sessions, so a restart of `web`
