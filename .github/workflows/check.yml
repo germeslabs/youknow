@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: check-${{ github.ref }}
+  # Every push to main has a group of its own. The ABI check compares it with the commit before, so none may be skipped.
+  group: check-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
   quality:

@@ -28,9 +28,9 @@ function typeOf({ type, components }) {
  * function arguments mean swapped values. So do swapped fields of a struct, which viem returns by name. The names of
  * return values themselves may differ.
  */
-function shape({ inputs = [], outputs, stateMutability }) {
+function shape({ inputs = [], outputs, stateMutability, anonymous = false }) {
 	const named = inputs.map(({ name, indexed, ...value }) => [name, indexed, withFieldNames(value)]);
-	return JSON.stringify([named, outputs?.map(withFieldNames), stateMutability]);
+	return JSON.stringify([named, outputs?.map(withFieldNames), stateMutability, anonymous]);
 }
 
 function withFieldNames({ type, components }) {

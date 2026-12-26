@@ -33,6 +33,7 @@ it("ignores the names of return values", () => {
 it.each([
 	["an event argument with another name", event, { ...event, inputs: [{ ...event.inputs[0], name: "roundId" }] }],
 	["an event argument that is not indexed", event, { ...event, inputs: [{ ...event.inputs[0], indexed: false }] }],
+	["an anonymous event", { ...event, anonymous: false }, { ...event, anonymous: true }],
 	["swapped function arguments", write, { ...write, inputs: write.inputs.toReversed() }],
 	[
 		"swapped fields of a returned struct",
