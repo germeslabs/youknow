@@ -8,6 +8,7 @@ import {
 } from "#/contracts/public";
 import {
   type ChainReader,
+  type CredentialState,
   latestValidBefore,
   type NativeHost,
   type Operation,
@@ -28,6 +29,9 @@ const NODE_DISTANCE_SECONDS = 30n;
 /** A wallet that is off, and the payments that can still be charged or need a person. */
 export type Stopped = { state: ProfileState; unresolved: readonly Operation[] };
 
+/** `isDamaged`: the store has a set of credentials that it cannot read. The owner can only import again or delete it. */
+type StoredCredentials = CredentialState & { active: { isDamaged?: boolean } | undefined };
+
 /**
  * What the last deletion could not remove, so that the window can say what to do. A `client_entry` that the owner has
  * changed has to be deleted by hand in the settings of the agent client. Unknown after a restart, until the next try.
@@ -43,6 +47,7 @@ export type ProfileLifecycle = {
     generation: number;
     address: Hex | undefined;
     remaining: Remaining | undefined;
+    areKeysDamaged: boolean;
   };
   /** For the signing coordinator: the profile while it is ready, or the reason why it cannot be used. */
   currentProfile: (key: ProfileKey) => Result<ReadyProfile>;
@@ -97,13 +102,12 @@ export function createProfileLifecycle({
   store: Pick<ProfileStore, "load" | "save">;
   host: Pick<
     NativeHost,
-    | "credentialState"
     | "importCredentials"
     | "commitCredentials"
     | "eraseCredentials"
     | "removeBindings"
     | "withdrawApprovals"
-  >;
+  > & { credentialState: (profileId: string) => Promise<Result<StoredCredentials>> };
   provider: Pick<WalletProvider, "getAccount">;
   policies: PolicyVerifier;
   chain: Pick<ChainReader, "head" | "hasCode">;
@@ -131,6 +135,7 @@ export function createProfileLifecycle({
   /** The credentials whose address the owner is choosing. */
   let candidate: ProfileKey | undefined;
   let remaining: Remaining | undefined;
+  let areKeysDamaged = false;
   let running = new AbortController();
 
   const begin = (next: ProfileState): AbortSignal => {
@@ -143,6 +148,10 @@ export function createProfileLifecycle({
     state = "blocked";
     problem = code;
     return refuse(code);
+  };
+  const blockDamaged = (): Result<never> => {
+    areKeysDamaged = true;
+    return block("storage_unavailable");
   };
   const keyOf = (generation: number): ProfileKey => ({ installationId, profileId, generation });
   const save = (change: Partial<SavedProfile>): Result<void> => {
@@ -175,7 +184,9 @@ export function createProfileLifecycle({
     const credentials = await host.credentialState(profileId);
     if (signal.aborted) return refuse("cancelled");
     if (!credentials.ok) return block(credentials.error.code);
-    candidate = credentials.value.staged ?? credentials.value.active?.profile;
+    const { active, staged } = credentials.value;
+    if (active?.isDamaged && !staged) return blockDamaged();
+    candidate = staged ?? active?.profile;
     if (candidate) state = "choosing_address";
     return ok(state);
   }
@@ -190,6 +201,8 @@ export function createProfileLifecycle({
     if (signal.aborted) return refuse("cancelled");
     if (!credentials.ok) return block(credentials.error.code);
     const { active } = credentials.value;
+    if (active?.isDamaged) return blockDamaged();
+    areKeysDamaged = false;
     if (active?.profile.generation !== generation || !isSameHex(active.address, address))
       return block("wallet_not_configured");
     const checked = await checkAddress(key, address, signal);
@@ -219,6 +232,7 @@ export function createProfileLifecycle({
   async function stop(next: "disabled" | "delete_pending"): Promise<Result<AbortSignal>> {
     const signal = begin(next);
     candidate = undefined;
+    areKeysDamaged = false;
     const loaded = load();
     // Even when it cannot be saved: a disk that fails must not keep a wallet running.
     const recorded = loaded.ok ? save({ state: next }) : loaded;
@@ -241,7 +255,13 @@ export function createProfileLifecycle({
   }
 
   return {
-    view: () => ({ state, generation: currentGeneration(), address: saved.address, remaining }),
+    view: () => ({
+      state,
+      generation: currentGeneration(),
+      address: saved.address,
+      remaining,
+      areKeysDamaged,
+    }),
     unresolved: listOurs,
 
     start,
@@ -282,14 +302,19 @@ export function createProfileLifecycle({
     },
 
     importCredentials: async () => {
-      if (!canMoveProfile(state, "importing")) return refuse(reasonOf(state, problem));
+      // Over credentials that still work, an import has to be preceded by a deletion.
+      const isAllowed = state === "blocked" ? areKeysDamaged : canMoveProfile(state, "importing");
+      if (!isAllowed) return refuse(reasonOf(state, problem));
+      const before = state;
       const signal = begin("importing");
       const imported = await host.importCredentials(profileId);
       if (signal.aborted) return refuse("cancelled");
       if (!imported.ok) {
-        state = "unconfigured";
+        // The owner has closed the file picker, for example.
+        state = before;
         return imported;
       }
+      areKeysDamaged = false;
       candidate = imported.value;
       state = "choosing_address";
       return ok(state);
@@ -297,11 +322,15 @@ export function createProfileLifecycle({
 
     reconnect: async (generation) => {
       if (!isCurrent(generation)) return refuse("cancelled");
+      // "Check again" in the window. The address is known, so only the checks are repeated.
+      if (state === "blocked") return start();
       if (state !== "disabled") return refuse(reasonOf(state, problem));
       // The disk still says disabled until the owner has confirmed the address.
       const signal = begin("choosing_address");
       const credentials = await host.credentialState(profileId);
       if (signal.aborted) return refuse("cancelled");
+      // The record stays disabled. From here the owner can import again.
+      if (credentials.ok && credentials.value.active?.isDamaged) return blockDamaged();
       const found = credentials.ok
         ? (credentials.value.active?.profile ?? credentials.value.staged)
         : undefined;
