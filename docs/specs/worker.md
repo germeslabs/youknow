@@ -22,7 +22,8 @@ Everything marked *proposed* waits for approval. Retry delays and other small nu
 may change.
 
 Out of scope: checking a payment request and answering the agent (`web`), delivering forecasts to buyers (`web`), who
-trades in the rounds.
+trades in the rounds, and the court market. The court market is another contract on another network with real money. The
+worker neither watches it nor holds its keys.
 
 ## 1. How it works
 
