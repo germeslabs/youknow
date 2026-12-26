@@ -65,7 +65,11 @@ export function createPaymentChecker(deps: {
     ];
     const errors: unknown[] = [];
     for (let first = 0; first < turns.length; first += AT_ONCE) {
-      if (now() - startedAt > START_LIMIT_MS) break;
+      if (now() - startedAt > START_LIMIT_MS) {
+        // Not a success: when every step ends here, nobody would learn that payments are not checked.
+        if (first === 0) throw new Error("no time was left to check any payment");
+        break;
+      }
       const group = turns.slice(first, first + AT_ONCE);
       lastId = group.at(-1)?.id ?? lastId;
       const results = await Promise.allSettled(
