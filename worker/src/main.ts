@@ -8,6 +8,12 @@ const secrets = loadSecrets();
 let logger = createLogger({ secrets });
 let exitCode = 1;
 
+// Also catches rejected promises nobody waits for. Node would print them past the logger, keys included.
+process.on("uncaughtException", (error) => {
+  logger.error({ err: error }, "unexpected error");
+  process.exit(1);
+});
+
 try {
   const config = loadConfig();
   logger = createLogger({ level: config.logLevel, secrets });

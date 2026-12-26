@@ -3,13 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import type { Logger } from "#/platform/logging/logger";
 import { startLoop } from "#/platform/runtime/loop";
-import {
-  LEASE_MS,
-  releaseLease,
-  renewLease,
-  saveStep,
-  takeLease,
-} from "#/platform/sqlite/worker-status";
+import { releaseLease, renewLease, saveStep, takeLease } from "#/platform/sqlite/worker-status";
 import type { LoopDefinition } from "./loops";
 
 /** `stopped`: asked to stop, and every step has finished. The other two are failures. */
@@ -17,8 +11,10 @@ export type WorkerResult = "stopped" | "lease lost" | "stop timed out";
 
 const defaultTiming = {
   leaseRetryMs: 1_000,
-  leaseRenewMs: 10_000,
-  /** Compose kills the container after 30 seconds. */
+  leaseRenewMs: 5_000,
+  /** No step starts on an older lease. Shorter than LEASE_MS, so this worker stops before another one starts. */
+  leaseUsableMs: 25_000,
+  /** Compose kills the container after 40 seconds. The rest is for waiting on database locks. */
   stopTimeoutMs: 25_000,
 };
 
@@ -41,15 +37,28 @@ export async function runWorker(
     if (attempt === 0) logger.warn("another worker holds the lease, waiting");
     await sleep(timing.leaseRetryMs, undefined, { signal }).catch(() => {});
   }
+  // A failure here must not hide the result: the lease just runs out by itself.
+  const release = () => {
+    try {
+      releaseLease(db, holder);
+    } catch (error) {
+      logger.warn({ err: error }, "could not release the lease");
+    }
+  };
   if (signal.aborted) {
-    releaseLease(db, holder);
+    release();
     return "stopped";
   }
 
   const leaseLost = new AbortController();
   let renewedAt = now();
+  const leaseIsUsable = () => {
+    if (now() - renewedAt >= timing.leaseUsableMs) leaseLost.abort();
+    return !leaseLost.signal.aborted;
+  };
   const lease = startLoop({
     intervalMs: timing.leaseRenewMs,
+    maxPauseMs: timing.leaseRenewMs,
     step: async () => {
       const time = now();
       if (renewLease(db, holder, time)) renewedAt = time;
@@ -57,7 +66,7 @@ export async function runWorker(
     },
     onError: (error) => {
       logger.error({ err: error }, "could not renew the lease");
-      if (now() - renewedAt >= LEASE_MS) leaseLost.abort();
+      leaseIsUsable();
     },
   });
 
@@ -65,6 +74,7 @@ export async function runWorker(
     startLoop({
       intervalMs,
       step: async () => {
+        if (!leaseIsUsable()) return;
         await step();
         saveStep(db, name, now());
       },
@@ -85,7 +95,7 @@ export async function runWorker(
   ]);
   timeout.abort();
   await lease.stop();
-  releaseLease(db, holder);
+  release();
 
   if (leaseLost.signal.aborted) return "lease lost";
   return finished ? "stopped" : "stop timed out";

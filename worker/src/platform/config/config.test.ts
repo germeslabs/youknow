@@ -18,3 +18,11 @@ it("names every wrong variable at once without showing its value", () => {
 it("collects the secrets that are set", () => {
   expect(loadSecrets({ RELAYER_PRIVATE_KEY: "0xabc123", PYTH_API_KEY: "" })).toEqual(["abc123"]);
 });
+
+it("finds the key inside the address of a node, and leaves a public address readable", () => {
+  const key = "0123456789abcdefXYZ";
+
+  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: `https://node.example/v2/${key}/` })).toEqual([key]);
+  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: `https://node.example/?key=${key}` })).toEqual([key]);
+  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: "https://sepolia.base.org" })).toEqual([]);
+});

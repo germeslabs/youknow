@@ -16,12 +16,13 @@ pnpm dev:worker
 - **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. A failing one is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Settings** are checked at the start. If something is wrong, the worker names every wrong variable and exits.
-- **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 10 seconds. A second worker
-  waits until the first one stops, or has not renewed for 30 seconds. A worker that loses the lease exits with code 1.
+- **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
+  waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
+  the lease, or cannot renew it for 25 seconds, exits with code 1.
 - **Heartbeat.** Each loop writes the time of its last completed step to `worker_status`.
 - **Stopping.** On `SIGTERM` or `SIGINT` it starts no new steps, waits up to 25 seconds for those in flight, releases the
   lease and exits.
-- **Log**: one JSON object per line on stdout. Values of the secret variables are cut out.
+- **Log**: one JSON object per line on stdout. Keys from the secret variables are cut out, also the key inside a node address.
 
 ## Configuration
 

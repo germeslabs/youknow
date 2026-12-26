@@ -1,7 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-const MAX_DELAY_MS = 30_000;
-
 export type Loop = {
   /** Starts no new step. Resolves when the step in flight has finished. */
   stop: () => Promise<void>;
@@ -9,14 +7,15 @@ export type Loop = {
 
 /**
  * Repeats `step`, one at a time, with a pause of `intervalMs` in between. A failed step goes to `onError` and the
- * loop continues; the pause doubles with every failure in a row, up to 30 seconds.
+ * loop continues; the pause doubles with every failure in a row, up to `maxPauseMs`.
  */
 export function startLoop(options: {
   intervalMs: number;
+  maxPauseMs?: number;
   step: () => Promise<void>;
   onError: (error: unknown) => void;
 }): Loop {
-  const { intervalMs, step, onError } = options;
+  const { intervalMs, maxPauseMs = 30_000, step, onError } = options;
   const stopping = new AbortController();
 
   async function run(): Promise<void> {
@@ -29,7 +28,7 @@ export function startLoop(options: {
         failures++;
         onError(error);
       }
-      const pause = Math.min(intervalMs * 2 ** failures, MAX_DELAY_MS);
+      const pause = Math.min(intervalMs * 2 ** failures, maxPauseMs);
       await sleep(pause, undefined, { signal: stopping.signal }).catch(() => {});
     }
   }

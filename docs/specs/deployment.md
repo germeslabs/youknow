@@ -105,7 +105,7 @@ Access to the Docker socket equals root on the host, so everyone in the `docker`
 7. Automatic updates can be switched off on the server with one command, for example during the demo. Not built.
 8. A pause of a few seconds on the site is acceptable, and a few minutes when an update fails.
 9. `web` can be newer than `worker` for hours. A change that needs both works with the old worker until it is updated.
-10. On `SIGTERM` the worker takes no new work and finishes the transaction in flight. Compose gives it 30 seconds.
+10. On `SIGTERM` the worker takes no new work and finishes the transaction in flight. It waits up to 25 seconds, Compose gives it 40.
     After a start it looks at the contract and does whatever is missing, so a stop at any moment is safe. The stop is built, transactions are not.
 11. A rollback does not touch the database; the add-only schema rule makes that possible.
 12. Proposed, not confirmed: from Sunday, 27 December, 06:00 (Chiang Mai) only urgent fixes are merged, because a merge

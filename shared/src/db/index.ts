@@ -18,13 +18,33 @@ const schema = `
 	) STRICT;
 `;
 
+const LOCK_TIMEOUT_MS = 5000;
+
+/**
+ * Only changes a new or restored file. SQLite does not apply `busy_timeout` here: when the site and the worker start
+ * together, one of them fails at once. So wait and try again.
+ */
+function switchToWal(db: SqliteDatabase): void {
+	const deadline = Date.now() + LOCK_TIMEOUT_MS;
+	while (true) {
+		try {
+			db.exec("PRAGMA journal_mode = WAL");
+			return;
+		} catch (error) {
+			const isLocked = error instanceof Error && error.message.includes("database is locked");
+			if (!isLocked || Date.now() > deadline) throw error;
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+		}
+	}
+}
+
 /** Opens the database file and creates whatever is missing, folders included. */
 export function openDatabase(path = ":memory:"): SqliteDatabase {
 	if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
 	const db = new DatabaseSync(path);
 	try {
-		// The timeout goes first: switching to WAL can already meet a lock of the other process.
-		db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
+		db.exec(`PRAGMA busy_timeout = ${LOCK_TIMEOUT_MS}`);
+		switchToWal(db);
 		db.exec(schema);
 	} catch (error) {
 		db.close();

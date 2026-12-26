@@ -9,7 +9,7 @@ it("writes one JSON object per line and cuts secrets out of messages, context an
   });
 
   logger.info({ loop: "prices" }, "started");
-  logger.error({ err: new Error("bad key 0xabc123"), url: "https://node/abc123" }, "abc123");
+  logger.error({ err: new Error("bad key 0xABC123"), url: "https://node/abc123" }, "abc123");
 
   expect(JSON.parse(lines[0] ?? "")).toMatchObject({
     level: "info",

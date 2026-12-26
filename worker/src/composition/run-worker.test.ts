@@ -100,6 +100,53 @@ it("can be stopped while it waits for the lease, and leaves that lease alone", a
   expect(rows()).toEqual(["lease"]);
 });
 
+it("starts no step on a lease it could not renew in time", async () => {
+  let time = 1_000_000;
+  const step = vi.fn(async () => {});
+  const worker = runWorker(
+    // The renewal comes too late on purpose.
+    {
+      db,
+      logger,
+      loops: [loop("events", step)],
+      timing: { ...timing, leaseRenewMs: 60_000 },
+      now: () => time,
+    },
+    new AbortController().signal,
+  );
+  await vi.waitFor(() => expect(step).toHaveBeenCalled());
+
+  const steps = step.mock.calls.length;
+  time += LEASE_MS - 1;
+  expect(await worker).toBe("lease lost");
+  expect(step).toHaveBeenCalledTimes(steps);
+});
+
+it("retries a failed renewal and keeps working", async () => {
+  const stop = new AbortController();
+  const step = vi.fn(async () => {});
+  const worker = runWorker({ db, logger, loops: [loop("events", step)], timing }, stop.signal);
+  await vi.waitFor(() => expect(step).toHaveBeenCalled());
+
+  db.exec("ALTER TABLE worker_status RENAME TO hidden");
+  await new Promise((done) => setTimeout(done, 20));
+  db.exec("ALTER TABLE hidden RENAME TO worker_status");
+  const steps = step.mock.calls.length;
+  await vi.waitFor(() => expect(step.mock.calls.length).toBeGreaterThan(steps + 1));
+
+  stop.abort();
+  expect(await worker).toBe("stopped");
+});
+
+it("still reports a clean stop when the lease cannot be released", async () => {
+  const stop = new AbortController();
+  const worker = runWorker({ db, logger, loops: [], timing }, stop.signal);
+  db.exec("DROP TABLE worker_status");
+
+  stop.abort();
+  expect(await worker).toBe("stopped");
+});
+
 it("stops by itself when another worker has taken the lease", async () => {
   const step = vi.fn(async () => {});
   const worker = runWorker(

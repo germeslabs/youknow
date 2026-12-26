@@ -32,6 +32,6 @@ jobs:
         run: |
           docker run -d --name worker --init -v data:/data -e SQLITE_PATH=/data/app.sqlite worker
           timeout 30 sh -c 'until docker logs worker | grep "worker started"; do sleep 1; done'
-          docker stop -t 30 worker
+          docker stop -t 40 worker
           docker logs worker
           test "$(docker inspect -f '{{.State.ExitCode}}' worker)" = 0

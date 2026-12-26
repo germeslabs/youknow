@@ -44,8 +44,9 @@ services:
     profiles: [worker]
     env_file:
       - ${HOME}/.config/youknow/worker.env
-    # Time to finish the transaction in flight. The worker itself gives up after 25 seconds.
-    stop_grace_period: 30s
+    # Time to finish the transaction in flight. The worker itself gives up after 25 seconds; the rest is for
+    # database locks.
+    stop_grace_period: 40s
 
   # A copy of the database every 10 minutes. Separate from web and worker, so updating them does not stop it.
   backup:

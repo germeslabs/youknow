@@ -5,13 +5,8 @@ const configSchema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 });
 
-/** Never written to the log, whoever tries to. An address of a paid node contains its key. */
-const secretVariables = [
-  "BASE_SEPOLIA_RPC_URL",
-  "PYTH_API_KEY",
-  "ORGANIZER_PRIVATE_KEY",
-  "RELAYER_PRIVATE_KEY",
-];
+/** Never written to the log, whoever tries to. */
+const secretVariables = ["PYTH_API_KEY", "ORGANIZER_PRIVATE_KEY", "RELAYER_PRIVATE_KEY"];
 
 export type WorkerConfig = {
   sqlitePath: string;
@@ -36,8 +31,14 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
 }
 
 export function loadSecrets(env: Env = process.env): string[] {
-  return secretVariables.flatMap((name) => {
-    const value = env[name]?.trim().replace(/^0x/, "");
-    return value ? [value] : [];
-  });
+  const keys = secretVariables.map((name) => env[name]?.trim().replace(/^0x/, "") ?? "");
+  return [...keys, ...secretsInUrl(env.BASE_SEPOLIA_RPC_URL?.trim() ?? "")].filter(Boolean);
+}
+
+/** A paid node has its key in the address. Libraries log parts of an address, so each part counts by itself. */
+function secretsInUrl(value: string): string[] {
+  if (!URL.canParse(value)) return [value];
+  const url = new URL(value);
+  const parts = [...url.pathname.split("/"), ...url.searchParams.values()];
+  return [url.username, url.password, ...parts.filter((part) => part.length >= 16)];
 }
