@@ -17,13 +17,15 @@ const results = {
 } as const;
 
 function FeedbackExamples() {
-	const [note, setNote] = useState("");
+	const [note, setNote] = useState({ id: 0, text: "" });
 	const [failed, setFailed] = useState(false);
 	const [result, setResult] = useState<keyof typeof results>("empty");
 
 	return (
 		<>
-			<Toast onDismiss={() => setNote("")}>{note}</Toast>
+			<Toast noteId={note.id} onDismiss={() => setNote({ ...note, text: "" })}>
+				{note.text}
+			</Toast>
 			<div className="grid gap-5 md:grid-cols-2">
 				<Example number="01" title="Toast">
 					<Text tone="muted">
@@ -32,7 +34,9 @@ function FeedbackExamples() {
 					</Text>
 					<Button
 						variant="secondary"
-						onClick={() => setNote("Filters are saved")}
+						onClick={() =>
+							setNote({ id: note.id + 1, text: "Filters are saved" })
+						}
 					>
 						Save the filters
 					</Button>
@@ -125,6 +129,7 @@ function FeedbackExamples() {
 					<ErrorState
 						level={3}
 						title="We can’t check it now"
+						retryLabel="Check again"
 						onRetry={() => setResult("loading")}
 						action={
 							<Button asChild size="sm" variant="secondary">
@@ -132,7 +137,7 @@ function FeedbackExamples() {
 							</Button>
 						}
 					>
-						Nothing was charged.
+						Your payment may still be on its way. Do not pay again.
 					</ErrorState>
 				) : null}
 			</Example>

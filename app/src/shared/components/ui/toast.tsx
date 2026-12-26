@@ -11,11 +11,14 @@ import { cn } from "@/lib/utils";
  */
 function Toast({
 	children,
+	noteId,
 	onDismiss,
 	duration = 5000,
 	className,
 	...props
 }: Omit<React.ComponentProps<"div">, "role"> & {
+	/** A new value for every note. Without it the same text twice in a row counts as one note. */
+	noteId?: React.Key;
 	/** Called when the time is over. Clear `children` in it. */
 	onDismiss: () => void;
 	duration?: number;
@@ -23,26 +26,29 @@ function Toast({
 	const dismiss = React.useEffectEvent(onDismiss);
 	const [held, setHeld] = React.useState(false);
 
-	// Every new text gets its full time, also after the pointer rested on it.
+	// Every new note gets its full time, also after the pointer rested on it.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new note restarts the time, also with the same text.
 	React.useEffect(() => {
 		if (!children || held) return;
 		const timer = window.setTimeout(() => dismiss(), duration);
 		return () => window.clearTimeout(timer);
-	}, [children, duration, held]);
+	}, [noteId, children, duration, held]);
 
 	return (
+		// Empty, it only loses its size: `invisible` would take the region away from screen readers.
 		<div
 			data-slot="toast"
 			role="status"
 			className={cn(
-				"fixed top-[72px] left-1/2 z-20 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-ink px-5 py-3 font-medium text-white wrap-break-word empty:invisible empty:p-0 md:top-[84px]",
+				"fixed top-[72px] left-1/2 z-20 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-ink px-5 py-3 font-medium text-white wrap-break-word empty:pointer-events-none empty:bg-transparent empty:p-0 md:top-[84px]",
 				className,
 			)}
 			onPointerEnter={() => setHeld(true)}
 			onPointerLeave={() => setHeld(false)}
 			{...props}
 		>
-			{children}
+			{/* A new key puts the text in again, so the same words are read again. */}
+			<React.Fragment key={noteId}>{children}</React.Fragment>
 		</div>
 	);
 }
