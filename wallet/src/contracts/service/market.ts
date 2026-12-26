@@ -41,7 +41,7 @@ export type UncheckedForecast = {
 };
 
 /**
- * The calls of the market that only the desktop service may make. The address is fixed, redirects are refused, and no
+ * The calls of the market that only the wallet service may make. The address is fixed, redirects are refused, and no
  * request holds anything of Coinbase.
  */
 export type MarketService = {

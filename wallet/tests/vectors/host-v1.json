@@ -96,6 +96,18 @@
       }
     },
     {
+      "name": "remove_bindings",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "remove_bindings",
+        "payload": {
+          "profileId": "buyer"
+        }
+      }
+    },
+    {
       "name": "open_cdp to read",
       "message": {
         "v": 1,

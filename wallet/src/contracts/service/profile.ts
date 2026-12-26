@@ -3,8 +3,8 @@ import type { ProfileState } from "../public/states";
 type Hex = `0x${string}`;
 
 /**
- * One connected wallet. Every import, reconnect or change of the address makes a new generation, and whatever was allowed
- * for the old one is void.
+ * One imported set of credentials. Every import makes a new generation, and whatever was allowed for the old one is void.
+ * A disconnect keeps the generation and itself ends all approvals and sessions, and a reconnect repeats every check.
  */
 export type ProfileKey = { installationId: string; profileId: string; generation: number };
 

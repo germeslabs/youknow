@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
-import type { ProfileState } from "#/contracts/public";
+import type { ErrorCode, PendingRequest, ProfileState, View } from "#/contracts/public";
 import type { Outcome, Service } from "./service";
-import { formatUsdc, nameOf, type PendingRequest, shortAddress, type View } from "./view";
+import { formatUsdc, nameOf, shortAddress } from "./view";
 
 export function WalletPage({ view, service }: { view: View; service: Service }) {
   if (view.request) return <ConsentPreview view={view} request={view.request} service={service} />;
@@ -9,9 +9,10 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
     case "unconfigured":
       return <Connect view={view} service={service} />;
     case "importing":
-    case "choosing_address":
     case "verifying_policy":
       return <SetupProgress state={view.state} />;
+    case "choosing_address":
+      return <ChooseAddress view={view} service={service} />;
     case "ready":
       return (
         <section>
@@ -28,7 +29,9 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
             YouKnow could not prove that your keys and spending rules are safe here. Agents can
             still read the market.
           </p>
+          <Problem view={view} />
           <Balance view={view} />
+          <Again view={view} service={service} />
         </section>
       );
     case "disabled":
@@ -52,7 +55,7 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
 }
 
 function Connect({ view, service }: { view: View; service: Service }) {
-  const { notice, run } = useNativeAction("Choosing key files is not part of this version yet.");
+  const { notice, run } = useNativeAction({ started: continueThere });
   return (
     <section>
       {view.setupAskedBy && (
@@ -63,7 +66,12 @@ function Connect({ view, service }: { view: View; service: Service }) {
         Choose the key files that you downloaded from Coinbase Developer Platform. They go to the
         credential store of this computer, and your agent never sees them.
       </p>
-      <button type="button" className="primary" onClick={() => run(service.requestImport(view))}>
+      <Problem view={view} />
+      <button
+        type="button"
+        className="primary"
+        onClick={() => run(service.act(view, { kind: "import" }))}
+      >
         Choose files…
       </button>
       {notice}
@@ -77,25 +85,86 @@ const steps = [
   ["choosing_address", "Choose the address that pays"],
   ["verifying_policy", "Verify the spending rules"],
 ] as const satisfies readonly (readonly [ProfileState, string])[];
+type Step = (typeof steps)[number][0];
 
-function SetupProgress({ state }: { state: (typeof steps)[number][0] }) {
-  const current = steps.findIndex(([step]) => step === state);
+const SetupProgress = ({ state }: { state: Step }) => (
+  <section>
+    <h1>Connecting your wallet</h1>
+    <Steps state={state} />
+  </section>
+);
+
+/** The full address, because names can be equal, and because the money goes from exactly this one. */
+function ChooseAddress({ view, service }: { view: View; service: Service }) {
+  const { notice, run } = useNativeAction();
   return (
     <section>
       <h1>Connecting your wallet</h1>
-      <ol className="steps">
-        {steps.map(([step, text], index) => (
-          <li
-            key={step}
-            className={index < current ? "done" : undefined}
-            aria-current={index === current ? "step" : undefined}
-          >
-            {text}
-            {index < current && <span className="hidden"> (done)</span>}
+      <Steps state="choosing_address" />
+      <Problem view={view} />
+      <ul className="accounts">
+        {view.accounts.map(({ address, name }) => (
+          <li key={address}>
+            <button
+              type="button"
+              onClick={() => run(service.act(view, { kind: "choose_address", address }))}
+            >
+              {name ?? "No name"}
+              <code>{address}</code>
+            </button>
           </li>
         ))}
-      </ol>
+      </ul>
+      {view.problem && <Again view={view} service={service} />}
+      {notice}
     </section>
+  );
+}
+
+const problems: Partial<Record<ErrorCode, string>> = {
+  storage_unavailable: "The credential store of this computer cannot be used.",
+  wallet_locked: "The credential store is locked. Unlock it and try again.",
+  provider_unavailable: "Coinbase does not answer. Try again later.",
+  policy_unverified: "The spending rules at Coinbase could not be verified.",
+  policy_denied: "The spending rules at Coinbase allow too much or too little.",
+  isolation_unverified: "It is not proven yet that agents cannot reach your keys.",
+  invalid_request: "These are not the key files of Coinbase, or they are damaged.",
+  not_found: "This Coinbase project has no account that could pay.",
+};
+const Problem = ({ view: { problem } }: { view: View }) =>
+  problem && (
+    <p className="problem" role="alert">
+      {problems[problem] ?? "That did not work. Try again."}
+    </p>
+  );
+
+function Again({ view, service }: { view: View; service: Service }) {
+  const { notice, run } = useNativeAction();
+  return (
+    <>
+      <button type="button" onClick={() => run(service.act(view, { kind: "reconnect" }))}>
+        Check again
+      </button>
+      {notice}
+    </>
+  );
+}
+
+function Steps({ state }: { state: Step }) {
+  const current = steps.findIndex(([step]) => step === state);
+  return (
+    <ol className="steps">
+      {steps.map(([step, text], index) => (
+        <li
+          key={step}
+          className={index < current ? "done" : undefined}
+          aria-current={index === current ? "step" : undefined}
+        >
+          {text}
+          {index < current && <span className="hidden"> (done)</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -130,7 +199,10 @@ function ConsentPreview({
   request: PendingRequest;
   service: Service;
 }) {
-  const { notice, run } = useNativeAction("Confirming is not part of this version yet.");
+  const { notice, run } = useNativeAction({
+    unavailable: "Confirming is not part of this version yet.",
+    started: continueThere,
+  });
   const isPayment = request.kind === "pay";
   return (
     <section>
@@ -155,9 +227,11 @@ function ConsentPreview({
             {shortAddress(request.entry.split("/")[1] ?? "")}
           </code>
         </Fact>
-        <Fact name="Seller">
-          <code title={request.seller}>{shortAddress(request.seller)}</code>
-        </Fact>
+        {request.kind === "pay" && (
+          <Fact name="Seller">
+            <code title={request.seller}>{shortAddress(request.seller)}</code>
+          </Fact>
+        )}
         <Fact name="Confirm before">
           {new Date(request.deadline * 1000).toLocaleTimeString("en-GB")}
         </Fact>
@@ -178,12 +252,12 @@ function ConsentPreview({
   );
 }
 
-/** A button only asks for a window of the system. What happens there comes back as a new view. */
-function useNativeAction(unavailable: string) {
+/** A button only asks. What happens then comes back as a new view. */
+function useNativeAction({ unavailable = "", started = "" } = {}) {
   const [outcome, setOutcome] = useState<Outcome>();
   const texts: Record<Outcome, string> = {
-    started: "Continue in the window of your system.",
-    unavailable,
+    started,
+    unavailable: unavailable || "This cannot be done now. Try again in a moment.",
     stale: "This has changed in the meantime. Look at the page again.",
     failed: "The wallet service does not answer. Nothing was signed or paid.",
   };
@@ -196,6 +270,7 @@ function useNativeAction(unavailable: string) {
     ),
   };
 }
+const continueThere = "Continue in the window of your system.";
 
 export const Facts = ({ children }: { children: ReactNode }) => (
   <dl className="facts">{children}</dl>
