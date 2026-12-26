@@ -73,7 +73,7 @@ After the seller's answer, and within the dispute window:
 3. The script checks that every value the model quotes is in the source, and compares the answer with the seller's.
 4. The same answer: nothing to dispute. The other answer: the agent writes the evidence, and `deal.sh` uploads it and opens the dispute. A person types `yes` for each of the two payments.
 
-If the answer is unclear, a source does not open or a quote is not in its source, the agent stops and a person decides. Such a stop is not a reason to skip the dispute: check the answer by hand and use `dispute`, the window is only 15 minutes.
+If the answer is unclear, a source does not open, the question has a link that the agent does not support or a quote is not in its source, the agent stops and a person decides. Such a stop is not a reason to skip the dispute: check the answer by hand and use `dispute`, the window is only 15 minutes.
 
 The model can be wrong, and a seller can write a question that tries to steer it. It is told to refuse such questions, but nothing guarantees that it will. The seller also chooses the sources, and a dishonest server can show the agent other values than it shows to people. The check of quotes proves only that the values were in the source, not that the reasoning is right.
 
@@ -81,13 +81,15 @@ So before you pay, and also before you accept an answer, read the explanation, o
 
 The model runs through [Claude Code](https://code.claude.com/docs), which must be installed and signed in. `AGENT_MODEL` changes the model, `opus` by default.
 
+The window is checked again before the upload is paid. In its last two minutes nothing is paid: dispute without evidence.
+
 A rehearsal on a finished deal costs nothing and sends nothing. `REPLAY` is the answer that the seller is pretended to have stated. For case 1162, `yes` leads to a dispute and `no` does not:
 
 ```bash
 DEAL=1 REPLAY=yes ./deal.sh gnosis agent
 ```
 
-The agent reads only text and JSON sources up to 64 KiB, by public https links in the question, at most six. The explorer pages in `question.example.json` are larger, so a question about a block needs a link to an API instead.
+The agent reads only text and JSON sources up to 64 KiB, by public https links in the question, at most six. It cannot notice a source that is named without an address, such as "the Coinbase price". Write every source as a full `https://` link with a space or a new line right after it: in doubt, for example after a link in a table, the agent stops. Words that look like an address, such as `question.json` or `block.timestamp`, make it stop too, so do not use them in a question. The explorer pages in `question.example.json` are larger, so a question about a block needs a link to an API instead.
 
 ## Local regression checks
 

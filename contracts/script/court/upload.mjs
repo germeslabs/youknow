@@ -19,12 +19,18 @@ if (content === null || typeof content !== "object" || Array.isArray(content)) t
 if (/PRIVATE_KEY|\bsalt\b|mnemonic/i.test(bytes.toString("utf8"))) throw new Error("The file looks like it holds a secret");
 const operation = "question" in content ? "meta-evidence" : "evidence";
 const URL_ = `https://kleros-ipfs-gateway.fly.dev/upload-to-ipfs?operation=${operation}`;
-const send = (headers = {}) => {
+const send = (headers = {}, timeout = 120_000) => {
   const form = new FormData();
   form.append("file", new Blob([bytes]), basename(path));
-  return fetch(URL_, { method: "POST", body: form, headers, signal: AbortSignal.timeout(120_000) });
+  return fetch(URL_, { method: "POST", body: form, headers, signal: AbortSignal.timeout(timeout) });
 };
 
+// Set by the agent step: evidence that arrives after the dispute window is useless.
+const requireTime = () => {
+  const limit = process.env.PAY_BEFORE;
+  if (limit && Date.now() / 1000 >= Number(limit)) throw new Error("Too little time is left to dispute, so nothing was paid");
+};
+requireTime();
 const challenge = await send();
 if (challenge.status !== 402) throw new Error(`Expected a payment request, got ${challenge.status}`);
 const terms = (await challenge.json()).accepts?.find(
@@ -44,6 +50,7 @@ if (process.env.DRY_RUN !== "1") {
   prompt.close();
   if (reply !== "yes") process.exit(1);
 }
+requireTime();
 
 const now = Math.floor(Date.now() / 1000);
 const authorization = {
@@ -67,7 +74,9 @@ if (process.env.DRY_RUN === "1") {
   console.log(JSON.stringify(payment));
   process.exit(0);
 }
-const response = await send({ "X-PAYMENT": Buffer.from(JSON.stringify(payment)).toString("base64") });
+// Again after signing, which takes time too.
+requireTime();
+const response = await send({ "X-PAYMENT": Buffer.from(JSON.stringify(payment)).toString("base64") }, process.env.PAY_BEFORE ? 60_000 : 120_000);
 const text = await response.text();
 if (!response.ok) throw new Error(`Upload failed: ${response.status} ${text.slice(0, 300)}`);
 const answer = JSON.parse(text);
