@@ -103,12 +103,69 @@ impl Credentials for NoCredentials {
 
 /// Our entries in the settings of Codex and Claude Code, W17.
 pub trait Registration: Send + Sync {
+    /// Looks for the clients of this user and prepares an entry for each one that is there. It writes nothing.
+    /// `launch_profile` is the value of `--profile` in the entry.
+    fn find<'a>(
+        &'a self,
+        profile_id: &'a Name,
+        launch_profile: &'a str,
+    ) -> Reply<'a, Vec<FoundClient>>;
     /// Fine when there is none.
     fn remove<'a>(&'a self, profile_id: &'a Name) -> Reply<'a, ()>;
 }
-/// This build has registered nothing, so nothing is left.
+
+pub struct FoundClient {
+    pub client: Client,
+    pub offer: Result<Offer, RegistrationProblem>,
+}
+
+/// One exact change of the settings of one client, for the owner to agree to.
+pub struct Offer {
+    /// The path of the settings file.
+    pub settings: String,
+    pub change: Change,
+    /// The entry as it will be in the file. Never the rest of the file, which can hold keys.
+    pub entry: String,
+    /// Servers in the same settings that give the agent a Coinbase wallet past the checks of YouKnow.
+    pub direct_wallets: Vec<Place>,
+    /// Writes the change, and refuses if it would now be another one. It may block for some seconds.
+    pub write: Box<dyn FnOnce() -> Result<(), RegistrationProblem> + Send>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Change {
+    Add,
+    /// Our own older entry is replaced.
+    Update,
+    /// The entry is already there.
+    Nothing,
+}
+
+/// Where a server is registered. For the window of the owner only: names and paths are private.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Place {
+    pub server: String,
+    /// The folder of the one project that has it. `None` when it is there for all projects.
+    pub project: Option<String>,
+}
+
+/// Why a client cannot be connected. For the window of the owner only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RegistrationProblem {
+    /// Follows a colon in a sentence, and never quotes the settings.
+    pub reason: String,
+    /// The entries that are in the way.
+    pub places: Vec<Place>,
+}
+
+/// This build has registered nothing, so nothing is left. It cannot look for clients either, which is not the same as
+/// finding none.
 pub struct NoRegistration;
 impl Registration for NoRegistration {
+    fn find<'a>(&'a self, _: &'a Name, _: &'a str) -> Reply<'a, Vec<FoundClient>> {
+        refuse(ErrorCode::Internal)
+    }
     fn remove<'a>(&'a self, _: &'a Name) -> Reply<'a, ()> {
         Box::pin(async { Ok(()) })
     }
