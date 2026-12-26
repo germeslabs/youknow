@@ -38,7 +38,9 @@ If the same user can reach credentials or approve with agent automation, mark th
 | No entitlement, wrong program, refused or cancelled | `Denied`, then `storage_unavailable` |
 | Anything else | `Unavailable`, then `storage_unavailable` |
 
-A locked keychain can answer "no such item". So the first use creates an item without a secret, `markets.youknow.wallet/ready`, and a value counts as missing only when this item can be read. W16 has to delete it together with the last manifest.
+A locked keychain can answer "no such item". So the first use creates an item without a secret, `markets.youknow.wallet/ready`, and a value counts as missing only when this item can be read before and after the search. W16 has to delete it together with the last manifest and its copy.
+
+Our copy of a credential is overwritten after its use. The buffer in which macOS returns it is freed, but not overwritten. Settle that before the first real credential.
 
 The older keychain in a file asks the user whether another program may read an item, and one click would give the credentials away. It exists only with the feature `testing`.
 
@@ -51,6 +53,8 @@ Somebody who knows the password and can control the keyboard passes this check. 
 ### The program at the other end
 
 `verify_peer` takes the audit token of a Unix socket and checks the code signature of that very process: the team, the identifier and a Developer ID certificate of Apple. A process id alone could belong to another program a moment later.
+
+It does not check that the program has the hardened runtime and no `get-task-allow`. A build of our team without them would pass, although a debugger can control it. Add this check before a signed release.
 
 The signature of Node or of an agent client says nothing about the script or the request inside. So it can identify a packaged program of ours, but it cannot make the server that an agent starts trusted.
 
