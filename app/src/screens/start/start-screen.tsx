@@ -1,3 +1,4 @@
+import { roundTemplates } from "@youknow/shared";
 import { agents } from "#/widgets/ai-agents/agents";
 import { ConnectAgent } from "#/widgets/ai-agents/connect-agent";
 import { StakeSlider } from "#/widgets/banknotes/stake-slider";
@@ -15,6 +16,8 @@ import { example, stakes } from "./example";
 import { ExampleNote } from "./example-note";
 import { Figure, Ribbon } from "./figures";
 import { StartHeader } from "./start-header";
+
+const { demo, hour } = roundTemplates;
 
 const section = "-scroll-mt-7 pt-section md:-scroll-mt-10 md:pt-section-lg";
 
@@ -102,7 +105,7 @@ export function StartScreen({
 					layout="split"
 					className="mb-6 md:mb-11"
 					title="How it works"
-					description="Rounds last 10 or 55 minutes. A contract on Base Sepolia holds the money."
+					description={`Rounds last ${demo.duration / 60} or ${hour.duration / 60} minutes. A contract on Base Sepolia holds the money.`}
 				/>
 				<ol className="grid gap-9 md:grid-cols-3 md:gap-10">
 					{steps.map(({ figure, title, text }) => (
