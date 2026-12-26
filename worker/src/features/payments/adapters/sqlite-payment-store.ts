@@ -41,7 +41,10 @@ export function createSqlitePaymentStore(deps: {
         .prepare(
           `SELECT ${columns} FROM payments
            WHERE (state IN ('queued', 'sent') AND valid_before <= ?)
-              OR (state = 'failed' AND COALESCE(reason, '') NOT IN ('returned', 'cancelled'))
+              OR (state = 'failed' AND COALESCE(reason, '') NOT IN ('returned', 'cancelled')
+                AND NOT EXISTS (SELECT 1 FROM payments newer
+                  WHERE newer.chain_id = payments.chain_id AND newer.from_address = payments.from_address
+                    AND newer.nonce = payments.nonce AND newer.rowid > payments.rowid))
            ORDER BY id`,
         )
         .all(time)
@@ -135,8 +138,11 @@ export function createSqlitePaymentChanges(db: SqliteDatabase): PaymentChanges {
         .changes > 0,
     markDone: (id, { entryId, txHash }) => {
       db.prepare(
-        "UPDATE payments SET state = 'done', reason = NULL, entry_id = ?, tx_hash = ? WHERE id = ?",
-      ).run(String(entryId), txHash, id);
+        `UPDATE payments SET state = 'done', reason = NULL, entry_id = ?, tx_hash = ?
+         WHERE id = COALESCE(
+           (SELECT live.id FROM payments live JOIN payments own USING (chain_id, from_address, nonce)
+            WHERE own.id = ? AND live.state <> 'failed'), ?)`,
+      ).run(String(entryId), txHash, id, id);
     },
     requeue: (id) => {
       db.prepare("UPDATE payments SET state = 'queued' WHERE id = ? AND state = 'sent'").run(id);
