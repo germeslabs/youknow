@@ -1,0 +1,14 @@
+{
+  "title": "Ethereum block 26714983 by 14:00 UTC on 26 December 2026",
+  "category": "Forecast market",
+  "question": "Was Ethereum mainnet block number 26714983 produced at or before 14:00:00 UTC on 26 December 2026?",
+  "description": "RULE. The answer is Yes if the timestamp in the header of block number 26714983 of the canonical Ethereum mainnet chain (chain id 1) is 1798293600 or lower. 1798293600 is 14:00:00 UTC on 26 December 2026. The answer is No if the timestamp is higher, or if the block did not exist at that moment.\n\nMOMENT. The answer is taken at 14:00:00 UTC on 26 December 2026.\n\nSOURCES. The block header from any Ethereum mainnet node, or a public block explorer such as https://etherscan.io/block/26714983 or https://eth.blockscout.com/block/26714983. If they differ, the block header prevails.\n\nBURDEN OF PROOF. The seller has to prove the stated answer. The block header is enough proof.\n\nCONTEXT. The seller sold a forecast of this event and then stated the answer in the CourtMarket contract on Gnosis. The buyer disputes the answer. The ruling decides who is paid. The size of the forecast and its quality do not matter: only the answer to the question does.\n\nDISCLOSURE. This deal is a test on mainnet with real money, made for a hackathon. Both the seller and the buyer belong to the same team. The rule above applies as written.",
+  "rulingOptions": {
+    "type": "single-select",
+    "titles": ["Yes", "No"],
+    "descriptions": [
+      "The block timestamp is 1798293600 or lower",
+      "The block timestamp is higher than 1798293600, or the block did not exist at that moment"
+    ]
+  }
+}
