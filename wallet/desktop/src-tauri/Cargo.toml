@@ -1,0 +1,13 @@
+[package]
+name = "youknow-wallet-desktop"
+description = "Setup window and trusted service of the YouKnow wallet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+youknow-wallet-ipc = { path = "../crates/ipc" }
