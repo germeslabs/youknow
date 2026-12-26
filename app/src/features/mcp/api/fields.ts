@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { validation } from "#/core/errors/app-error";
+import type { Reference } from "../domain/market";
+
+const referencePattern = /^[1-9]\d{0,9}\/0x[0-9a-fA-F]{40}\/[1-9]\d{0,17}$/;
+const addressPattern = /^0x[0-9a-fA-F]{40}$/;
+
+/** An id with its chain and market in one string, so that a model copies one value. */
+export const referenceField = (what: "entry" | "round") =>
+	z
+		.string()
+		.regex(referencePattern, `Copy the whole ${what} from another tool`)
+		.describe(`The ${what} as other tools return it: chainId/market/number`);
+
+export const addressField = z
+	.string()
+	.regex(addressPattern, "A wallet address: 0x and 40 hexadecimal digits");
+
+export const signatureField = z
+	.string()
+	.regex(/^0x([0-9a-fA-F]{2})+$/, "A signature: 0x and hexadecimal digits")
+	.max(20_000)
+	.describe("The signature from your wallet");
+
+export const orderIdField = z
+	.string()
+	.max(100)
+	.describe("The orderId from the first call");
+
+export function toReference(text: string): Reference {
+	const [chainId, market, id] = text.split("/");
+	return {
+		chainId: Number(chainId),
+		market: String(market).toLowerCase() as `0x${string}`,
+		id: BigInt(id ?? 0),
+	};
+}
+
+export const toHex = (text: string) => text.toLowerCase() as `0x${string}`;
+
+/**
+ * A tool with two steps takes all fields of exactly one of them. JSON Schema can say this only with `oneOf`, which many
+ * clients do not support, so the check is here. The error names fields and never repeats a value.
+ */
+export function pickStep<
+	Input extends object,
+	First extends keyof Input & string,
+	Second extends keyof Input & string,
+>(
+	input: Input,
+	first: readonly First[],
+	second: readonly Second[],
+):
+	| { step: 1; fields: Required<Pick<Input, First>> }
+	| { step: 2; fields: Required<Pick<Input, Second>> } {
+	const given = Object.keys(input).filter(
+		(key) => input[key as keyof Input] !== undefined,
+	);
+	const matches = (fields: readonly string[]) =>
+		fields.length === given.length &&
+		fields.every((field) => given.includes(field));
+	if (matches(first))
+		return { step: 1, fields: input as Required<Pick<Input, First>> };
+	if (matches(second))
+		return { step: 2, fields: input as Required<Pick<Input, Second>> };
+	throw validation(
+		`Send either ${first.join(", ")} to start, or ${second.join(", ")} to finish. You sent: ${given.join(", ") || "nothing"}`,
+		"request.wrong_fields",
+	);
+}
