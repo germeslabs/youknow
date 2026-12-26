@@ -24,6 +24,8 @@ function fakeService(first: View | null, overrides: Partial<Service> = {}) {
     }),
     act: vi.fn<Service["act"]>(async () => "started"),
     requestReview: vi.fn<Service["requestReview"]>(async () => "started"),
+    findClients: vi.fn(async () => []),
+    connectClient: vi.fn<Service["connectClient"]>(async () => "done"),
     quit: vi.fn(async () => {}),
     ...overrides,
   };
@@ -96,7 +98,7 @@ describe("the page can only ask", () => {
     const { service } = await show("consent-pay");
     expect(screen.getByText("0.05")).toBeTruthy();
     const names = screen.getAllByRole("button").map((button) => button.textContent);
-    expect(names).toEqual(["Wallet", "Settings", "Review and confirm…"]);
+    expect(names).toEqual(["Wallet", "Agents", "Settings", "Review and confirm…"]);
     await act(async () => fireEvent.click(screen.getByText("Review and confirm…")));
     expect(service.requestReview).toHaveBeenCalledWith(read("consent-pay"), "0a".repeat(16));
     expect(screen.getByRole("status").textContent).toBe("Continue in the window of your system.");

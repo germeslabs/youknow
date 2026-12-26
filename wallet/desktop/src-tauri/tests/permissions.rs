@@ -90,6 +90,20 @@ fn the_page_reaches_its_commands_and_nothing_else() {
     let outcome = invoke(&main, OWN_PAGE, "request_review", review);
     assert_eq!(outcome, Ok(json!("stale")));
 
+    // The page can choose one of the changes that it was shown, and never say what is written.
+    let unknown = json!({ "id": "0a".repeat(16) });
+    assert_eq!(
+        invoke(&main, OWN_PAGE, "connect_client", unknown),
+        Ok(json!("stale"))
+    );
+    let text = json!({ "entry": "[mcp_servers.other]" });
+    assert!(invoke(&main, OWN_PAGE, "connect_client", text).is_err());
+    // This build cannot look for clients, and does not say that there is none.
+    assert_eq!(
+        invoke(&main, OWN_PAGE, "find_clients", json!({})),
+        Err(json!("internal"))
+    );
+
     for (command, input) in [
         // Commands of the wallet that must never exist for the page.
         ("approve", json!({})),
@@ -157,6 +171,8 @@ fn the_permissions_are_exactly_these() {
             "allow-get-view",
             "allow-act",
             "allow-request-review",
+            "allow-find-clients",
+            "allow-connect-client",
             "allow-quit",
             "core:event:allow-listen",
             "core:event:allow-unlisten"

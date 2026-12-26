@@ -10,7 +10,7 @@ export function formatUsdc(units: string): string {
 /** Like 0x1234…abcd. The whole address is shown where the owner has to compare it. */
 export const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
-const clientNames = { codex: "Codex", "claude-code": "Claude Code" } as const;
+export const clientNames = { codex: "Codex", "claude-code": "Claude Code" } as const;
 /** Says plainly when the program is not known, because the owner decides whom to trust. */
 export const nameOf = ({ client }: Asker) =>
   client === null ? "An unverified program" : clientNames[client];
