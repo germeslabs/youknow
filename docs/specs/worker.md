@@ -207,11 +207,11 @@ flight.
 Order in the relayer queue:
 
 1. reveals with less than a quarter of their window left (*proposed*);
-2. changes of a daily limit and withdrawals from a balance, so that an owner who stops the agent or takes the money back
-   comes before its next purchase;
-3. payments and purchases from a balance, the nearest deadline first: the round start, or `validBefore` for a deposit;
-4. other reveals;
-5. refunds and payouts.
+2. stop requests of balance owners: a limit of 0 and a withdrawal of the whole balance;
+3. commits and purchases, from a wallet or from a balance, the nearest round start first;
+4. deposits, other limits and other withdrawals, the oldest first;
+5. other reveals;
+6. refunds and payouts.
 
 Order in the organizer queue: settle, void, open, mark.
 
@@ -307,8 +307,8 @@ not closed, the worker opens nothing else.
    can submit it to USDC directly. So the worker checks a failed payment that was broadcast once more after
    `validBefore`. If USDC has used the authorization and the contract has not accounted it, the reason becomes
    `intercepted` and a person is called: the money is on the contract and is returned with `returnIntercepted`.
-8. *Proposed:* `web` accepts no new payments and no purchases from balances while the worker has been silent
-   for a minute or `payments_paused` is open.
+8. *Proposed:* `web` accepts no new payments and no purchases from balances while the worker has been silent for a
+   minute or `payments_paused` is open.
 
 ### Agent balances
 
@@ -323,7 +323,7 @@ these differences:
 - There is no round and no forecast to check. `validBefore` must not have passed, and `web` rejects a deposit that
   expires more than 10 minutes ahead.
 - The relayer pays the gas, so `web` accepts a deposit of at least 1 USDC, at most 20 a day from one owner, and none
-  while 20 deposits are `queued`.
+  while 20 deposits of all owners together are `queued`.
 - A deposit becomes `failed` because of time only when `accounted` is false at a block after `validBefore`, also if it
   was never sent.
 - When `accounted(from, nonce)` is already true, the deposit is `done`, unless the chain has an `InterceptedReturned`
@@ -334,7 +334,8 @@ these differences:
 states have the same names as for payments, and rules 4 and 6 above apply. Where rule 4 reads `accounted`, a request
 repeats its own check from the table below. A `sent` request is closed only by a receipt or as `superseded`, never by
 time. `web` accepts a limit, a withdrawal, a pause and a disconnection only from the signed-in owner, never from the
-agent. An owner has one agent at a time: another one is connected after the first is disconnected.
+agent. An owner has one agent at a time. Another one is connected after the first is disconnected and its withdrawal is
+closed, and the owner signs a new limit for it.
 
 | Kind | Call | Before every attempt | `done` means | It becomes `failed` without a transaction |
 | --- | --- | --- | --- | --- |
@@ -356,25 +357,26 @@ agent. An owner has one agent at a time: another one is connected after the firs
    - Its attempts repeat only with the same nonce, as in section 4.
    - When the row is closed as `superseded`, the request becomes `failed`, reason `unknown`, and is never sent again.
      The owner looks at the balance and asks again if needed.
-   - A request that was not sent within 10 minutes becomes `failed`, reason `expired`. This also stops requests that
-     come back with an older copy of the database. Only a copy younger than 10 minutes can repeat one, and that money
-     still reaches the owner.
+   - A request that was not sent within 10 minutes becomes `failed`, reason `expired`. The site shows the balance that
+     is left and offers the withdrawal again. This also stops requests that come back with an older copy of the
+     database. Only a copy younger than 10 minutes can repeat one, and that money still reaches the owner.
    - A client that lost the answer repeats the request with the same `request_key` and gets the same row back.
-5. **A transaction that reverted** changed nothing. The request becomes `failed` with the contract's reason, after
-   rules 1 and 2, and is never sent again. A `buy` closed as `superseded` without a copy becomes `failed` too, reason
+5. **A transaction that reverted** changed nothing. The request becomes `failed` with the contract's reason, after rules
+   1 and 2, and is never sent again. A `buy` closed as `superseded` without a copy becomes `failed` too, reason
    `unknown`: its agent may have been paused in the meantime. A `limit` closed as `superseded` with an unchanged nonce
-   is sent again until its deadline, because it can take effect only once.
+   goes back to `queued` and is sent again until its deadline, because it can take effect only once.
 6. **A pause** works at once and needs no signature. `web` stops accepting purchases of this agent and changes its
    `queued` ones to `failed`, reason `paused`. It checks the pause and adds a purchase in one database transaction. A
    purchase that is already `sent` cannot be stopped. An owner who does not want to rely on the server signs a limit of
    0.
 7. **Disconnecting an agent** is a pause and one `withdraw` with an empty `amount`, which means the whole balance. In
-   the same database transaction `web` changes the owner's `queued` deposits to `failed`, reason `disconnected`. The
-   withdrawal waits until no deposit of this owner is `sent`, and the worker reads `agentBalanceOf(owner)` right before
-   signing. Refunds of copies that the agent had already bought come to the balance later. The owner takes them back
-   with another `withdraw` or leaves them to the next agent.
+   the same database transaction `web` changes the owner's `queued` deposits to `failed`, reason `disconnected`. Every
+   withdrawal of the whole balance waits until no deposit of this owner is `sent`, and the worker reads
+   `agentBalanceOf(owner)` right before signing. Refunds of copies that the agent had already bought come to the balance
+   later. The owner takes them back with another `withdraw` or leaves them to the next agent.
 8. **A row that `web` has closed is never sent.** The worker changes a request or a deposit from `queued` to `sent` in
-   the same database transaction that stores the signed bytes, and only if the row is still `queued`.
+   the same database transaction that stores the signed bytes, and only if the row is still `queued`. For a `buy` it
+   checks rule 9 in that transaction too.
 9. **The owner's changes come before the agent's purchases.** A `buy` waits while its owner has a `limit`, a `withdraw`
    or a deposit that is `queued` or `sent`, also when that one waits for a retry.
 10. **Refunds** need no change: `claimRefundFor` puts the money of such a copy back into the balance.
@@ -388,6 +390,7 @@ agent. An owner has one agent at a time: another one is connected after the firs
 **What `web` accepts** (*proposed*). The relayer pays for limits and withdrawals, so they are bounded, but nothing here
 may keep an owner from stopping the agent or taking the money back.
 
+- All owners together send at most 5 limits above 0 and partial withdrawals a minute.
 - An owner has at most one `queued` limit and one `queued` withdrawal. A new limit replaces a `queued` one, and a
   withdrawal of the whole balance replaces a `queued` smaller one. The old request becomes `failed`, reason `replaced`.
   A withdrawal can also wait behind a `sent` one.
@@ -396,10 +399,10 @@ may keep an owner from stopping the agent or taking the money back.
 - A limit above 0 needs a balance of at least 1 USDC or a checked deposit sent with it. Its deadline is at most 10
   minutes ahead.
 - One owner sends at most 20 limits above 0 and partial withdrawals a day.
-- A limit of 0 is always accepted when the limit on the contract is above 0 or another limit is `queued`. A withdrawal
-  of the whole balance is always accepted when the balance is above zero or a deposit is `sent`. Neither counts towards
-  the 20.
-- There is at most one open `buy` per owner and entry.
+- A limit of 0 is accepted whenever the limit on the contract is above 0 or another limit is `queued`, except while a
+  limit is `sent`, as above. A withdrawal of the whole balance is always accepted when the balance is above zero, a
+  deposit is `sent` or an agent is being disconnected. Neither counts towards these caps.
+- There is at most one open `buy` per owner and entry, and none for a copy the owner already has.
 
 ## 6. Reading events
 
@@ -436,12 +439,12 @@ time, so the limits below leave a wide margin.
 | Balance (*proposed*) | What happens |
 | --- | --- |
 | Below 0.002 ETH on either wallet | `gas_low`: a person tops it up |
-| Relayer below 0.0005 ETH | `payments_paused`: the worker sends no payments and no purchases from balances, and `web` accepts none. The rest is kept for reveals, refunds, payouts, limits and withdrawals |
+| Relayer below 0.0005 ETH | `payments_paused`: the worker sends only reveals, refunds, payouts, limits of 0 and withdrawals of the whole balance, and `web` accepts no other payments and requests |
 | Not enough for the next transaction | `gas_empty`: the worker keeps checking and continues by itself after a top-up |
 
 Payments stop first because a payment that was not accepted costs nobody anything, while a missed reveal costs the
-seller the collateral. Limits and withdrawals continue, because an owner must always be able to stop the agent and take
-the money back.
+seller the collateral. A limit of 0 and a withdrawal of the whole balance continue, because an owner must always be able
+to stop the agent and take the money back.
 
 ## 8. Start and stop
 
@@ -455,7 +458,8 @@ and keeps trying if the node does not answer:
 - the database can be written.
 
 An older deployment with agent balances whose `relayer()` is another wallet is reported as `relayer_changed`. The worker
-starts and sends no relayer transactions there.
+starts and sends there only what the contract accepts from anyone: reveals, refunds, payouts and signed limits. `web`
+accepts no signed payments, purchases from a balance or withdrawals for it and tells owners to call `withdraw`.
 
 A requested round on another deployment is opened only if that deployment passes the same checks.
 
@@ -667,7 +671,8 @@ The second and the third are team decisions, the others are *proposed*.
 - [ ] A round that is not settled or was voided never gets `markUnrevealed`.
 - [ ] A forecast with a wrong number of probabilities is never submitted.
 - [ ] A valid payment rejected once by a node that is behind still becomes an entry or a purchase.
-- [ ] With the relayer below its limit no payments are sent, but reveals, payouts and withdrawals continue.
+- [ ] With the relayer below its limit no payments are sent, but reveals, payouts and withdrawals of the whole balance
+  continue.
 - [ ] A second worker started on the server sends nothing.
 - [ ] An old round finishes on the old deployment after `current` has moved to a new one.
 - [ ] After the round that starts at `ROUND_SERIES_LAST_START` the worker opens no more rounds of the series and
