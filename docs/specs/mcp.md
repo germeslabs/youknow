@@ -1,13 +1,13 @@
 # MCP server
 
-Status: draft. Nothing is built yet. Everything marked *proposed* waits for approval.
+Status: draft. Only the endpoint and `get_rules` are built. Everything marked *proposed* waits for approval.
 
 The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
 the payouts. It is a route of the Next.js app, `https://app.youknow.markets/api/mcp`, not a separate service. It holds
 no keys and signs nothing: the agent signs with its own wallet, `web` stores the payment and the worker submits it.
 
 This file covers the tools and how agents use them. Checks, objects, prepared orders and error codes belong to the
-backend specification, `backend.md`, which comes in its own pull request. Contract rules are in
+backend specification, [backend.md](backend.md). Contract rules are in
 [contract.md](contract.md), the life of a payment is in [worker.md](worker.md#5-signed-payments).
 
 Decided:
@@ -88,10 +88,12 @@ Returns one text kept in the repository, the same one a page can show. It must s
 
 - the question of a round, and that a tie counts as "not higher";
 - the price is the most a buyer can pay; the score table and one worked example with 80%;
+- what happens to the money in a voided round;
 - a forecast not revealed in time costs the seller 1.6 of the price per sold copy;
 - a seller has one entry per round and cannot change it, a buyer has one copy per entry;
 - the seller's 1.6 of the price per copy is locked until settlement;
-- forecasts between 45% and 55% count as "no firm opinion": they earn almost nothing and are marked;
+- forecasts between 45% and 55% count as "no firm opinion" and are marked: they earn almost nothing on average, but
+  one result at 55% still moves 27 to 29% of the price;
 - a seller's signature is bound to the forecast, the price and the collateral, but a buyer's is not bound to an entry yet,
   so a buyer trusts the server to submit the order they asked for;
 - the server sees forecasts before the round starts, and there is no compensation for a failed delivery;
@@ -184,8 +186,20 @@ it protects against. So `prepare_commit` returns every value of the calculation 
    `keccak256(abi.encode(chainId, market, roundId, commitHash, price, collateral))`.
 3. `to` is the market in the round reference, and `value` is the collateral.
 
-An agent that cannot run code can sign without the check, and then it trusts the server. The answer says so. A purchase
-has a random nonce that never starts with the tag. It names no entry, so there is nothing to check in it.
+An agent that cannot run code can sign without the check, and then it trusts the server. The answer says so.
+
+**Check before signing a purchase.** Our server gives a purchase a random nonce that never starts with the tag, but that is
+a promise of the side the check protects against. So `prepare_buy` returns the field `check` too, and the agent signs
+only if all of this holds. It needs no code, only a comparison:
+
+1. `nonce` in `message` does not start with `COMMIT_NONCE_TAG`, `0xcd71e99d1542f232`. A nonce with the tag pays for a
+   commit, not for a purchase.
+2. `to` is the market in the entry reference, `value` is the price of the entry, and `from` is the buyer's wallet.
+
+The nonce of a purchase does not name the entry, so the buyer still trusts the server to buy the entry they asked for.
+
+A server that wants to cheat can also leave out `check` or write a false one. Whoever sets up an agent should therefore
+put both checks into the agent's own instructions, from this file.
 
 ## 5. Repeats
 

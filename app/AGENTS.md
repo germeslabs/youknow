@@ -27,7 +27,8 @@ folder. Do not confuse it with `src/shared`, which holds UI primitives.
 
 ## Adding a slice
 
-`features/envelopes/` is the first one and an example to follow.
+Follow `features/envelopes/` for a slice that needs application wiring.
+The MCP tool `get_rules` reads constants from `@youknow/shared` and needs no wiring.
 
 1. `features/<slice>/` with the folders from the table that it needs.
 2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. It does
@@ -50,6 +51,11 @@ A forecast and its salt are secret until the reveal: no message, log line or tes
 5. Every adapter of a port passes that port's contract test.
 6. Parse shape at the boundary with Zod in `api/`; keep business rules in `domain/`.
 7. Create a folder when it has a file, and shared code when it has two consumers.
+
+## MCP
+
+Register every tool with `registerTool` from `features/mcp/api/register-tool.ts`, never on the server directly. It hides
+unexpected errors from the agent and keeps arguments and results out of the log.
 
 ## Next.js
 

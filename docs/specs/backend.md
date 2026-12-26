@@ -118,11 +118,13 @@ Checks, in this order. Nothing is stored until all pass:
 2. Without a payment header: checks 7 to 9 that need no signature, so that nobody signs for nothing, then 402 with the
    requirements. `maxTimeoutSeconds` is at most 300 and ends 5 seconds before the round start (*proposed*).
 3. The signature is valid for the signer, this market, this amount and these times. Smart wallets are checked through
-   the node.
+   the node. The nonce follows the rule of the contract, otherwise 402 `payments.wrong_nonce`: for an entry it is
+   exactly `commitNonceOf` of this order, for a purchase it does not start with `COMMIT_NONCE_TAG`.
 4. The same authorization is already stored: return that payment, also after the round start. With another order: 409
    `payments.signature_used`.
 5. The participant already has this entry or purchase in the contract: 200 with `state` `done`, nothing is charged.
-   An entry with another hash: 409 `payments.already_committed`.
+   An entry with another hash: 409 `payments.already_committed`. The node does not know it, but `events` has it: 503
+   `chain.behind`.
 6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
    store the new one. For another forecast: 409 `payments.order_in_progress`.
 7. Payments are accepted now: 503 `payments.paused` when the row `payments_ready` in `worker_status` is missing or older
@@ -135,6 +137,17 @@ Checks, in this order. Nothing is stored until all pass:
 Then the row is added to `payments` as `queued`. Checks 4 and 6 are repeated in the same `BEGIN IMMEDIATE` transaction,
 so two requests at once cannot store two payments for one order.
 
+The nonce of an entry depends only on the order, so a seller who signs the same entry again signs the same nonce with a
+later `validBefore`. While the earlier payment has not failed, it is returned. After a failure the new signature makes a
+new row, if USDC has not used the nonce. The old row does not change. If USDC has used it, the seller commits again with
+a new salt.
+
+**The nonce of an entry over HTTP.** An ordinary x402 client signs a random nonce, so it can buy copies but not pay for
+an entry. A seller's client computes the nonce itself from the order it sends, with the formula in
+[contract.md](contract.md), section 9. The 402 answer has our result in `accepts[0].extra.commitNonce`, only to
+compare: a nonce taken unchecked from a server protects nothing. The answer says so in its message and in the resource
+description. `shared/` has the function `commitNonce`.
+
 | Answer | When |
 | --- | --- |
 | 200 | `done` |
@@ -144,7 +157,8 @@ so two requests at once cannot store two payments for one order.
 | 503 | The node does not answer or payments are paused. Nothing was stored |
 
 `web` never changes a stored payment. If the agent disconnects, the payment goes on, and the same request returns it.
-Until payments are bound to orders, the signature does not name the entry or the forecast: the participant trusts us.
+The signature of a seller is good for one entry only. The signature of a buyer does not name the entry yet: the buyer
+trusts us.
 
 **Prepared orders.** MCP prepares an order in one call and gets only its id and the signature in the next (accepted by
 Alex), so the model does not copy long fields. The table is *proposed*. `web` stores it in the table `orders`: `id`
@@ -160,12 +174,13 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
 - After the broadcast nothing can be compared. The contract gets only the entry id, so a reorganization between the
   worker's check and the block can still give the buyer another forecast at the same price. Only a contract that takes
   the forecast hash with a purchase can close this.
-- The nonce is fixed when the order is prepared, so signing the same order twice is still one payment.
+- The nonce is fixed when the order is prepared: random for a purchase, `commitNonce` for an entry. So signing the same
+  order twice is still one payment. A seller checks the commit hash and the nonce before signing.
 - A repeat of the order id and the signature returns the existing payment, also after `valid_before` and when the entry
   has changed or the node does not know it. Without one the order is refused after `valid_before` and has to be prepared
   again. An entry then gets a new envelope too.
 - Preparing runs checks 7 to 9, so a paused market refuses before anybody signs.
-- The HTTP path does not need it: there the x402 client chooses the nonce. A payment is for the forecast that the entry
+- The HTTP path does not need it: there the client chooses or computes the nonce. A payment is for the forecast that the entry
   has when the payment arrives, a moment after the 402.
 - The 402 answer warns, in its message and in the resource description, not to pay from a wallet whose signature
   expires: the contract could not return an intercepted payment, see [contract.md](contract.md).
@@ -173,7 +188,8 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
 ## 5. Delivering a forecast
 
 The buyer signs this text with `personal_sign`: `\n` between lines, none at the end, lowercase addresses, `expiresAt`
-not in the past and at most 300 seconds ahead.
+not in the past and at most 300 seconds after the latest block. The block can be a little behind the clock of the
+client, so sign for 240 seconds or less.
 
 ```text
 youknow open
@@ -186,6 +202,7 @@ expiresAt: 1798268700
 
 | Check, in order | Refusal |
 | --- | --- |
+| The market has the entry | 404 |
 | The signature belongs to `buyer` and has not expired | 401 |
 | `purchaseOf` is `Bought` or `Refunded` | 403 |
 | The round has started | 409, repeat later |
@@ -207,8 +224,9 @@ Everyone may use the API and MCP, within a rate limit (Alex, 26 December).
 | Sign the same order again | Existing payment or finished result, no charge |
 | Open a forecast, read anything | Safe, nothing changes |
 
-- The limit is counted by IP address, in the memory of the single `web` process, in one place for API and MCP. A restart
-  resets it. *Proposed:* 600 reads and 60 writes a minute, high because many people at the venue share one address.
+- The limit is counted by IP address, for IPv6 by its first 64 bits, in the memory of the single `web` process, in one
+  place for API and MCP. A restart resets it. *Proposed:* 600 reads and 300 writes a minute, high because many people at
+  the venue share one address. An invalid request counts too.
 - Above it the answer is 429 `requests.too_many` with `Retry-After`. `/api/health` has no limit.
 - The address is the one nginx adds last to `X-Forwarded-For`; earlier values can be forged. If the domain goes through
   the Cloudflare proxy, that address belongs to Cloudflare. Check this before turning the limit on.
@@ -250,6 +268,8 @@ delivery; the claims function and health. Second step: the claims route, history
 - [ ] One payment sent twice at the same moment gives one row and one charge. So do two signatures for one order.
 - [ ] Preparing the same forecast twice gives two different hashes and says nothing about the first.
 - [ ] Above the rate limit the answer is 429, and a forged `X-Forwarded-For` does not avoid it.
+- [ ] A payment signed for one entry is refused for another entry, another price or collateral, and for a purchase.
+- [ ] After a failed payment the seller can sign the same entry again. The old signature still finds a payment.
 - [ ] A payment with a wrong payee, amount, signature or time is refused and not stored.
 - [ ] A forecast is refused before the start, without a purchase and with an old signature.
 - [ ] When a node does not know a round or entry that `events` has, the answer is 503, and nothing is stored.
