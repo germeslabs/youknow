@@ -4238,6 +4238,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "youknow-wallet-approval"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio-util",
+]
+
+[[package]]
 name = "youknow-wallet-desktop"
 version = "0.0.0"
 dependencies = [
