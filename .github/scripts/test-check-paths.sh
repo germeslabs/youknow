@@ -50,7 +50,7 @@ check "changed site-image" app/package.json
 check "changed worker-chain site-image worker-image" worker/package.json
 check "changed worker-chain site-image worker-image" package.json
 check "changed worker-chain site-image worker-image" pnpm-lock.yaml
-check "changed worker-chain" .nvmrc
+check "$all" .nvmrc
 check "changed contracts worker-chain" .gitmodules
 check "changed contracts worker-chain" contracts/src/Market.sol
 check "changed contracts worker-chain worker-image" shared/scripts/abi.mjs

@@ -20,10 +20,10 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 
 ## Getting started
 
-You need Node 24 (see [.nvmrc](.nvmrc)). pnpm comes with Corepack.
+You need Node 26 (see [.nvmrc](.nvmrc)). Install the pnpm version pinned in `package.json`.
 
 ```sh
-corepack enable
+npm install --global "$(node -p 'require("./package.json").packageManager')"
 pnpm install
 pnpm dev        # http://localhost:3000
 pnpm validate   # every check CI runs

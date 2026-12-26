@@ -1,9 +1,9 @@
 # The image of the site and of the backup container. The worker has its own, worker/Dockerfile.
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /repo
-RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY app/package.json app/
 COPY shared/package.json shared/
 
