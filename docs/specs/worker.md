@@ -342,8 +342,10 @@ itself has no rules about rounds or money.
 | `done` | The contract has the entry or the purchase. `entryId` and `txHash` are filled in |
 | `failed` | It will not become an entry or a purchase. `reason` says why |
 
-1. A payment is unique by chain, `from` and `nonce` of the authorization. The same signature sent again returns the same
-   row.
+1. Among payments that have not failed, one is unique by chain, `from` and `nonce` of the authorization. The same
+   signature sent again returns the same row. The nonce of a new entry depends only on the order, so a seller who signs
+   the same order again after a payment has failed gets a new row with the same nonce. The worker then looks only at the
+   newest one.
 2. Before it sends a `queued` payment, the worker checks that the round has not started, `validBefore` has not passed
    and is not later than the round start, and for a new entry that the database holds a matching forecast. It computes
    the hash again from the stored forecast and the payment's own `round_id` and `from_address`, compares it with the
@@ -498,7 +500,7 @@ Tables shared by `web` and the worker. The rules for transactions, locks and sch
 | Table | One row | Key | Written by |
 | --- | --- | --- | --- |
 | `envelopes` | A submitted forecast: `probs`, `salt`, `roundId`, `seller` | chain, market, `commitHash` | `web` |
-| `payments` | A signed payment and its state | chain, `from`, `nonce` | `web` adds it, the worker changes it |
+| `payments` | A signed payment and its state | `id`; chain, `from` and `nonce` among those that have not failed | `web` adds it, the worker changes it |
 | `events` | A contract event with its data as JSON | chain, transaction hash, log index | Worker |
 | `cursors` | The last stored block of a deployment | chain, market | Worker |
 | `price_updates` | Signed prices for one boundary | chain, market, `roundId`, `start` or `end` | Worker |

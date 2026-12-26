@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: node-address-in-log
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The first version of #28. Parts of a paid node address still reach the log.
