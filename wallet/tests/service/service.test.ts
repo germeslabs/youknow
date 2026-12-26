@@ -14,7 +14,7 @@ import type { WalletProvider } from "#/contracts/service";
 import { type Connection, connectIpc, createFrameReader, encodeFrame } from "#/ipc";
 import { MAX_HOST_FRAME_BYTES } from "#/ipc/host";
 import { HELLO_TIMEOUT_MS } from "#/wallet/service/agents";
-import { absentParts } from "#/wallet/service/absent-parts";
+import { absentParts } from "../support/absent-parts";
 import { createParts } from "#/wallet/service/parts";
 import { type ServiceParts, startService } from "#/wallet/service/service";
 import { openJournal } from "#/wallet/storage";

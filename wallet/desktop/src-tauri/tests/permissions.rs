@@ -26,7 +26,7 @@ fn app() -> tauri::App<MockRuntime> {
     let home = tempfile::tempdir().unwrap();
     let settings = Settings::load(home.path()).unwrap();
     with_commands(mock_builder())
-        .manage(Desk::new(settings, Box::new(Nobody)))
+        .manage(Desk::new(settings, Box::new(Nobody), Parts::absent()))
         .manage(ConsentDesk::new(
             || 0,
             Box::new(NoOwnerCheck),

@@ -4,13 +4,19 @@
 //! gets a `View` and may press a few buttons, see `capabilities/main.json`.
 
 mod clients;
+mod consent;
 mod dialogs;
+mod held;
+mod parts;
 mod screen;
 mod settings;
 mod view;
 
 pub use clients::{Offers, ShownClient, Written};
+pub use consent::{ConsentDesk, ConsentScreen, Decision, Serial, serve_page};
 pub use dialogs::SystemDialogs;
+pub use held::Held;
+pub use parts::{Installed, Parts};
 pub use screen::{Screen, Window};
 pub use settings::Settings;
 pub use view::{Account, Asker, Outcome, PendingRequest, View};
@@ -20,9 +26,9 @@ use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent, webview::NewWindowResponse,
 };
+use youknow_wallet_approval::NoOwnerCheck;
 use youknow_wallet_host::{
-    Launch, Native, NoApprovals, NoCdp, NoCredentials, NoRegistration, Service, ServiceRequest,
-    Unproven, WindowAction, WindowView,
+    Launch, Native, Service, ServiceRequest, Unproven, WindowAction, WindowView,
 };
 use youknow_wallet_ipc::{BindError, Endpoint, ErrorCode, RequestId};
 
@@ -47,16 +53,17 @@ pub struct Desk {
     pub offers: Offers,
 }
 impl Desk {
-    pub fn new(settings: Settings, window: Box<dyn Window>) -> Self {
+    pub fn new(settings: Settings, window: Box<dyn Window>, parts: Parts) -> Self {
         let screen = Arc::new(Screen::new(window));
-        // Real parts take the place of these: W05, W09, W12, W17 and the checks of each system, W06, W07 and W08.
         let native = Native {
             window: Box::new(Arc::clone(&screen)),
+            // Until W02 has shown that only this app can sign, nothing is bought. The checks of W06, W07 and W08 come here.
             platform: Box::new(Unproven),
-            credentials: Box::new(NoCredentials),
-            registration: Box::new(NoRegistration),
-            approvals: Box::new(NoApprovals),
-            cdp: Box::new(NoCdp),
+            // Also no real key comes in: any program of the same user could read it and sign without this app.
+            credentials: Box::new(Held(parts.credentials)),
+            registration: parts.registration,
+            approvals: parts.approvals,
+            cdp: Box::new(Held(parts.cdp)),
         };
         let service = Arc::new(Service::new(settings.installation_id.clone(), native));
         Self {
@@ -91,15 +98,19 @@ async fn act(
         Err(_) => Ok(Outcome::Unavailable),
     }
 }
-/// The page asks to open the prompt for a waiting request. This is not a consent.
+/// The page asks to open the consent window for a waiting request. This is not a consent.
 #[tauri::command]
-fn request_review(desk: State<'_, Desk>, generation: u32, request_id: RequestId) -> Outcome {
+fn request_review(
+    desk: State<'_, Desk>,
+    consent: State<'_, ConsentDesk>,
+    generation: u32,
+    request_id: RequestId,
+) -> Outcome {
     let is_shown = desk.screen.view().is_some_and(|view| {
         view.generation == generation && view.request.is_some_and(|one| *one.id() == request_id)
     });
-    // W12 opens its window here.
-    if is_shown {
-        Outcome::Unavailable
+    if is_shown && consent.review(&request_id) {
+        Outcome::Started
     } else {
         Outcome::Stale
     }
@@ -166,6 +177,12 @@ pub fn run() -> Result<(), StartError> {
     let builder = tauri::Builder::default()
         // Has to be the first plugin. A second start only brings the window to the front.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .register_uri_scheme_protocol(consent::SCHEME, |context, request| {
+            match context.app_handle().try_state::<ConsentDesk>() {
+                Some(desk) => serve_page(&desk, context.webview_label(), request.uri().path()),
+                None => tauri::http::Response::default(),
+            }
+        })
         .setup(move |app| {
             let handle = app.handle();
             let bound = tauri::async_runtime::block_on(async { endpoint.bind() });
@@ -178,24 +195,41 @@ pub fn run() -> Result<(), StartError> {
                 }
                 Err(error) => return Err(error.into()),
             };
-            let desk = Desk::new(settings, Box::new(TauriWindow(handle.clone())));
+            // Without a proven check of the owner every answer is a refusal.
+            let consent = ConsentDesk::new(
+                unix_now,
+                Box::new(NoOwnerCheck),
+                Box::new(consent::TauriScreen(handle.clone())),
+            );
+            let resources = app.path().resource_dir()?;
+            let launch = launch(&resources, home);
+            let parts = Parts::of_this_system(
+                handle,
+                &settings,
+                &launch.home,
+                &Installed::beside_this_program(&launch, &resources)?,
+                &consent,
+            );
+            let desk = Desk::new(settings, Box::new(TauriWindow(handle.clone())), parts);
             let service = Arc::clone(&desk.service);
             #[cfg(feature = "simulation")]
             let is_simulated = simulate(&desk.screen)?;
             app.manage(desk);
+            app.manage(consent);
             #[cfg(feature = "simulation")]
             if is_simulated {
                 open_window(handle)?;
+                simulate_request(handle);
                 return Ok(());
             }
             // Before the window: Windows needs seconds to create one, and lets a single agent wait until `accept`.
-            let launch = launch(&app.path().resource_dir()?, home);
             tauri::async_runtime::spawn(youknow_wallet_host::run(launch, listener, service));
             open_window(handle)?;
             Ok(())
         })
         .on_window_event(|window, event| {
-            // The service goes on for the agents. "Quit" in the settings ends it.
+            // The service goes on for the agents. "Quit" in the settings ends it. A closed consent window is no answer: the
+            // main window still shows the request.
             if let WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == WINDOW
             {
@@ -271,6 +305,38 @@ fn simulate(screen: &Screen) -> Result<bool, Box<dyn std::error::Error>> {
     youknow_wallet_host::Window::publish(screen, view).map_err(|_| "the view is not valid")?;
     screen.announce(request);
     Ok(true)
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |time| time.as_secs())
+}
+
+/// `YOUKNOW_WALLET_ASK` names a request of `wallet/tests/vectors/approvals.json`. It gets 60 seconds from now.
+#[cfg(feature = "simulation")]
+fn simulate_request<R: Runtime>(app: &AppHandle<R>) {
+    let Ok(name) = std::env::var("YOUKNOW_WALLET_ASK") else {
+        return;
+    };
+    let vectors: serde_json::Value =
+        serde_json::from_str(include_str!("../../../tests/vectors/approvals.json"))
+            .expect("the vectors are JSON");
+    let mut request = vectors["requests"][&name].clone();
+    let deadline = unix_now() + 60;
+    request["deadline"] = deadline.into();
+    let (field, end) = match name.as_str() {
+        "pay" => ("/action/authorization/validBefore", deadline + 25),
+        _ => ("/action/expiresAt", deadline),
+    };
+    if let Some(value) = request.pointer_mut(field) {
+        *value = end.to_string().into();
+    }
+    let desk = app.state::<ConsentDesk>().inner().clone();
+    tauri::async_runtime::spawn(async move {
+        let answer = youknow_wallet_host::Approvals::request(&desk, request).await;
+        eprintln!("The owner's answer: {answer:?}");
+    });
 }
 
 #[cfg(test)]

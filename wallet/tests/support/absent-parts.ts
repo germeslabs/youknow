@@ -1,10 +1,7 @@
 import { refuse } from "#/contracts/public";
-import type { Surroundings } from "./parts";
+import type { Surroundings } from "#/wallet/service/parts";
 
-/**
- * Stand-ins for what this branch does not have yet. They refuse, so nothing looks as if it worked. `main.ts` takes the
- * real parts as they are merged: Coinbase from W09 and the opening from W15.
- */
+/** Coinbase and the opening for tests that need neither. They refuse. */
 export const absentParts: Pick<Surroundings, "provider" | "openForecast"> = {
   provider: () => ({
     listAccounts: async () => refuse("provider_unavailable"),

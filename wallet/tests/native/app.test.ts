@@ -85,6 +85,13 @@ async function startAgent(): Promise<Client> {
 const setup = (client: Client) => client.callTool({ name: "setup_wallet", arguments: {} });
 const textOf = ({ content }: Awaited<ReturnType<typeof setup>>) =>
   content[0]?.type === "text" ? (JSON.parse(content[0].text) as unknown) : undefined;
+/** Without a store of the system that works, the app does not know whether there is a wallet, and says so. */
+const noWallet = {
+  state: expect.stringMatching(/^(?:unconfigured|blocked)$/) as string,
+  code: expect.stringMatching(
+    /^(?:wallet_not_configured|storage_unavailable|wallet_locked)$/,
+  ) as string,
+};
 const unavailable = {
   error: { code: "service_unavailable", message: errorTexts.service_unavailable },
 };
@@ -114,12 +121,12 @@ it("the agent reads the market without the app, and finds the app once it is ope
   // The same agent process, after a start, a crash and another start of the app.
   const first = startApp();
   await untilListening();
-  expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" });
+  expect(textOf(await setup(agent))).toEqual({ state: noWallet.state });
   await kill(first);
   expect(textOf(await setup(agent))).toEqual(unavailable);
   startApp();
   await untilListening();
-  expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" });
+  expect(textOf(await setup(agent))).toEqual({ state: noWallet.state });
 });
 
 it("two clients and a second start of the app use the same app", async () => {
@@ -128,8 +135,8 @@ it("two clients and a second start of the app use the same app", async () => {
   const agents = await Promise.all([startAgent(), startAgent()]);
   const answers = await Promise.all(agents.flatMap((agent) => [setup(agent), setup(agent)]));
   for (const answer of answers) {
-    expect(answer.structuredContent).toEqual({ state: "unconfigured" });
-    expect(textOf(answer)).toEqual({ state: "unconfigured" });
+    expect(answer.structuredContent).toEqual({ state: noWallet.state });
+    expect(textOf(answer)).toEqual({ state: noWallet.state });
   }
 
   const second = startApp();
@@ -182,7 +189,7 @@ describe("a program that speaks to the app by itself", () => {
       expect((await ask({ op, session, payload }))?.error, op).toEqual({ code: "invalid_request" });
     // And a purchase of the right form is refused as well: there is no wallet.
     const buy = await ask({ op: "buy_forecast", session, payload: { entry, maxPrice: "1" } });
-    expect(buy?.error).toEqual({ code: "wallet_not_configured" });
+    expect(buy?.error).toEqual({ code: noWallet.code });
   });
 });
 
@@ -214,12 +221,12 @@ describe.runIf(process.platform === "linux")("the processes of the app", () => {
     const { child, service } = await startWithService();
     const agents = await Promise.all([startAgent(), startAgent()]);
     for (const agent of agents)
-      expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" });
+      expect(textOf(await setup(agent))).toEqual({ state: noWallet.state });
     process.kill(Number(service), "SIGKILL");
     // The same two agents, without a restart of anything by hand.
     for (const agent of agents)
       await vi.waitFor(
-        async () => expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" }),
+        async () => expect(textOf(await setup(agent))).toEqual({ state: noWallet.state }),
         { timeout: 20_000, interval: 100 },
       );
     const now = servicesOf(child);

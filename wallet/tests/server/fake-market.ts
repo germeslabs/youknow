@@ -102,12 +102,19 @@ const answerAsUsual = ({ name, args }: Call): Answer => {
     : unknownRound;
 };
 
-/** Has two tools more than the local server, as the real one does. */
+/** Has more tools than the local server, as the real one does. */
 export function createFakeMarket(answer: (call: Call) => Answer = answerAsUsual) {
   const calls: Call[] = [];
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "youknow", version: "0.1.0" });
-    for (const name of ["get_rules", "list_rounds", "get_round", "get_account", "prepare_buy"])
+    for (const name of [
+      "get_rules",
+      "list_rounds",
+      "get_round",
+      "get_account",
+      "prepare_buy",
+      "get_forecast",
+    ])
       server.registerTool(name, { inputSchema: z.looseObject({}) }, (args) => {
         const call = { name, args };
         calls.push(call);
