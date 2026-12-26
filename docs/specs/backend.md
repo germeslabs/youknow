@@ -146,6 +146,10 @@ an entry. A seller's client computes the nonce itself from the order it sends, w
 [contract.md](contract.md), section 9. The 402 answer has our result in `accepts[0].extra.commitNonce`, only to compare:
 a nonce taken unchecked from a server protects nothing. `shared/` has the function `commitNonce`.
 
+**The nonce of a purchase.** The buyer's client chooses it itself, as an ordinary x402 client does. If it gets a ready
+nonce from a server, also from ours, it refuses before signing one that starts with `COMMIT_NONCE_TAG`. Our check 3
+cannot replace this: the rule protects the buyer from the server too.
+
 | Answer | When |
 | --- | --- |
 | 200 | `done` |
@@ -173,7 +177,8 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
   worker's check and the block can still give the buyer another forecast at the same price. Only a contract that takes
   the forecast hash with a purchase can close this.
 - The nonce is fixed when the order is prepared: random for a purchase, `commitNonce` for an entry. So signing the same
-  order twice is still one payment. A seller checks the commit hash and the nonce before signing.
+  order twice is still one payment. A seller checks the commit hash and the nonce before signing, a buyer
+  checks that the nonce does not start with `COMMIT_NONCE_TAG`.
 - A repeat of the order id and the signature returns the existing payment, also after `valid_before` and when the entry
   has changed or the node does not know it. Without one the order is refused after `valid_before` and has to be prepared
   again. An entry then gets a new envelope too.
