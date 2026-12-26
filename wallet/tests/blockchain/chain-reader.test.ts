@@ -13,7 +13,7 @@ import {
 } from "viem";
 import { baseSepolia } from "viem/chains";
 import { describe, expect, it } from "vitest";
-import { createChainReader } from "#/security/chain-reader";
+import { createChainReader, openChainReader } from "#/wallet/blockchain/chain-reader";
 import { buyer, fakeClock, seller } from "../support/fakes";
 
 const { current } = deployments;
@@ -244,3 +244,19 @@ it("answers single questions", async () => {
   expect(await reader.hasCode(buyer)).toEqual({ ok: true, value: true });
   expect(await reader.isNonceUsed(buyer, nonce)).toEqual({ ok: true, value: true });
 });
+
+it.each([undefined, "", "sepolia.base.org", "http://sepolia.base.org", "file:///etc/hosts"])(
+  "reads nothing when the settings have no safe address of a node: %s",
+  async (rpcUrl) => {
+    const reader = openChainReader({ rpcUrl, clock: fakeClock(now) });
+    const reads = [
+      reader.head(),
+      reader.purchaseSnapshot(question),
+      reader.paymentEvidence(question, "safe"),
+      reader.hasCode(buyer),
+      reader.usdcBalance(buyer),
+      reader.isNonceUsed(buyer, nonce),
+    ];
+    expect(await Promise.all(reads)).toEqual(reads.map(() => unavailable));
+  },
+);
