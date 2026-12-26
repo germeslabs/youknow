@@ -510,6 +510,9 @@
 	font-weight: 400;
 	text-align: left;
 }
+.grid thead th:has(.coin) {
+	width: 14%;
+}
 .grid thead .coin {
 	color: #17174a;
 	font-size: 16px;
@@ -598,7 +601,7 @@
 .form {
 	display: flex;
 	gap: 2px;
-	width: clamp(130px, 16vw, 190px);
+	width: clamp(118px, 15vw, 190px);
 	overflow: hidden;
 }
 .form i {
@@ -832,6 +835,16 @@
 	.cell small {
 		display: none;
 	}
+	.cell {
+		padding-inline: 8px;
+	}
+	.grid a {
+		gap: 10px;
+	}
+	.grid td,
+	.grid thead th:not(:first-child) {
+		padding-left: 9px;
+	}
 }
 @media (max-width: 767px) {
 	.width {
@@ -956,9 +969,12 @@
 	.gridSheet {
 		padding: 8px 14px 18px;
 	}
-	.grid thead th {
+	.grid thead th:not(:first-child) {
 		padding-left: 4px;
 		font-size: 13px;
+	}
+	.grid thead th:has(.coin) {
+		width: auto;
 	}
 	.grid thead .coin {
 		flex-direction: column;
