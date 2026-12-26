@@ -2,11 +2,13 @@ import type { Deployment } from "@youknow/shared";
 import {
 	conflict,
 	notFound,
+	paymentRequired,
 	unavailable,
 	validation,
 } from "#/core/errors/app-error";
 import type { CheckNodeKnows } from "#/core/ports/node-check";
 import {
+	type Authorization,
 	hasValidCollateral,
 	hasValidPrice,
 	latestValidBefore,
@@ -157,6 +159,27 @@ export async function checkOrderIsPossible(
 				? "The seller has not given the forecast to this server, so it could not be delivered"
 				: "Submit the forecast first: POST /api/envelopes, with the wallet that pays as the seller",
 			"payments.no_forecast",
+		);
+}
+
+/** Throws when USDC would refuse this payment. */
+export async function checkWallet(
+	{ reader }: Pick<QuoteDeps, "reader">,
+	{ deployment, quote }: LoadedOrder,
+	payment: Pick<Authorization, "from" | "nonce">,
+): Promise<void> {
+	const wallet = await reader.loadWallet(deployment, payment);
+	if (wallet.isNonceUsed)
+		throw paymentRequired(
+			quote.order.kind === "commit"
+				? "This payment was already used or cancelled. Commit the forecast again with a new salt"
+				: "This payment was already used or cancelled",
+			"payments.used",
+		);
+	if (wallet.balance < quote.amount)
+		throw paymentRequired(
+			"The wallet has too little USDC",
+			"payments.too_little_usdc",
 		);
 }
 

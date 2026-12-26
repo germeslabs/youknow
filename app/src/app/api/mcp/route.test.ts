@@ -51,7 +51,17 @@ it("describes every tool", async () => {
 	const client = await connect("auto");
 	const { tools } = await client.listTools();
 
-	expect(tools.map((tool) => tool.name)).toEqual(["get_rules"]);
+	// A client may ask its user before a tool that is not read-only.
+	expect(
+		tools
+			.filter((tool) => !tool.annotations?.readOnlyHint)
+			.map((tool) => tool.name),
+	).toEqual(["prepare_buy"]);
+	expect(tools.map((tool) => tool.name)).toEqual([
+		"get_rules",
+		"prepare_buy",
+		"get_forecast",
+	]);
 	for (const tool of tools) {
 		expect(tool.description, tool.name).toBeTruthy();
 		expect(tool.outputSchema, tool.name).toBeDefined();

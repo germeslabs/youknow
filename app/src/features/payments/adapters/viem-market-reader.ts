@@ -19,24 +19,12 @@ import {
 	nodeIsBehind,
 } from "#/platform/chain/client";
 import { isAcceptedByWallet } from "#/platform/chain/smart-wallet";
-import { type Authorization, usdcDomain } from "../domain/order";
+import { type Authorization, transferTypes, usdcDomain } from "../domain/order";
 import type { MarketReader } from "../ports/market-reader";
 
 const usdcAbi = parseAbi([
 	"function authorizationState(address authorizer, bytes32 nonce) view returns (bool)",
 ]);
-
-/** The message x402 clients sign. Name and version belong to USDC on Base Sepolia. */
-export const transferTypes = {
-	TransferWithAuthorization: [
-		{ name: "from", type: "address" },
-		{ name: "to", type: "address" },
-		{ name: "value", type: "uint256" },
-		{ name: "validAfter", type: "uint256" },
-		{ name: "validBefore", type: "uint256" },
-		{ name: "nonce", type: "bytes32" },
-	],
-} as const;
 
 const HALF_CURVE_ORDER =
 	0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
