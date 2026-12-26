@@ -139,6 +139,20 @@ const schema = `
 		PRIMARY KEY (chain_id, market)
 	) STRICT;
 
+	-- Signed Pyth prices for the start and the end of a round. data is a JSON array of hex strings: startData or endData of
+	-- settleRound. second is the time of the boundary in seconds since 1970, created_at is in milliseconds.
+	CREATE TABLE IF NOT EXISTS price_updates (
+		chain_id INTEGER NOT NULL,
+		market TEXT NOT NULL,
+		round_id TEXT NOT NULL,
+		boundary TEXT NOT NULL CHECK (boundary IN ('start', 'end')),
+		second INTEGER NOT NULL,
+		feeds TEXT NOT NULL,
+		data TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY (chain_id, market, round_id, boundary)
+	) STRICT;
+
 	-- One row for each signed attempt of the worker's wallets, saved before it is broadcast. Attempts of one transaction
 	-- share the wallet and the nonce. state is open, succeeded, reverted, replaced (another attempt was mined) or
 	-- superseded (a transaction that is not in the table took the nonce). block_number is the block that has the
