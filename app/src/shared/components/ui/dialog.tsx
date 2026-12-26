@@ -31,6 +31,22 @@ const dialogClass = cn(
 	"md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-[420px] md:max-w-[calc(100vw-32px)] md:-translate-1/2 md:rounded-[10px] md:p-[26px] md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:fade-in-0",
 );
 
+/** A sheet on a phone, a panel along the right edge from 768 px. The header brings its own space at the top. */
+const sideClass = cn(
+	sheetClass,
+	"scroll-pt-36 gap-5 pt-0 md:top-0 md:left-auto md:max-h-none md:w-[480px] md:rounded-none md:px-7 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:slide-in-from-right-8 md:data-[state=open]:fade-in-0",
+);
+
+/** Stays in place while the content scrolls under it, so the way out is always in reach. */
+const sideHeaderClass =
+	"sticky top-0 z-10 -mx-5 -mb-3 grid gap-2 bg-white px-5 pt-6 pb-3 *:min-w-0 md:-mx-7 md:px-7";
+
+const placementClasses = {
+	center: dialogClass,
+	bottom: sheetClass,
+	right: sideClass,
+};
+
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
 /** Closes the window. Use it with `asChild` around a button. */
@@ -40,6 +56,7 @@ function DialogContent({
 	title,
 	description,
 	mark,
+	back,
 	hideTitle = false,
 	closeLabel = "Close",
 	placement = "center",
@@ -55,12 +72,42 @@ function DialogContent({
 	description?: React.ReactNode;
 	/** A picture of whom the window is about, before the title. */
 	mark?: React.ReactNode;
+	/** A button above the title that leads to the view before this one. */
+	back?: React.ReactNode;
 	hideTitle?: boolean;
 	closeLabel?: string;
 	size?: "default" | "wide";
-	placement?: "center" | "bottom";
+	/** On a phone every placement is a sheet at the bottom. */
+	placement?: keyof typeof placementClasses;
 }) {
 	const returnFocus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
+	const header = (
+		<>
+			{back}
+			<div className="flex items-start justify-between gap-3">
+				{mark ? <div className="shrink-0 self-center">{mark}</div> : null}
+				<div className={cn("grid min-w-0 gap-1", hideTitle && "sr-only")}>
+					<DialogPrimitive.Title asChild>
+						<Heading className="text-2xl leading-[1.2]">{title}</Heading>
+					</DialogPrimitive.Title>
+					{description ? (
+						<DialogPrimitive.Description className="text-ink-soft">
+							{description}
+						</DialogPrimitive.Description>
+					) : null}
+				</div>
+				<DialogPrimitive.Close asChild>
+					<IconButton
+						size="sm"
+						aria-label={closeLabel}
+						className="-mt-1.5 -mr-2 ml-auto"
+					>
+						<Icon name="close" />
+					</IconButton>
+				</DialogPrimitive.Close>
+			</div>
+		</>
+	);
 	return (
 		<DialogPrimitive.Portal>
 			<DialogPrimitive.Overlay
@@ -71,7 +118,7 @@ function DialogContent({
 				data-slot="dialog-content"
 				className={cn(
 					panelClass,
-					placement === "center" ? dialogClass : sheetClass,
+					placementClasses[placement],
 					placement === "center" &&
 						size === "wide" &&
 						"gap-5 md:w-[540px] md:max-h-[calc(100dvh-32px)]",
@@ -81,28 +128,11 @@ function DialogContent({
 				{...props}
 				{...returnFocus}
 			>
-				<div className="flex items-start justify-between gap-3">
-					{mark ? <div className="shrink-0 self-center">{mark}</div> : null}
-					<div className={cn("grid min-w-0 gap-1", hideTitle && "sr-only")}>
-						<DialogPrimitive.Title asChild>
-							<Heading className="text-2xl leading-[1.2]">{title}</Heading>
-						</DialogPrimitive.Title>
-						{description ? (
-							<DialogPrimitive.Description className="text-ink-soft">
-								{description}
-							</DialogPrimitive.Description>
-						) : null}
-					</div>
-					<DialogPrimitive.Close asChild>
-						<IconButton
-							size="sm"
-							aria-label={closeLabel}
-							className="-mt-1.5 -mr-2 ml-auto"
-						>
-							<Icon name="close" />
-						</IconButton>
-					</DialogPrimitive.Close>
-				</div>
+				{placement === "right" ? (
+					<div className={sideHeaderClass}>{header}</div>
+				) : (
+					header
+				)}
 				{children}
 			</DialogPrimitive.Content>
 		</DialogPrimitive.Portal>

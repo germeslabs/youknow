@@ -3,6 +3,7 @@
 import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Card } from "@/components/ui/card";
+import { DataListRow, List } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
 import { amount, plural } from "./format";
 import styles from "./market.module.css";
@@ -256,35 +257,24 @@ function Early({ early }: { early: readonly Account[] }) {
 	const { market, navigation } = usePage();
 	return (
 		<Section title="Too early to tell" note={`Fewer than ${MIN_CALLS} calls`}>
-			<ul className={styles.list}>
+			<List>
 				{early.map((seller) => (
-					<li key={seller.address}>
-						<a
-							className={cn(styles.row, styles.rowShort)}
-							{...navigation.linkTo({
-								card: { kind: "seller", key: seller.address },
-							})}
-						>
+					<DataListRow
+						key={seller.address}
+						{...navigation.linkTo({
+							card: { kind: "seller", key: seller.address },
+						})}
+						leading={
 							<AgentMark address={seller.address} className={styles.mark} />
-							<span>
-								<Name account={seller} among={market.sellers} />
-								<small>{plural(seller.entries.length, "forecast")}</small>
-							</span>
-							<span className={wide}>
-								<b>{rightText(seller)}</b>
-								<small>{callsText(seller)}</small>
-							</span>
-							<span className={styles.right}>
-								<b>{plural(seller.sold.length, "copy", "copies")}</b>
-								<small>sold</small>
-							</span>
-							<span className={cn(styles.go, wide)} aria-hidden="true">
-								›
-							</span>
-						</a>
-					</li>
+						}
+						title={<Name account={seller} among={market.sellers} />}
+						description={plural(seller.entries.length, "forecast")}
+						cells={[{ value: rightText(seller), detail: callsText(seller) }]}
+						value={plural(seller.sold.length, "copy", "copies")}
+						detail="sold"
+					/>
 				))}
-			</ul>
+			</List>
 		</Section>
 	);
 }
