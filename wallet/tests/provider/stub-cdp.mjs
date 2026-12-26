@@ -124,6 +124,12 @@ createInterface({ input: process.stdin })
         capabilities: { tools: {} },
       });
     if (method === "tools/list") answer(id, { tools: scenario.tools });
-    if (method === "tools/call") answer(id, callTool(params.name, params.arguments));
+    if (method === "tools/call") {
+      // Like the real CLI: it deletes its secrets from the environment and does not keep them for a second call.
+      if (process.env.CDP_KEY_SECRET) answer(id, callTool(params.name, params.arguments));
+      else answer(id, text("Environment error: API key secret could not be retrieved", true));
+      delete process.env.CDP_KEY_SECRET;
+      delete process.env.CDP_WALLET_SECRET;
+    }
   })
   .on("close", () => process.exit(0));

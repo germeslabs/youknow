@@ -1,6 +1,6 @@
-import { ok, type Result } from "#/contracts/public";
+import { ok, type Result, type WireError } from "#/contracts/public";
 import type { NativeHost, OpenCdp, WalletProvider } from "#/contracts/service";
-import { type CdpFailure, type Outcome, refuseFor } from "./outcome";
+import { type CdpFailure, failed, type Outcome, refuseFor } from "./outcome";
 import { type CdpSession, openSession } from "./session";
 import type { Tool, ToolShapes } from "./tools";
 
@@ -15,7 +15,10 @@ export type CdpAccess = {
   report?: (entry: CdpReport) => void;
 };
 
-/** Each operation has its own process at the host, which ends with it. */
+/**
+ * Each call has its own process at the host. The CLI forgets the secret of the API key after its first call, so a second
+ * one in the same process fails.
+ */
 export function createAsk({ host, report = () => {} }: CdpAccess) {
   return async function ask<Name extends Tool, Value>(
     operation: CdpReport["operation"],
@@ -27,16 +30,26 @@ export function createAsk({ host, report = () => {} }: CdpAccess) {
   ): Promise<Result<Value>> {
     if (signal.aborted) return refuseFor("cancelled");
     const startedAt = performance.now();
-    const connection = await host.openCdp(purpose);
-    if (!connection.ok) return connection;
+    let refusal: WireError | undefined;
 
-    let outcome: Outcome<Value>;
-    try {
-      const session = await openSession(connection.value, tools, signal);
-      outcome = session.ok ? await work(session.value) : session;
-    } finally {
-      connection.value.close();
-    }
+    const outcome = await work({
+      call: async (tool, input) => {
+        if (signal.aborted) return failed("cancelled");
+        const connection = await host.openCdp(purpose);
+        if (!connection.ok) {
+          refusal = connection.error;
+          return failed("disconnected");
+        }
+        try {
+          const session = await openSession(connection.value, tools, signal);
+          return session.ok ? await session.value.call(tool, input) : session;
+        } finally {
+          connection.value.close();
+        }
+      },
+    });
+    // The host has its own reasons, such as a locked store.
+    if (refusal) return { ok: false, error: refusal };
     report({
       operation,
       outcome: outcome.ok ? "ok" : outcome.failure,

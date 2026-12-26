@@ -14,12 +14,17 @@ const SIGNING_TOOLS: [&str; 2] = [
 
 /// What the tools of one process may do.
 pub(crate) enum Rights {
-    Read,
+    /// The CLI forgets the secret of the API key after one call, so a second one would fail.
+    ReadOnce { is_used: bool },
     /// The `params` of the one approved call. Empty after it was sent: there is no second one.
     SignOnce(Option<Value>),
 }
 
 impl Rights {
+    pub(crate) fn read_once() -> Self {
+        Self::ReadOnce { is_used: false }
+    }
+
     /// `None` for every tool that is not one of the two.
     pub(crate) fn sign_once(tool: &str, arguments: &Value) -> Option<Self> {
         SIGNING_TOOLS
@@ -28,15 +33,19 @@ impl Rights {
     }
 
     pub(crate) fn are_used_up(&self) -> bool {
-        matches!(self, Self::SignOnce(None))
+        matches!(
+            self,
+            Self::ReadOnce { is_used: true } | Self::SignOnce(None)
+        )
     }
 
     fn approve_call(&mut self, params: Value) -> Option<Value> {
         match self {
-            Self::Read => {
+            Self::ReadOnce { is_used: true } => None,
+            Self::ReadOnce { is_used } => {
                 let read: Read = serde_json::from_value(params).ok()?;
-                read.has_safe_values()
-                    .then(|| serde_json::to_value(read).ok())?
+                *is_used = read.has_safe_values();
+                is_used.then(|| serde_json::to_value(read).ok())?
             }
             Self::SignOnce(call) => call.take().filter(|approved| *approved == params),
         }
@@ -202,7 +211,7 @@ mod tests {
     #[test]
     fn passes_on_every_read_unchanged() {
         for message in vectors().approved {
-            let approved = approve(&message.to_string(), &mut Rights::Read)
+            let approved = approve(&message.to_string(), &mut Rights::read_once())
                 .unwrap_or_else(|| panic!("{message}"));
             assert_eq!(
                 serde_json::from_str::<Value>(&approved.line).unwrap(),
@@ -217,7 +226,7 @@ mod tests {
     fn refuses_everything_else() {
         for message in vectors().refused {
             assert!(
-                approve(&message.to_string(), &mut Rights::Read).is_none(),
+                approve(&message.to_string(), &mut Rights::read_once()).is_none(),
                 "{message}"
             );
         }
@@ -232,7 +241,7 @@ mod tests {
                 " ".repeat(MAX_REQUEST_BYTES)
             ),
         ] {
-            assert!(approve(text, &mut Rights::Read).is_none(), "{text}");
+            assert!(approve(text, &mut Rights::read_once()).is_none(), "{text}");
         }
     }
 
@@ -288,6 +297,20 @@ mod tests {
             assert!(approve(&wrong, &mut rights).is_none(), "{wrong}");
             assert!(approve(&call(&pay, &typed), &mut rights).is_none());
         }
+    }
+
+    #[test]
+    fn reads_once() {
+        let approved = vectors().approved;
+        let list = approved
+            .iter()
+            .find(|message| message["method"] == "tools/call")
+            .unwrap()
+            .to_string();
+        let mut rights = Rights::read_once();
+        assert!(approve(&list, &mut rights).is_some());
+        assert!(rights.are_used_up());
+        assert!(approve(&list, &mut rights).is_none());
     }
 
     #[test]

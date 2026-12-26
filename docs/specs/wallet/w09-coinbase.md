@@ -39,7 +39,9 @@ meaning of policies is W10. `createSigner` implements `signPayment` and `signOpe
 archive and of the four files that `cdp mcp` loads. The host compares the files before every start. The installer has to keep
 the folder out of reach of other programs.
 
-**The process.** One for each read. `Cli::open_for_reading` takes the API key from the vault of W05 and needs it only for the
+**The process.** One for each call, also for each page of a list. The CLI deletes the secret of the API key from its
+environment at the first call and does not keep it, so a second call in the same process fails. The host ends the process
+after the answer. `Cli::open_for_reading` takes the API key from the vault of W05 and needs it only for the
 start, so a slow answer cannot block a disconnect. A reading process has no parameter for the Wallet Secret. A session ends after 120
 seconds at the latest, an answer after 15.
 

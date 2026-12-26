@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { onTestFinished } from "vitest";
 import { ok, refuse } from "#/contracts/public";
@@ -36,7 +36,10 @@ export const balance = (amount: string, contractAddress: string = usdc, decimals
 });
 
 /** Takes the place of the Rust host. Its own checks are tested in `wallet/desktop/crates/coinbase`. */
-export function processHost(script: string): Pick<NativeHost, "openCdp"> & {
+export function processHost(
+  script: string,
+  changes: Record<string, string> = {},
+): Pick<NativeHost, "openCdp"> & {
   sent: Record<string, unknown>[];
   /** Resolves when every process is gone. */
   stopped: () => Promise<unknown>;
@@ -48,12 +51,13 @@ export function processHost(script: string): Pick<NativeHost, "openCdp"> & {
     stopped: () => Promise.all(processes),
     openCdp: async (purpose) => {
       const env = {
-        CDP_CONFIG_DIR: join(script, "nowhere"),
+        CDP_CONFIG_DIR: join(dirname(script), "nowhere"),
         CDP_ENV: "live-youknow-test",
         CDP_KEY_ID: marker.keyId,
         CDP_KEY_SECRET: marker.keySecret,
         CDP_NO_UPDATE_CHECK: "1",
         ...(purpose.kind === "sign" && { CDP_WALLET_SECRET: marker.walletSecret }),
+        ...changes,
       };
       const child = spawn(process.execPath, [script, "mcp"], {
         env,

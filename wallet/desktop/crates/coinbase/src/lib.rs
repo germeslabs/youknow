@@ -85,7 +85,7 @@ pub struct Cli {
     pub package: PathBuf,
     pub release: Release,
     pub answer_timeout: Duration,
-    /// Of a whole session. A list can have many pages, but no CLI stays for long.
+    /// Of a whole session: no CLI stays for long.
     pub session_timeout: Duration,
 }
 
@@ -100,9 +100,9 @@ impl Cli {
         }
     }
 
-    /// Checks the files and starts the CLI. Call it inside a Tokio runtime.
+    /// Checks the files and starts the CLI for one read. Call it inside a Tokio runtime.
     pub fn open_for_reading(&self, key: ApiKey<'_>) -> Result<Session, CliError> {
-        self.open(key, None, Rights::Read)
+        self.open(key, None, Rights::read_once())
     }
 
     /// Starts a CLI that can make one signature and nothing else: no read, no other text, no second try. The caller has to
@@ -221,7 +221,7 @@ pub struct Session {
 
 impl Session {
     /// Passes one MCP message to the CLI and returns its one answer, or `None` for a notification. Every error but
-    /// [`CliError::Refused`] ends the CLI, and so do a signature and dropping the future before it is ready: a late answer would belong
+    /// [`CliError::Refused`] ends the CLI, and so do the answer of its one tool call and dropping the future before it is ready: a late answer would belong
     /// to an older question.
     pub async fn exchange(&mut self, line: &str) -> Result<Option<String>, CliError> {
         if !self.is_usable {
@@ -239,7 +239,7 @@ impl Session {
             .await
             .unwrap_or(Err(CliError::Timeout));
         self.is_usable = result.is_ok();
-        // The Wallet Secret has done its work.
+        // The CLI has made its one call and has no use for the keys any more.
         if result.is_err() || self.rights.are_used_up() {
             self.end();
         }

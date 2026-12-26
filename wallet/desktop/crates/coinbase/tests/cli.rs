@@ -25,8 +25,8 @@ async fn starts_with_a_new_environment_and_without_rights_on_this_computer() {
     let answer = session.exchange(LIST).await.unwrap().unwrap();
     // The stub names the first thing that is wrong. The Wallet Secret would be one.
     assert!(answer.contains(r#"\"name\":\"clean\""#), "{answer}");
-    // The next question goes to the same process.
-    assert_eq!(session.exchange(LIST).await.unwrap().unwrap(), answer);
+    // One process for one question.
+    assert_eq!(session.exchange(LIST).await, Err(CliError::Exited));
     session.close().await;
 }
 
