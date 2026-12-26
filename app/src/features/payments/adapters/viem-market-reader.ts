@@ -4,7 +4,18 @@ import {
 	RoundStatus,
 	youKnowMarketAbis,
 } from "@youknow/shared";
-import { erc20Abi, parseAbi, verifyTypedData } from "viem";
+import {
+	BaseError,
+	ContractFunctionRevertedError,
+	ContractFunctionZeroDataError,
+	erc20Abi,
+	hashTypedData,
+	hexToBigInt,
+	parseAbi,
+	size,
+	slice,
+	verifyTypedData,
+} from "viem";
 import { askChain, type ChainClient } from "#/platform/chain/client";
 import { type Authorization, transferTypes, usdcDomain } from "../domain/order";
 import type { MarketReader } from "../ports/market-reader";
@@ -14,6 +25,14 @@ const usdcAbi = parseAbi([
 ]);
 
 /** The message x402 clients sign. Name and version belong to USDC on Base Sepolia. */
+
+const smartWalletAbi = parseAbi([
+	"function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)",
+]);
+/** What a smart wallet answers to a signature it accepts (ERC-1271). */
+const VALID_SIGNATURE = "0x1626ba7e";
+const HALF_CURVE_ORDER =
+	0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
 
 export function createViemMarketReader(client: ChainClient): MarketReader {
 	const contract = ({ market, abi }: Deployment) => ({
@@ -84,8 +103,8 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 				return status !== 0;
 			}),
 		isSignedBy: async (deployment, authorization) => {
+			const { from, signature } = authorization;
 			const signed = {
-				address: authorization.from,
 				domain: {
 					...usdcDomain,
 					chainId: deployment.chainId,
@@ -94,13 +113,30 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 				types: transferTypes,
 				primaryType: "TransferWithAuthorization" as const,
 				message: messageOf(authorization),
-				signature: authorization.signature,
 			};
-			// An ordinary wallet needs no request to the node. The function throws for a signature it cannot read.
-			if (await verifyTypedData(signed).catch(() => false)) return true;
+			// The same order as in USDC. An ordinary wallet can have code too (EIP-7702), and then only the code decides:
+			// USDC refuses even a good signature of its key.
+			const code = await askChain(() => client.getCode({ address: from }));
+			if (!code)
+				return (
+					isPlainSignature(signature) &&
+					verifyTypedData({ ...signed, address: from, signature }).catch(
+						() => false,
+					)
+				);
 			return askChain(async () => {
-				const code = await client.getCode({ address: authorization.from });
-				return code ? client.verifyTypedData(signed) : false;
+				try {
+					const answer = await client.readContract({
+						address: from,
+						abi: smartWalletAbi,
+						functionName: "isValidSignature",
+						args: [hashTypedData(signed), signature],
+					});
+					return answer === VALID_SIGNATURE;
+				} catch (error) {
+					if (isRefusal(error)) return false;
+					throw error;
+				}
 			});
 		},
 		loadWallet: (deployment, { from, nonce }) =>
@@ -126,4 +162,25 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 
 function messageOf({ signature: _, ...message }: Authorization) {
 	return message;
+}
+
+/** USDC refuses other forms of a signature, although viem can read them. */
+function isPlainSignature(signature: `0x${string}`): boolean {
+	return (
+		size(signature) === 65 &&
+		hexToBigInt(slice(signature, 32, 64)) <= HALF_CURVE_ORDER &&
+		["0x1b", "0x1c"].includes(slice(signature, 64).toLowerCase())
+	);
+}
+
+/** The wallet answered, but not with a yes. A node that does not answer is another case. */
+function isRefusal(error: unknown): boolean {
+	return (
+		error instanceof BaseError &&
+		error.walk(
+			(cause) =>
+				cause instanceof ContractFunctionRevertedError ||
+				cause instanceof ContractFunctionZeroDataError,
+		) !== null
+	);
 }
