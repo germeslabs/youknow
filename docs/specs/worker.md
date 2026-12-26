@@ -79,8 +79,8 @@ prepares a list of transactions in advance, because the state changes after each
 
 ### Schedule
 
-1. The first version runs one series: hourly rounds from the template `hour`, 55 minutes long, with ETH, SOL and BTC
-   against the dollar, a reveal window of 1 hour and a void delay of 6 hours. The assets come from `shared/src/feeds.ts`
+1. The first version runs one series: hourly rounds from the template `hour`, 55 minutes long, with ETH, SOL, BTC,
+   HYPE and BNB against the dollar, a reveal window of 1 hour and a void delay of 6 hours. The assets come from `shared/src/feeds.ts`
    and are fixed in the contract when a round opens, so a change of the list applies only to rounds opened after it.
    Update our own sellers before the worker: a sale without a forecast for every asset of the round is refused.
 2. Rounds start on the hour, HH:00, and end at HH:55. The five minutes in between are for settlement.
@@ -105,7 +105,7 @@ prepares a list of transactions in advance, because the state changes after each
 person does not send the transaction. Instead, a command in the worker container adds a row to `round_requests`, and the
 running worker opens the round. The command takes a template, the delay before the start, 2 minutes by default, and the
 deployment, `current` by default. A new deployment gets its trial round this way before `current` moves to it. The
-template `demo` is 10 minutes long, with a reveal window of 10 minutes and a void delay of 1 hour. The start is fixed
+template `demo` is 5 minutes long, with a reveal window of 10 minutes and a void delay of 1 hour. The start is fixed
 when the request is added, and is counted from the latest block. If the start has already passed, the request fails and is
 not moved to a later time. The command waits for the result and prints the number of the round or the reason of the
 failure. The delay is at least 30 seconds and at most 30 days, the limit of the contract. On a deployment whose contract
