@@ -24,27 +24,37 @@ send() {
     curl -fsS -m 15 -o /dev/null --config - --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$1"
 }
 
-# Takes the answer of the site. One file in $STATE/problems for every reported code, with the time it was last seen.
+# Takes the answer of the site. One file in $STATE/problems for every reported code: empty while the problem lasts, then
+# with the time of the first answer without it.
 check_worker() {
-  local silent codes code file seen new=() gone=()
-  silent=$(grep -oE '"workerSilentSeconds":[0-9]+' <<<"$1" | grep -oE '[0-9]+$' || true)
-  codes=$(grep -oE '"workerProblems":\[[^]]*\]' <<<"$1" | cut -d: -f2 | grep -oE '[a-z0-9_]+' || true)
-  if ((${silent:-0} >= SILENT_SECONDS)); then codes+=$'\nworker_silent'; fi
+  local silent list codes="" code file name absent new=() gone=()
+  silent=$(grep -oE '"workerSilentSeconds":([0-9]+|null)' <<<"$1" | cut -d: -f2 || true)
+  list=$(grep -oE '"workerProblems":\[("[a-z0-9_]+"(,"[a-z0-9_]+")*)?\]' <<<"$1" | cut -d: -f2 || true)
+  codes=$(grep -oE '[a-z0-9_]+' <<<"$list" || true)
+  if [[ "$silent" =~ ^[0-9]+$ ]] && ((silent >= SILENT_SECONDS)); then codes+=$'\nworker_silent'; fi
 
   mkdir -p "$STATE/problems"
   for code in $codes; do
-    if [[ -e "$STATE/problems/$code" ]]; then echo "$now" >"$STATE/problems/$code"; else new+=("$code"); fi
+    if [[ -e "$STATE/problems/$code" ]]; then : >"$STATE/problems/$code"; else new+=("$code"); fi
   done
   for file in "$STATE"/problems/*; do
     [[ -e "$file" ]] || continue
-    seen=$(cat "$file")
-    if ((now - ${seen:-0} >= GONE_SECONDS)); then gone+=("${file##*/}"); fi
+    name=${file##*/}
+    # Without a valid field nobody knows whether the problem is gone, so it stays as it is.
+    if [[ "$name" == worker_silent ]]; then [[ -n "$silent" ]] || continue; else [[ -n "$list" ]] || continue; fi
+    if grep -qxF "$name" <<<"$codes"; then continue; fi
+    absent=$(cat "$file")
+    if [[ -z "$absent" ]]; then
+      echo "$now" >"$file"
+    elif ((now - absent >= GONE_SECONDS)); then
+      gone+=("$name")
+    fi
   done
 
   # Saved only after a successful send, so a failed message is tried again in a minute.
   if ((${#new[@]})); then
     send "youknow worker, new problem: ${new[*]}. What to do: $HELP"
-    for code in "${new[@]}"; do echo "$now" >"$STATE/problems/$code"; done
+    for code in "${new[@]}"; do : >"$STATE/problems/$code"; done
   fi
   if ((${#gone[@]})); then
     send "youknow worker, problem is gone: ${gone[*]}."

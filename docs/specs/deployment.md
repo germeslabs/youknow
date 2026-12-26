@@ -141,7 +141,9 @@ the approval to deploy.
 4. A worker can be alive and still fail. It writes its problems to the database, for example: Pyth rejects the key, a round
    is not settled 10 minutes after its end, ETH for gas is running out, or event reading is more than a minute behind.
    `/api/health` shows the codes of the open ones, and the check on the host sends one message when a code appears and one
-   when it has been gone for 5 minutes. A second problem with the same code gives no new message: the log has every one.
+   when it has been gone for 5 minutes, counted from the first answer without it. An answer without a valid list says
+   nothing about the problems, so they stay open. A second problem with the same code gives no new message: the log has
+   every one.
    The codes are in [worker.md](worker.md#10-health-and-problems).
 
 ### Environments
