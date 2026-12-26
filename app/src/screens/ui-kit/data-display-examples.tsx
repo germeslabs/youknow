@@ -18,12 +18,14 @@ import {
 import { DisplayText } from "@/components/ui/display-text";
 import { Icon } from "@/components/ui/icon";
 import { KeyValueList } from "@/components/ui/key-value-list";
+import { type DrawChart, LineChart } from "@/components/ui/line-chart";
 import { List, ListItem } from "@/components/ui/list";
 import { Logo } from "@/components/ui/logo";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ChartLegend, StackedBar } from "@/components/ui/stacked-bar";
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
+import { area, label, scale, TOP } from "@/lib/line-drawing";
 import { Example } from "./example";
 
 const sellers = [
@@ -71,6 +73,59 @@ const rounds = [
 	...round,
 	text: `${round.extra ? "+" : ""}${round.extra.toFixed(2)}`,
 }));
+
+const signed = (value: number) =>
+	`${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}`;
+
+/** One invented series. `at` is the part of the time that has passed, so the rest of the width stays empty. */
+const drawDemo =
+	(
+		series: readonly { at: number; when: string; value: number }[],
+		{ unit, isCompact = false }: { unit: string; isCompact?: boolean },
+	): DrawChart =>
+	(c, w, h) => {
+		const values = series.map(({ value }) => value);
+		const [low, high] = [Math.min(0, ...values), Math.max(0.01, ...values)];
+		const [from, to] = isCompact ? [8, w - 8] : [0, w - 64];
+		const foot = h - 4;
+		const place = (value: number) =>
+			TOP + ((high - value) / (high - low)) * (foot - TOP - 14);
+		const points = series.map(({ at, when, value }) => ({
+			x: from + at * (to - from),
+			y: place(value),
+			when,
+			value: `${signed(value)}${unit}`,
+		}));
+		const last = points.at(-1);
+		if (!last) return [];
+		if (!isCompact)
+			scale(c, { low, high, to, place, say: signed, busy: [last.y] });
+		area(
+			c,
+			points.map(({ x, y }) => [x, y]),
+			{ from, to, foot, zero: place(0) },
+		);
+		if (!isCompact) label(c, signed(values.at(-1) ?? 0), to + 12, last.y, true);
+		return points;
+	};
+
+/** Prices 100, 101 and 99 at the minutes 0, 2 and 4 of ten. */
+const drawPrices = drawDemo(
+	[
+		{ at: 0, when: "10:00", value: 0 },
+		{ at: 0.2, when: "10:02", value: 1 },
+		{ at: 0.4, when: "10:04", value: -1 },
+	],
+	{ unit: "%" },
+);
+const totals = [
+	{ at: 0, when: "Start", value: 0 },
+	{ at: 0.5, when: "10:10", value: 0.2 },
+	{ at: 1, when: "10:20", value: -0.1 },
+];
+const drawTotals = drawDemo(totals, { unit: " USDC" });
+const drawHistory = drawDemo(totals, { unit: " USDC", isCompact: true });
+const drawNothing = drawDemo([], { unit: "" });
 
 const initialFilters = ["Up to 2 USDC", "55%+ right"];
 
@@ -276,7 +331,34 @@ function DataDisplayExamples() {
 					extra.
 				</Text>
 			</Example>
-			<Example number="09" title="CodeBlock and Accordion">
+			<Example number="09" title="LineChart">
+				<div className="grid gap-5 rounded-xl bg-paper-mint p-4 md:grid-cols-2 md:p-7">
+					<LineChart
+						draw={drawPrices}
+						label="Price since 10:00, the round ends at 10:10"
+						className="h-[220px]"
+					/>
+					<LineChart
+						draw={drawTotals}
+						label="Result after every round"
+						className="h-[220px]"
+					/>
+					<LineChart
+						draw={drawHistory}
+						label="A short history"
+						className="h-[150px]"
+					/>
+					<LineChart
+						draw={drawNothing}
+						label="A series without values"
+						className="h-[150px]"
+					/>
+				</div>
+				<Text size="sm" tone="muted">
+					Move over a line, or focus a chart and press Left or Right.
+				</Text>
+			</Example>
+			<Example number="10" title="CodeBlock and Accordion">
 				<CodeBlock text="https://app.youknow.markets/api/mcp" />
 				<Accordion>
 					<AccordionItem name="help" title="What happens when">

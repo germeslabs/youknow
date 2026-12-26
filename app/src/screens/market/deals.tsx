@@ -5,6 +5,7 @@ import type { PriceSeries } from "#/features/prices";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
 import { ColumnChart } from "@/components/ui/column-chart";
+import { LineChart } from "@/components/ui/line-chart";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
@@ -18,7 +19,6 @@ import {
 	signed,
 	timer,
 } from "./format";
-import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import {
 	canBuy,
@@ -199,6 +199,7 @@ function MainRound({ round }: { round: Round }) {
 			<LineChart
 				draw={draw}
 				label={`Price of ${coin} since the round began`}
+				emptyText="No prices yet"
 				className={styles.priceChart}
 			/>
 			<p className={styles.axis}>

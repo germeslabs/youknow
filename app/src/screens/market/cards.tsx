@@ -1,11 +1,11 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
+import { LineChart } from "@/components/ui/line-chart";
 import { cn } from "@/lib/utils";
 import { resultByRound } from "./buyers";
 import { addUp, drawRecord } from "./charts";
 import { amount, plural, signed, timer } from "./format";
-import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import {
 	type Account,
