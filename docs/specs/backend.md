@@ -16,14 +16,18 @@ the forecast here first, otherwise nobody can buy the entry through us and the w
 
 | Fact | Source |
 | --- | --- |
-| Lists, history, transaction hashes, the entries of a round | `events` in the database, up to about 10 seconds late |
-| Status, price, copies left, purchases, amounts to claim | Contract reads |
+| Everything shown about rounds and entries: status, prices, copies sold, transaction hashes | `events` in the database, up to about 10 seconds late |
+| Every check before money is taken or a forecast is given, amounts to claim | Contract reads |
 | Current time | Time of the latest block, never the server clock |
 | Probabilities shown to everyone | `ForecastRevealed` only, never `envelopes` |
 
 1. A node error or timeout is answered with 503 `chain.unavailable`. It never becomes "not found" or "no purchase".
 2. A node can be behind. If the contract does not know an id that `events` has, the answer is also 503.
-3. An old deployment works like the current one, with its own ABI version. With no deployments, lists are empty.
+3. Answers with rounds and entries have `asOf`: the time in the chain up to which they are complete, or null when nothing
+   was read yet. When the worker stops, it stays behind, so nobody takes old data for new.
+4. Reading a round needs only the time of the latest block from the node, kept for 2 seconds. Many readers then do not use
+   up the limits of the public node.
+5. An old deployment works like the current one, with its own ABI version. With no deployments, lists are empty.
 
 ## 2. API
 
@@ -33,7 +37,7 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
   `shared/src/deployments.json` gives 404.
 - Money (USDC base units), scores, oracle prices and ids are decimal strings. Probabilities (basis points), counts and
   times (Unix seconds) are integers. Addresses and hashes are returned in lowercase.
-- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null }`, the next page with `?cursor=`.
+- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null }`, the next page with `?cursor=`.
 - Errors: `{ "error": { "code": "<slice>.<reason>", "message": "..." } }`.
 
 | Address | Input | Answer |
@@ -58,7 +62,7 @@ that got 202 cannot learn the result. The claims are what
 - **Round:** `chainId`, `market`, `roundId`, `kind`, `phase`, `start`, `end`, `revealDeadline`, `voidAfter`,
   `benchmark`, `assets` (`feedId`, `symbol`, `expo`, `startPrice`, `endPrice`, `up`), `entryCount`, `purchaseCount`,
   `openedTx`, `settledTx`. Unknown values are null.
-- **Entry:** `chainId`, `market`, `roundId`, `entryId`, `seller`, `sellerName`, `commitHash`, `price`, `collateral`,
+- **Entry:** `chainId`, `market`, `roundId`, `entryId`, `seller`, `commitHash`, `price`, `collateral`,
   `sold`, `maxCopies`, `envelopeReady`, `state`, `probs`, `score`, `committedTx`. `probs` is null until the reveal, then
   clipped to 2000-8000.
 - **Envelope:** `chainId`, `market`, `roundId`, `seller`, `probs`, `salt`.
