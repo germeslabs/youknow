@@ -91,8 +91,9 @@ rejected, and 400 requests, 8 at a time, took 7 seconds without an error. A day 
 3. When some deployments fail and others do not, the step is completed: the pause stays 10 seconds and the heartbeat is
    written. The failing one is tried in every step, and `events_behind` reports it after a minute.
 4. When all deployments fail, the step fails: the loop waits longer each time, up to 30 seconds, and writes no heartbeat.
-5. The latest block can be lower than the cursor, because different nodes stand behind one address. Then nothing after
-   the cursor is read, and nothing above the latest block is deleted.
+5. The latest block can be lower than the cursor, because different nodes stand behind one address. Such a node may also
+   show a transaction in a block that no longer counts. Then nothing is read, stored or deleted in this step, and the end
+   is read again as soon as a node has reached the cursor.
 6. Before the first step the worker checks that the node reports the chain of the deployments and that every market
    address has code. It exits with a clear message if the chain is wrong or `current` has no code. Any other deployment
    without code is logged as an error and not read, so that it does not stop the work on the current one. If the node does
@@ -158,7 +159,7 @@ An address with a key inside must not be set before the change that keeps every 
 - [ ] An event that a reorganization moved to a later block is stored once, with the new block, also when its log index
   changed.
 - [ ] With one failing deployment among several, the others are read, the failure is in the log and the heartbeat is written.
-- [ ] A node that is behind the cursor removes nothing above its latest block.
+- [ ] A node that is behind the cursor changes nothing.
 - [ ] With an empty list of deployments the worker starts and contacts no node.
 - [ ] A wrong chain or a `current` address without code stops the worker with a clear message. Any other deployment without
   code does not.

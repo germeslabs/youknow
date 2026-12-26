@@ -207,13 +207,22 @@ it("deletes nothing when the node is behind the cursor", async () => {
   const caughtUpTo = () => db.prepare("SELECT caught_up_to FROM cursors").get()?.caught_up_to;
   const before = caughtUpTo();
 
+  // This node still has the transaction in an older block, or in one that was dropped.
   chain.latest = 2_900;
   chain.time -= 20;
-  await createStep()();
+  chain.events = [{ ...bought(2_890, "new"), logIndex: 4 }];
+  const step = createStep();
+  await step();
 
   expect(stored()).toEqual(["new@2990"]);
   expect(cursor()).toBe(3_000);
   expect(caughtUpTo()).toBe(before);
+
+  // The end is still read again as soon as a node has it.
+  chain.latest = 3_000;
+  chain.events = [bought(2_990, "other")];
+  await step();
+  expect(stored()).toEqual(["other@2990"]);
 });
 
 it("builds the same rows again after they are deleted", async () => {
