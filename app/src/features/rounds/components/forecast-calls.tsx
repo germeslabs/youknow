@@ -22,7 +22,7 @@ export function ForecastCalls({
 					<li
 						key={symbol}
 						className={cn(
-							"grid gap-0.5 rounded-lg p-2.5 text-[14px] md:px-3.5 md:py-3",
+							"grid gap-0.5 rounded-[8px] p-2.5 text-[14px] md:px-3.5 md:py-3",
 							isRight ? "bg-paper-mint" : "bg-[#eceef3]",
 						)}
 					>

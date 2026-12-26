@@ -70,21 +70,21 @@ const payoutLines = Array.from(
 
 function SellerPayment({ amount }: { amount: string }) {
 	return (
-		<div className="relative isolate grid min-h-[111px] content-center gap-[3px] overflow-hidden rounded-[12px] bg-paper-mint px-[22px] py-5 font-medium text-[#36475b] text-[15px] max-[440px]:min-h-[104px] max-[440px]:p-4">
+		<div className="relative isolate grid min-h-[111px] content-center gap-[3px] overflow-hidden rounded-[12px] bg-paper-mint px-[22px] py-5 font-medium text-[#36475b] text-[15px] max-[441px]:min-h-[104px] max-[441px]:p-4">
 			<svg
 				aria-hidden="true"
 				viewBox="0 0 230 110"
 				preserveAspectRatio="none"
-				className="absolute right-0 bottom-0 -z-1 h-full w-[48%] opacity-52 [mask-image:linear-gradient(90deg,transparent,black_67%)] max-[440px]:w-[38%] max-[440px]:opacity-40"
+				className="absolute right-0 bottom-0 -z-1 h-full w-[48%] opacity-52 [mask-image:linear-gradient(90deg,transparent,black_67%)] max-[441px]:w-[38%] max-[441px]:opacity-40"
 			>
 				<path d={payoutLines} fill="none" stroke="#459e88" strokeWidth="0.78" />
 			</svg>
 			<div>The seller paid</div>
-			<div className="font-normal text-ink-soft max-[440px]:text-[14px]">
-				<strong className="mr-1 font-heading font-medium text-[32px] text-ink leading-[1.24] tracking-[-.035em] max-[440px]:text-[28px]">
+			<div className="font-normal text-ink-soft max-[441px]:text-[14px]">
+				<strong className="mr-1 font-heading font-medium text-[32px] text-ink leading-[1.24] tracking-[-.035em] max-[441px]:text-[28px]">
 					{amount}
 				</strong>{" "}
-				<span className="mr-0.5 font-semibold text-[16px] text-ink tracking-[-.02em] max-[440px]:text-[14px]">
+				<span className="mr-0.5 font-semibold text-[16px] text-ink tracking-[-.02em] max-[441px]:text-[14px]">
 					USDC
 				</span>{" "}
 				per copy

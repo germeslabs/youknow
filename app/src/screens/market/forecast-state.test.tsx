@@ -175,6 +175,36 @@ it("keeps the calls out of the page until the result, even if the data has them"
 	expect(container.innerHTML).not.toMatch(/90|↑|↓|sure|right|wrong/);
 });
 
+const time = (seconds: number) =>
+	new Date(seconds * 1000).toLocaleTimeString("en-GB", {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+
+it("says when buyers can read the forecast and when everybody can", () => {
+	const market = marketOf([forecast()]);
+	const { container, rerender } = render(cardAt(market, START - 60));
+	expect(container.textContent).toContain(`Buyers read it at ${time(START)}`);
+	rerender(cardAt(market, SALES_END));
+	expect(container.textContent).toContain(`Opens for buyers at ${time(START)}`);
+	rerender(cardAt(market, START));
+	expect(container.textContent).toContain(`Public after ${time(START + 600)}`);
+});
+
+const fact = (name: string) =>
+	screen.getByText(name).closest("div")?.querySelector("dd")?.textContent;
+
+it("shows the price and what came back for one copy", () => {
+	const lost = marketOf([forecast({ score: -0.25, probs: [9000, 1000] })], {
+		isSettled: true,
+	});
+	const { rerender } = render(cardAt(lost, START + 700));
+	expect(fact("Price, USDC")).toBe("0.08");
+	expect(fact("Came back")).toBe("0.10");
+	rerender(cardAt(marketOf([forecast()], { isVoided: true }), START + 700));
+	expect(fact("Came back")).toBe("0.08");
+});
+
 it("shows the calls of three coins in the order of the round", () => {
 	const market = marketOf(
 		[forecast({ score: -0.25, probs: [9000, 1000, 5000] })],
