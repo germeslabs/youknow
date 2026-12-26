@@ -50,7 +50,7 @@ it("refuses a current deployment without a contract also when it is not the firs
   ).rejects.toThrow(deployment.market);
 });
 
-it("leaves out an old deployment without a contract, and says so", async () => {
+it("leaves out any other deployment without a contract, and says so", async () => {
   const lines: string[] = [];
   const client = node();
   client.getCode.mockResolvedValueOnce(undefined).mockResolvedValueOnce("0x60");
