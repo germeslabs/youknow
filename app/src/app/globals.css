@@ -3,8 +3,24 @@
 @import "shadcn/tailwind.css";
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--besley), Rockwell, Georgia, serif;
+  --font-sans: var(--schibsted-grotesk), system-ui, sans-serif;
+  --font-mono: var(--dm-mono), ui-monospace, Consolas, monospace;
+  /* The banknote palette: docs/specs/site.md, section 6. */
+  --color-ink: #17174a;
+  --color-ink-soft: #4f5370;
+  --color-ground: #f4f7f6;
+  --color-tint: #e6ecea;
+  --color-line: #d3dbd9;
+  --color-brand-blue: #2b34b5;
+  --color-brand-red: #db4527;
+  --color-good: #0b6a55;
+  --color-bad: #b5331a;
+  --color-mint: #d6efe5;
+  --color-mint-strong: #bfe8d9;
+  --color-sand: #f8d9ae;
+  --color-lilac: #d5cbf5;
+  --color-coral: #f2ae96;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
