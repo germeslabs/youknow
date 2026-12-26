@@ -32,7 +32,8 @@ export function createPriceCollector(deps: {
   rounds: RoundReader;
   server: PriceServer;
   store: PriceStore;
-  deployments: Deployment[];
+  /** Read in every step, because it can grow. */
+  deployments: readonly Deployment[];
   reportProblem: ReportProblemFn;
   /** Called when one deployment fails and the step goes on with the others. */
   onError: (error: unknown, market: string) => void;
@@ -139,16 +140,18 @@ export function createPriceCollector(deps: {
   }
 
   return async () => {
+    // A copy: the list can grow while the step waits, and then not every market in it was tried.
+    const markets = [...deployments];
     const failures: { market: string; error: unknown }[] = [];
     await Promise.all(
-      deployments.map((deployment) =>
+      markets.map((deployment) =>
         collect(deployment).catch((error: unknown) => {
           failures.push({ market: deployment.market, error });
         }),
       ),
     );
     // One broken deployment must not slow down the others. When all fail, the loop has to know.
-    if (failures.length > 0 && failures.length === deployments.length) {
+    if (failures.length > 0 && failures.length === markets.length) {
       throw new AggregateError(
         failures.map(({ error }) => error),
         "The prices of no market could be collected",

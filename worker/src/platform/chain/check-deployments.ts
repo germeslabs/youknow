@@ -58,14 +58,22 @@ export function createDeploymentSearch(deps: {
 }): () => Promise<void> {
   const { client, logger, all, found } = deps;
   return async () => {
-    for (const deployment of all) {
-      if (found.includes(deployment)) continue;
-      if (!(await client.getCode({ address: deployment.market }))) continue;
-      found.push(deployment);
-      logger.info(
-        { market: deployment.market },
-        "found the contract that was missing at the start",
-      );
+    // Each on its own: a failing answer about one market must not keep the others out.
+    const results = await Promise.allSettled(
+      all
+        .filter((deployment) => !found.includes(deployment))
+        .map(async (deployment) => {
+          const { market } = deployment;
+          if (!(await client.getCode({ address: market }))) return;
+          found.push(deployment);
+          logger.info({ market }, "found the contract that was missing at the start");
+        }),
+    );
+    const errors = results.flatMap((result) =>
+      result.status === "rejected" ? [result.reason as unknown] : [],
+    );
+    if (errors.length > 0) {
+      throw new AggregateError(errors, "Some missing contracts could not be looked up");
     }
   };
 }
