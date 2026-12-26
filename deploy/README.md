@@ -73,6 +73,20 @@ The worker has its own image, so this does not touch the site.
 
 The current site image and the one to return to (`youknow:previous`) are kept, older ones are deleted. The server is shared, so never run `docker image prune` without `--filter label=project=youknow`.
 
+## Short rounds
+
+The worker opens only the hourly series by itself. `short-rounds.sh` asks it for a 5-minute round every 5 minutes, 10 minutes ahead, so the rounds follow each other without a pause. The last one ends at 23:00 on 27 December 2026, Chiang Mai time. The script runs next to the containers and does not restart them. It does not survive a restart of the server.
+
+Start it once. A second copy would open every round twice:
+
+```bash
+cd ~/projects/youknow/deploy
+rm -f ~/.config/youknow/short-rounds-off
+nohup setsid ./short-rounds.sh >>~/.local/state/youknow/demo-rounds.log 2>&1 </dev/null &
+```
+
+Stop it with `touch ~/.config/youknow/short-rounds-off`. Rounds that are already open are played to the end.
+
 ## Backups
 
 The `backup` container copies the database every 10 minutes into the `youknow_backups` volume and keeps the copies for at least 24 hours. They hold unrevealed forecasts: never take them off the server.

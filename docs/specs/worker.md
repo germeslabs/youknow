@@ -96,10 +96,12 @@ prepares a list of transactions in advance, because the state changes after each
    deployment in that list until its rounds are finished.
 7. The series is off by default and is switched on with `ROUND_SERIES=hour` in the worker's env file. A new deployment
    must not start opening rounds before a trial round has passed.
-8. The last hourly round is 10:00 to 10:55 on Sunday, 27 December, Chiang Mai time (03:00 to 03:55 UTC). It is later
+8. The last hourly round is 22:00 to 22:55 on Sunday, 27 December, Chiang Mai time (15:00 to 15:55 UTC). It is later
    than the submission at 08:00 because the demo needs a live round. The worker opens no round of the series that starts
    later than `ROUND_SERIES_LAST_START`. After that the worker keeps running: it finishes the open rounds and still
    opens requested ones.
+9. Until 23:00 that day there are also short rounds, one after another. `deploy/short-rounds.sh` requests a round from the
+   template `demo` every 5 minutes, 10 minutes before its start, in the way described below.
 
 **The jury round.** Only the organizer key can open a round, and only the worker may use that key while it runs. So a
 person does not send the transaction. Instead, a command in the worker container adds a row to `round_requests`, and the

@@ -28,7 +28,7 @@ else
     case "$path" in
       # `dist/agent.js` and `dist/service.js` are parts of the app.
       wallet/desktop/*|wallet/src/*|wallet/tooling/*|wallet/tsdown.config.ts|wallet/package.json) native=true ;;
-      wallet/tests/vectors/*|wallet/tests/native/*) native=true ;;
+      wallet/tests/vectors/*|wallet/tests/native/*|wallet/tests/isolation/linux/*) native=true ;;
       package.json|pnpm-*|.nvmrc) native=true ;;
     esac
     # No image contains the wallet, not even its manifest. The rest of it is checked by `pnpm validate`.
