@@ -92,20 +92,21 @@ function commit(
   return entry;
 }
 
-function reveals() {
+function reveals(deployments = [deployment]) {
   const reader = {
     latestBlock: async () => ({ number: BigInt(time), time: BigInt(time) }),
-    roundCount: async () => {
+    roundCount: async (market: Deployment) => {
+      if (market !== deployment) return 0n;
       if (!isReadable) throw new Error("the node does not answer");
       return BigInt(rounds.length);
     },
     rounds: async (_: Deployment, ids: bigint[]) => rounds.filter(({ id }) => ids.includes(id)),
-    entryCount: async () => BigInt(entries.length),
+    entryCount: async (market: Deployment) => (market === deployment ? BigInt(entries.length) : 0n),
     entries: async (_: Deployment, ids: bigint[]) => entries.filter(({ id }) => ids.includes(id)),
   };
   const common = {
     reader,
-    deployments: [deployment],
+    deployments,
     onError: (error: unknown) => void errors.push(error),
     now: () => time * 1_000,
   };
@@ -311,4 +312,29 @@ it("is urgent in the last quarter of the window, and at risk for a sold entry fr
   expect([...problems]).toEqual(["reveal_at_risk entry 2"]);
   time += 1;
   expect((await urgent())?.key).toBe(key(2));
+});
+
+it("keeps both alerts when only another market could be read", async () => {
+  commit(1, { sold: 1n, stored: false });
+  const other: Deployment = { ...deployment, market: `0x${"d".repeat(40)}` };
+  const { watch } = reveals([deployment, other]);
+  const alerts = ["forecast_missing entry 1", "reveal_at_risk entry 1"];
+  time += WINDOW / 2;
+  await watch();
+  expect([...problems].toSorted()).toEqual(alerts);
+
+  isReadable = false;
+  rounds = [round({ status: 1, settledAt: 0n })];
+  time += 10;
+  await watch();
+  expect([...problems].toSorted()).toEqual(alerts);
+
+  isReadable = true;
+  time += 10;
+  await watch();
+  expect(problems.size).toBe(0);
+  rounds = [round({ settledAt: BigInt(time) })];
+  time += WINDOW / 2;
+  await watch();
+  expect([...problems].toSorted()).toEqual(alerts);
 });

@@ -154,3 +154,17 @@ it("goes on with the other markets when one cannot be read, and fails when none 
   expect(errors).toEqual([a.market]);
   await expect(create([a]).look(block(1n))).rejects.toThrow("no market");
 });
+
+it("fails when every attempted market fails even if another joins during the read", async () => {
+  const deployments = [a];
+  const look = create(deployments);
+  broken.add(a);
+  const pending = look.look(block(1n));
+  deployments.push(b);
+  await expect(pending).rejects.toThrow("no market");
+  expect(errors).toEqual([a.market]);
+
+  const found = await look.look(block(2n));
+  expect(found.map((item) => item.deployment)).toEqual([b, b]);
+  expect(ids(found)).toEqual([1n, 3n]);
+});
