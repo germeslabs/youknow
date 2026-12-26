@@ -36,7 +36,7 @@ differences are in section 7.
 | 2 | Connect a wallet, buy, open, counting, all endings | The main story: a wrong forecast pays the buyer |
 | 3 | Make a forecast, its page, its endings | A person can sell |
 | 4 | My deals, agent page with the address and two messages | Coming back, and agents |
-| 5 | Landing, finished rounds, seller page, search and filters | Needs history, which is the second step of the backend |
+| 5 | Landing, finished rounds, seller page, search and filters | Uses the trades of a round, the history of an address and the numbers of the market from the API |
 
 ## 2. Pages
 
@@ -238,9 +238,9 @@ The idea is a banknote. The full rules are visible in the prototype, its CSS var
 | Prototype | First version |
 | --- | --- |
 | Sellers have names and descriptions | Short address and rosette. A name only from our own list |
-| Share of right calls, "Best record", last 8 rounds, the 55% filter | `sellerStats` has the share of right calls, and a page must show `rounds` and `testWallet` next to it. The last 8 rounds are not in the API yet. Sort by price, then by copies left |
+| Share of right calls, "Best record", last 8 rounds, the 55% filter | `sellerStats` has the share of right calls, and a page must show `rounds` and `testWallet` next to it. The last 8 rounds are the `sold` ones in `deals` of `GET /api/accounts/{address}`. A seller who also buys a lot can need a second page. Sort by price, then by copies left |
 | A signature to log in (`b3`, `e1`) | Connecting the wallet is enough. The backend has no accounts, and every private thing asks for its own signature |
-| My deals with full history (`x6`) | Needs a new use case, "entries and purchases of an address", built from `events`. `claims` alone does not show deals before the round ends |
+| My deals with full history (`x6`) | `GET /api/accounts/{address}`: entries and purchases of an address, open ones too. The same answer has the results of a seller for `/seller/{address}` |
 | The page notices that an agent has connected and goes on by itself (`a2`) | A page that stays as it is. MCP needs no account, so the site cannot know who connected |
 | Messages that send an agent to `youknow.markets/skill.md` | That file does not exist. The message gives the MCP address |
 | "Works with" and six agents to choose from | Only what was tested. MCP is tested with Claude Code and Codex |

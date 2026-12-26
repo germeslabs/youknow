@@ -60,7 +60,8 @@ export type EntryRecord = {
 	isMarkedUnrevealed: boolean;
 };
 
-export type RoundKind = "demo" | "hour" | "day" | "week" | "month";
+export const roundKinds = ["demo", "hour", "day", "week", "month"] as const;
+export type RoundKind = (typeof roundKinds)[number];
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;

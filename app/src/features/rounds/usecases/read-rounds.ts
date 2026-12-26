@@ -11,10 +11,15 @@ import {
 	type Round,
 	type RoundKind,
 	type RoundRecord,
+	roundKinds,
 	toEntry,
 	toRound,
 } from "../domain/round";
-import { type SellerStats, toSellerStats } from "../domain/seller-stats";
+import {
+	type PastEntry,
+	type SellerStats,
+	toSellerStats,
+} from "../domain/seller-stats";
 import type { RoundStore } from "../ports/round-store";
 
 type Hex = `0x${string}`;
@@ -188,12 +193,11 @@ async function describeEntry(
 	};
 }
 
-/** Reads the history of a seller once for a whole page, also when many of them were in the same rounds. */
-function createStatsReader(
+/** Reads the past entries of sellers. Rounds are kept, because many sellers of a page were in the same ones. */
+function createPastReader(
 	{ markets, store }: ReadRoundsDeps,
-	kind: RoundKind,
 	now: bigint,
-): (seller: Hex) => Promise<SellerStats | null> {
+): (seller: Hex) => Promise<PastEntry[]> {
 	const rounds = new Map<string, Promise<Round | undefined>>();
 	/** Undefined after a reorganization between two reads: one lost round must not hide the whole page. */
 	const loadRound = (record: EntryRecord) => {
@@ -227,17 +231,40 @@ function createStatsReader(
 		);
 		return past.flat();
 	};
-	const load = async (seller: Hex) => {
+	return async (seller) => {
 		const past = await Promise.all(
 			markets.map((market) => loadMarket(market, seller)),
 		);
-		return toSellerStats(kind, past.flat());
+		return past.flat();
 	};
+}
+
+/** Reads the history of a seller once for a whole page. */
+function createStatsReader(
+	deps: ReadRoundsDeps,
+	kind: RoundKind,
+	now: bigint,
+): (seller: Hex) => Promise<SellerStats | null> {
+	const loadPast = createPastReader(deps, now);
+	const load = async (seller: Hex) =>
+		toSellerStats(kind, await loadPast(seller));
 	const sellers = new Map<Hex, Promise<SellerStats | null>>();
 	return (seller) => {
 		const stats = sellers.get(seller) ?? load(seller);
 		sellers.set(seller, stats);
 		return stats;
+	};
+}
+
+/** The history of a seller in every kind of rounds where there is one. */
+export function createHistoryReader(
+	deps: ReadRoundsDeps,
+	now: bigint,
+): (seller: Hex) => Promise<SellerStats[]> {
+	const loadPast = createPastReader(deps, now);
+	return async (seller) => {
+		const past = await loadPast(seller);
+		return roundKinds.flatMap((kind) => toSellerStats(kind, past) ?? []);
 	};
 }
 
@@ -252,7 +279,10 @@ export function isServed(
 	);
 }
 
-function servedMarket({ markets }: ReadRoundsDeps, market: Market): Market {
+export function servedMarket(
+	{ markets }: Pick<ReadRoundsDeps, "markets">,
+	market: Market,
+): Market {
 	if (isServed(markets, market)) return market;
 	throw notFound("We do not serve this market", "rounds.unknown_market");
 }

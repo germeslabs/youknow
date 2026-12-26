@@ -7,6 +7,8 @@ const testWallets: Readonly<Record<string, string>> = {
 	"0xc432cff3d6c7f49a68dd2611bac83e7aad452319": "youknow test buyer",
 };
 
+export const testWalletAddresses: readonly string[] = Object.keys(testWallets);
+
 /** The name of a test wallet. Undefined for everybody else. */
 export function findTestWallet(address: string): string | undefined {
 	const name = address.toLowerCase();

@@ -33,10 +33,16 @@ import {
 import { quoteOrder } from "#/features/payments/usecases/quote-order";
 import { createBlockTime } from "#/features/rounds/adapters/block-time";
 import { createSqliteClaimStore } from "#/features/rounds/adapters/sqlite-claim-store";
+import { createSqliteHistoryStore } from "#/features/rounds/adapters/sqlite-history-store";
 import { createSqliteRoundStore } from "#/features/rounds/adapters/sqlite-round-store";
 import { createClaimableReader } from "#/features/rounds/adapters/viem-claimable";
 import type { Position } from "#/features/rounds/domain/round";
 import { listClaims } from "#/features/rounds/usecases/list-claims";
+import {
+	createStatsReader,
+	listTrades,
+	readAccount,
+} from "#/features/rounds/usecases/read-history";
 import {
 	completeUpTo,
 	listRounds,
@@ -91,6 +97,7 @@ export function createApplication(deps: ApplicationDeps) {
 	const rounds = {
 		markets: deployments.all,
 		store: createSqliteRoundStore(db),
+		history: createSqliteHistoryStore(db),
 		claims: createSqliteClaimStore(db),
 		loadClaimable: createClaimableReader(chain, findMarket),
 		loadNow: createBlockTime(chain, clock),
@@ -111,6 +118,14 @@ export function createApplication(deps: ApplicationDeps) {
 		readRound: (id: Parameters<typeof readRound>[1], cursor?: Position) =>
 			readRound(rounds, id, cursor),
 		readEntry: (id: Parameters<typeof readEntry>[1]) => readEntry(rounds, id),
+		/** Sales, purchases and payouts of one round. */
+		listTrades: (id: Parameters<typeof listTrades>[1], cursor?: Position) =>
+			listTrades(rounds, id, cursor),
+		/** What an account sold and bought, with totals. */
+		readAccount: (address: `0x${string}`, cursor?: Position) =>
+			readAccount(rounds, address, cursor),
+		/** Numbers of all markets together. */
+		readStats: createStatsReader(rounds, clock),
 		/** Refunds and payouts of an account. */
 		listClaims: (account: `0x${string}`, cursor?: Position) =>
 			listClaims(rounds, account, cursor),
