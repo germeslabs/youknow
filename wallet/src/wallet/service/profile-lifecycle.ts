@@ -239,6 +239,8 @@ export function createProfileLifecycle({
     const loaded = load();
     // Even when it cannot be saved: a disk that fails must not keep a wallet running.
     const recorded = loaded.ok ? save({ state: next }) : loaded;
+    // `start` goes by the record, and it also runs after a lock. It must not bring the wallet back.
+    if (loaded.ok) saved = { ...saved, state: next };
     stopSigning();
     endSessions();
     // Also ends a signer that has already started. Its late answer is dropped by the coordinator.
