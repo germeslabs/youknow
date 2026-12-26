@@ -169,6 +169,17 @@ describe("a payment", () => {
     expect(all.host.cancelled).toEqual([all.host.asked[0]?.requestId]);
   });
 
+  it("does not hand over a signature when the forecast changed while it was made", async () => {
+    const { host, pay, world } = setup();
+    host.signer = async (request) => {
+      const changed = { ...world.chain.entry, commitHash: `0x${"c1".repeat(32)}` as const };
+      world.chain = { ...world.chain, entry: changed };
+      return signWith(owner)(request);
+    };
+    expect(await pay()).toEqual(refusal("order_mismatch"));
+    expect(host.events).toEqual(["ask", "sign", "cancel"]);
+  });
+
   it("asks once for one prepared order, also when it is used twice at the same time", async () => {
     const { coordinator, host, signal } = setup();
     const prepared = await coordinator.preparePayment(payment, signal);
@@ -294,6 +305,42 @@ describe.each(["pay", "open"] as const)("stopping: %s", (kind) => {
 });
 
 describe("an opening", () => {
+  it.each<{ name: string; change: (world: World) => void; code: string }>([
+    {
+      name: "the purchase is gone",
+      change: (world) => (world.chain = { ...world.chain, hasBought: false }),
+      code: "not_bought",
+    },
+    {
+      name: "the round has not started in this history",
+      change: (world) => {
+        const round = { ...world.chain.round, start: world.chain.head.time + 1n };
+        world.chain = { ...world.chain, round };
+      },
+      code: "chain_unavailable",
+    },
+    {
+      name: "the text has expired by the time of the block",
+      change: (world) => {
+        world.chain = { ...world.chain, head: { ...world.chain.head, time: 1_800_000_240n } };
+      },
+      code: "consent_expired",
+    },
+  ])("ends without a signature when $name", async ({ change, code }) => {
+    const duringConsent = setup();
+    whileAsking(duringConsent, change);
+    expect(await duringConsent.open()).toEqual(refusal(code));
+    expect(duringConsent.host.events).toEqual(["ask", "cancel"]);
+
+    const duringSigning = setup();
+    duringSigning.host.signer = async (request) => {
+      change(duringSigning.world);
+      return signWith(owner)(request);
+    };
+    expect(await duringSigning.open()).toEqual(refusal(code));
+    expect(duringSigning.host.events).toEqual(["ask", "sign", "cancel"]);
+  });
+
   it("signs the six lines built from the fields and shows who gets the forecast", async () => {
     const { host, open, timeouts } = setup();
     expect(await open()).toMatchObject({ ok: true });

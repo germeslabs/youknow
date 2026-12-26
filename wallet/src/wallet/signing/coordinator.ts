@@ -16,6 +16,7 @@ import type {
   ProfileKey,
   Quote,
 } from "#/contracts/service";
+import { canSendOpening, checkPurchase } from "#/security/opening";
 import { hashOrder, parseTypedData } from "#/security/typed-data";
 import { checkScope, confirmScope, type PolicyQuestion } from "#/wallet/policies";
 import { type Affected, type Attempt, createAttempts, type StartTimeout } from "./attempts";
@@ -31,6 +32,9 @@ export type PaymentRequest = {
   request: { entry: Reference; maxPrice: bigint };
   quote: Quote;
 };
+
+/** `opening` comes from `checkOpening`. */
+export type OpeningRequest = { caller: BoundCaller; opening: CheckedOpening };
 
 /** A checked order that the owner has not seen yet. Good for one question to the owner. */
 export type PreparedPayment = Readonly<{ order: CheckedOrder }>;
@@ -49,17 +53,15 @@ export type SigningCoordinator = {
    */
   signPayment: (prepared: PreparedPayment, signal: AbortSignal) => Promise<Result<SignedPayment>>;
   /** The same for the text that shows a forecast to the agent. Free, and never covered by a consent to pay. */
-  signOpening: (
-    request: { caller: BoundCaller; opening: CheckedOpening },
-    signal: AbortSignal,
-  ) => Promise<Result<Hex>>;
+  signOpening: (request: OpeningRequest, signal: AbortSignal) => Promise<Result<Hex>>;
   /** After a lock, a disconnect or a change of the profile or the policy. Ends open windows and running signers. */
   invalidate: (affected: Affected) => void;
 };
 
 /**
  * One decision of the owner gives at most one signature, for exactly the shown fields. The checks run before the question
- * and again after the answer, because the owner may think for minutes.
+ * and after the answer, because the owner may think for minutes. After the signature the chain and the profile are read
+ * once more, so whoever gets a signature can send it at once.
  */
 export function createSigningCoordinator({
   host,
@@ -132,16 +134,33 @@ export function createSigningCoordinator({
     return order.ok ? ok({ order: order.value, scope: scope.value }) : order;
   }
 
-  async function checkOpening(
-    caller: BoundCaller,
+  /** Like `checkPayment`. The text itself was checked when the opening was made. */
+  async function checkDisclosure(
+    { caller, opening }: OpeningRequest,
     readScope: (profile: ReadyProfile) => Promise<Result<PolicyScope>>,
   ): Promise<Result<PolicyScope>> {
     const before = await findCaller(caller);
     if (!before.ok) return before;
-    const scope = await readScope(before.value);
+    const { entry, buyer } = opening;
+    const [scope, snapshot] = await Promise.all([
+      readScope(before.value),
+      chain.purchaseSnapshot({ entry, buyer }),
+    ]);
     if (!scope.ok) return scope;
-    const after = readProfile(caller);
-    return after.ok ? scope : after;
+    if (!snapshot.ok) return snapshot;
+    const profile = readProfile(caller);
+    if (!profile.ok) return profile;
+    const purchase = checkPurchase({
+      entry,
+      profile: profile.value,
+      policy: scope.value,
+      chain: snapshot.value,
+    });
+    if (!purchase.ok) return purchase;
+    // The round had started when the opening was made, so this block is of another history.
+    if (purchase.value.state === "wait") return refuse("chain_unavailable");
+    if (!canSendOpening(snapshot.value.head.time, opening)) return refuse("consent_expired");
+    return scope;
   }
 
   /** The signature, verified. A wrong one is a fault of the signer and must not get any further. */
@@ -214,12 +233,21 @@ export function createSigningCoordinator({
           digest: hashOrder(order),
           signer: order.authorization.from,
         });
-        return signature.ok ? ok(Object.freeze({ order, signature: signature.value })) : signature;
+        if (!signature.ok) return signature;
+
+        // The policy has done its work: it limits what is signed, not what is sent.
+        const last = await attempt.wait(() =>
+          checkPayment(payment, async () => ok(again.value.scope)),
+        );
+        if (!last.ok) return last;
+        if (!validator.isSameOrder(order, last.value.order)) return refuse("order_mismatch");
+        return ok(Object.freeze({ order, signature: signature.value }));
       });
     },
 
-    signOpening: async ({ caller, opening }, signal) => {
+    signOpening: async (request, signal) => {
       if (signal.aborted) return refuse("cancelled");
+      const { caller, opening } = request;
       const { entry, buyer, expiresAt } = opening;
       const question: PolicyQuestion = {
         kind: "open",
@@ -227,7 +255,7 @@ export function createSigningCoordinator({
         chainId: entry.chainId,
         market: entry.market,
       };
-      const first = await checkOpening(caller, ({ key, address }) =>
+      const first = await checkDisclosure(request, ({ key, address }) =>
         policies.resolve(key, address, signal),
       );
       if (!first.ok) return first;
@@ -246,11 +274,11 @@ export function createSigningCoordinator({
         const consent = await attempt.wait(() => host.ask(describe(scope), attempt.signal));
         if (!consent.ok) return consent;
         const again = await attempt.wait(() =>
-          checkOpening(caller, () => confirmScope(policies, scope, question, attempt.signal)),
+          checkDisclosure(request, () => confirmScope(policies, scope, question, attempt.signal)),
         );
         if (!again.ok) return again;
 
-        // From the fields, like the native side: `opening.message` could have come from the market.
+        // From the fields, like the native side, which gets no text.
         const message = openForecastMessage({
           chainId: entry.chainId,
           market: entry.market,
@@ -258,10 +286,13 @@ export function createSigningCoordinator({
           buyer,
           expiresAt: Number(expiresAt),
         });
-        return sign(attempt, describe(again.value), {
+        const signature = await sign(attempt, describe(again.value), {
           digest: hashMessage(message),
           signer: buyer,
         });
+        if (!signature.ok) return signature;
+        const last = await attempt.wait(() => checkDisclosure(request, async () => again));
+        return last.ok ? signature : last;
       });
     },
 

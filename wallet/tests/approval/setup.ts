@@ -122,7 +122,12 @@ export function setup() {
     const prepared = await coordinator.preparePayment(request, stop);
     return prepared.ok ? coordinator.signPayment(prepared.value, stop) : prepared;
   };
-  const open = (stop: AbortSignal = signal) => coordinator.signOpening({ caller, opening }, stop);
+  /** The wallet has the forecast, and the round began a second ago. */
+  const open = (stop: AbortSignal = signal) => {
+    const round = { ...world.chain.round, start: world.chain.head.time - 1n };
+    world.chain = { ...world.chain, hasBought: true, round };
+    return coordinator.signOpening({ caller, opening }, stop);
+  };
   return { world, clock, timeouts, host, coordinator, signal, pay, open };
 }
 

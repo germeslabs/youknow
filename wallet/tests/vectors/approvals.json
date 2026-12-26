@@ -1,0 +1,465 @@
+{
+  "about": "Vectors for one decision of the owner about one signature. Made-up values, except the market and USDC on Base Sepolia. `requests` are what the Wallet Service sends to the desktop host at the Unix time `now`, `shown` is what the window displays and `calls` is the only call that Coinbase may get. `set` replaces the value at a JSON pointer, or adds it. `refusedToAsk` are answered with `code` before any window. `changedAfterApproval` are requests repeated for the signature: `code` is the refusal, null means that it is the same request.",
+  "now": 1800000000,
+  "requests": {
+    "pay": {
+      "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+      "caller": {
+        "connectionId": "connection-1",
+        "client": "codex",
+        "profile": {
+          "installationId": "install-1",
+          "profileId": "buyer",
+          "generation": 1
+        }
+      },
+      "policyRevision": "policy-1",
+      "deadline": 1800000070,
+      "action": {
+        "kind": "pay",
+        "orderId": "order-1",
+        "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+        "roundId": "3",
+        "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+        "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+        "authorization": {
+          "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+          "value": "50000",
+          "validAfter": "0",
+          "validBefore": "1800000095",
+          "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+        }
+      }
+    },
+    "open": {
+      "requestId": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+      "caller": {
+        "connectionId": "connection-1",
+        "client": "claude-code",
+        "profile": {
+          "installationId": "install-1",
+          "profileId": "buyer",
+          "generation": 1
+        }
+      },
+      "policyRevision": "policy-1",
+      "deadline": 1800000240,
+      "action": {
+        "kind": "open",
+        "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+        "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "expiresAt": "1800000240"
+      }
+    }
+  },
+  "shown": {
+    "pay": {
+      "agent": "Codex",
+      "network": "Base Sepolia (test network)",
+      "market": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+      "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "entry": 7,
+      "deadline": 1800000070,
+      "details": {
+        "kind": "pay",
+        "round": 3,
+        "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "amount": "0.05 USDC",
+        "maximumLoss": "0.05 USDC",
+        "warning": "You can lose the whole amount. Your signature names the amount and the market, not the forecast: the market itself assigns the payment to this entry."
+      }
+    },
+    "open": {
+      "agent": "Claude Code",
+      "network": "Base Sepolia (test network)",
+      "market": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+      "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "entry": 7,
+      "deadline": 1800000240,
+      "details": {
+        "kind": "open",
+        "warning": "Free, no payment. The agent named here will read this forecast."
+      }
+    }
+  },
+  "calls": {
+    "pay": {
+      "tool": "cdp_evm_accounts_sign_typed_data",
+      "arguments": {
+        "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "domain": {
+          "name": "USDC",
+          "version": "2",
+          "chainId": 84532,
+          "verifyingContract": "0x036cbd53842c5426634e7929541ec2318f3dcf7e"
+        },
+        "types": {
+          "EIP712Domain": [
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "version",
+              "type": "string"
+            },
+            {
+              "name": "chainId",
+              "type": "uint256"
+            },
+            {
+              "name": "verifyingContract",
+              "type": "address"
+            }
+          ],
+          "TransferWithAuthorization": [
+            {
+              "name": "from",
+              "type": "address"
+            },
+            {
+              "name": "to",
+              "type": "address"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "validAfter",
+              "type": "uint256"
+            },
+            {
+              "name": "validBefore",
+              "type": "uint256"
+            },
+            {
+              "name": "nonce",
+              "type": "bytes32"
+            }
+          ]
+        },
+        "primaryType": "TransferWithAuthorization",
+        "message": {
+          "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+          "value": "50000",
+          "validAfter": "0",
+          "validBefore": "1800000095",
+          "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+        }
+      }
+    },
+    "open": {
+      "tool": "cdp_evm_accounts_sign_message",
+      "arguments": {
+        "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      }
+    }
+  },
+  "amounts": [
+    {
+      "units": "0",
+      "text": "0 USDC"
+    },
+    {
+      "units": "1",
+      "text": "0.000001 USDC"
+    },
+    {
+      "units": "50000",
+      "text": "0.05 USDC"
+    },
+    {
+      "units": "1000000",
+      "text": "1 USDC"
+    },
+    {
+      "units": "1500000",
+      "text": "1.5 USDC"
+    },
+    {
+      "units": "10000001",
+      "text": "10.000001 USDC"
+    },
+    {
+      "units": "340282366920938463463374607431768211455",
+      "text": "340282366920938463463374607431768.211455 USDC"
+    }
+  ],
+  "refusedToAsk": [
+    {
+      "name": "an unknown field",
+      "request": "pay",
+      "set": {
+        "/note": "approve me"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an unknown field of the action",
+      "request": "pay",
+      "set": {
+        "/action/typedData": {}
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "a ready text to sign",
+      "request": "open",
+      "set": {
+        "/action/message": "youknow open"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an unknown client",
+      "request": "pay",
+      "set": {
+        "/caller/client": "browser"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an unknown action",
+      "request": "pay",
+      "set": {
+        "/action/kind": "transfer"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an amount as a number",
+      "request": "pay",
+      "set": {
+        "/action/authorization/value": 50000
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an amount with a leading zero",
+      "request": "pay",
+      "set": {
+        "/action/authorization/value": "050000"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an amount of zero",
+      "request": "pay",
+      "set": {
+        "/action/authorization/value": "0"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "a short address",
+      "request": "pay",
+      "set": {
+        "/action/seller": "0x5e"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "another network",
+      "request": "pay",
+      "set": {
+        "/action/entry": "8453/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "another network for an opening",
+      "request": "open",
+      "set": {
+        "/action/entry": "8453/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "another token",
+      "request": "pay",
+      "set": {
+        "/action/usdc": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "money to somebody other than the market of the entry",
+      "request": "pay",
+      "set": {
+        "/action/authorization/to": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an authorization that begins later",
+      "request": "pay",
+      "set": {
+        "/action/authorization/validAfter": "1"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "a deadline when the authorization has ended",
+      "request": "pay",
+      "set": {
+        "/deadline": 1800000095
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "a deadline after the end of the message",
+      "request": "open",
+      "set": {
+        "/deadline": 1800000241
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "a deadline in the past",
+      "request": "pay",
+      "set": {
+        "/deadline": 1799999999
+      },
+      "code": "consent_expired"
+    }
+  ],
+  "changedAfterApproval": [
+    {
+      "name": "the same request",
+      "request": "pay",
+      "set": {},
+      "code": null
+    },
+    {
+      "name": "the same address with capital letters",
+      "request": "pay",
+      "set": {
+        "/action/usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+      },
+      "code": null
+    },
+    {
+      "name": "another amount",
+      "request": "pay",
+      "set": {
+        "/action/authorization/value": "50001"
+      },
+      "code": "order_mismatch"
+    },
+    {
+      "name": "another entry",
+      "request": "pay",
+      "set": {
+        "/action/entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/8"
+      },
+      "code": "order_mismatch"
+    },
+    {
+      "name": "another forecast behind the same entry",
+      "request": "pay",
+      "set": {
+        "/action/commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+      },
+      "code": "order_mismatch"
+    },
+    {
+      "name": "another payment id",
+      "request": "pay",
+      "set": {
+        "/action/authorization/nonce": "0x0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+      },
+      "code": "order_mismatch"
+    },
+    {
+      "name": "an opening instead of the payment",
+      "request": "pay",
+      "set": {
+        "/action": {
+          "kind": "open",
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "expiresAt": "1800000240"
+        }
+      },
+      "code": "order_mismatch"
+    },
+    {
+      "name": "another entry to open",
+      "request": "open",
+      "set": {
+        "/action/entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/8"
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "another policy",
+      "request": "pay",
+      "set": {
+        "/policyRevision": "policy-2"
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "another generation of the profile",
+      "request": "pay",
+      "set": {
+        "/caller/profile/generation": 2
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "another profile",
+      "request": "pay",
+      "set": {
+        "/caller/profile/profileId": "other"
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "another connection",
+      "request": "pay",
+      "set": {
+        "/caller/connectionId": "connection-2"
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "another agent",
+      "request": "open",
+      "set": {
+        "/caller/client": "codex"
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "a later deadline",
+      "request": "pay",
+      "set": {
+        "/deadline": 1800000071
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "the policy and the order",
+      "request": "pay",
+      "set": {
+        "/policyRevision": "policy-2",
+        "/action/orderId": "order-2"
+      },
+      "code": "cancelled"
+    },
+    {
+      "name": "an unknown request",
+      "request": "pay",
+      "set": {
+        "/requestId": "0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c"
+      },
+      "code": "cancelled"
+    }
+  ]
+}
