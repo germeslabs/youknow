@@ -86,13 +86,18 @@ export async function startLocalChain() {
     return { abi, address: contractAddress };
   }
   const usdc = await deploy("MockUSDC");
-  // The price source is only stored at deployment. Any contract address will do until settlement.
-  const market = await deploy("YouKnowMarket", [usdc.address, usdc.address, relayer.address]);
+  const priceSource = await deploy("MockPriceSource");
+  const market = await deploy("YouKnowMarket", [
+    usdc.address,
+    priceSource.address,
+    relayer.address,
+  ]);
 
   return {
     url,
     client,
     usdc,
+    priceSource,
     market,
     stop: async () => {
       if (anvil.exitCode !== null || anvil.signalCode !== null) return;

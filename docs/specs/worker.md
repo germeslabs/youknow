@@ -1,8 +1,9 @@
 # Worker
 
-Status: approved as a draft. Built so far: the five loops, the lease, the heartbeat, a clean stop, the reading of
-contract events, the transaction queue, connected to both wallets, the loop that collects prices, and signed payments. No
-other action is written yet. [worker/README.md](../../worker/README.md) says what works now.
+Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
+lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
+that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, and revealing
+forecasts. Refunds, payouts, marking and voiding are not written yet.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -46,7 +47,7 @@ flowchart LR
   rel -->|transactions| chain
 ```
 
-Five loops run in one process. A slow or failing one does not stop the others.
+Six loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
@@ -55,6 +56,7 @@ Five loops run in one process. A slow or failing one does not stop the others.
 | Payment check | 5 seconds | Ends payments that are late and finds intercepted ones (section 5, rules 5 and 7). Sends nothing and needs no wallet |
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
+| Reveal watch | 10 seconds | Reports sold entries at risk (`reveal_at_risk`, `forecast_missing`). Sends nothing, so a busy relayer queue does not hide a deadline |
 
 A sender repeats one cycle: read the state, choose the single most urgent action, send it, wait for the result. It never
 prepares a list of transactions in advance, because the state changes after each one.
@@ -99,7 +101,15 @@ person does not send the transaction. Instead, a command in the worker container
 running worker opens the round. The command takes a template, the delay before the start, 2 minutes by default, and the
 deployment, `current` by default. A new deployment gets its trial round this way before `current` moves to it. The
 template `demo` is 8 minutes long, with a reveal window of 10 minutes and a void delay of 1 hour. The start is fixed
-when the request is added. If the start has already passed, the request fails and is not moved to a later time.
+when the request is added, and is counted from the latest block. If the start has already passed, the request fails and is
+not moved to a later time. The command waits for the result and prints the number of the round or the reason of the
+failure. The delay is at least 30 seconds and at most 30 days, the limit of the contract. On a deployment whose contract
+the worker has not found yet, the request waits, because nobody would collect the prices of the round.
+
+While the market of a request cannot be read, the request stays `queued`, also after its start: an earlier process may
+have opened the round, and a failed reading does not prove that it does not exist. The next successful reading finishes
+it, with the number of the round or with the missed start, before the worker chooses its next transaction. Until then
+the command says that the outcome is unknown. Nothing is ever opened after the start.
 
 ### What the worker does at each stage
 
@@ -129,7 +139,8 @@ checked again until the next start of the worker.
 3. Before sending, the worker checks that the round is settled, computes the hash again, checks the number of
    probabilities and, last, simulates the call. If any check fails, nothing is broadcast. The simulation comes last
    because it already sends the forecast to the node.
-4. If the server has no forecast for an entry, the worker cannot reveal it and reports a problem. The seller can still
+4. If the server has no matching forecast for a sold entry, the worker cannot reveal it and reports `forecast_missing`. For
+   an entry nobody bought it writes one line to the log. The seller can still
    reveal it directly.
 5. The seller's collateral depends on this step. A missed reveal window costs 1.6 of the price for every sold copy, even
    if the forecast was right.
@@ -510,7 +521,7 @@ The columns that `web` and the worker must agree on (*proposed*):
   `feeds` (JSON, the feeds that the round needs),
   `data` (JSON, the elements of `startData` or `endData`), `created_at`. Only the worker and its commands use it.
 - `round_requests`: `id`, `chain_id`, `market`, `template`, `start`, `state` (`queued`, `done`, `failed`), `reason`,
-  `round_id`.
+  `round_id`, `created_at`.
 
 Only the worker uses `transactions`: `chain_id`, `hash`, `wallet`, `nonce`, `action_key`, `signed_bytes`, `state`,
 `block_number`, `created_at`, `closed_at`. Attempts of one transaction share the wallet and the nonce, and are closed
@@ -553,6 +564,7 @@ Rules:
 | Code | When | What a person does |
 | --- | --- | --- |
 | Worker silent | No completed step for 3 minutes | Look at the log, restart the worker |
+| `market_unreadable` | The rounds of a market in `shared/src/deployments.json` could not be read for 3 minutes. Until then the series opens nothing, because the next round may exist there already | Check the node and the address. Remove a wrong address and update the worker |
 | `settlement_late` | A round is not settled 10 minutes after its end | Look at the error in the log, run the `settle` command |
 | `reveal_at_risk` | A sold entry is not revealed and half of the window has passed | Run the `reveal` command |
 | `forecast_missing` | A sold entry has no matching forecast on the server | Ask the seller to reveal it |
@@ -590,7 +602,7 @@ reverts.
 | `BASE_SEPOLIA_RPC_URL` | The node |
 | `PYTH_API_KEY` | The Hermes key |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets. Set both, or neither to only read events |
-| `ROUND_SERIES` | `off` (default) or `hour`. To be added to the example env file with the code |
+| `ROUND_SERIES` | `off` (default) or `hour` |
 | `ROUND_SERIES_LAST_START` | Start of the last round of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required when the series is on |
 | `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default |
 | `DATA_STORE`, `SQLITE_PATH` | The database. Set in `deploy/compose.yaml` |

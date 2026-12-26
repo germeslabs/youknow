@@ -56,6 +56,9 @@ jobs:
         if: steps.code.outputs.changed != 'false'
       - run: pnpm validate
         if: steps.code.outputs.changed != 'false'
+      - name: The alerts of the server
+        if: steps.code.outputs.changed != 'false'
+        run: node --test deploy/alert.test.mjs
   # The jobs below also run when `changes` was skipped or has failed: only a clear "false" skips them.
   image:
     needs: changes
@@ -101,6 +104,7 @@ jobs:
           git fetch --depth=1 origin "$BEFORE"
           node ../shared/scripts/abi.mjs --check FETCH_HEAD
       - run: forge test
+      - run: node --test test/record-deployment.test.mjs
   worker-chain:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.worker-chain != 'false' }}
