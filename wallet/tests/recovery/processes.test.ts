@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { advanceTo, expiredUnused, open, paid, profile, reserve, steps, unwrap } from "./support";
@@ -44,6 +46,26 @@ test("services that start at the same time submit one payment", { timeout: 60_00
     "submitted",
   ]);
 });
+
+test(
+  "services that wait for the same lock do not block each other",
+  { timeout: 60_000 },
+  async () => {
+    const holder = new DatabaseSync(path);
+    holder.exec("BEGIN IMMEDIATE");
+    const started = Array.from({ length: 3 }, () => run("buy"));
+    // Long enough for all of them to start and to try the lock at least once.
+    await sleep(1500);
+    holder.exec("ROLLBACK");
+    holder.close();
+    const results = await Promise.all(started);
+    expect(results.map(({ output }) => output).sort()).toEqual([
+      "pending_verification",
+      "pending_verification",
+      "submitted",
+    ]);
+  },
+);
 
 test.each(steps)("a crash after %s", { timeout: 30_000 }, async (step) => {
   const { output: id, isClean } = await run("crash", step);

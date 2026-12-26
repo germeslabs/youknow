@@ -6,7 +6,7 @@
   "windows": ["main"],
   "permissions": [
     "allow-get-view",
-    "allow-request-import",
+    "allow-act",
     "allow-request-review",
     "allow-quit",
     "core:event:allow-listen",
