@@ -91,7 +91,7 @@ export async function startLocalChain() {
     usdc,
     market,
     stop: async () => {
-      if (anvil.exitCode !== null) return;
+      if (anvil.exitCode !== null || anvil.signalCode !== null) return;
       const stopped = new Promise((resolve) => anvil.once("exit", resolve));
       anvil.kill();
       await stopped;
