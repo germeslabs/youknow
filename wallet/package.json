@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsdown && pnpm build:window",
+    "build": "pnpm build:service && pnpm build:window",
+    "build:service": "tsdown && node tooling/copy-runtime.ts",
     "build:window": "vite build --config desktop/vite.config.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p desktop",
     "lint": "oxlint --type-aware",

@@ -1,7 +1,4 @@
-use crate::{
-    server::{Guard, PeerEvidence, WalletService, serve},
-    values::Name,
-};
+use crate::values::Name;
 use interprocess::local_socket::{
     GenericFilePath, ListenerOptions, ToFsName,
     tokio::{Listener as SocketListener, Stream},
@@ -10,12 +7,9 @@ use interprocess::local_socket::{
 use std::{
     io,
     path::{Path, PathBuf},
-    sync::Arc,
     time::Duration,
 };
-use tokio::sync::Semaphore;
-
-const MAX_CONNECTIONS: usize = 32;
+use tokio::io::{ReadHalf, WriteHalf};
 
 /// Where the agent finds the service: a Unix socket in a folder of the user, or a named pipe on Windows. Never a port:
 /// every program and web page of the computer could reach one. `wallet/src/config/` makes the same address.
@@ -131,73 +125,63 @@ fn restrict(options: ListenerOptions<'_>) -> io::Result<ListenerOptions<'_>> {
     Ok(options.security_descriptor(only_owner))
 }
 
-/// Serves connections until the future is dropped.
-pub async fn run<S, G>(listener: Listener, guard: Arc<G>, service: Arc<S>)
-where
-    S: WalletService,
-    G: Guard<Caller = S::Caller>,
-{
-    let places = Arc::new(Semaphore::new(MAX_CONNECTIONS));
-    loop {
-        let Ok(stream) = listener.0.accept().await else {
-            // For example, too many open files. Do not spin.
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            continue;
-        };
-        let (Ok(place), Some(peer)) = (Arc::clone(&places).try_acquire_owned(), evidence(&stream))
-        else {
-            continue;
-        };
-        let (guard, service) = (Arc::clone(&guard), Arc::clone(&service));
-        tokio::spawn(async move {
-            let stream = Arc::new(stream);
-            let outgoing = Shared(Arc::clone(&stream));
-            serve(&*stream, outgoing, peer, &*guard, service).await;
-            drop(place);
-        });
+impl Listener {
+    /// The next program of this user. Others are turned away here.
+    pub async fn accept(&self) -> Peer {
+        loop {
+            let Ok(stream) = self.0.accept().await else {
+                // For example, too many open files. Do not spin.
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            };
+            if let Some(peer) = Peer::of_this_user(stream) {
+                return peer;
+            }
+        }
     }
 }
 
-/// `None` for another user of this computer, also when the system does not say who it is.
-fn evidence(stream: &Stream) -> Option<PeerEvidence> {
-    let creds = stream.peer_creds().ok()?;
-    #[cfg(unix)]
-    if creds.euid() != Some(rustix::process::geteuid().as_raw()) {
-        return None;
-    }
-    #[cfg_attr(windows, expect(clippy::useless_conversion))]
-    let process_id = creds.pid().and_then(|id| u32::try_from(id).ok());
-    // The other systems need calls of their own: W06 and W07.
-    let executable = process_id
-        .filter(|_| cfg!(target_os = "linux"))
-        .and_then(|id| std::fs::read_link(format!("/proc/{id}/exe")).ok());
-    Some(PeerEvidence {
-        process_id,
-        executable,
-    })
+/// The program at the other end, as the operating system describes it. A process cannot state this about itself.
+pub struct Peer {
+    stream: Stream,
+    /// macOS does not give it here.
+    pub process_id: Option<u32>,
+    /// Only on Linux. The other systems need calls of their own: W06 and W07.
+    pub executable: Option<PathBuf>,
 }
 
-/// The sending end, for tasks that outlive the reading loop.
-struct Shared(Arc<Stream>);
-impl tokio::io::AsyncWrite for Shared {
-    fn poll_write(
-        self: std::pin::Pin<&mut Self>,
-        context: &mut std::task::Context<'_>,
-        bytes: &[u8],
-    ) -> std::task::Poll<io::Result<usize>> {
-        std::pin::Pin::new(&mut &*self.0).poll_write(context, bytes)
+impl Peer {
+    /// `None` for another user of this computer, also when the system does not say who it is.
+    fn of_this_user(stream: Stream) -> Option<Self> {
+        let creds = stream.peer_creds().ok()?;
+        #[cfg(unix)]
+        if creds.euid() != Some(rustix::process::geteuid().as_raw()) {
+            return None;
+        }
+        #[cfg_attr(windows, expect(clippy::useless_conversion))]
+        let process_id = creds.pid().and_then(|id| u32::try_from(id).ok());
+        let executable = process_id
+            .filter(|_| cfg!(target_os = "linux"))
+            .and_then(|id| std::fs::read_link(format!("/proc/{id}/exe")).ok());
+        Some(Self {
+            stream,
+            process_id,
+            executable,
+        })
     }
-    fn poll_flush(
-        self: std::pin::Pin<&mut Self>,
-        context: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<io::Result<()>> {
-        std::pin::Pin::new(&mut &*self.0).poll_flush(context)
+
+    /// The two directions. The connection ends when both are dropped.
+    pub fn split(self) -> (ReadHalf<Stream>, WriteHalf<Stream>) {
+        tokio::io::split(self.stream)
     }
-    fn poll_shutdown(
-        self: std::pin::Pin<&mut Self>,
-        context: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<io::Result<()>> {
-        std::pin::Pin::new(&mut &*self.0).poll_shutdown(context)
+}
+
+/// A process id can pass to another program. The socket cannot, so macOS is asked about the socket.
+#[cfg(unix)]
+impl std::os::fd::AsFd for Peer {
+    fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        let Stream::UdSocket(socket) = &self.stream;
+        socket.as_fd()
     }
 }
 

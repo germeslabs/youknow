@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../desktop/src/app";
 import type { Service } from "../../desktop/src/service";
-import { formatUsdc, newerView, type View, viewSchema } from "../../desktop/src/view";
+import { formatUsdc } from "../../desktop/src/view";
+import { type View, viewSchema } from "../../src/contracts/public";
 import views from "../../desktop/fixtures/views.json" with { type: "json" };
 
 afterEach(cleanup);
@@ -11,25 +12,25 @@ afterEach(cleanup);
 type Name = keyof typeof views;
 const read = (name: Name): View => viewSchema.parse(views[name]);
 
-function fakeService(first: View, overrides: Partial<Service> = {}) {
-  let listener: ((view: View) => void) | undefined;
+function fakeService(first: View | null, overrides: Partial<Service> = {}) {
+  let listener: ((view: View | null) => void) | undefined;
   const service = {
     getView: vi.fn(async () => first),
-    onView: vi.fn(async (next: (view: View) => void) => {
+    onView: vi.fn(async (next: (view: View | null) => void) => {
       listener = next;
       return () => {
         listener = undefined;
       };
     }),
-    requestImport: vi.fn<Service["requestImport"]>(async () => "unavailable"),
+    act: vi.fn<Service["act"]>(async () => "started"),
     requestReview: vi.fn<Service["requestReview"]>(async () => "started"),
     quit: vi.fn(async () => {}),
     ...overrides,
   };
-  return { service, send: (view: View) => act(() => listener?.(view)) };
+  return { service, send: (view: View | null) => act(() => listener?.(view)) };
 }
-async function show(name: Name, overrides?: Partial<Service>) {
-  const fake = fakeService(read(name), overrides);
+async function show(name: Name | null, overrides?: Partial<Service>) {
+  const fake = fakeService(name && read(name), overrides);
   await act(async () => void render(<App service={fake.service} />));
   return fake;
 }
@@ -69,8 +70,24 @@ describe("the page can only ask", () => {
     const { service } = await show("unconfigured");
     expect(document.querySelector("input")).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Choose files…" })));
-    expect(service.requestImport).toHaveBeenCalledWith(read("unconfigured"));
-    expect(screen.getByRole("status").textContent).toContain("not part of this version yet");
+    expect(service.act).toHaveBeenCalledWith(read("unconfigured"), { kind: "import" });
+    expect(screen.getByRole("status").textContent).toBe("Continue in the window of your system.");
+  });
+
+  it("lets the owner choose by the whole address", async () => {
+    const { service } = await show("choosing-address");
+    const [first, second] = read("choosing-address").accounts;
+    expect(screen.getByText(first?.address ?? "")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByText("No name")));
+    expect(service.act).toHaveBeenCalledWith(read("choosing-address"), {
+      kind: "choose_address",
+      address: second?.address,
+    });
+  });
+
+  it("says why the last step did not work", async () => {
+    await show("unconfigured-problem");
+    expect(screen.getByRole("alert").textContent).toContain("credential store");
   });
 
   it("has no button that approves", async () => {
@@ -92,19 +109,29 @@ describe("the page can only ask", () => {
 });
 
 describe("news from the service", () => {
-  it("ignores an older view that arrives late", async () => {
+  it("does not replace an event with an older answer", async () => {
+    let answer: ((view: View) => void) | undefined;
+    const { send } = await show("ready", {
+      getView: () => new Promise((resolve) => (answer = resolve)),
+    });
+    send(read("disabled"));
+    await act(async () => answer?.(read("ready")));
+    expect(heading()).toBe("The wallet is disconnected");
+  });
+
+  it("shows nothing old while the service is gone, and goes on after it", async () => {
     const { send } = await show("ready");
-    send({ ...read("disabled"), revision: 5 });
-    expect(heading()).toBe("The wallet is disconnected");
-    send({ ...read("ready"), revision: 4 });
-    expect(heading()).toBe("The wallet is disconnected");
-    expect(newerView(undefined, read("ready"))).toEqual(read("ready"));
+    send(null);
+    expect(heading()).toBe("The wallet service does not answer");
+    expect(document.body.textContent).not.toContain("24.75");
+    send(read("ready"));
+    expect(heading()).toBe("Your wallet is connected");
   });
 
   it("drops the request and its notice when the profile changes", async () => {
     const { send } = await show("consent-pay");
     await act(async () => fireEvent.click(screen.getByText("Review and confirm…")));
-    send({ ...read("unconfigured"), revision: 2, generation: 2 });
+    send({ ...read("unconfigured"), generation: 2 });
     expect(heading()).toBe("Connect your Coinbase wallet");
     expect(screen.getByRole("status").textContent).toBe("");
   });
@@ -112,13 +139,13 @@ describe("news from the service", () => {
   it("leaves the settings when a request arrives", async () => {
     const { send } = await show("ready");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Settings" })));
-    send({ ...read("consent-pay"), revision: 2 });
+    send(read("consent-pay"));
     expect(heading()).toBe("Codex wants to buy a forecast");
   });
 
   it("says that the service does not answer", async () => {
     await show("ready", { getView: () => Promise.reject(new Error("MARKER-KEY-SECRET")) });
-    expect(screen.getByRole("alert").textContent).toContain("Nothing was signed or paid");
+    expect(screen.getByRole("alert").textContent).toContain("started again by itself");
     expect(document.body.textContent).not.toContain("MARKER");
   });
 });

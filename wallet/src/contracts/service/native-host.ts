@@ -22,6 +22,8 @@ export type NativeHost = {
   commitCredentials: (profile: ProfileKey, address: Hex) => Promise<Result<void>>;
   /** `delete_pending` when a part is left. */
   eraseCredentials: (profile: ProfileKey) => Promise<Result<void>>;
+  /** Takes our entry for this profile out of Codex and Claude Code. `ok` also when there is none. */
+  removeBindings: (profileId: string) => Promise<Result<void>>;
   /**
    * The host shows the values of this very request, verifies the owner and keeps it. An abort withdraws it.
    * `consent_declined`, `consent_expired`, `cancelled`. `expiresAt` can be earlier than the deadline.

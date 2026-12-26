@@ -2,8 +2,10 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
-/// The same limit as in `wallet/src/ipc/frames.ts`.
-pub const MAX_FRAME_BYTES: usize = 64 * 1024;
+/// Of the channel to an agent, as in `wallet/src/ipc/frames.ts`.
+pub const MAX_AGENT_FRAME: usize = 64 * 1024;
+/// Of the channel to the wallet service, as in `wallet/src/ipc/host/protocol.ts`.
+pub const MAX_HOST_FRAME: usize = 4 * 1024 * 1024;
 
 /// After any of these the connection has to be closed: the place of the next frame is unknown.
 #[derive(Debug, thiserror::Error)]
@@ -18,11 +20,11 @@ pub enum FrameError {
 }
 
 /// The length of the text in 4 bytes, big-endian, and then JSON in UTF-8.
-pub fn encode_frame(message: &impl Serialize) -> Result<Vec<u8>, FrameError> {
+pub fn encode_frame(message: &impl Serialize, limit: usize) -> Result<Vec<u8>, FrameError> {
     let mut frame = vec![0; 4];
     serde_json::to_writer(&mut frame, message).map_err(|_| FrameError::Json)?;
     let length = frame.len() - 4;
-    if length > MAX_FRAME_BYTES {
+    if length > limit {
         return Err(FrameError::Length);
     }
     let length = u32::try_from(length).map_err(|_| FrameError::Length)?;
@@ -30,11 +32,14 @@ pub fn encode_frame(message: &impl Serialize) -> Result<Vec<u8>, FrameError> {
     Ok(frame)
 }
 
-pub async fn read_frame(source: &mut (impl AsyncRead + Unpin)) -> Result<Value, FrameError> {
+pub async fn read_frame(
+    source: &mut (impl AsyncRead + Unpin),
+    limit: usize,
+) -> Result<Value, FrameError> {
     let length = source.read_u32().await.map_err(|_| FrameError::Closed)?;
     let length = usize::try_from(length).map_err(|_| FrameError::Length)?;
     // Checked before the text arrives, so that nobody can make us reserve gigabytes.
-    if length == 0 || length > MAX_FRAME_BYTES {
+    if length == 0 || length > limit {
         return Err(FrameError::Length);
     }
     let mut text = vec![0; length];
@@ -51,14 +56,16 @@ mod tests {
     use serde_json::json;
 
     async fn read(bytes: &[u8]) -> Result<Value, FrameError> {
-        read_frame(&mut &bytes[..]).await
+        read_frame(&mut &bytes[..], MAX_AGENT_FRAME).await
     }
 
     #[tokio::test]
     async fn reads_what_it_writes() {
         let message = json!({ "text": "прогноз" });
         assert_eq!(
-            read(&encode_frame(&message).unwrap()).await.unwrap(),
+            read(&encode_frame(&message, MAX_AGENT_FRAME).unwrap())
+                .await
+                .unwrap(),
             message
         );
     }
@@ -91,9 +98,9 @@ mod tests {
 
     #[test]
     fn does_not_write_more_than_the_other_side_reads() {
-        assert!(encode_frame(&"x".repeat(MAX_FRAME_BYTES - 2)).is_ok());
+        assert!(encode_frame(&"x".repeat(MAX_AGENT_FRAME - 2), MAX_AGENT_FRAME).is_ok());
         assert!(matches!(
-            encode_frame(&"x".repeat(MAX_FRAME_BYTES - 1)),
+            encode_frame(&"x".repeat(MAX_AGENT_FRAME - 1), MAX_AGENT_FRAME),
             Err(FrameError::Length)
         ));
     }
