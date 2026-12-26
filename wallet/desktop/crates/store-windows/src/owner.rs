@@ -88,25 +88,67 @@ pub fn verify(
     request: &OwnerRequest,
     is_cancelled: impl Fn() -> bool,
 ) -> Result<OwnerPresence, OwnerRefusal> {
-    let check = || check_request(session::current(), is_cancelled(), request.deadline);
-    check()?;
+    verify_with(
+        &WindowsHello { window },
+        request,
+        session::current,
+        is_cancelled,
+    )
+}
+
+/// The questions to Windows, so that the tests can give the answers.
+trait Hello {
+    fn availability(
+        &self,
+    ) -> windows::core::Result<IAsyncOperation<UserConsentVerifierAvailability>>;
+    /// Opens the dialog.
+    fn ask(
+        &self,
+        text: &str,
+    ) -> windows::core::Result<IAsyncOperation<UserConsentVerificationResult>>;
+}
+
+struct WindowsHello {
+    window: isize,
+}
+
+impl Hello for WindowsHello {
+    fn availability(
+        &self,
+    ) -> windows::core::Result<IAsyncOperation<UserConsentVerifierAvailability>> {
+        UserConsentVerifier::CheckAvailabilityAsync()
+    }
+
+    fn ask(
+        &self,
+        text: &str,
+    ) -> windows::core::Result<IAsyncOperation<UserConsentVerificationResult>> {
+        let verifier = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()?;
+        // SAFETY: Windows checks the handle. A wrong one gives an error.
+        unsafe {
+            verifier.RequestVerificationForWindowAsync(
+                HWND(self.window as *mut _),
+                &HSTRING::from(text),
+            )
+        }
+    }
+}
+
+fn verify_with(
+    hello: &impl Hello,
+    request: &OwnerRequest,
+    session: impl Fn() -> SessionState,
+    is_cancelled: impl Fn() -> bool,
+) -> Result<OwnerPresence, OwnerRefusal> {
+    let check = || check_request(session(), is_cancelled(), request.deadline);
     let unsupported = |_| OwnerRefusal::Unsupported;
-    let availability = UserConsentVerifier::CheckAvailabilityAsync().map_err(unsupported)?;
-    let availability = wait(&availability, &check)?;
+    check()?;
+    let availability = wait(&hello.availability().map_err(unsupported)?, &check)?;
     if availability != UserConsentVerifierAvailability::Available {
         return Err(OwnerRefusal::Unsupported);
     }
-    let verifier =
-        factory::<UserConsentVerifier, IUserConsentVerifierInterop>().map_err(unsupported)?;
     check()?;
-    // SAFETY: Windows checks the handle. A wrong one gives an error.
-    let answer: IAsyncOperation<UserConsentVerificationResult> = unsafe {
-        verifier.RequestVerificationForWindowAsync(
-            HWND(window as *mut _),
-            &HSTRING::from(&request.text),
-        )
-    }
-    .map_err(unsupported)?;
+    let answer = hello.ask(&request.text).map_err(unsupported)?;
     interpret(wait(&answer, &check)?)?;
     Ok(OwnerPresence::of(request))
 }
@@ -165,6 +207,16 @@ fn wait<T: RuntimeType + 'static>(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use windows::Win32::Foundation::E_NOTIMPL;
+    use windows::core::{HRESULT, Ref, implement};
+    use windows_future::{
+        AsyncOperationCompletedHandler, IAsyncInfo, IAsyncInfo_Impl, IAsyncOperation_Impl,
+    };
+
     use super::*;
 
     fn request() -> OwnerRequest {
@@ -233,10 +285,189 @@ mod tests {
         }
     }
 
-    /// A build server has no Windows Hello and no window. On a computer with both, this stays a refusal.
+    /// Nobody cancels here, so the refusal comes from Windows: a build server has no Windows Hello, and 0 is no window.
     #[test]
     fn without_a_window_nobody_is_verified() {
-        let result = verify(0, &request(), || true);
-        assert!(result.is_err(), "{result:?}");
+        let result = verify(0, &request(), || false);
+        assert_eq!(result, Err(OwnerRefusal::Unsupported));
+    }
+
+    /// A dialog that nobody has answered yet. Notes whether it was closed.
+    #[implement(IAsyncOperation<UserConsentVerificationResult>, IAsyncInfo)]
+    struct OpenDialog(Arc<AtomicBool>);
+
+    impl IAsyncInfo_Impl for OpenDialog_Impl {
+        fn Id(&self) -> windows::core::Result<u32> {
+            Ok(1)
+        }
+        fn Status(&self) -> windows::core::Result<AsyncStatus> {
+            Ok(AsyncStatus::Started)
+        }
+        fn ErrorCode(&self) -> windows::core::Result<HRESULT> {
+            Ok(HRESULT(0))
+        }
+        fn Cancel(&self) -> windows::core::Result<()> {
+            self.0.store(true, Ordering::SeqCst);
+            Ok(())
+        }
+        fn Close(&self) -> windows::core::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl IAsyncOperation_Impl<UserConsentVerificationResult> for OpenDialog_Impl {
+        fn SetCompleted(
+            &self,
+            _: Ref<AsyncOperationCompletedHandler<UserConsentVerificationResult>>,
+        ) -> windows::core::Result<()> {
+            Err(E_NOTIMPL.into())
+        }
+        fn Completed(
+            &self,
+        ) -> windows::core::Result<AsyncOperationCompletedHandler<UserConsentVerificationResult>>
+        {
+            Err(E_NOTIMPL.into())
+        }
+        fn GetResults(&self) -> windows::core::Result<UserConsentVerificationResult> {
+            Err(E_NOTIMPL.into())
+        }
+    }
+
+    struct FakeHello {
+        availability: UserConsentVerifierAvailability,
+        /// `None` leaves the dialog open.
+        answer: Option<UserConsentVerificationResult>,
+        /// What the dialogs said.
+        asked: RefCell<Vec<String>>,
+        is_closed: Arc<AtomicBool>,
+    }
+
+    impl FakeHello {
+        fn answering(answer: Option<UserConsentVerificationResult>) -> Self {
+            Self {
+                availability: UserConsentVerifierAvailability::Available,
+                answer,
+                asked: RefCell::default(),
+                is_closed: Arc::default(),
+            }
+        }
+
+        fn has_asked(&self) -> bool {
+            !self.asked.borrow().is_empty()
+        }
+    }
+
+    impl Hello for FakeHello {
+        fn availability(
+            &self,
+        ) -> windows::core::Result<IAsyncOperation<UserConsentVerifierAvailability>> {
+            Ok(IAsyncOperation::ready(Ok(self.availability)))
+        }
+
+        fn ask(
+            &self,
+            text: &str,
+        ) -> windows::core::Result<IAsyncOperation<UserConsentVerificationResult>> {
+            self.asked.borrow_mut().push(text.to_owned());
+            Ok(self.answer.map_or_else(
+                || OpenDialog(Arc::clone(&self.is_closed)).into(),
+                |answer| IAsyncOperation::ready(Ok(answer)),
+            ))
+        }
+    }
+
+    #[test]
+    fn a_yes_of_the_owner_is_good_for_the_request_that_the_dialog_showed() {
+        let hello = FakeHello::answering(Some(UserConsentVerificationResult::Verified));
+        let request = request();
+        let presence = verify_with(&hello, &request, || SessionState::Unlocked, || false).unwrap();
+        assert_eq!(*hello.asked.borrow(), ["Pay 10 test USDC"]);
+        assert_eq!(presence, OwnerPresence::of(&request));
+    }
+
+    #[test]
+    fn a_no_of_the_owner_verifies_nobody() {
+        let hello = FakeHello::answering(Some(UserConsentVerificationResult::Canceled));
+        let result = verify_with(&hello, &request(), || SessionState::Unlocked, || false);
+        assert_eq!(result, Err(OwnerRefusal::Declined));
+    }
+
+    #[test]
+    fn no_dialog_opens_without_windows_hello() {
+        for availability in [
+            UserConsentVerifierAvailability::DeviceNotPresent,
+            UserConsentVerifierAvailability::NotConfiguredForUser,
+            UserConsentVerifierAvailability::DisabledByPolicy,
+            UserConsentVerifierAvailability::DeviceBusy,
+        ] {
+            let hello = FakeHello {
+                availability,
+                ..FakeHello::answering(Some(UserConsentVerificationResult::Verified))
+            };
+            let result = verify_with(&hello, &request(), || SessionState::Unlocked, || false);
+            assert_eq!(result, Err(OwnerRefusal::Unsupported));
+            assert!(!hello.has_asked(), "{availability:?}");
+        }
+    }
+
+    #[test]
+    fn no_dialog_opens_for_a_request_that_is_already_over() {
+        let late = OwnerRequest {
+            deadline: Instant::now(),
+            ..request()
+        };
+        for (request, state, is_cancelled, refusal) in [
+            (request(), SessionState::Locked, false, OwnerRefusal::Locked),
+            (
+                request(),
+                SessionState::Unknown,
+                false,
+                OwnerRefusal::Unsupported,
+            ),
+            (
+                request(),
+                SessionState::Unlocked,
+                true,
+                OwnerRefusal::Cancelled,
+            ),
+            (late, SessionState::Unlocked, false, OwnerRefusal::Expired),
+        ] {
+            let hello = FakeHello::answering(Some(UserConsentVerificationResult::Verified));
+            let result = verify_with(&hello, &request, || state, || is_cancelled);
+            assert_eq!(result, Err(refusal));
+            assert!(!hello.has_asked(), "{refusal:?}");
+        }
+    }
+
+    /// Each of them happens only after the dialog has opened.
+    #[test]
+    fn a_lock_a_cancellation_and_the_deadline_close_the_open_dialog() {
+        let hello = FakeHello::answering(None);
+        let lock = || {
+            if hello.has_asked() {
+                SessionState::Locked
+            } else {
+                SessionState::Unlocked
+            }
+        };
+        let result = verify_with(&hello, &request(), lock, || false);
+        assert_eq!(result, Err(OwnerRefusal::Locked));
+        assert!(hello.is_closed.load(Ordering::SeqCst));
+
+        let hello = FakeHello::answering(None);
+        let cancel = || hello.has_asked();
+        let result = verify_with(&hello, &request(), || SessionState::Unlocked, cancel);
+        assert_eq!(result, Err(OwnerRefusal::Cancelled));
+        assert!(hello.is_closed.load(Ordering::SeqCst));
+
+        let hello = FakeHello::answering(None);
+        let short = OwnerRequest {
+            deadline: Instant::now() + Duration::from_millis(500),
+            ..request()
+        };
+        let result = verify_with(&hello, &short, || SessionState::Unlocked, || false);
+        assert_eq!(result, Err(OwnerRefusal::Expired));
+        assert!(hello.has_asked());
+        assert!(hello.is_closed.load(Ordering::SeqCst));
     }
 }
