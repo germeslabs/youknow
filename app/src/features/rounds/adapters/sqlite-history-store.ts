@@ -176,20 +176,16 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 		{ chainId, market }: Market,
 		account: string,
 	): AccountRecord["bought"] =>
-		purchasesBySeller.all(chainId, market, account).map((row) => {
-			if (row.seller === null)
-				throw new Error(`A purchase of ${account} is stored without its entry`);
-			return {
-				seller: row.seller as `0x${string}`,
-				purchases: Number(row.purchases),
-				spent: String(row.spent),
-				closedPurchases: Number(row.closed),
-				compensatedPurchases: Number(row.compensated),
-				refunded: String(row.refunded),
-				compensation: String(row.compensation),
-				result: String(row.result),
-			};
-		});
+		purchasesBySeller.all(chainId, market, account).map((row) => ({
+			seller: row.seller as `0x${string}` | null,
+			purchases: Number(row.purchases),
+			spent: String(row.spent),
+			closedPurchases: Number(row.closed),
+			compensatedPurchases: Number(row.compensated),
+			refunded: String(row.refunded),
+			compensation: String(row.compensation),
+			result: String(row.result),
+		}));
 	return {
 		readTrades: async ({ chainId, market, roundId }, page) =>
 			inSnapshot(db, () => {

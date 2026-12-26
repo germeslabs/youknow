@@ -99,8 +99,8 @@ export type AccountRecord = {
 	asOf: number | null;
 	/** One for each market. */
 	sold: SellerTotals[];
-	/** One for each market and each seller in it. */
-	bought: (PurchaseTotals & { seller: Hex })[];
+	/** One for each market and each seller in it. The seller is null when we do not have the event of the entry. */
+	bought: (PurchaseTotals & { seller: Hex | null })[];
 	deals: (DealRecord & {
 		round: RoundRecord;
 		entry: EntryRecord;

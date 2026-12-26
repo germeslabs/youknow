@@ -188,11 +188,14 @@ function addPurchases(totals: readonly PurchaseTotals[]) {
 	return { ...sum, averageCost: averageCost(sum) };
 }
 
-/** One for each seller, over all markets. Those with the most purchases come first. */
+/**
+ * One for each seller, over all markets. Those with the most purchases come first. Purchases from an unknown seller are
+ * only in the totals: the worker can miss an event, and that must not hide the rest of the history.
+ */
 function groupBySeller(bought: AccountRecord["bought"]): SellerPurchases[] {
 	const bySeller = new Map<Hex, PurchaseTotals[]>();
 	for (const { seller, ...totals } of bought)
-		bySeller.set(seller, [...(bySeller.get(seller) ?? []), totals]);
+		if (seller) bySeller.set(seller, [...(bySeller.get(seller) ?? []), totals]);
 	return [...bySeller]
 		.map(([seller, totals]) => ({
 			seller,

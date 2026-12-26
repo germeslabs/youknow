@@ -389,6 +389,37 @@ it("groups purchases by seller over all markets, the most frequent first", async
 	]);
 });
 
+it("serves the first page when an older purchase has no commit event", async () => {
+	const { deps, open, commit, buy, pay } = setup();
+	for (let id = 1; id <= 52; id++) {
+		open(id);
+		if (id !== 1) commit(id, id, seller, 1);
+		buy(id, id, buyer);
+	}
+	pay("RefundClaimed", 1, buyer, 2_600_000);
+	const response = await getAccount(
+		{
+			checkRate: () => {},
+			readAccount: (address, cursor) => readAccount(deps, address, cursor),
+		},
+		new Request("http://localhost/"),
+		Promise.resolve({ address: buyer }),
+	);
+	expect(response.status).toBe(200);
+	const { deals, totals, boughtFrom } = await response.json();
+	expect(deals).toHaveLength(50);
+	expect(totals.buyer).toMatchObject({
+		purchases: 52,
+		spent: "52000000",
+		compensatedPurchases: 1,
+		sellers: 1,
+	});
+	// The seller of the first purchase is unknown, so it is only in the totals.
+	expect(boughtFrom).toMatchObject([
+		{ seller, purchases: 51, compensatedPurchases: 0 },
+	]);
+});
+
 it("stays fast when one entry has thousands of buyers", async () => {
 	const { deps, open, commit, buy, pay } = setup();
 	open(1);
