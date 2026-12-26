@@ -22,4 +22,6 @@ COPY --from=build --chown=node:node /repo/app/.next app/.next
 RUN install -d -o node -g node /data && install -d -o node -g node -m 700 /backups
 WORKDIR /repo/app
 USER node
+# The health endpoint still works if the preview links lose their targets in the Docker context.
+RUN test -s public/prototype.html && test -s public/journey.html
 CMD ["node", "node_modules/next/dist/bin/next", "start", "--port", "3000"]

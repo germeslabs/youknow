@@ -3,6 +3,8 @@
 contracts
 deploy
 docs
+!docs/design/prototype.html
+!docs/design/journey.html
 worker
 **/node_modules
 **/.next
