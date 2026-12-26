@@ -94,6 +94,10 @@ Codex stops `buy_forecast` before that, because it wants to ask its user.
 The packed server of that build also read the rules, two lists and six rounds of the live market, and every answer fitted
 the contract. A test client started it directly, without Codex, Claude Code or `youknow-wallet-agent`.
 
+The site is away for some seconds after a merge into `main`, and a session that meets this fails with `market_unavailable`.
+The test repeats such a session once and counts it in `marketUnavailable`. It was added after a run on 27 December in which two
+reads failed and all later ones passed, 2.5 minutes after the checks of a merge.
+
 ### A slow start hides the tools
 
 Neither client waits long for a local server. Codex 0.180.0 asks its model about one second after it has started the server:

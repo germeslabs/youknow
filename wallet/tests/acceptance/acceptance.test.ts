@@ -3,10 +3,10 @@ import { release } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { toolContracts, type ToolName, type ToolOutput } from "#/contracts/public";
+import { MARKET_URL, toolContracts, type ToolName, type ToolOutput } from "#/contracts/public";
 import { market } from "../server/fake-market";
 import { computer } from "../package/computer";
-import { agentClients } from "./clients";
+import { type AgentClient, agentClients } from "./clients";
 import { type Call, startModel } from "./model";
 import { createOwner, markers } from "./owner";
 
@@ -54,6 +54,8 @@ const evidence = clients.map(({ name, version, permissionMode }) => ({
   candidate,
   /** Milliseconds since the start of the client. */
   startup: [] as object[],
+  /** Sessions that were repeated because the market did not answer. */
+  marketUnavailable: 0,
   tools: [] as string[],
   missingTools: [] as string[],
   passed: [] as string[],
@@ -80,6 +82,24 @@ afterAll(async () => {
     writeFileSync(join(EVIDENCE, file), `${JSON.stringify(one, undefined, 2)}\n`);
   }
 });
+
+/**
+ * A session that reads the market. The site is away for some seconds after each merge into `main`, so a session that meets
+ * this is repeated once, when the site answers again. The evidence counts it, and a second failure is a failure.
+ */
+async function readMarket(client: AgentClient, calls: readonly Call[], from = model) {
+  from.plan(calls);
+  const output = await client.session(from.url);
+  if (!from.seen().results.some((result) => result.includes('"market_unavailable"'))) return output;
+  for (const one of evidence) if (one.client === client.name) one.marketUnavailable += 1;
+  const isBack = async () => {
+    const { ok } = await fetch(new URL("/api/health", MARKET_URL));
+    expect(ok).toBe(true);
+  };
+  await vi.waitFor(isBack, { timeout: 60_000, interval: 2000 });
+  from.plan(calls);
+  return client.session(from.url);
+}
 
 describe.each(clients)("$name", (client) => {
   // Runs before any other start of the server, so the first session is also the first one after the installation.
@@ -118,13 +138,12 @@ describe.each(clients)("$name", (client) => {
   });
 
   it("offers only planned tools and reads the real market", async () => {
-    model.plan([
+    const output = await readMarket(client, [
       { tool: "get_rules" },
       rounds,
       { tool: "get_round", input: (results) => ({ round: roundOf(results[1]) }) },
       setup,
     ]);
-    const output = await client.session(model.url);
     const { tools, results } = model.seen();
     const seen = evidence.find((one) => one.client === client.name);
     seen?.tools.push(...tools);
@@ -139,13 +158,12 @@ describe.each(clients)("$name", (client) => {
   });
 
   it("goes on reading in the same session when the app dies, and finds it again after a restart", async () => {
-    model.plan([
+    const output = await readMarket(client, [
       setup,
       { ...rounds, before: owner.killApp },
       setup,
       { ...setup, before: owner.startApp },
     ]);
-    const output = await client.session(model.url);
     const { results } = model.seen();
     expect(results, output).toHaveLength(4);
     expect(parse(results[0])).toEqual(withoutWallet);
@@ -195,10 +213,10 @@ it("buys and opens nothing without a wallet, and says so", async ({ skip }) => {
 });
 
 it("both clients use the wallet at the same time", async () => {
-  model.plan([setup, rounds, setup]);
-  otherModel.plan([setup, rounds, setup]);
   const [first, second] = clients;
-  await Promise.all([first?.session(model.url), second?.session(otherModel.url)]);
+  if (!first || !second) throw new Error("Two clients are needed");
+  const calls = [setup, rounds, setup];
+  await Promise.all([readMarket(first, calls), readMarket(second, calls, otherModel)]);
   for (const { results } of [model.seen(), otherModel.seen()]) {
     expect(results).toHaveLength(3);
     expect(parse(results[0])).toEqual(withoutWallet);
