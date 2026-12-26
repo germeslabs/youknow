@@ -26,6 +26,7 @@ import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
 import { AgentMarkExamples } from "./agent-mark-examples";
 import { Example } from "./example";
+import { ComparisonBarExample, RankingBarExample } from "./scale-bar-examples";
 
 const sellers = [
 	{ name: "Slowhand", price: 2, left: 11, right: "14 of 22" },
@@ -291,6 +292,14 @@ function DataDisplayExamples() {
 			<Example number="09" title="AgentMark">
 				<AgentMarkExamples />
 			</Example>
+			<div className="grid gap-5 lg:grid-cols-2">
+				<Example number="10" title="RankingBar">
+					<RankingBarExample />
+				</Example>
+				<Example number="11" title="ComparisonBar">
+					<ComparisonBarExample />
+				</Example>
+			</div>
 		</>
 	);
 }

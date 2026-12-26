@@ -94,6 +94,8 @@ const groups = [
 			"StackedBar",
 			"ChartLegend",
 			"ColumnChart",
+			"RankingBar",
+			"ComparisonBar",
 			"Countdown",
 			"ProgressBar",
 			"CodeBlock",
