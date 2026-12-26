@@ -4,12 +4,12 @@ import type { IClock } from "#/core/ports/clock";
 const MAX_SILENCE_MS = 60_000;
 
 /**
- * Whether the loop that sends payments finished a step in the last minute. A worker without wallet keys does not run
- * this loop and has no row for it, so it counts as silent.
+ * Whether the worker could send a payment in the last minute. It renews the row only then: not without wallet keys or
+ * gas, and not behind a stuck transaction. Without the row payments are paused.
  */
 export function createWorkerStatus(db: SqliteDatabase, clock: IClock) {
 	const find = db.prepare(
-		"SELECT updated_at FROM worker_status WHERE name = 'relayer'",
+		"SELECT updated_at FROM worker_status WHERE name = 'payments_ready'",
 	);
 	return {
 		canSendPayments: (): boolean => {

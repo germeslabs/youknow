@@ -78,7 +78,8 @@ const schema = `
 		CHECK ((kind = 'buy') = (seller IS NOT NULL))
 	) STRICT;
 
-	-- The row 'lease' says which worker may work. Every other row is a worker loop and the time of its last
+	-- The row 'lease' says which worker may work. The row 'payments_ready' has the last time when the worker could send a
+	-- payment: the site accepts none without a fresh one. Every other row is a worker loop and the time of its last
 	-- completed step. Times are milliseconds since 1970.
 	CREATE TABLE IF NOT EXISTS worker_status (
 		name TEXT PRIMARY KEY,
