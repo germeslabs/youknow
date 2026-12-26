@@ -16,7 +16,14 @@ import {
   toolContracts,
   walletTools,
 } from "#/contracts/public";
-import { buyer, connectionId, fakeNativeHost, policyScope, profileKey } from "../support/fakes";
+import {
+  buyer,
+  connectionId,
+  fakeNativeHost,
+  fakeSignCall,
+  policyScope,
+  profileKey,
+} from "../support/fakes";
 import type { ApprovalRequest, CheckedOpening } from "#/contracts/service";
 
 describe("tools", () => {
@@ -92,8 +99,44 @@ describe("the stand-in for the native host keeps the promises of the interface",
   const sign = { kind: "sign", request } as const;
   const { signal } = new AbortController();
 
-  it("one approval opens one signing connection", async () => {
+  async function configuredHost() {
     const host = fakeNativeHost();
+    expect(await host.importCredentials(profileKey.profileId)).toEqual(ok(profileKey));
+    expect(await host.commitCredentials(profileKey, buyer)).toEqual(ok(undefined));
+    return host;
+  }
+
+  it.each(["rotate", "erase"] as const)(
+    "voids consent when credentials change (%s)",
+    async (change) => {
+      const host = await configuredHost();
+      expect(await host.requestApproval(request, signal)).toEqual(ok({ expiresAt: 100n }));
+      if (change === "rotate") {
+        const next = { ...profileKey, generation: 2 };
+        expect(await host.importCredentials(profileKey.profileId)).toEqual(ok(next));
+        expect(await host.commitCredentials(next, buyer)).toEqual(ok(undefined));
+      } else {
+        expect(await host.eraseCredentials(profileKey)).toEqual(ok(undefined));
+      }
+      expect(await host.openCdp(sign)).toEqual(refuse("unbound"));
+      expect(await host.requestApproval(request, signal)).toEqual(refuse("unbound"));
+      expect(host.opened).toEqual([]);
+    },
+  );
+
+  it("stops an already opened signing connection when the active credentials are erased", async () => {
+    const host = await configuredHost();
+    await host.requestApproval(request, signal);
+    const opened = await host.openCdp(sign);
+    if (!opened.ok) throw new Error(opened.error.code);
+    await host.eraseCredentials(profileKey);
+    expect(await opened.value.exchange(fakeSignCall(request.requestId))).toEqual(
+      refuse("provider_unavailable"),
+    );
+  });
+
+  it("one approval opens one signing connection", async () => {
+    const host = await configuredHost();
     expect(await host.requestApproval(request, signal)).toEqual(ok({ expiresAt: 100n }));
     expect((await host.openCdp(sign)).ok).toBe(true);
     expect(await host.openCdp(sign)).toEqual(refuse("cancelled"));
@@ -101,7 +144,7 @@ describe("the stand-in for the native host keeps the promises of the interface",
   });
 
   it("another request than the approved one signs nothing, and the approval is gone", async () => {
-    const host = fakeNativeHost();
+    const host = await configuredHost();
     await host.requestApproval(request, signal);
     const changed = { ...request, policyRevision: "policy-2" };
     expect(await host.openCdp({ kind: "sign", request: changed })).toEqual(refuse("cancelled"));
@@ -109,7 +152,7 @@ describe("the stand-in for the native host keeps the promises of the interface",
   });
 
   it("a lock between the approval and the signature stops it, also after the unlock", async () => {
-    const host = fakeNativeHost();
+    const host = await configuredHost();
     expect(await host.requestApproval(request, signal)).toEqual(ok({ expiresAt: 100n }));
     host.lock(true);
     expect(await host.openCdp(sign)).toEqual(refuse("wallet_locked"));
