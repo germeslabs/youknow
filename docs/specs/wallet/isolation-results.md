@@ -7,6 +7,10 @@ What W02 has measured, and what each result allows. The test is in [`wallet/test
 **The first build enables no wallet action in any mode. Public market reads stay available.** No environment has passed
 all checks, and most have not been tested. `readinessFor` in `decision.ts` answers `reads_only` for every one of them.
 
+This is now the team's chosen path, not only what the measurements force: on 27 December Alex decided the wallet reads the
+market only, with signing off, and the separate key-holding service (the "keeper" of PR 217) stays a design and is not built
+without a new word from Alex. So `reads_only` is the decision.
+
 Two findings on Linux explain why:
 
 - **Without a sandbox an agent reaches everything that belongs to the same user.** From the Bash tool of Claude Code, as an
