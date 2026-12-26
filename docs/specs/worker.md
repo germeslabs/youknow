@@ -145,7 +145,8 @@ checked again until the next start of the worker.
 1. They are sent as soon as the contract reports them as ready. Nobody has to ask.
 2. One participant who cannot be paid, for example an address blocked by USDC, must not stop the others. After five
    failures that come from the contract or USDC, not from the node, the claim is marked `blocked` in memory and reported
-   once as `claim_blocked`. It is tried again after a restart.
+   once as `claim_blocked`. A refused simulation and a mined transaction that has reverted both count. It is tried again
+   after a restart.
 3. There is no deadline: a participant can also claim directly at any time.
 
 ## 3. Prices

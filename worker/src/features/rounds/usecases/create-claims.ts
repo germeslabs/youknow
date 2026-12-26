@@ -5,7 +5,7 @@ import type { ClaimAnswer, ClaimReader } from "../ports/claims";
 import type { ClosedEntry, EntryLook } from "./create-entry-look";
 
 /** Then somebody cannot be paid at all, for example because USDC has blocked the address. */
-const REJECTIONS_TO_BLOCK = 5;
+const FAILURES_TO_BLOCK = 5;
 
 /**
  * Chooses the next refund or payout, the oldest round first. Nobody has to ask for their money. Must be asked last of
@@ -24,9 +24,9 @@ export function createClaims(deps: {
   onError: (error: unknown, subject: string) => void;
 }) {
   const { entries, reader, reportProblem, onError } = deps;
-  /** How often a contract has refused each claim. Starts again after a restart. */
-  const rejections = new Map<string, number>();
-  const isBlocked = ({ key }: RoundAction) => (rejections.get(key) ?? 0) >= REJECTIONS_TO_BLOCK;
+  /** How often a contract has refused each claim, before or after sending. Starts again after a restart. */
+  const failures = new Map<string, number>();
+  const isBlocked = ({ key }: RoundAction) => (failures.get(key) ?? 0) >= FAILURES_TO_BLOCK;
 
   return async function chooseAction(state: {
     block: { number: bigint; timestampMs: number };
@@ -62,7 +62,13 @@ export function createClaims(deps: {
       .toSorted((a, b) => Number(a.end - b.end) || Number(b.isRefund) - Number(a.isRefund))
       .find(({ action }) => !isBlocked(action) && !isDelayed(action.key));
     entries.setIdle(next === undefined);
-    return next && { ...next.action, onRejected: countRejection(next.action.key) };
+    if (!next) return undefined;
+    const { key } = next.action;
+    return {
+      ...next.action,
+      onRejected: ({ reason }: { reason: string }) => countFailure(key, reason),
+      onReverted: () => countFailure(key, "mined, but reverted"),
+    };
   };
 
   function claimsOf(deployment: Deployment, { entryId, refunds, isPayoutReady }: ClaimAnswer) {
@@ -73,12 +79,10 @@ export function createClaims(deps: {
     return claims;
   }
 
-  function countRejection(key: string) {
-    return ({ reason }: { reason: string }) => {
-      const count = (rejections.get(key) ?? 0) + 1;
-      rejections.set(key, count);
-      if (count >= REJECTIONS_TO_BLOCK) reportProblem("claim_blocked", key, true, { reason });
-    };
+  function countFailure(key: string, reason: string): void {
+    const count = (failures.get(key) ?? 0) + 1;
+    failures.set(key, count);
+    if (count >= FAILURES_TO_BLOCK) reportProblem("claim_blocked", key, true, { reason });
   }
 
   /** Paid out, scored and refunded to every buyer. A claim that nobody can receive counts as done. */
