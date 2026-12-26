@@ -26,7 +26,9 @@ const schema = `
 
 	-- Signed payments. The site adds a row as 'queued', then only the worker changes it: to 'sent', 'done' or 'failed'
 	-- with a reason. id is random, because anyone who knows it can read the state. entry_id is empty for a commit until it
-	-- is done; commit_hash and collateral are empty for a purchase. valid_after and valid_before are in seconds, as in the
+	-- is done. For a purchase, round_id, commit_hash, seller and price say which forecast the buyer agreed to pay for:
+	-- after a chain reorganization the same entry_id can belong to another one, and then the payment must not be sent.
+	-- seller is empty for a commit, collateral for a purchase. valid_after and valid_before are in seconds, as in the
 	-- signature, created_at is in milliseconds. Never log or show the signature.
 	CREATE TABLE IF NOT EXISTS payments (
 		id TEXT PRIMARY KEY,
@@ -35,7 +37,8 @@ const schema = `
 		kind TEXT NOT NULL CHECK (kind IN ('commit', 'buy')),
 		round_id TEXT NOT NULL,
 		entry_id TEXT,
-		commit_hash TEXT,
+		commit_hash TEXT NOT NULL,
+		seller TEXT,
 		price TEXT NOT NULL,
 		collateral TEXT,
 		from_address TEXT NOT NULL,
@@ -47,6 +50,7 @@ const schema = `
 		reason TEXT,
 		tx_hash TEXT,
 		created_at INTEGER NOT NULL,
+		CHECK ((kind = 'buy') = (seller IS NOT NULL)),
 		UNIQUE (chain_id, from_address, nonce)
 	) STRICT;
 	CREATE INDEX IF NOT EXISTS payments_by_state ON payments (state);

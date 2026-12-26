@@ -47,10 +47,29 @@ export const transferTypes = {
 	],
 } as const;
 
+/**
+ * An id of an entry is not enough: after a chain reorganization the same id can belong to another forecast. The
+ * contract accepts a copied hash, so the seller belongs to it too.
+ */
+export type Forecast = { roundId: bigint; seller: Hex; commitHash: Hex };
+
+export function isSameForecast(
+	one: Forecast | undefined,
+	other: Forecast | undefined,
+): boolean {
+	return (
+		one?.roundId === other?.roundId &&
+		one?.seller === other?.seller &&
+		one?.commitHash === other?.commitHash
+	);
+}
+
 /** An order together with what the contract says about it. */
 export type Quote = {
 	order: Order;
 	roundId: bigint;
+	/** Whose forecast a buyer pays for. Undefined for a commit. */
+	forecast: Forecast | undefined;
 	/** Price of one copy. */
 	price: bigint;
 	/** What the participant pays: the collateral for an entry, the price for a copy. */
