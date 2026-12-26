@@ -173,10 +173,14 @@ export async function startModel() {
       tools = new Set([...tools, ...own.keys()]);
       results = resultsOf(data);
       const next = plan[results.length];
-      tool = next && own.get(next.tool);
-      if (next && !tool) throw new Error(`The client did not offer ${next.tool}`);
-      await next?.before?.();
-      input = next?.input?.(results) ?? {};
+      try {
+        await next?.before?.();
+        input = next?.input?.(results) ?? {};
+        tool = next && own.get(next.tool);
+      } catch (error) {
+        // The session ends here, and the test sees too few results. An error would make the client repeat it for long.
+        process.stderr.write(`No next call: ${String(error)}\n`);
+      }
     } else if (mustSearch(data)) {
       id = `${searching}_${count}`;
       tool = search;

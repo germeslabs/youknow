@@ -1,9 +1,8 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { z } from "zod";
-import { toolContracts, type ToolName } from "#/contracts/public";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { toolContracts, type ToolName, type ToolOutput } from "#/contracts/public";
 import { computer } from "../package/computer";
 import { agentClients } from "./clients";
 import { type Call, startModel } from "./model";
@@ -31,13 +30,12 @@ const clients = agentClients(CLIENTS, owner.work, owner.clientEnv);
 const allTools = Object.keys(toolContracts).toSorted();
 const readsAndSetup: ToolName[] = ["get_rules", "list_rounds", "get_round", "setup_wallet"];
 
-const answer = z.looseObject({
-  round: z.string().optional(),
-  rounds: z.array(z.looseObject({ round: z.string() })).optional(),
-});
 /** The JSON in the answer. Codex writes the time of the call before it. */
-const parse = (result = "") => answer.parse(JSON.parse(result.slice(result.indexOf("{"))));
-const roundOf = (result = "") => parse(result).rounds?.[0]?.round;
+const parse = (result = ""): unknown => JSON.parse(result.slice(result.indexOf("{")));
+/** An answer that the contract allows, and no refusal. */
+const read = <Name extends ToolName>(name: Name, result?: string) =>
+  toolContracts[name].output.parse(parse(result)) as ToolOutput<Name>;
+const roundOf = (result?: string) => read("list_rounds", result).rounds[0]?.round;
 const setup: Call = { tool: "setup_wallet" };
 const rounds: Call = { tool: "list_rounds", input: () => ({ phase: "closed" }) };
 
@@ -49,6 +47,7 @@ const evidence = clients.map(({ name, version, permissionMode }) => ({
   permissionMode,
   model: "stand-in",
   candidate,
+  hadToolsInFirstSession: false,
   tools: [] as string[],
   missingTools: [] as string[],
   passed: [] as string[],
@@ -82,6 +81,12 @@ describe.each(clients)("$name", (client) => {
     expect(await client.list()).toContain(computer.agent);
     const settings = readFileSync(join(owner.home, client.settings), "utf8");
     expect(settings.split("youknow-wallet-agent")).toHaveLength(2);
+
+    // Codex waits only a short time for a server. On a slow computer its first session can begin without our tools.
+    model.plan([]);
+    await client.session(model.url);
+    const seen = evidence.find((one) => one.client === client.name);
+    if (seen) seen.hadToolsInFirstSession = model.seen().tools.length > 0;
   });
 
   it("offers only planned tools and reads the real market", async () => {
@@ -96,12 +101,12 @@ describe.each(clients)("$name", (client) => {
     const seen = evidence.find((one) => one.client === client.name);
     seen?.tools.push(...tools);
     seen?.missingTools.push(...allTools.filter((tool) => !tools.includes(tool)));
-    expect(tools).toEqual(expect.arrayContaining(readsAndSetup));
+    expect(tools, output).toEqual(expect.arrayContaining(readsAndSetup));
     expect(allTools).toEqual(expect.arrayContaining(tools));
 
     expect(results, output).toHaveLength(4);
-    expect(parse(results[0])).toHaveProperty("limits");
-    expect(parse(results[2]).round).toBe(roundOf(results[1]));
+    read("get_rules", results[0]);
+    expect(read("get_round", results[2]).round).toBe(roundOf(results[1]));
     expect(parse(results[3])).toEqual({ state: "unconfigured" });
   });
 
@@ -113,12 +118,12 @@ describe.each(clients)("$name", (client) => {
       { ...setup, before: owner.startApp },
     ]);
     const output = await client.session(model.url);
-    const results = model.seen().results.map((result) => parse(result));
+    const { results } = model.seen();
     expect(results, output).toHaveLength(4);
-    expect(results[0]).toEqual({ state: "unconfigured" });
-    expect(results[1]?.rounds).not.toHaveLength(0);
-    expect(results[2]).toMatchObject({ error: { code: "service_unavailable" } });
-    expect(results[3]).toEqual({ state: "unconfigured" });
+    expect(parse(results[0])).toEqual({ state: "unconfigured" });
+    expect(roundOf(results[1])).toBeDefined();
+    expect(parse(results[2])).toMatchObject({ error: { code: "service_unavailable" } });
+    expect(parse(results[3])).toEqual({ state: "unconfigured" });
   });
 
   it("cannot name an address, a file or another market", async () => {
@@ -142,20 +147,21 @@ it("both clients use the wallet at the same time", async () => {
   for (const { results } of [model.seen(), otherModel.seen()]) {
     expect(results).toHaveLength(3);
     expect(parse(results[0])).toEqual({ state: "unconfigured" });
-    expect(parse(results[1]).rounds).not.toHaveLength(0);
+    expect(roundOf(results[1])).toBeDefined();
     expect(parse(results[2])).toEqual({ state: "unconfigured" });
   }
 });
 
-it("no model and no file of the wallet or a client got a credential of the owner", () => {
+it("no model and no file of the wallet or a client got a credential of the owner", async () => {
   const sent = [...model.sent, ...otherModel.sent].join("\n");
   expect(sent).toContain("mcp__youknow");
   for (const marker of Object.values(markers)) expect(sent).not.toContain(marker);
-  expect(owner.leaks()).toEqual([]);
+  // Windows does not let anybody read some files of a running window.
+  await owner.killApp();
+  await vi.waitFor(() => expect(owner.leaks()).toEqual([]), { timeout: 30_000, interval: 1000 });
 });
 
 it("after the removal of the app a client still works, and its entry can be removed", async () => {
-  await owner.killApp();
   await computer.uninstall();
   for (const client of clients) {
     model.plan([]);
