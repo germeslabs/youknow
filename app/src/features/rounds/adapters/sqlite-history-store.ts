@@ -5,7 +5,7 @@ import {
 	newestFirst,
 	type TradeRecord,
 } from "../domain/history";
-import { earliest, type RoundRecord } from "../domain/round";
+import { type EntryRecord, earliest, type RoundRecord } from "../domain/round";
 import type { SellerEntryRecord } from "../domain/seller-stats";
 import type { HistoryStore } from "../ports/history-store";
 import type { Page } from "../ports/round-store";
@@ -34,6 +34,10 @@ const isMarked = `EXISTS (SELECT 1 FROM ${sameEntry("MarkedUnrevealed")})`;
  */
 const entryResult =
 	"CASE WHEN paid IS NOT NULL THEN paid - deposit WHEN is_marked THEN -(price * 8 / 5) * sold END";
+
+/** From the purchase and the refund of one buyer of one entry. `paid` is null before the refund. */
+const purchaseOfGroup = `max(CASE event.name WHEN 'ForecastBought' THEN ${field("price")} END) AS price,
+	max(CASE event.name WHEN 'RefundClaimed' THEN ${field("amount")} END) AS paid`;
 
 const mine = "event.chain_id = ?1 AND event.market = ?2 AND event.account = ?3";
 /** The pluses keep SQLite from walking through all events in this order: it takes the index by round or by account. */
@@ -75,13 +79,13 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 				${field("amount", "payment")} AS paid, ${soldCopies} AS sold, ${isMarked} AS is_marked
 			FROM event LEFT JOIN events payment ON payment.rowid = (SELECT other.rowid FROM ${sameEntry("PayoutClaimed")}))`,
 	);
-	// Refunds are read once and joined. Looking for each one among the events of its entry takes seconds when many bought it.
+	// One pass over the events of the account, grouped by entry: a join of purchases and refunds can take seconds, depending
+	// on what SQLite knows about the data. An account buys one copy of an entry at most.
 	const buyerTotals = db.prepare(
-		`WITH refunds AS MATERIALIZED (SELECT event.entry_id, ${field("amount")} AS amount
-			FROM events event WHERE event.name = 'RefundClaimed' AND ${mine}),
-		bought AS MATERIALIZED (SELECT ${field("price")} AS price, refunds.amount AS paid
-			FROM events event LEFT JOIN refunds ON refunds.entry_id = event.entry_id
-			WHERE event.name = 'ForecastBought' AND ${mine})
+		`WITH bought AS MATERIALIZED (SELECT ${purchaseOfGroup}
+			FROM events event INDEXED BY events_by_account
+			WHERE event.name IN ('ForecastBought', 'RefundClaimed') AND ${mine}
+			GROUP BY event.entry_id HAVING price IS NOT NULL)
 		SELECT count(*) AS purchases, count(paid) AS closed, ${sum("price")} AS spent, ${sum("paid")} AS refunded,
 			${sum("max(paid - price, 0)")} AS compensation, ${sum("paid - price")} AS result FROM bought`,
 	);
@@ -105,26 +109,32 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 			count(*) ${others} AS other_entries, count(DISTINCT account) ${others} AS other_sellers FROM made`,
 	);
 	const countPurchases = db.prepare(
-		`WITH refunds AS MATERIALIZED (SELECT event.chain_id, event.market, event.entry_id, event.account,
-				${field("amount")} AS amount
-			FROM events event WHERE event.name = 'RefundClaimed' AND ${served}),
-		tests AS MATERIALIZED (SELECT event.chain_id, event.market, event.entry_id
+		`WITH tests AS MATERIALIZED (SELECT event.chain_id, event.market, event.entry_id
 			FROM events event WHERE event.name = 'ForecastCommitted' AND ${testWallet} AND ${served}),
-		bought AS MATERIALIZED (SELECT event.account, ${field("price")} AS price, refunds.amount AS paid,
-				${testWallet} OR tests.entry_id IS NOT NULL AS is_test
-			FROM events event
-			LEFT JOIN refunds ON refunds.entry_id = event.entry_id AND refunds.account = event.account
-				AND refunds.market = event.market AND refunds.chain_id = event.chain_id
-			LEFT JOIN tests ON tests.entry_id = event.entry_id
-				AND tests.market = event.market AND tests.chain_id = event.chain_id
-			WHERE event.name = 'ForecastBought' AND ${served})
+		bought AS MATERIALIZED (SELECT event.account, ${purchaseOfGroup},
+				${testWallet} OR (event.chain_id, event.market, event.entry_id) IN tests AS is_test
+			FROM events event WHERE event.name IN ('ForecastBought', 'RefundClaimed') AND ${served}
+			GROUP BY event.chain_id, event.market, event.entry_id, event.account HAVING price IS NOT NULL)
 		SELECT count(*) AS purchases, count(DISTINCT account) AS buyers, ${sum("price")} AS volume,
 			${sum("max(paid - price, 0)")} AS compensation,
 			count(*) ${others} AS other_purchases, count(DISTINCT account) ${others} AS other_buyers,
 			${sum("price", others)} AS other_volume, ${sum("max(paid - price, 0)", others)} AS other_compensation
 		FROM bought`,
 	);
+	// The same rule as `hasForEntry` of the envelopes slice, see "An envelope belongs to an entry" in docs/specs/backend.md.
+	// It is repeated here to read it in the same snapshot. Only whether the envelope is there: its forecast is secret.
+	const findEnvelope = db.prepare(
+		`SELECT 1 FROM envelopes WHERE chain_id = ? AND market = ? AND commit_hash = ? AND round_id = ? AND seller = ?`,
+	);
 	const reader = createRecordReader(db);
+	const hasEnvelope = ({ chainId, market, roundId, committed }: EntryRecord) =>
+		findEnvelope.get(
+			chainId,
+			market,
+			committed.commitHash,
+			roundId,
+			committed.seller,
+		) !== undefined;
 	const loadAsOf = (markets: readonly Market[]) =>
 		earliest(
 			markets.map(({ chainId, market }) =>
@@ -165,10 +175,17 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 		};
 	};
 	return {
-		listTrades: async ({ chainId, market, roundId }, page) =>
-			listTrades
-				.all(chainId, market, roundId, ...pageOf(page))
-				.map((row) => toTrade(row)),
+		readTrades: async ({ chainId, market, roundId }, page) =>
+			inSnapshot(db, () => {
+				if (!reader.getRound(chainId, market, String(roundId)))
+					return undefined;
+				return {
+					asOf: reader.getCaughtUpTo(chainId, market),
+					trades: listTrades
+						.all(chainId, market, String(roundId), ...pageOf(page))
+						.map((row) => toTrade(row)),
+				};
+			}),
 		readAccount: async (markets, account, page, maxHistory) =>
 			inSnapshot(db, () => {
 				// Many deals and entries are in the same round, and reading a round counts all its events.
@@ -193,7 +210,7 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 						const entry = reader.getEntry(chainId, market, entryId);
 						if (!entry)
 							throw new Error(`A deal is stored without its entry ${entryId}`);
-						return { ...deal, round, entry };
+						return { ...deal, round, entry, envelopeReady: hasEnvelope(entry) };
 					});
 				const past = markets.flatMap((market) => {
 					const asOf = reader.getCaughtUpTo(market.chainId, market.market);

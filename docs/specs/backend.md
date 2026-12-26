@@ -75,7 +75,8 @@ that got 202 cannot learn the result. The claims are what
   clipped to 2000-8000. `sellerStats` and `testWallet` are in [section 7](#7-seller-numbers).
 - **Trade:** `kind`, `entryId`, `account`, `testWallet`, `amount`, `time`, `txHash`. `kind` says what `amount` is: the
   deposit of the seller in a `sale`, the price in a `purchase`, what was paid out in a `refund` to the buyer or a `payout` to
-  the seller, with the deposit. `asOf` of this list is about the market of the round only.
+  the seller, with the deposit. `asOf` of this list is about the market of the round only, and the whole answer comes
+  from one state of the database.
 - **Account:** `address`, `testWallet`, `totals`, `deals`, and `sellerStats`: a list with one element for each `kind` of
   rounds that has a history ([section 7](#7-seller-numbers)). An address that never traded has empty lists, not 404.
   - **Deal:** `side` (`sold` or `bought`), `time`, `txHash`, `result`, `paidTx`, `round` and `entry`. The entry has the `testWallet` of its

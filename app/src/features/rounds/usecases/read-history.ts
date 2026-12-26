@@ -15,7 +15,6 @@ import {
 } from "../domain/seller-stats";
 import type { HistoryStore } from "../ports/history-store";
 import {
-	completeUpTo,
 	MAX_HISTORY,
 	PAGE_SIZE,
 	type ReadRoundsDeps,
@@ -24,7 +23,10 @@ import {
 
 type Hex = `0x${string}`;
 
-export type ReadHistoryDeps = ReadRoundsDeps & { history: HistoryStore };
+/** Each answer is one call of the store, so that its parts come from one state of the database. */
+export type ReadHistoryDeps = Pick<ReadRoundsDeps, "markets" | "loadNow"> & {
+	history: HistoryStore;
+};
 
 type Paged = { nextCursor: Position | null; asOf: number | null };
 
@@ -34,25 +36,24 @@ export async function listTrades(
 	id: { chainId: number; market: Hex; roundId: bigint },
 	cursor?: Position,
 ): Promise<{ items: Trade[] } & Paged & { now: number }> {
-	const { store, history, loadNow } = deps;
+	const { history, loadNow } = deps;
 	requireServedMarket(deps.markets, id);
 	const now = Number(await loadNow());
-	// Trades have no seller history, so only the market of the round matters.
-	const asOf = await completeUpTo(store, [id]);
-	const round = await store.getRound(id.chainId, id.market, id.roundId);
-	if (!round)
+	const stored = await history.readTrades(id, {
+		after: cursor,
+		limit: PAGE_SIZE + 1,
+	});
+	if (!stored)
 		throw notFound(
 			"There is no such round. A new one appears about 10 seconds after it was opened",
 			"rounds.unknown_round",
 		);
-	const { page, nextCursor } = cutPage(
-		await history.listTrades(round, { after: cursor, limit: PAGE_SIZE + 1 }),
-	);
+	const { page, nextCursor } = cutPage(stored.trades);
 	const items = page.map(({ position: _, ...trade }) => ({
 		...trade,
 		testWallet: findTestWallet(trade.account) ?? null,
 	}));
-	return { items, nextCursor, asOf, now };
+	return { items, nextCursor, asOf: stored.asOf, now };
 }
 
 export type Account = {
@@ -71,7 +72,7 @@ export async function readAccount(
 	address: Hex,
 	cursor?: Position,
 ): Promise<Account & Paged & { now: number | null }> {
-	const { markets, history, loadNow, hasEnvelope } = deps;
+	const { markets, history, loadNow } = deps;
 	const now = markets.length === 0 ? null : await loadNow();
 	const { asOf, totals, deals, past } = await history.readAccount(
 		markets,
@@ -80,24 +81,14 @@ export async function readAccount(
 		MAX_HISTORY,
 	);
 	const { page, nextCursor } = cutPage(deals);
-	const describe = async (
+	const describe = (
 		{ side, time, txHash, result, paidTx, ...deal }: (typeof deals)[number],
 		now: bigint,
-	): Promise<Deal> => {
-		const { chainId, market, committed } = deal.entry;
-		const { seller, commitHash } = committed;
-		const roundId = BigInt(deal.entry.roundId);
+	): Deal => {
 		const round = toRound(deal.round, now);
-		const envelopeReady = await hasEnvelope({
-			chainId,
-			market,
-			roundId,
-			seller,
-			commitHash,
-		});
 		const entry = {
-			...toEntry(deal.entry, round.phase, envelopeReady),
-			testWallet: findTestWallet(seller) ?? null,
+			...toEntry(deal.entry, round.phase, deal.envelopeReady),
+			testWallet: findTestWallet(deal.entry.committed.seller) ?? null,
 		};
 		return { side, time, txHash, result, paidTx, round, entry };
 	};
@@ -114,10 +105,7 @@ export async function readAccount(
 		sellerStats: roundKinds.flatMap(
 			(kind) => toSellerStats(kind, pastEntries) ?? [],
 		),
-		deals:
-			now === null
-				? []
-				: await Promise.all(page.map((deal) => describe(deal, now))),
+		deals: now === null ? [] : page.map((deal) => describe(deal, now)),
 		nextCursor,
 		asOf,
 		now: now === null ? null : Number(now),

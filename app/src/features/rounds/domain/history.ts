@@ -72,7 +72,12 @@ export type AccountRecord = {
 	asOf: number | null;
 	/** One for each market. */
 	totals: AccountTotals[];
-	deals: (DealRecord & { round: RoundRecord; entry: EntryRecord })[];
+	deals: (DealRecord & {
+		round: RoundRecord;
+		entry: EntryRecord;
+		/** Whether the server can deliver the forecast. */
+		envelopeReady: boolean;
+	})[];
 	/** The newest entries as a seller. `asOf` is about the market of the entry. */
 	past: {
 		record: SellerEntryRecord;

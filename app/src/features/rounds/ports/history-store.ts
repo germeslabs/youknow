@@ -10,10 +10,11 @@ type Market = Pick<RoundRecord, "chainId" | "market">;
 
 /** What happened in the markets, from the events that the worker stored. Lists are newest first. */
 export type HistoryStore = {
-	listTrades: (
-		round: Pick<RoundRecord, "chainId" | "market" | "roundId">,
+	/** Undefined for a round that is not stored. `asOf` is about its market. */
+	readTrades: (
+		round: Market & { roundId: bigint },
 		page: Page,
-	) => Promise<TradeRecord[]>;
+	) => Promise<{ asOf: number | null; trades: TradeRecord[] } | undefined>;
 	/** `page` is about the deals. At most `maxHistory` past entries are read in each market. */
 	readAccount: (
 		markets: readonly Market[],

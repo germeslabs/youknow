@@ -50,7 +50,6 @@ function setup(markets = [market], db = openDatabase()) {
 		store: createSqliteRoundStore(db),
 		history: createSqliteHistoryStore(db),
 		loadNow: async () => 500n,
-		hasEnvelope: async () => true,
 	};
 	return {
 		db,
@@ -532,6 +531,87 @@ it("does not show the entry of another seller that took the same number", async 
 		{ txHash: "0x2", entry: { seller, committedTx: "0x2" } },
 	]);
 	expect((await readAccount(base.deps, seller)).deals).toEqual([]);
+});
+
+it("reads whether a forecast can be delivered together with the deal", async () => {
+	let isSaving = false;
+	const saveEnvelope = (by: string) =>
+		base.worker
+			.prepare(
+				"INSERT INTO envelopes VALUES (84532, ?, ?, '1', ?, '[]', '0x', 0)",
+			)
+			.run(market.market, `0x${"7".repeat(64)}`, by);
+	const base = setupWithWorker(() => {
+		if (!isSaving) return;
+		isSaving = false;
+		base.buy(1, 1, second);
+		saveEnvelope(seller);
+	});
+	base.open(1);
+	base.commit(1, 1, seller, 3);
+	base.commit(1, 2, second, 3);
+	base.buy(1, 1, buyer);
+	base.buy(1, 2, buyer);
+	base.open(2);
+	base.commit(2, 3, seller, 3);
+	base.buy(2, 3, buyer);
+	const read = async () =>
+		(await readAccount(base.deps, buyer)).deals.map(({ entry }) => [
+			entry.entryId,
+			entry.sold,
+			entry.envelopeReady,
+		]);
+	isSaving = true;
+	expect(await read()).toEqual([
+		["3", 1, false],
+		["2", 1, false],
+		["1", 1, false],
+	]);
+	// All three have the same hash, but the envelope is for the seller and the round of entry 1.
+	expect(await read()).toEqual([
+		["3", 1, false],
+		["2", 1, false],
+		["1", 2, true],
+	]);
+});
+
+it("shows the trades of a round or no round, never an empty round that had trades", async () => {
+	let isRemoving = false;
+	const base = setupWithWorker(() => {
+		if (isRemoving) base.worker.exec("DELETE FROM events");
+	});
+	base.open(1);
+	base.commit(1, 1, seller, 1);
+	isRemoving = true;
+	expect((await listTrades(base.deps, id)).items).toHaveLength(1);
+	await expect(listTrades(base.deps, id)).rejects.toMatchObject({
+		code: "rounds.unknown_round",
+	});
+});
+
+it("stays fast for a buyer of many entries, whatever SQLite knows about the data", async () => {
+	const { db, deps, open, commit, buy, pay } = setup();
+	db.exec("BEGIN");
+	for (let round = 1; round <= 400; round++) open(round);
+	for (let entry = 1; entry <= 4000; entry++) {
+		const round = Math.ceil(entry / 10);
+		commit(round, entry, `0x${String(entry).padStart(40, "0")}`, 1);
+		buy(round, entry, buyer);
+		pay("RefundClaimed", entry, buyer, 1_000_000, round);
+	}
+	db.exec("COMMIT; ANALYZE");
+	// Statements prepared after ANALYZE use its numbers.
+	const history = createSqliteHistoryStore(db);
+	const start = performance.now();
+	const { all } = await history.getStats([market], []);
+	const { totals } = await readAccount({ ...deps, history }, buyer);
+	expect(performance.now() - start).toBeLessThan(700);
+	expect(all).toMatchObject({ purchases: 4000, compensation: "0" });
+	expect(totals.buyer).toMatchObject({
+		closedPurchases: 4000,
+		refunded: "4000000000",
+		result: "0",
+	});
 });
 
 it("pays back what the sold copies did not take from a larger deposit", async () => {
