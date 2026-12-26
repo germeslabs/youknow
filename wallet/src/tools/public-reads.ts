@@ -1,16 +1,10 @@
-import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
-import {
-  describeError,
-  type MarketClient,
-  type publicTools,
-  refuse,
-  toolContracts,
-  type ToolInput,
-} from "#/contracts/public";
+import type { McpServer } from "@modelcontextprotocol/server";
+import type { MarketClient, publicTools } from "#/contracts/public";
+import { registerTool, type ToolText } from "./register-tool";
 
 type PublicTool = (typeof publicTools)[number];
 
-const texts: Record<PublicTool, { title: string; description: string }> = {
+const texts: Record<PublicTool, ToolText> = {
   get_rules: {
     title: "Rules of the market",
     description:
@@ -30,45 +24,15 @@ const texts: Record<PublicTool, { title: string; description: string }> = {
 
 /** The reads that need no wallet and no desktop app. Each is declared here, never copied from the market's own list. */
 export function registerPublicReads(server: McpServer, market: MarketClient): void {
-  const register = <Name extends PublicTool>(name: Name) => {
-    const run = async (input: ToolInput<Name>, context: ServerContext) => {
-      const startedAt = performance.now();
-      const result = await market[name](input, context.mcpReq.signal).catch(() =>
-        refuse("internal"),
-      );
-      logCall(name, result.ok ? "ok" : result.error.code, startedAt);
-      if (!result.ok)
-        return {
-          isError: true,
-          content: [{ type: "text" as const, text: JSON.stringify(describeError(result.error)) }],
-        };
-      return {
-        structuredContent: result.value as Record<string, unknown>,
-        // Some clients show the model only the text, some only the structured content.
-        content: [{ type: "text" as const, text: JSON.stringify(result.value) }],
-      };
-    };
-    const { input, output } = toolContracts[name];
-    server.registerTool(
+  const register = (name: PublicTool) =>
+    registerTool(
+      server,
       name,
-      {
-        ...texts[name],
-        inputSchema: input,
-        outputSchema: output,
-        annotations: { readOnlyHint: true, openWorldHint: false },
-      },
-      // The library derives this type from the schema, which it cannot do for a schema that is still generic.
-      run as never,
+      { text: texts[name], hints: { readOnlyHint: true } },
+      // One name stands for one tool, which the compiler cannot see in a union of names.
+      market[name] as never,
     );
-  };
-
   register("get_rules");
   register("list_rounds");
   register("get_round");
-}
-
-/** Stdout belongs to MCP. Arguments, answers and error texts are never logged. */
-function logCall(tool: PublicTool, outcome: string, startedAt: number): void {
-  const ms = Math.round(performance.now() - startedAt);
-  process.stderr.write(`${JSON.stringify({ event: "tool", tool, outcome, ms })}\n`);
 }
