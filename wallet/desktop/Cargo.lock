@@ -4750,6 +4750,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "youknow-wallet-isolation-linux"
+version = "0.0.0"
+dependencies = [
+ "nix",
+ "sha2",
+ "tokio",
+ "zbus 6.9.0",
+]
+
+[[package]]
 name = "youknow-wallet-store-linux"
 version = "0.0.0"
 dependencies = [
