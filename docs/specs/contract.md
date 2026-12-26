@@ -1,6 +1,6 @@
 # Forecast market contract
 
-Status: draft, waiting for approval.
+Status: approved, except agent balances (section 10 and everything about them in the other sections), which are proposed.
 
 The contract, `YouKnowMarket`, runs forecast rounds, holds buyers' payments, sellers' collateral and agent balances in USDC, scores revealed forecasts against oracle prices and pays both sides.
 
@@ -92,7 +92,7 @@ Example: the price is 10 USDC and the forecast is 80% on one asset. If it comes 
 - **Price** is above zero and a multiple of 5 base units, so that 1.6 × P is a whole number.
 - **Committing is free.** The seller deposits only the collateral.
 - **Rounding:** the seller's share of one copy is `floor(P × S / 1e10)`, rounded down for negative scores too. The buyer gets the rest. Payouts of an entry always add up to its deposits.
-- **Amounts:** with `share = sellerShare(P, S)`, which can be negative, a refund pays `P − share` and a payout pays `collateral + sold × share`. In a voided round they pay `P` and `collateral`. `escrowed` grows by every deposit and shrinks by every claim paid out in USDC. Agent balances are part of it too (section 10).
+- **Amounts:** with `share = sellerShare(P, S)`, which can be negative, a refund pays `P − share` and a payout pays `collateral + sold × share`. In a voided round they pay `P` and `collateral`. `escrowed` grows by every deposit and shrinks by every claim paid out in USDC. Agent balances are part of it too, with their deposits and withdrawals (section 10).
 - **One entry** per seller per round, which cannot be changed or cancelled. **One copy** per buyer per entry.
 - A seller may buy their own entry. It earns nothing: the money moves between their own wallets.
 
@@ -300,7 +300,7 @@ Test vector: chain id `84532`, market `0x222222222222222222222222222222222222222
 
 ## 11. Errors
 
-Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `ZeroAddress` applies to each of the three constructor arguments. `NotBuyer` means the address has no purchase of this entry. In `openRound`, a zero feed in the basket gives `BadBasket`, checked before `BenchmarkInBasket`. On the signed commit and purchase the order is `NotRelayer`, then the row for the commit or the purchase, then `AuthorizationTooLong`, then the USDC transfer. In `buyFromBalance` the order is `NotRelayer`, then the row for the purchase, then `DailyLimitExceeded`, then `InsufficientBalance`.
+Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardReentrantCall()` and `SafeERC20FailedOperation(address token)`, which are not part of the market interface. Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `ZeroAddress` applies to each of the three constructor arguments. `NotBuyer` means the address has no purchase of this entry. In `openRound`, a zero feed in the basket gives `BadBasket`, checked before `BenchmarkInBasket`. On the signed commit and purchase the order is `NotRelayer`, then the row for the commit or the purchase, then `AuthorizationTooLong`, then the USDC transfer. In `buyFromBalance` the order is `NotRelayer`, then the row for the purchase, then `DailyLimitExceeded`, then `InsufficientBalance`.
 
 | Where | Errors |
 | --- | --- |
@@ -425,9 +425,9 @@ Agent balances:
 Each stage is a separate pull request.
 
 1. This specification.
-2. Foundry project, contract interfaces, including signed payments and agent balances, and the score library. The app can build against the ABI from here.
+2. Foundry project, contract interfaces and the score library. The app can build against the ABI from here.
 3. Rounds, commits and purchases with `approve`.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
-5. Signed payments and recovery of intercepted payments.
-6. Agent balances. Stages 5 and 6 come before the deployment because a deployed contract cannot change, and signed payments and agent balances are the app's main paths.
-7. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
+5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path.
+6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
+7. Agent balances: their interfaces, functions, events, errors and tests. Until this stage the ABI does not have them. A deployed contract cannot change, so they come either before the deployment of stage 6 or with a later one. After a later deployment, old rounds finish on the old contract.

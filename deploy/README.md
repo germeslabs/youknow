@@ -43,31 +43,39 @@ Fill in the values in that file on the server.
 
 ## Update
 
-The two containers are updated separately, so a change to the site does not restart the worker. Site:
+The two containers are updated separately, so a change to the site does not restart the worker.
+
+The site updates itself. Cron runs `autodeploy.sh` every minute: it waits until the checks on the latest `main` commit are green, builds the image and replaces only `web`. If the new version is not healthy, it goes back to the previous image and writes to the Telegram group. A commit that failed for any reason (checks, build, health, disk space, local changes) is not tried again by cron, also when its checks are re-run and turn green or disk space is freed: merge a fix or deploy by hand. If the log mentions `index.lock` and no git command is running, delete `.git/index.lock` first.
+
+Turn it on once. On a server that was installed earlier, first run `git pull --ff-only` in the checkout to get the script. Once the checks are green, the first run deploys the latest `main` even if the checkout is already on it, because the script cannot know which commit the running container is from:
 
 ```bash
-cd ~/projects/youknow/deploy
-git pull --ff-only
-docker compose up -d --build --wait --no-deps web
-docker image prune -f --filter label=project=youknow
+mkdir -p ~/.local/state/youknow
+(crontab -l 2>/dev/null | grep -v youknow/deploy/autodeploy.sh; echo '* * * * * $HOME/projects/youknow/deploy/autodeploy.sh >>$HOME/.local/state/youknow/autodeploy.log 2>&1') | crontab -
 ```
 
-Worker, once it is enabled, and only while it is not sending transactions:
+Pause it with `touch ~/.config/youknow/autodeploy-off`, and remove that file to resume. Check the site after pausing: a paused server does not finish an interrupted update either. The log is `~/.local/state/youknow/autodeploy.log`.
+
+To deploy the latest `main` by hand, also while automatic updates are paused or after a failure. The checks must be green here too:
+
+```bash
+~/projects/youknow/deploy/autodeploy.sh --now
+```
+
+The worker is only updated by hand, once it is enabled and while it is not sending transactions. `flock` keeps site updates out until both steps are done:
 
 ```bash
 cd ~/projects/youknow/deploy
-git pull --ff-only
-docker compose build web
-docker compose up -d --no-deps worker
+flock ~/.local/state/youknow/autodeploy.lock sh -c 'docker compose build web && docker compose up -d --no-deps worker'
 ```
 
 `build web` builds the image that all containers use. It does not restart the site.
 
-The prune command removes only our old images. The server is shared, so never prune without the filter.
+The current site image and the one to return to (`youknow:previous`) are kept, older ones are deleted. The server is shared, so never run `docker image prune` without `--filter label=project=youknow`.
 
 ## Backups
 
-The `backup` container copies the database every 10 minutes into the `youknow_backups` volume and keeps the copies for 24 hours. They hold unrevealed forecasts: never take them off the server.
+The `backup` container copies the database every 10 minutes into the `youknow_backups` volume and keeps the copies for at least 24 hours. They hold unrevealed forecasts: never take them off the server.
 
 ```bash
 docker compose logs --tail 5 backup
@@ -81,12 +89,12 @@ cd ~/projects/youknow/deploy
 ./restore.sh app-....sqlite
 ```
 
-The script stops the containers, saves the current database files unchanged in `/backups/before-restore-<time>`, puts the copy in place and starts `web` and `backup` again. Start the worker yourself after checking the result: `docker compose start worker`.
+The script stops the containers, saves the current database files unchanged in `/backups/before-restore-<time>`, puts the copy in place and starts `web` and `backup` again. Delete that folder when it is no longer needed. Start the worker yourself after checking the result: `docker compose start worker`.
 
-After a change to `backup.mjs` or to the `backup` part of `compose.yaml`:
+`autodeploy.sh` also restarts `backup` when its files change. By hand:
 
 ```bash
-docker compose up -d --no-deps --force-recreate backup
+flock ~/.local/state/youknow/autodeploy.lock docker compose up -d --no-deps --force-recreate backup
 ```
 
 ## Alerts
