@@ -16,6 +16,13 @@
       "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
       "maxPrice": "1000000"
     },
+    "listing": {
+      "round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/3",
+      "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+      "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "envelopeReady": true
+    },
     "quote": {
       "orderId": "order-1",
       "expiresAt": "1800000070",
@@ -324,6 +331,62 @@
       },
       "code": "policy_denied",
       "field": "policy.payments.markets"
+    },
+    {
+      "name": "a listing of another entry",
+      "set": {
+        "listing.entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/8"
+      },
+      "code": "order_mismatch",
+      "field": "listing.entry"
+    },
+    {
+      "name": "a listing of another round",
+      "set": {
+        "listing.round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/4"
+      },
+      "code": "order_mismatch",
+      "field": "listing.round"
+    },
+    {
+      "name": "a listing of another market",
+      "set": {
+        "listing.round": "84532/0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/3"
+      },
+      "code": "order_mismatch",
+      "field": "listing.round"
+    },
+    {
+      "name": "a listing of another seller",
+      "set": {
+        "listing.seller": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "listing.seller"
+    },
+    {
+      "name": "a listing of another forecast",
+      "set": {
+        "listing.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+      },
+      "code": "order_mismatch",
+      "field": "listing.commitHash"
+    },
+    {
+      "name": "a forecast that the market does not have yet",
+      "set": {
+        "listing.envelopeReady": false
+      },
+      "code": "not_for_sale",
+      "field": "listing.envelopeReady"
+    },
+    {
+      "name": "an owner without a limit",
+      "set": {
+        "profile.maxPrice": "0"
+      },
+      "code": "price_too_high",
+      "field": "profile.maxPrice"
     },
     {
       "name": "no order id",
@@ -1044,14 +1107,16 @@
     {
       "name": "a reorganization put another forecast behind the id",
       "set": {
-        "chain.entry.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+        "chain.entry.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+        "listing.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
       },
       "result": "different"
     },
     {
       "name": "a reorganization put another seller behind the id",
       "set": {
-        "chain.entry.seller": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        "chain.entry.seller": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "listing.seller": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
       },
       "result": "different"
     },
@@ -1059,9 +1124,17 @@
       "name": "a reorganization moved the entry to another round",
       "set": {
         "chain.entry.roundId": "4",
-        "chain.round.roundId": "4"
+        "chain.round.roundId": "4",
+        "listing.round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/4"
       },
       "result": "different"
+    },
+    {
+      "name": "a reorganization that the market has not noticed",
+      "set": {
+        "chain.entry.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+      },
+      "result": "order_mismatch"
     },
     {
       "name": "a new quote with another order id",

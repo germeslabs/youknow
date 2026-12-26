@@ -23,11 +23,22 @@ import { hashOrder, parseTypedData } from "./typed-data";
 /** The first release pays only here, whatever a list of deployments may hold later. */
 const BASE_SEPOLIA = 84_532;
 
+/** What `get_round` says about the entry, NOT checked. */
+export type Listing = {
+  round: string;
+  entry: string;
+  seller: string;
+  commitHash: string;
+  envelopeReady: boolean;
+};
+/** `listing` is optional only until `OrderQuestion` of W01 has it. Without it every order is refused. */
+export type ListedQuestion = OrderQuestion & { listing?: Listing };
+
 /** Why an order is refused. `field` is for tests and never holds a value: the agent gets only the code. */
 export type Refusal = { code: ErrorCode; field: string };
 
 export const orderValidator: OrderValidator = {
-  check: (question) => {
+  check: (question: ListedQuestion) => {
     const outcome = inspectOrder(question);
     return "order" in outcome ? ok(outcome.order) : refuse(outcome.refusal.code);
   },
@@ -49,9 +60,9 @@ export const orderValidator: OrderValidator = {
  * the differences that nothing honest explains, then the reasons that an honest market can have.
  */
 export function inspectOrder(
-  question: OrderQuestion,
+  question: ListedQuestion,
 ): { order: CheckedOrder } | { refusal: Refusal } {
-  const { request, profile, quote, policy, chain } = question;
+  const { request, profile, listing, quote, policy, chain } = question;
   const { entry } = request;
   const { time } = chain.head;
   const no = (code: ErrorCode, field: string) => ({ refusal: { code, field } });
@@ -78,7 +89,15 @@ export function inspectOrder(
     return no("policy_denied", "policy.payments.markets");
 
   if (quote.orderId === "") return no("order_mismatch", "quote.orderId");
-  if (!isSameEntry(quote.entry, entry)) return no("order_mismatch", "quote.entry");
+  if (!isSameReference(quote.entry, entry)) return no("order_mismatch", "quote.entry");
+  // Only the market knows whether it has the forecast. The rest shows that its answer is about this very entry.
+  if (!listing) return no("not_for_sale", "listing");
+  if (!isSameReference(listing.entry, entry)) return no("order_mismatch", "listing.entry");
+  if (!isSameReference(listing.round, { chainId, market, id: chain.round.roundId }))
+    return no("order_mismatch", "listing.round");
+  if (!isSameHex(listing.seller, chain.entry.seller)) return no("order_mismatch", "listing.seller");
+  if (!isSameHex(listing.commitHash, chain.entry.commitHash))
+    return no("order_mismatch", "listing.commitHash");
   const { price } = chain.entry;
   if (price <= 0n) return no("order_mismatch", "chain.entry.price");
   if (quote.price !== price) return no("order_mismatch", "quote.price");
@@ -117,6 +136,7 @@ export function inspectOrder(
 
   if (chain.round.isVoided) return no("not_for_sale", "chain.round.isVoided");
   if (chain.hasBought) return no("already_bought", "chain.hasBought");
+  if (!listing.envelopeReady) return no("not_for_sale", "listing.envelopeReady");
   if (chain.entry.copiesLeft <= 0n) return no("not_for_sale", "chain.entry.copiesLeft");
   // USDC asks the code of such an address and ignores its key, so our check of the signature would prove nothing.
   if (chain.buyerHasCode) return no("order_mismatch", "chain.buyerHasCode");
@@ -144,10 +164,10 @@ export function inspectOrder(
   return { order };
 }
 
-function isSameEntry(text: string, entry: Reference): boolean {
+function isSameReference(text: string, reference: Reference): boolean {
   return (
     referenceSchema.safeParse(text).success &&
-    formatReference(parseReference(text)) === formatReference(entry)
+    formatReference(parseReference(text)) === formatReference(reference)
   );
 }
 
