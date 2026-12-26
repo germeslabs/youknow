@@ -21,7 +21,8 @@ const suffix = process.platform === "win32" ? ".exe" : "";
 const app = path(`../../desktop/target/release/youknow-wallet${suffix}`);
 const agentArgs = ["--import", path("../server/fake-network.ts"), path("../../dist/agent.js")];
 
-const home = mkdtempSync(join(tmpdir(), "yk-"));
+// The temporary folder of macOS is so long that the path of a socket in it does not fit.
+const home = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "yk-"));
 const env = Object.fromEntries(
   // oxlint-disable-next-line node/no-process-env -- the app needs the desktop session of this run
   Object.entries({ ...process.env, HOME: home, USERPROFILE: home }).filter(

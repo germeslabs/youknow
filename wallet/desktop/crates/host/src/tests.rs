@@ -147,6 +147,15 @@ struct Stage {
     service: Arc<Service>,
     _home: tempfile::TempDir,
 }
+/// The temporary folder of macOS is so long that the path of a socket in it does not fit.
+fn short_home() -> tempfile::TempDir {
+    if cfg!(unix) {
+        tempfile::tempdir_in("/tmp").unwrap()
+    } else {
+        tempfile::tempdir().unwrap()
+    }
+}
+
 fn stage() -> Stage {
     let log = Log::default();
     let native = Native {
@@ -157,7 +166,7 @@ fn stage() -> Stage {
         approvals: Box::new(log.clone()),
         cdp: Box::new(log.clone()),
     };
-    let home = tempfile::tempdir().unwrap();
+    let home = short_home();
     let installation = Name::random();
     let endpoint = Endpoint::new(home.path(), &installation);
     let listener = endpoint.bind().unwrap();
