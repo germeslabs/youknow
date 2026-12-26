@@ -72,9 +72,9 @@ it.each([
 });
 
 it.each([
-	["ForecastBought", "claimRefund"],
-	["ForecastCommitted", "claimPayout"],
-])("gives the transaction for %s", async (event, functionName) => {
+	["ForecastBought", "claimRefundFor", [5n, address]],
+	["ForecastCommitted", "claimPayoutFor", [5n]],
+])("gives the transaction for %s", async (event, functionName, args) => {
 	const { call, chain, addEvent, catchUp } = await startMarket();
 	addEvent(event, "5", {}, account);
 	catchUp(chain.now);
@@ -85,7 +85,7 @@ it.each([
 	expect(rest).toEqual({ chainId: 84532, to: deployment.market, value: "0" });
 	expect(decodeFunctionData({ abi: youKnowMarketAbis[1], data })).toEqual({
 		functionName,
-		args: [5n],
+		args,
 	});
 });
 

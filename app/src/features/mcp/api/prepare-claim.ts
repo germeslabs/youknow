@@ -49,7 +49,7 @@ const output = z.object({
 				})
 				.optional()
 				.describe(
-					"Only if the money does not arrive: send it from your wallet. You pay the gas in ETH",
+					"Only if the money does not arrive: send it from any wallet that has ETH for gas. The money goes to the wallet you asked about",
 				),
 		}),
 	),
@@ -63,7 +63,7 @@ export function registerPrepareClaim(
 		name: "prepare_claim",
 		title: "See refunds and payouts",
 		description:
-			"Shows what a wallet has been paid, what is ready and what still waits for a result. The money arrives without a request, usually within minutes. If something stays ready for longer than 10 minutes, send its transaction from your wallet.",
+			"Shows what a wallet has been paid, what is ready and what still waits for a result. The money arrives without a request, usually within minutes. If something stays ready for longer than 10 minutes, send its transaction from any wallet with ETH for gas.",
 		input: z.strictObject({
 			address: addressField.describe("The wallet that bought or sold"),
 			cursor: cursorField.optional(),

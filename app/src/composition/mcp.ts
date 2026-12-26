@@ -38,7 +38,7 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				if (!claim.ready) return claim;
 				const deployment = application.findMarket(claim.chainId, claim.market);
 				if (!deployment) throw new Error("A claim of an unknown market");
-				return { ...claim, call: toClaimCall(deployment, claim) };
+				return { ...claim, call: toClaimCall(deployment, claim, account) };
 			});
 			return { ...page, items, now: Number(await application.loadNow()) };
 		},

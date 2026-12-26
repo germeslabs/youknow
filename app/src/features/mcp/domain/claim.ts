@@ -16,7 +16,7 @@ export type ClaimData = {
 	txHash: Hex | null;
 };
 
-/** A transaction that the participant can send, if the worker does not. */
+/** A transaction that anybody can send for the participant, if the worker does not. */
 export type ClaimCall = { chainId: number; to: Hex; data: Hex; value: "0" };
 
 export function describeClaim(claim: ClaimData, call: ClaimCall | undefined) {
