@@ -153,6 +153,8 @@ interface IYouKnowMarketTypes {
 
     error AlreadyAccounted();
     error AuthorizationTooLong();
+    error NonceNotForThisCommit();
+    error NonceReservedForCommits();
     error AuthorizationNotUsed();
     error BadSignature();
     error NoSurplus();
