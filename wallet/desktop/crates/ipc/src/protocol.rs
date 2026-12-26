@@ -32,6 +32,7 @@ pub enum ErrorCode {
     InsufficientBalance,
     NotForSale,
     NotBought,
+    AlreadyBought,
     OperationInProgress,
     ConsentDeclined,
     ConsentExpired,
@@ -158,8 +159,7 @@ enum Operation {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Envelope {
-    #[serde(rename = "v")]
-    _version: u64,
+    v: u64,
     id: RequestId,
     op: Operation,
     #[serde(default, deserialize_with = "present")]
@@ -194,15 +194,18 @@ impl Head {
 }
 
 impl Request {
-    /// `None` for anything that is not exactly a request of version 1. The caller has checked the version.
+    /// `None` for anything that is not exactly a request of this version.
     pub fn read(message: Value) -> Option<Self> {
         let Envelope {
+            v,
             id,
             op,
             session,
             payload,
-            ..
         } = serde_json::from_value(message).ok()?;
+        if v != IPC_VERSION {
+            return None;
+        }
         fn read<T: for<'de> Deserialize<'de>>(payload: Value) -> Option<T> {
             // An array would also fill a struct.
             payload
@@ -240,8 +243,13 @@ impl Request {
 #[serde(untagged)]
 pub enum Answer {
     #[serde(rename_all = "camelCase")]
-    Hello { session: Session, generation: u32 },
-    Cancel { outcome: CancelOutcome },
+    Hello {
+        session: Session,
+        generation: u32,
+    },
+    Cancel {
+        outcome: CancelOutcome,
+    },
     SetupWallet(SetupState),
     GetWallet(Wallet),
     BuyForecast(Purchase),
