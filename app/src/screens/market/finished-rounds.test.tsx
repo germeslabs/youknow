@@ -13,7 +13,7 @@ import type { MarketRound } from "#/features/rounds";
 import { Deals } from "./deals";
 import { toMarket } from "./model";
 import { PageContext } from "./page-context";
-import type { Navigation } from "./view";
+import { type Navigation, pathOf, type View } from "./view";
 
 let isPhone = false;
 const listeners = new Set<() => void>();
@@ -84,7 +84,10 @@ const pageOf = (count: number, backOf: (number: number) => number) => {
 		testWallets: {},
 	});
 	const navigation = {
-		linkTo: () => ({ href: "/deals", onClick: () => {} }),
+		linkTo: ({ card }: Partial<View>) => ({
+			href: pathOf({ tab: "deals", card: card ?? null, isConnecting: false }),
+			onClick: () => {},
+		}),
 	} as unknown as Navigation;
 	return (
 		<PageContext value={{ market, now, navigation }}>
@@ -157,4 +160,16 @@ it("promises nothing when no round paid extra", () => {
 it("leaves the section out without finished rounds", () => {
 	render(pageOf(0, extra));
 	expect(screen.queryByText("Extra paid to buyers, by round")).toBeNull();
+});
+
+it("links each highlight to its own forecast", () => {
+	render(pageOf(3, extra));
+	const link = () =>
+		screen
+			.getByText(/ back of 1\.00$/)
+			.closest("a")
+			?.getAttribute("href");
+	expect(link()).toBe("/deals/forecast-3-111111");
+	fireEvent.click(columns()[0] as HTMLElement);
+	expect(link()).toBe("/deals/forecast-1-111111");
 });
