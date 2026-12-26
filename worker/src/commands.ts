@@ -85,7 +85,11 @@ async function request(template: string, market: string | undefined, delayS: num
       ),
   });
   db.close();
-  if (!result) throw new Error("The worker did not answer. Is it running, and does it have keys?");
+  if (!result) {
+    throw new Error(
+      `There is no answer yet, so it is unknown whether the round exists. Is the worker running, does it have keys, and can it read ${deployment.market}? The request stays. The worker finishes it when it can read the market, and opens nothing after the start`,
+    );
+  }
   if (result.state === "failed") throw new Error(`The round was not opened: ${result.reason}`);
   print(`Round ${result.roundId} is open on ${deployment.market}`);
 }
