@@ -1,32 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { type Draw, Engraving } from "#/widgets/banknotes/engraving";
-import { NOTE, rosette } from "#/widgets/banknotes/press";
+import { blend, NOTE } from "#/widgets/banknotes/press";
 import { Heading } from "@/components/ui/heading";
 import { Slider } from "@/components/ui/slider";
 import type { Stake } from "./example";
 
 type Paper = keyof typeof NOTE;
 
+const TAU = Math.PI * 2;
+
 /** The paper of a note by its level: docs/specs/site.md, section 6. */
 const paperFor = (confidence: number): Paper =>
 	confidence < 65 ? 60 : confidence < 75 ? 70 : 80;
 
-const drawRosette =
-	({ paper, a, b }: (typeof NOTE)[Paper]): Draw =>
-	(c, w, h) =>
-		rosette(
-			c,
-			{ id: "v80", tier: 80 },
-			{ cx: w / 2, cy: h / 2, radius: w / 2 - w / 40, inks: [a, b], paper },
-		);
-const draws = {
-	60: drawRosette(NOTE[60]),
-	70: drawRosette(NOTE[70]),
-	80: drawRosette(NOTE[80]),
-};
-
+/**
+ * Ellipses turned around one centre. Not a rosette: those belong to the notes of sellers. `width` is the short side of
+ * an ellipse, from 0 to 1: a wide one makes a thin ring, a narrow one a flower with a small centre.
+ */
+const orbits =
+	({ a, b }: (typeof NOTE)[Paper], width: number): Draw =>
+	(c, w, h) => {
+		const radius = w / 2 - 2;
+		c.translate(w / 2, h / 2);
+		c.strokeStyle = blend(c, -radius, radius, a, b);
+		c.lineWidth = Math.max(0.6, Math.min(0.9, radius / 190));
+		const count = 30;
+		for (let i = 0; i < count; i++) {
+			c.beginPath();
+			c.ellipse(0, 0, radius, radius * width, (i / count) * Math.PI, 0, TAU);
+			c.stroke();
+		}
+	};
 /** The visitor chooses how sure the seller is and sees the seller's risk grow. Starts with the most confident one. */
 export function StakeSlider({
 	price,
@@ -39,9 +45,13 @@ export function StakeSlider({
 	const [index, setIndex] = useState(stakes.length - 1);
 	const stake = stakes[index];
 	const most = stakes.at(-1);
+	const paper = paperFor(stake?.confidence ?? 0);
+	const draw = useMemo(
+		() => orbits(NOTE[paper], 0.64 - 0.36 * (index / (stakes.length - 1))),
+		[paper, index, stakes.length],
+	);
 	if (!stake || !most) return null;
 	const { confidence, earns, pays } = stake;
-	const paper = paperFor(confidence);
 	return (
 		<div
 			className="grid rounded-lg px-5 pt-8 pb-6 transition-colors duration-300 motion-reduce:transition-none md:px-12 md:py-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-x-10"
@@ -71,19 +81,19 @@ export function StakeSlider({
 					onChange={(event) => setIndex(Number(event.target.value))}
 				/>
 			</div>
-			{/* On a phone the rosette is next to the slider, so that both are in sight. */}
+			{/* On a phone the drawing is next to the slider, so that both are in sight. */}
 			<div
 				aria-hidden="true"
 				className="mx-auto my-5 grid aspect-square w-full max-w-[240px] place-items-center md:max-w-[300px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:my-0 lg:max-w-none"
 			>
 				<div
 					className="relative aspect-square transition-[width] duration-200 ease-out motion-reduce:transition-none"
-					// The area of the rosette is the amount that the seller pays.
+					// The area of the drawing is the amount that the seller pays.
 					style={{
 						width: `${100 * Math.sqrt(Number(pays) / Number(most.pays))}%`,
 					}}
 				>
-					<Engraving draw={draws[paper]} />
+					<Engraving draw={draw} />
 				</div>
 			</div>
 			<div className="min-w-0 lg:mt-6 lg:self-start">
