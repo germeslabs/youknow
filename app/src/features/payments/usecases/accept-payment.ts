@@ -190,9 +190,14 @@ async function findMadeOrder(
 		});
 		return undefined;
 	}
-	if (entry.commitHash === order.commitHash) return done(entry.entryId);
+	if (
+		entry.commitHash === order.commitHash &&
+		entry.price === order.price &&
+		entry.collateral === order.collateral
+	)
+		return done(entry.entryId);
 	throw conflict(
-		"You already have another forecast in this round. It cannot be changed",
+		"You already committed a different forecast, price or collateral for this round",
 		"payments.already_committed",
 	);
 }

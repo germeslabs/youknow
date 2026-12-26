@@ -16,3 +16,19 @@ it("needs a worker that could send a payment in the last minute, not only a runn
 	expect(at(61_000)).toBe(true);
 	expect(at(61_001)).toBe(false);
 });
+
+it("pauses payments while wallet keys are missing even with a fresh readiness record", () => {
+	const db = openDatabase();
+	const { canSendPayments } = createWorkerStatus(db, {
+		now: () => new Date(2000),
+	});
+	db.exec(`
+		INSERT INTO worker_status (name, updated_at) VALUES ('payments_ready', 1000);
+		INSERT INTO worker_problems (code, subject, since) VALUES ('no_wallet_keys', 'worker', 1500);
+	`);
+	expect(canSendPayments()).toBe(false);
+	db.exec(
+		"UPDATE worker_problems SET resolved_at = 1900 WHERE code = 'no_wallet_keys'",
+	);
+	expect(canSendPayments()).toBe(true);
+});

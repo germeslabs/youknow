@@ -9,7 +9,10 @@ const MAX_SILENCE_MS = 60_000;
  */
 export function createWorkerStatus(db: SqliteDatabase, clock: IClock) {
 	const find = db.prepare(
-		"SELECT updated_at FROM worker_status WHERE name = 'payments_ready'",
+		`SELECT updated_at FROM worker_status WHERE name = 'payments_ready'
+		AND NOT EXISTS (
+			SELECT 1 FROM worker_problems WHERE code = 'no_wallet_keys' AND resolved_at IS NULL
+		)`,
 	);
 	return {
 		canSendPayments: (): boolean => {

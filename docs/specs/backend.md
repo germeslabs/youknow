@@ -123,12 +123,13 @@ Checks, in this order. Nothing is stored until all pass:
 4. The same authorization is already stored: return that payment, also after the round start. With another order: 409
    `payments.signature_used`.
 5. The participant already has this entry or purchase in the contract: 200 with `state` `done`, nothing is charged.
-   An entry with another hash: 409 `payments.already_committed`. The node does not know it, but `events` has it: 503
-   `chain.behind`.
+   If the hash, price or collateral differs, return 409 `payments.already_committed`. If the node does not know the
+   entry or purchase but `events` has it, return 503 `chain.behind`.
 6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
    store the new one. For another forecast: 409 `payments.order_in_progress`.
-7. Payments are accepted now: 503 `payments.paused` when the row `payments_ready` in `worker_status` is missing or older
-   than a minute. The worker renews it only when it could send a payment: it has keys and gas, and no stuck transaction.
+7. Return 503 `payments.paused` if `payments_ready` in `worker_status` is missing or older than a minute, or if
+   `no_wallet_keys` is open in `worker_problems`. The worker renews `payments_ready` only when it has keys, enough
+   gas and no stuck transaction.
 8. At least 60 seconds are left before the start for an entry, 30 for a purchase. `validBefore` has not passed and
    is not later than the start. USDC has not used the authorization, and the signer has enough USDC.
 9. For an entry: the matching envelope is stored. For a purchase: copies are left and `envelopeReady` is true. Otherwise
@@ -139,8 +140,8 @@ so two requests at once cannot store two payments for one order.
 
 The nonce of an entry depends only on the order, so a seller who signs the same entry again signs the same nonce with a
 later `validBefore`. While the earlier payment has not failed, it is returned. After a failure the new signature makes a
-new row, if USDC has not used the nonce. The old row does not change. If USDC has used it, the seller commits again with
-a new salt.
+new row, if USDC has not used the nonce. The old row does not change. While the new payment has not failed, either
+signature returns it. If USDC has used the nonce, the seller commits again with a new salt.
 
 **The nonce of an entry over HTTP.** An ordinary x402 client signs a random nonce, so it can buy copies but not pay for
 an entry. A seller's client computes the nonce itself from the order it sends, with the formula in
@@ -152,7 +153,7 @@ a nonce taken unchecked from a server protects nothing. `shared/` has the functi
 | 200 | `done` |
 | 202 | Not finished within 20 seconds. The agent asks `GET /api/payments/{paymentId}` |
 | 402 | No payment, a wrong one, or `failed`; the reason is in the body |
-| 409 | Too late, sold out, no forecast on the server, or another order in progress |
+| 409 | Too late, sold out, no forecast on the server, a conflicting entry or another order in progress |
 | 503 | The node does not answer or payments are paused. Nothing was stored |
 
 `web` never changes a stored payment. If the agent disconnects, the payment goes on, and the same request returns it.

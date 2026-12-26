@@ -18,6 +18,13 @@ export type EntryFacts = {
 	hasCopies: boolean;
 };
 
+export type CommittedEntry = {
+	entryId: bigint;
+	commitHash: Hex;
+	price: bigint;
+	collateral: bigint;
+};
+
 /** Every function throws when the node does not answer. Undefined means that the contract has no such thing. */
 export type MarketReader = {
 	loadRound: (
@@ -32,7 +39,7 @@ export type MarketReader = {
 		deployment: Deployment,
 		roundId: bigint,
 		seller: Hex,
-	) => Promise<{ entryId: bigint; commitHash: Hex } | undefined>;
+	) => Promise<CommittedEntry | undefined>;
 	hasBought: (
 		deployment: Deployment,
 		entryId: bigint,

@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { createNodeCheck } from "#/platform/chain/node-check";
 import { createSqlitePaymentStore } from "../adapters/sqlite-payment-store";
 import type { Authorization, BuyOrder, CommitOrder } from "../domain/order";
-import type { MarketReader } from "../ports/market-reader";
+import type { CommittedEntry, MarketReader } from "../ports/market-reader";
 import { acceptPayment } from "./accept-payment";
 import { waitForPayment } from "./get-payment";
 import { quoteOrder } from "./quote-order";
@@ -58,7 +58,7 @@ function setup(
 		balance?: bigint;
 		isNonceUsed?: boolean;
 		hasBought?: boolean;
-		entryOf?: { entryId: bigint; commitHash: `0x${string}` };
+		entryOf?: CommittedEntry;
 	} = {},
 ) {
 	const db = openDatabase();
@@ -311,17 +311,28 @@ it("takes nothing when the contract already has the entry or the purchase", asyn
 		state: "done",
 		entryId: "5",
 	});
-	const same = { entryId: 3n, commitHash: commit.commitHash };
+	const same = { ...commit, entryId: 3n };
 	const committed = setup({ entryOf: same });
 	expect(await acceptPayment(committed.deps, commit, signed)).toMatchObject({
 		state: "done",
 		entryId: "3",
 	});
-	const other = setup({ entryOf: { ...same, commitHash: bytes32("9") } });
-	await expect(acceptPayment(other.deps, commit, signed)).rejects.toMatchObject(
-		{ code: "payments.already_committed" },
-	);
-	expect([...bought.rows(), ...committed.rows(), ...other.rows()]).toEqual([]);
+	expect([...bought.rows(), ...committed.rows()]).toEqual([]);
+});
+
+it.each([
+	["hash", { commitHash: bytes32("9") }],
+	["price", { price: 2_000_000n }],
+	["collateral", { collateral: 3_200_000n }],
+] as const)("rejects a direct entry with a different %s", async (_, change) => {
+	const { deps, rows } = setup({
+		entryOf: { ...commit, entryId: 3n, ...change },
+	});
+	await expect(acceptPayment(deps, commit, signed)).rejects.toMatchObject({
+		kind: "conflict",
+		code: "payments.already_committed",
+	});
+	expect(rows()).toEqual([]);
 });
 
 it.each([

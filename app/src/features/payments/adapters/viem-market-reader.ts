@@ -111,7 +111,12 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					entry.seller.toLowerCase() !== seller.toLowerCase()
 				)
 					throw nodeIsBehind();
-				return { entryId, commitHash: entry.commitHash };
+				return {
+					entryId,
+					commitHash: entry.commitHash,
+					price: entry.price,
+					collateral: entry.collateral,
+				};
 			}),
 		hasBought: (deployment, entryId, buyer) =>
 			askChain(async () => {

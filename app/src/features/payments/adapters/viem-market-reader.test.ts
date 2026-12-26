@@ -134,10 +134,14 @@ it("asks to repeat when one server of the node knows the entry of a seller and a
 		roundId: 1n,
 		seller: address("1"),
 		commitHash: `0x${"7".repeat(64)}`,
+		price: 1_000_000n,
+		collateral: 4_800_000n,
 	};
 	expect(await load(entry)).toEqual({
 		entryId: 5n,
 		commitHash: entry.commitHash,
+		price: entry.price,
+		collateral: entry.collateral,
 	});
 	for (const change of [
 		{ status: 0 },
