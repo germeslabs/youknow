@@ -2,11 +2,13 @@
 
 import { useMemo } from "react";
 import { AgentMark } from "#/widgets/agents/agent-mark";
+import { Card } from "@/components/ui/card";
+import { DisplayText } from "@/components/ui/display-text";
+import { LineChart } from "@/components/ui/line-chart";
 import { DataListRow, List as Rows } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
 import { drawResult } from "./charts";
 import { amount, plural, signed } from "./format";
-import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import {
 	bySeller,
@@ -110,9 +112,11 @@ function Result() {
 	);
 	return (
 		<>
-			<div className={styles.sheet}>
-				<b className={styles.big}>{signed(gain)}</b>
-				<p>USDC {gain >= 0 ? "more" : "less"} than buyers paid</p>
+			<Card tone="paper" size="summary">
+				<DisplayText size="summary">{signed(gain)}</DisplayText>
+				<p className="mt-1">
+					USDC {gain >= 0 ? "more" : "less"} than buyers paid
+				</p>
 				<LineChart
 					draw={draw}
 					label={`Buyers paid ${amount(paidFor(closed))} USDC and got ${amount(cameBack(closed))} back`}
@@ -123,7 +127,6 @@ function Result() {
 					<span>{last ? clockOf(last.end) : ""}</span>
 				</p>
 				<Facts
-					className={styles.factsFour}
 					items={[
 						["Paid", `${amount(paidFor(closed))} USDC`],
 						["Came back", `${amount(cameBack(closed))} USDC`],
@@ -131,7 +134,7 @@ function Result() {
 						["Average deal", `${signed(gain / deals)} USDC`],
 					]}
 				/>
-			</div>
+			</Card>
 			<p className={styles.caption}>
 				The line adds up{" "}
 				{isCut

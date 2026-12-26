@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { errorCodeSchema } from "./errors";
 import { profileStateSchema, purchaseStateSchema } from "./states";
 import {
   addressSchema,
@@ -166,6 +167,8 @@ export const toolContracts = {
       entry: referenceSchema,
       txHash: hash32Schema.optional(),
       opensAt: unixSecondsSchema.optional(),
+      /** Why nothing was bought. */
+      reason: errorCodeSchema.optional(),
     }),
   },
   open_forecast: {
