@@ -332,10 +332,10 @@ If the latest block is more than a minute older than the server clock, the node 
 
 ## 7. Gas
 
-On 26 December the gas price was 0.006 gwei. On the team's trial contract from before the hackathon, which has similar
-functions, receipts show about 270,000 gas for a commit, 290,000 for a settlement and 50,000 to 175,000 for the other
-calls. A round with four entries and four purchases costs the relayer roughly 0.00002 ETH. The price can rise at any
-time, so the limits below leave a wide margin.
+On 26 December the gas price was 0.006 gwei. Gas per call is an estimate based on a similar contract: about 270,000 for
+a commit, 290,000 for a settlement and 50,000 to 175,000 for the other calls. It must be measured again on the deployed
+contract. By this estimate a round with four entries and four purchases costs the relayer roughly 0.00002 ETH. The price
+can rise at any time, so the limits below leave a wide margin.
 
 | Balance (*proposed*) | What happens |
 | --- | --- |
