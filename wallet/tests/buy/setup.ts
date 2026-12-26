@@ -66,6 +66,8 @@ export function setup() {
     safeLag: 60n,
     /** Runs while the owner looks at the window. */
     decide: async (): Promise<Result<void>> => ok(undefined),
+    /** Runs after the signature, before the purchase has it. */
+    afterSignature: () => {},
     rules: async (): Promise<Result<unknown>> => ok({}),
     listing: async () => ok(fakes.listing) as Result<typeof fakes.listing>,
     prepareBuy: async (): ReturnType<MarketService["prepareBuy"]> =>
@@ -130,6 +132,7 @@ export function setup() {
       const { orderId, seller, commitHash, deadlines, authorization } = order;
       const { nonce, value } = authorization;
       signed.push({ orderId, seller, commitHash, deadlines, nonce, value });
+      world.afterSignature();
       return ok({ order, signature });
     },
   };

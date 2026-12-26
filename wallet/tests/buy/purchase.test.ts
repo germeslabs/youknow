@@ -172,6 +172,33 @@ describe("nothing is paid", () => {
     expect(world.submitted).toEqual([]);
   });
 
+  it("when the wallet is locked right after the signature", async () => {
+    const { world, finish, purchases } = setup();
+    world.afterSignature = () => purchases().stop("all");
+    expect(await finish()).toMatchObject({ state: "cancelled", reason: "cancelled" });
+    expect(world.submitted).toEqual([]);
+  });
+
+  it("when the entry moves to another round during the checks", async () => {
+    const { world, finish } = setup();
+    world.prepareBuy = async () => {
+      const { snapshot } = world;
+      world.snapshot = { ...snapshot, round: { ...snapshot.round, roundId: 4n } };
+      return ok({ state: "sign", quote: fakes.quote });
+    };
+    expect(await finish()).toMatchObject({ state: "refused", reason: "order_mismatch" });
+    expect(world.events).toEqual(["order"]);
+  });
+
+  it("while another attempt for the same order may still run, and the entry stays reserved", async () => {
+    const { world, buy, finish } = setup();
+    world.decide = async () => refuse("operation_in_progress");
+    const { operationId, state } = await finish();
+    expect(state).toBe("awaiting_consent");
+    expect(unwrap(await buy())).toEqual({ operationId, state });
+    expect(world.events).toEqual(["order", "ask"]);
+  });
+
   it("when another wallet is locked, it goes on", async () => {
     const { world, finish, purchases } = setup();
     world.decide = async () => {

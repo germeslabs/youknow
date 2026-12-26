@@ -26,6 +26,26 @@ On a fixture with the price set to 50000 base units, a cap of 49999 must stop be
 
 Only the service submits the payment. It never sends the buyer's CDP credentials or forwards raw market instructions to the model. A verified result must match the original chain, market, entry, seller, buyer and commitment.
 
+## Implementation notes
+
+[`purchase.ts`](../../../wallet/src/wallet/service/purchase.ts) is the whole scenario,
+[`purchase-client.ts`](../../../wallet/src/market/service/purchase-client.ts) the private calls of the market. **Nothing starts
+them yet:** the service entry does not create `createPurchases`, and no native host can sign.
+
+1. `buy_forecast` checks the profile and the isolation, reserves the entry in the journal and answers with the operation ID.
+   The rest runs in the service and does not depend on the connection of the agent.
+2. Rules, chain, listing and order are read, and the coordinator of [W12](w12-approval.md) checks them. The journal saves the
+   order before the owner is asked, and `submitted` before the signature leaves the service.
+3. The same order and signature are sent again after a lost answer, but only until the submission deadline while the market has
+   never answered. The signature is in memory only, so after a restart nothing is sent.
+4. `done` and `failed` of the market are no proof. The journal decides from the chain: `latest` for a purchase, `safe` for
+   `not_charged` and `conflict`. After about 25 minutes without a result the service stops asking by itself, and each
+   `get_purchase_status` looks once more.
+
+- **Reasons.** A refused or cancelled purchase has a `reason`, one of our own codes. Texts of the market are dropped.
+- **Stopping.** `stop` ends purchases of which nothing was sent, for one profile or all. Later it changes nothing.
+- **For the service entry.** Call `resume` before the first agent connects, and `close` before the journal is closed.
+
 ## Acceptance tests
 
 - [ ] The approved happy path requires one payment signature, no buyer ETH or token approval, and a matching on-chain purchase. Already owned, sold out, excessive price, expired order and cancellation cause no payment.
