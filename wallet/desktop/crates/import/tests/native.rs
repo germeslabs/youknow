@@ -24,6 +24,8 @@ struct Played {
     asked: Vec<Wanted>,
     told: Vec<String>,
     never_answers: bool,
+    /// The owner looks at the window until this is notified.
+    waits: Option<Arc<tokio::sync::Notify>>,
 }
 impl Dialogs for Owner {
     fn choose(&self, wanted: Wanted) -> Pin<Box<dyn Future<Output = Option<PathBuf>> + Send + '_>> {
@@ -33,7 +35,13 @@ impl Dialogs for Owner {
             return Box::pin(std::future::pending());
         }
         let file = played.files.pop_front();
-        Box::pin(async { file })
+        let waits = played.waits.clone();
+        Box::pin(async move {
+            if let Some(waits) = waits {
+                waits.notified().await;
+            }
+            file
+        })
     }
     fn tell(&self, text: String) {
         self.0.lock().unwrap().told.push(text);
@@ -256,6 +264,34 @@ async fn a_second_window_is_not_opened_and_a_dropped_import_frees_the_first() {
     drop(open);
     desk.owner.0.lock().unwrap().never_answers = false;
     desk.import_marker(&Marker::new(1)).await;
+}
+
+#[tokio::test]
+async fn a_file_chosen_before_a_deletion_is_not_saved_after_it() {
+    let desk = Desk::new();
+    let staged = desk.import_marker(&Marker::new(1)).await;
+    desk.take_told();
+    let chosen = Arc::new(tokio::sync::Notify::new());
+    desk.owner.0.lock().unwrap().waits = Some(Arc::clone(&chosen));
+    desk.owner.0.lock().unwrap().asked.clear();
+
+    let marker = Marker::new(2);
+    let delete_meanwhile = async {
+        while desk.owner.0.lock().unwrap().asked.is_empty() {
+            tokio::task::yield_now().await;
+        }
+        desk.credentials.erase(&staged).await.unwrap();
+        desk.owner.0.lock().unwrap().waits = None;
+        chosen.notify_one();
+    };
+    let (key_file, secret_file) = (marker.key_file(), marker.wallet_secret_file());
+    let files = [key_file.expose(), secret_file.expose()];
+    let (imported, ()) = tokio::join!(desk.import(&files), delete_meanwhile);
+    assert_eq!(imported, Err(ErrorCode::Cancelled));
+    assert!(desk.take_told().join("").contains("deleted while"));
+    assert_eq!(desk.state().await, Ok(CredentialState::default()));
+    // The next one counts again.
+    desk.import_marker(&marker).await;
 }
 
 #[tokio::test]
