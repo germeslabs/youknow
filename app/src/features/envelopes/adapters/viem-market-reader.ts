@@ -1,8 +1,11 @@
 import {
 	type Deployment,
+	EntryStatus,
+	openForecastMessage,
 	RoundStatus,
 	youKnowMarketAbis,
 } from "@youknow/shared";
+import { verifyMessage } from "viem";
 import { askChain, type ChainClient } from "#/platform/chain/client";
 import type { MarketReader } from "../ports/market-reader";
 
@@ -44,5 +47,49 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 				});
 				return entry.commitHash;
 			}),
+		loadPurchase: (deployment, entryId, buyer) =>
+			askChain(async () => {
+				const entry = await client.readContract({
+					...contract(deployment),
+					functionName: "getEntry",
+					args: [entryId],
+				});
+				if (entry.status === EntryStatus.None) return undefined;
+				const [round, purchase, block] = await Promise.all([
+					client.readContract({
+						...contract(deployment),
+						functionName: "getRound",
+						args: [entry.roundId],
+					}),
+					client.readContract({
+						...contract(deployment),
+						functionName: "purchaseOf",
+						args: [entryId, buyer],
+					}),
+					client.getBlock(),
+				]);
+				return {
+					roundId: entry.roundId,
+					seller: entry.seller.toLowerCase() as `0x${string}`,
+					commitHash: entry.commitHash,
+					// Bought, or bought and refunded: both have paid.
+					hasBought: purchase !== 0,
+					start: round.start,
+					now: block.timestamp,
+				};
+			}),
+		isSignedByBuyer: async (request) => {
+			const signed = {
+				address: request.buyer,
+				message: openForecastMessage(request),
+				signature: request.signature,
+			};
+			// An ordinary wallet needs no request to the node. The function throws for a signature it cannot read.
+			if (await verifyMessage(signed).catch(() => false)) return true;
+			return askChain(async () => {
+				const code = await client.getCode({ address: request.buyer });
+				return code ? client.verifyMessage(signed) : false;
+			});
+		},
 	};
 }

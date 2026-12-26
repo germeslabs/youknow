@@ -1,5 +1,6 @@
 export type AppErrorKind =
 	| "validation"
+	| "unauthorized"
 	| "payment_required"
 	| "forbidden"
 	| "not_found"
@@ -38,6 +39,11 @@ export function isAppError(error: unknown): error is AppError {
 
 export function validation(message: string, code?: string): AppError {
 	return createAppError("validation", message, code);
+}
+
+/** The caller has not proved who they are. */
+export function unauthorized(message: string, code?: string): AppError {
+	return createAppError("unauthorized", message, code);
 }
 
 /** A payment is missing or cannot be used. Nothing was taken. */

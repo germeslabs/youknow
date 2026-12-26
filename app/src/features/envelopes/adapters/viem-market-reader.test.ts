@@ -30,11 +30,15 @@ function answer(data: Hex): Hex {
 		const result = args[1] === address("1") ? 5n : 0n;
 		return encodeFunctionResult({ abi, functionName, result });
 	}
+	if (functionName === "purchaseOf") {
+		const result = args[1] === address("8") ? 1 : 0;
+		return encodeFunctionResult({ abi, functionName, result });
+	}
 	if (functionName === "getEntry") {
 		const result = {
 			seller: address("1"),
 			roundId: 1n,
-			status: 1,
+			status: args[0] === 5n ? 1 : 0,
 			payoutClaimed: false,
 			commitHash,
 			price: 5n,
@@ -83,6 +87,28 @@ it("reads the round, the time of the latest block and the committed hash", async
 	);
 	expect(
 		await reader.loadCommitHash(deployment, 1n, address("2")),
+	).toBeUndefined();
+});
+
+it("reads whether somebody has bought an entry", async () => {
+	const reader = createViemMarketReader(client);
+	const facts = {
+		roundId: 1n,
+		seller: address("1"),
+		commitHash,
+		start: 100n,
+		now: 50n,
+	};
+	expect(await reader.loadPurchase(deployment, 5n, address("8"))).toEqual({
+		...facts,
+		hasBought: true,
+	});
+	expect(await reader.loadPurchase(deployment, 5n, address("9"))).toEqual({
+		...facts,
+		hasBought: false,
+	});
+	expect(
+		await reader.loadPurchase(deployment, 6n, address("8")),
 	).toBeUndefined();
 });
 
