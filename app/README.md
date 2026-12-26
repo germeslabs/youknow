@@ -2,9 +2,10 @@
 
 The Next.js app: site, API and MCP. The background worker is a separate application in [`worker/`](../worker/README.md).
 
-**It started from a generic template, written before the hackathon** and copied from the private `next-starter`
-repository: a home page, `GET /api/health` and the building blocks below. The product code in `src/features/` is written
-during the event, by [backend.md](../docs/specs/backend.md).
+**The app started from a generic template written before the hackathon.** The home page, `GET /api/health`
+and the building blocks below came from the private `next-starter` repository. The team wrote the product code
+in `src/features/` during the event. See the [backend](../docs/specs/backend.md) and [MCP](../docs/specs/mcp.md)
+specifications.
 
 Run from the repository root, with Node 24:
 
@@ -44,7 +45,8 @@ With `in-memory` the API has an empty database of its own: it shows no rounds, b
 
 ## MCP server
 
-`/api/mcp` is the MCP server for trading agents. So far it has one tool, `get_rules`. To connect:
+Next.js serves `/api/mcp` in the same [`web` container](../deploy/compose.yaml) as the site and API.
+Trading agents can call `get_rules` through this endpoint.
 
 ```sh
 claude mcp add --transport http youknow https://app.youknow.markets/api/mcp
