@@ -119,9 +119,7 @@
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
     "balance": "24750000",
     "maxPrice": "1000000",
-    "markets": [
-      "0xbc998949ca83db2b051a9fe3d9332c66830d9093"
-    ],
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
     "checks": {
       "address": true,
       "policy": true,
@@ -139,9 +137,7 @@
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
     "balance": null,
     "maxPrice": "1000000",
-    "markets": [
-      "0xbc998949ca83db2b051a9fe3d9332c66830d9093"
-    ],
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
     "checks": {
       "address": true,
       "policy": true,
@@ -159,9 +155,7 @@
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
     "balance": "24750000",
     "maxPrice": "1000000",
-    "markets": [
-      "0xbc998949ca83db2b051a9fe3d9332c66830d9093"
-    ],
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
     "checks": {
       "address": true,
       "policy": true,
@@ -189,9 +183,7 @@
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
     "balance": "24750000",
     "maxPrice": "1000000",
-    "markets": [
-      "0xbc998949ca83db2b051a9fe3d9332c66830d9093"
-    ],
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
     "checks": {
       "address": true,
       "policy": true,
@@ -218,9 +210,7 @@
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
     "balance": "24750000",
     "maxPrice": "1000000",
-    "markets": [
-      "0xbc998949ca83db2b051a9fe3d9332c66830d9093"
-    ],
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
     "checks": {
       "address": true,
       "policy": false,

@@ -4544,6 +4544,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "thiserror 2.0.24",
+ "tokio",
  "tokio-util",
  "youknow-wallet-ipc",
 ]
