@@ -1,0 +1,231 @@
+# Site
+
+Status: draft for review. The screens were chosen by Konstantin. Items marked *proposed* wait for approval.
+
+The site lets a person buy a forecast, sell their own, or connect an agent that does both. This file says what each page
+does, where its data comes from and in which order to build it. How it looks is in the prototype:
+
+- [`docs/design/prototype.html`](../design/prototype.html): every screen, clickable, phone and computer. The strip at the
+  top moves time. `prototype.html?s=<step>` opens one step, the step ids are in brackets below.
+- [`docs/design/journey.html`](../design/journey.html): the map of all steps, with the reason for each one.
+
+Download both files into one folder and open them in a browser: GitHub shows only their source. All data in them is
+invented.
+
+The code follows [`app/AGENTS.md`](../../app/AGENTS.md): pages read through the use cases of [backend.md](backend.md), and
+submitting an envelope, a payment or an open request is a Server Action over the same use cases. The API routes named
+below show which use case is meant. Only the state of a payment is polled from the browser. Money rules come from
+[contract.md](contract.md). Where the prototype and those files differ, those files win; the known
+differences are in section 7.
+
+## 1. Build order
+
+*Proposed.* Each step works on its own, so the demo can stop after any of them.
+
+| Step | What | Why |
+| --- | --- | --- |
+| 1 | Colours, fonts, header, the note component, market, forecast page without buying | People can look around |
+| 2 | Connect a wallet, buy, open, counting, all endings | The main story: a wrong forecast pays the buyer |
+| 3 | Make a forecast, its page, its endings | A person can sell |
+| 4 | My deals, agent page with the address and two messages | Coming back, and agents |
+| 5 | Landing, finished rounds, seller page, search and filters | Needs history, which is the second step of the backend |
+
+## 2. Pages
+
+`{entry}` is `{chainId}/{market}/{entryId}`, as in the API. The addresses are *proposed*; the prototype has
+shorter ones of its own, such as `/app` and `/connect`.
+
+| Address | Page | Steps in the prototype |
+| --- | --- | --- |
+| `/` | Landing | `g1` |
+| `/market` | Forecasts on sale, running and finished; search and filters | `g2`, `g3`, `g6`, `m1` |
+| `/f/{entry}` | One forecast, from sale to result | `b1`, `e3`, `b5`, `b9`, `b6`, `b10`, `r1` to `r6` |
+| `/make` | Make a forecast for the next round | `s1`, `s8`, `s2`, `s3` |
+| `/f/{entry}` for its seller | The seller's own forecast, from sale to result | `s4`, `s5`, `s6`, `s7` |
+| `/me` | My deals: active ones first, then history | `x6` |
+| `/agent` | Connect an agent | `a1`, `x1`, `a6` |
+| `/seller/{address}` | All results of a seller. A list of sellers comes with `sellerStats` | `g5` |
+
+Everything except `/me` works without a wallet. A wallet is asked for at the moment of buying or selling, and afterwards
+the person is back where they were.
+
+## 3. Buying
+
+One window with three steps. The person always sees which step they are at.
+
+| Step | Screen | What happens |
+| --- | --- | --- |
+| Look | `b1` | The note is sealed: the page never hints at the forecast. It says what comes back if the seller was 60, 70 or 80% sure |
+| Wallet | `b2`, `x4` | Choose a wallet. Without one: three steps to get MetaMask. Wrong network: ask to switch to Base Sepolia |
+| No money | `x7` | Too little USDC: copy the address, open Circle's faucet, come back |
+| 1. Check | `b7` | Price now, range of what can come back, "You can't cancel it" |
+| 2. Sign | `b4` | The wallet signs the payment of the purchase route. No network fee |
+| 3. Wait | `b8` | `queued` and `sent`. After 202 ask `GET /api/payments/{paymentId}` until `done` or `failed`. The window can be closed, the page still finds the purchase |
+| Bought | `b5` | Time until the round starts, a reminder for the calendar |
+
+What comes back per copy at price P: at least 0.144 P, at most 2.504 P after a confident miss, 2.6 P if the forecast is
+never opened. The check screen shows 0.144 P to 2.6 P. Amounts are computed with the shared function that rounds like the
+contract, never typed into a text.
+
+| Answer | Screen | Text says |
+| --- | --- | --- |
+| The person closes the wallet | Back to the page | Nothing was charged |
+| 503 `payments.paused` | `e6` | We did not take the money, try again in a few minutes |
+| 409 `payments.sold_out` | `e5`, `e3` | Nothing was charged, and another seller for the same hour |
+| 409 `payments.too_late` | Page | Sales are closed, with a link to the next round |
+| 409 `payments.no_forecast`, or `envelopeReady` is false | Page | Not for sale, and another seller. The market does not offer such an entry |
+| The same copy is bought again | `b8` or `b5` | The backend returns the payment that exists, nothing is charged twice |
+| 402 after a signature, `failed` | `e2` | Nothing was charged, try again |
+| 503 `chain.unavailable`, `chain.behind` | Page | We can't check it now. Never "not found" |
+| 429 `requests.too_many` | Page | Too many requests, try again after `Retry-After` |
+
+The codes `payments.sold_out`, `payments.too_late` and `payments.no_forecast` are taken from the open pull requests of the
+backend. Its specification names only the reasons.
+
+"Nothing was charged" is shown only when the payment was refused or is `failed`. While it is `queued` or `sent`, the page
+says that it is still on its way.
+
+**Opening.** From the start of the round the buyer signs the text of `POST /api/entries/{entry}/open` (`b9`). The answer
+is kept only in the memory of the page: not in the address, in storage or in a log. After a reload the person signs again.
+Then the page shows both calls and what would come back if the round ended now (`b6`).
+
+| Refusal of `open` | The page says |
+| --- | --- |
+| 401 | The signature is too old or from another wallet, sign again |
+| 403 | This wallet did not buy the forecast |
+| 409 | The round has not started yet. Offer the button again by itself |
+| 404 for a bought entry | We could not deliver the forecast, and it is our fault. The result of the round still counts |
+
+## 4. How a deal ends
+
+In the first version of the screens a win and a loss looked the same. Now every ending has its own colour, picture and
+headline, and the headline is the money. The colour is never the only sign: there is always a badge with words.
+
+| Ending | Condition | Colour | Headline | Note |
+| --- | --- | --- | --- | --- |
+| Seller wrong (`r2`) | `revealed`, no call right | Dark green | You made 7.52 USDC | Torn, the stub is the seller's money |
+| One of two (`r6`) | `revealed`, some calls right | Mint | You made 0.21 USDC, or You paid | Whole |
+| Seller right (`r1`) | `revealed`, all calls right | Lilac | You paid 2.94 USDC for a good forecast | Whole, with a seal |
+| Never opened (`r3`) | `unrevealed` | Coral | You made 8.00 USDC | Dark, torn, stamp "Never opened" |
+| Cancelled (`r5`) | `voided` | Grey | You got all 5.00 USDC back | Stamp "Cancelled" |
+| Counting (`b10`) | Round over, no result yet | Sand | Counting your result | Four steps instead of a note |
+| No price (`r4`) | `awaiting` for more than 10 minutes | Sand | Your 5.00 USDC is safe | Says until when we wait (`voidAfter`) |
+
+1. A call of exactly 50% has no side and does not count as right or wrong: the ending follows from the other calls. If no
+   call has a side, use the mint colour with the words "The seller had no opinion".
+2. A settled round whose forecast is not revealed yet stays at "Counting". After about 10 minutes the text says that we
+   wait for the seller until `revealDeadline`. "Never opened" appears only from that time.
+3. "Is in your wallet" needs `claimed`. Before that it is "on its way to your wallet". `amount` and `txHash` of a paid
+   claim can be null for a few seconds: show the computed amount and no link.
+4. After a wrong or hidden forecast the main button leads to other sellers, after a good one to the next forecast of the
+   same seller.
+5. Somebody who did not buy sees the same page about "each buyer".
+
+## 5. Selling
+
+**By hand.** `/make` asks about ETH and SOL: will rise or won't, and how sure, from 50 to 80%. The seller chooses the
+price and the number of copies, and sees at once the deposit, the gain if both calls are right and the loss if both are
+wrong, with all copies sold.
+
+1. "Won't rise" with 58% is sent as 4200: `probs` are always the chance that the price ends higher. A tie counts as "not
+   higher".
+2. The deposit is 1.6 of the price for each copy. Defaults are 1 USDC and 3 copies, as in MCP: a deposit of 4.80.
+3. Up to 55% the page says that this counts as no firm opinion.
+4. The browser makes the salt from 32 random bytes and offers the envelope as a file to keep: if the server loses its
+   copy, only the seller can reveal the forecast. Order: `POST /api/envelopes`, then the signed payment of the entry route.
+   The browser computes the hash itself and takes the nonce of the payment from `commitNonceOf`, see section 9 of
+   [contract.md](contract.md). A random nonce, which a standard x402 client makes, is refused. A purchase does take a
+   random nonce. Where [backend.md](backend.md) says that the client chooses the nonce, that is true for purchases only.
+5. The steps are the same as in buying: check, sign, wait. The check says that the forecast can't be changed or
+   cancelled, and that a wallet sells one forecast a round.
+6. Forecasts close 60 seconds before the start. A wallet that already has an entry in this round goes to its page.
+7. While the round is on sale the seller sees copies sold, not who bought.
+8. The server never returns an envelope to a seller. The browser keeps it in local storage under its `commitHash`, and the
+   page of the forecast shows the answers from there (`s4`). In another browser it says that the answers are in the
+   saved file and appear here once the forecast is revealed. A forecast that this wallet bought and opened is never stored,
+   see section 3.
+9. Errors are the same as in buying. Two more: `payments.already_committed` leads to the forecast that the wallet already
+   has in this round, and `payments.order_in_progress` says that another forecast of this wallet is being sent. That answer
+   carries no payment, so the page shows its state only if this browser kept the `paymentId`.
+
+| Ending for the seller | Colour | Headline |
+| --- | --- | --- |
+| Earned (`s6`) | Dark green | You earned 2.70 USDC |
+| Lost (`s7`) | Lilac | You lost 3.26 USDC |
+| Never opened | Coral | You lost 1.6 of the price for each sold copy, with the reason |
+| Cancelled | Grey | You got the deposit back |
+| Nobody bought | Grey | Nobody bought it, the deposit is back |
+
+Earned or lost depends on the money, not on the number of right calls: with one of two right it can be either, and the
+badge says "1 of 2 right". Counting and "No price" look the same as for a buyer.
+
+**By an agent.** The agent uses its own wallet and the tools of the [MCP server](mcp.md), `prepare_commit` for selling and
+`prepare_buy` for buying. The page `/agent` gives the address of the server (`a1`, `x1`) and two ready messages: buy a forecast, or
+make and sell one (`a6`). It tells people to give the agent a separate wallet with a small amount.
+
+The budget, the daily limit, the pause and "what my agent did" (`a3`, `a4`, `a5`, `x2`, `a7`, `a10`, `x3`, `a8`, `e4`, `a9`)
+need balances in the contract, which are proposed for its second version. Do not build these screens now, and do not show a limit that nothing
+enforces.
+
+## 6. Look
+
+The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
+
+| Name | Value | Use |
+| --- | --- | --- |
+| Ink | `#17174A` | Text, main button, sealed note |
+| Background, surface, line | `#F4F7F6`, `#FFFFFF`, `#D3DBD9` | Page, cards, borders |
+| Muted text | `#4F5370` | Second line |
+| Blue, red | `#2B34B5`, `#DB4527` | Your money, the seller's deposit |
+| Good, bad | `#0B6A55`, `#B5331A` | Plus and minus |
+
+- Headlines and amounts are Besley, everything else Schibsted Grotesk, addresses and messages to copy DM Mono. All three
+  are on Google Fonts; load them with `next/font`.
+- One light theme. The dark variant of the starter goes away.
+- A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
+- Two calls are two notes. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
+- Every page has one main button. On a phone it is reachable without scrolling back up, and the menu is at the bottom.
+- Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
+  opened it, and nothing scrolls sideways from 320 pixels.
+- Words: "deposit", not "collateral" or "stake"; "sealed" and "opened", not "commit" and "reveal"; "comes back", not
+  "refund". No contract terms in the interface.
+
+## 7. Where the prototype is ahead of the backend
+
+| Prototype | First version |
+| --- | --- |
+| Sellers have names and descriptions | Short address and rosette. A name only from our own list |
+| Share of right calls, "Best record", last 8 rounds, the 55% filter | Hidden until `sellerStats` exists. Sort by price, then by copies left |
+| A signature to log in (`b3`, `e1`) | Connecting the wallet is enough. The backend has no accounts, and every private thing asks for its own signature |
+| My deals with full history (`x6`) | Needs a new use case, "entries and purchases of an address", built from `events`. `claims` alone does not show deals before the round ends |
+| The page notices that an agent has connected and goes on by itself (`a2`) | A page that stays as it is. MCP needs no account, so the site cannot know who connected |
+| Messages that send an agent to `youknow.markets/skill.md` | That file does not exist. The message gives the MCP address |
+| "Works with" and six agents to choose from | Only what was tested. MCP is tested with Claude Code and Codex |
+| Budget and limit of an agent | Section 5 |
+| Payment on Base | Link to the transaction on Sepolia's explorer |
+| "Remind me" | A calendar file made in the browser |
+
+Also needed and not in the prototype:
+
+- **Old data.** When `asOf` is more than a minute behind, the page says that it shows old data and does not offer to buy.
+- **Wallets whose signatures expire** are not supported. Say so before a payment, as the API does in its 402 answer.
+- **Test money.** The page says once, near the balance, that this is test USDC.
+- **No round on sale.** The hourly series ends or is switched off: say when the next round is, or that there is none.
+- **Other rounds.** A round can have other assets, another length and a benchmark that is not the dollar. Take the
+  question, the times and the number of notes from the round, not from this file.
+
+## 8. Open questions
+
+1. The name in the header: "know", as in the prototype, or "youknow".
+2. `/make` on the site: the first task for this site was a place to look, with trading left to agents. Konstantin asked
+   for buying and selling by hand on 26 December. The team has not confirmed it.
+
+## Done when
+
+- [ ] A person with an empty wallet gets test USDC and buys a forecast without help.
+- [ ] Before the start nothing in the page, its source or the network shows the forecast to anybody.
+- [ ] Closing the window or reloading during a payment never leads to a second charge.
+- [ ] Each of the five endings is told apart in a black and white screenshot.
+- [ ] A person sells a forecast by hand, and it is revealed and paid out without them.
+- [ ] Amounts on the pages equal the amounts of the contract to the last unit before rounding for display.
+- [ ] The pages work at 320, 375, 768 and 1280 pixels and with the keyboard only.
