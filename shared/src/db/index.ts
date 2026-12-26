@@ -49,6 +49,23 @@ const schema = `
 		caught_up_to INTEGER,
 		PRIMARY KEY (chain_id, market)
 	) STRICT;
+	-- One row for each signed attempt of the worker's wallets, saved before it is broadcast. Attempts of one transaction share the wallet and the
+	-- nonce. state is open, succeeded, reverted, replaced (another attempt was mined) or superseded (a transaction that is
+	-- not in the table took the nonce). signed_bytes hold payment signatures and forecasts: never log or show them.
+	-- Times are milliseconds since 1970.
+	CREATE TABLE IF NOT EXISTS transactions (
+		chain_id INTEGER NOT NULL,
+		hash TEXT NOT NULL,
+		wallet TEXT NOT NULL,
+		nonce INTEGER NOT NULL,
+		action_key TEXT NOT NULL,
+		signed_bytes TEXT NOT NULL,
+		state TEXT NOT NULL,
+		block_number INTEGER,
+		created_at INTEGER NOT NULL,
+		closed_at INTEGER,
+		PRIMARY KEY (chain_id, hash)
+	) STRICT;
 `;
 
 const LOCK_TIMEOUT_MS = 5000;

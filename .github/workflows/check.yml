@@ -55,3 +55,22 @@ jobs:
           node ../shared/scripts/export-abi.mjs
           git diff --exit-code -- ../shared/src/abi || { echo "Run: pnpm --filter @youknow/shared abi"; exit 1; }
       - run: forge test
+  worker-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: forge build
+        working-directory: contracts
+      - run: pnpm --filter @youknow/worker test:chain

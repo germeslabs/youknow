@@ -11,8 +11,10 @@ The linter enforces that, and the rules marked with (lint).
 | `src/composition/` | The list of loops, and running them under the lease | platform, `@youknow/shared` |
 | `src/features/events/` | Copying contract events into the database, see `docs/specs/worker-events.md` | platform, `@youknow/shared`; other slices never import it |
 | `src/platform/` | Settings, log, node client, loop runner, database queries | `@youknow/shared`, never composition (lint) |
+| `src/features/transactions/` | The queue of signed transactions of one wallet | platform, `@youknow/shared`; other slices never import it |
+| `src/platform/` | Settings, log, loop runner, database queries | `@youknow/shared`, never composition (lint) |
 
-Product code goes into `src/features/<slice>/` with the first slice, with the same layers inside as in
+Product code goes into `src/features/<slice>/`, with the same layers inside as in
 [`app/AGENTS.md`](../app/AGENTS.md): `domain`, `ports`, `usecases`, `adapters`. Slices meet only in `composition`.
 
 ## Rules
@@ -26,4 +28,8 @@ Product code goes into `src/features/<slice>/` with the first slice, with the sa
    out of the log. Still never log signed bytes, signatures, salts or unrevealed forecasts.
 6. Every package is bundled into `dist/`, so all of them are `devDependencies`.
 
-Run `pnpm validate` before finishing.
+7. Send only through `features/transactions`. A saved row that is still `open` is never deleted or skipped.
+8. No silent failures: throw, or report a problem. An error text from the node goes through `withoutCallData`, because
+   viem puts the whole request into it.
+
+Run `pnpm validate` before finishing, and `pnpm test:chain` after a change to the queue or its chain adapter.

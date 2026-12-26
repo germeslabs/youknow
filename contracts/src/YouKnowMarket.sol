@@ -5,13 +5,14 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IYouKnowMarketTypes} from "./interfaces/IYouKnowMarketTypes.sol";
+import {IPriceSource} from "./interfaces/IPriceSource.sol";
 import {ForecastScore} from "./libraries/ForecastScore.sol";
 
 /// @title YouKnowMarket
 /// @notice Forecast market: sellers commit hidden price forecasts with collateral, buyers pay into escrow,
 /// and after the round the contract scores each forecast against oracle prices and pays both sides.
-/// @dev Rules: docs/specs/contract.md. This version covers rounds, commits and purchases;
-/// settlement, reveal and payouts are added in the next delivery stages.
+/// @dev Rules: docs/specs/contract.md. Signed payments are added in the next delivery stage, so the
+/// contract does not inherit the full interface `IYouKnowMarket` yet.
 /// The contract has no proxy, no owner transfer and no way to change an address after deployment.
 contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -139,6 +140,51 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
         emit RoundOpened(roundId, start, end, assets, benchmark, revealWindow, voidDelay);
     }
 
+    /// @notice Settles an ended round with oracle prices for its start and its end. Anyone can call.
+    /// @dev The caller pays the oracle fee in ETH: `updateFee(startData) + updateFee(endData)`.
+    /// The excess is returned. The price source accepts only the first price at or after each moment,
+    /// so the caller cannot choose a convenient one.
+    function settleRound(uint256 roundId, bytes[] calldata startData, bytes[] calldata endData)
+        external
+        payable
+        nonReentrant
+    {
+        Round storage round = _rounds[roundId];
+        if (round.status == RoundStatus.None) revert UnknownRound();
+        if (round.status != RoundStatus.Open) revert RoundNotOpen();
+        if (block.timestamp < round.end) revert RoundNotEnded();
+
+        (int64[] memory startValues, int64[] memory endValues, uint256 fee) = _readPrices(round, startData, endData);
+
+        uint16 outcomes = _higherMask(round.assets.length, startValues, endValues);
+        // Casting is safe: a timestamp in seconds fits in 64 bits.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint64 settledAt = uint64(block.timestamp);
+        round.status = RoundStatus.Settled;
+        round.settledAt = settledAt;
+        round.outcomes = outcomes;
+
+        emit RoundSettled(roundId, outcomes, settledAt, settledAt + round.revealWindow, startValues, endValues);
+
+        // State is final before the caller gets back what the oracle did not charge.
+        if (msg.value > fee) {
+            (bool sent,) = payable(msg.sender).call{value: msg.value - fee}("");
+            if (!sent) revert EthRefundFailed();
+        }
+    }
+
+    /// @notice Voids a round that nobody settled within the void delay. Anyone can call.
+    /// Every participant then gets their own deposit back.
+    function voidRound(uint256 roundId) external nonReentrant {
+        Round storage round = _rounds[roundId];
+        if (round.status == RoundStatus.None) revert UnknownRound();
+        if (round.status != RoundStatus.Open) revert RoundNotOpen();
+        if (block.timestamp < uint256(round.end) + round.voidDelay) revert VoidTooEarly();
+
+        round.status = RoundStatus.Voided;
+        emit RoundVoided(roundId);
+    }
+
     // ----------------------------------------------- Commits and purchases
 
     /// @notice Commits a hidden forecast and deposits the collateral. Requires a USDC allowance of `collateral`.
@@ -163,6 +209,74 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
         IERC20(usdc).safeTransferFrom(msg.sender, address(this), price);
     }
 
+    // ---------------------------------------------------- Reveal and score
+
+    /// @notice Reveals a forecast and stores its score. Anyone who knows the forecast can call,
+    /// after settlement and before the reveal deadline.
+    /// @param probs Probability that each asset ends higher, in basis points, in basket order.
+    /// Values outside 20-80% are accepted and clipped for the score.
+    function revealForecast(uint256 entryId, uint16[] calldata probs, bytes32 salt) external nonReentrant {
+        Entry storage entry = _entries[entryId];
+        if (entry.status == EntryStatus.None) revert UnknownEntry();
+        uint256 roundId = entry.roundId;
+        Round storage round = _rounds[roundId];
+        if (round.status != RoundStatus.Settled) revert RoundNotSettled();
+        if (entry.status != EntryStatus.Committed) revert AlreadyScored();
+        if (block.timestamp >= _revealDeadline(round)) revert RevealWindowClosed();
+        if (probs.length != round.assets.length) revert WrongForecastLength();
+
+        address seller = entry.seller;
+        if (keccak256(abi.encode(roundId, seller, probs, salt)) != entry.commitHash) revert HashMismatch();
+
+        int256 forecastScore = ForecastScore.score(probs, round.outcomes);
+        entry.status = EntryStatus.Revealed;
+        // Casting is safe: a score is within -150.4% and +85.6% of `SCORE_SCALE`.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        entry.score = int64(forecastScore);
+
+        emit ForecastRevealed(roundId, entryId, seller, probs, salt, forecastScore);
+    }
+
+    /// @notice Gives the worst score to an entry that was not revealed in time. Anyone can call.
+    function markUnrevealed(uint256 entryId) external nonReentrant {
+        Entry storage entry = _entries[entryId];
+        if (entry.status == EntryStatus.None) revert UnknownEntry();
+        Round storage round = _rounds[entry.roundId];
+        if (round.status != RoundStatus.Settled) revert RoundNotSettled();
+        if (entry.status != EntryStatus.Committed) revert AlreadyScored();
+        if (block.timestamp < _revealDeadline(round)) revert RevealWindowOpen();
+
+        _markUnrevealed(entryId, entry);
+    }
+
+    // -------------------------------------------------------------- Payouts
+
+    /// @notice Buyer claims the refund for their copy: the part of the price the seller did not earn,
+    /// plus compensation from the collateral when the score is negative.
+    function claimRefund(uint256 entryId) external nonReentrant {
+        _claimRefund(entryId, msg.sender);
+    }
+
+    /// @notice Anyone triggers a buyer's refund. The money goes to the buyer.
+    function claimRefundFor(uint256 entryId, address buyer) external nonReentrant {
+        _claimRefund(entryId, buyer);
+    }
+
+    /// @notice Seller claims the earnings and the remaining collateral of an entry.
+    function claimPayout(uint256 entryId) external nonReentrant {
+        Entry storage entry = _entries[entryId];
+        if (entry.status == EntryStatus.None) revert UnknownEntry();
+        if (msg.sender != entry.seller) revert NotSeller();
+        _claimPayout(entryId, entry);
+    }
+
+    /// @notice Anyone triggers a seller's payout. The money goes to the seller.
+    function claimPayoutFor(uint256 entryId) external nonReentrant {
+        Entry storage entry = _entries[entryId];
+        if (entry.status == EntryStatus.None) revert UnknownEntry();
+        _claimPayout(entryId, entry);
+    }
+
     // ----------------------------------------------------------------- Read
 
     /// @notice A round with all its fields. An unknown id returns a struct with status `None`.
@@ -180,6 +294,42 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
         Entry storage entry = _entries[entryId];
         if (entry.status == EntryStatus.None) revert UnknownEntry();
         return _maxCopies(entry.price, entry.collateral);
+    }
+
+    /// @notice Last moment before which a forecast of the round can be revealed.
+    /// @return `settledAt + revealWindow` for a settled round and 0 otherwise.
+    function revealDeadline(uint256 roundId) external view returns (uint64) {
+        Round storage round = _rounds[roundId];
+        if (round.status != RoundStatus.Settled) return 0;
+        return _revealDeadline(round);
+    }
+
+    /// @notice What `claimRefund` would pay the buyer now.
+    /// @return ready False when there is nothing to claim: no purchase, already claimed, or not claimable yet.
+    /// @return amount The refund. After the reveal deadline it is the unrevealed amount,
+    /// even before that score is recorded.
+    function claimableRefund(uint256 entryId, address buyer) external view returns (bool ready, uint256 amount) {
+        Entry storage entry = _entries[entryId];
+        if (entry.status == EntryStatus.None) revert UnknownEntry();
+        if (purchaseOf[entryId][buyer] != PurchaseStatus.Bought) return (false, 0);
+
+        (Claim claim, int64 forecastScore) = _claimState(entry, false);
+        if (claim == Claim.NotYet) return (false, 0);
+        return (true, _refundAmount(entry.price, claim, forecastScore));
+    }
+
+    /// @notice What `claimPayout` would pay the seller now.
+    /// @return ready False when there is nothing to claim: already claimed, or not claimable yet.
+    /// @return amount The payout. After the reveal deadline it is the unrevealed amount,
+    /// even before that score is recorded.
+    function claimablePayout(uint256 entryId) external view returns (bool ready, uint256 amount) {
+        Entry storage entry = _entries[entryId];
+        if (entry.status == EntryStatus.None) revert UnknownEntry();
+        if (entry.payoutClaimed) return (false, 0);
+
+        (Claim claim, int64 forecastScore) = _claimState(entry, true);
+        if (claim == Claim.NotYet) return (false, 0);
+        return (true, _payoutAmount(entry, claim, forecastScore));
     }
 
     /// @notice Seller's share of one copy at a given score: positive is earned from the price,
@@ -273,6 +423,187 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
         escrowed += price;
 
         emit ForecastBought(roundId, entryId, buyer, price, sold);
+    }
+
+    /// @dev Why an entry can or cannot be claimed.
+    enum Claim {
+        NotYet,
+        Voided,
+        Scored,
+        Expired,
+        Unsold
+    }
+
+    /// @dev Decides whether an entry is claimable and at which score.
+    /// `Expired` means the reveal deadline passed without a score: the claim is at the unrevealed score
+    /// and the caller records it. `Unsold` applies to payouts only: the collateral of an entry without
+    /// buyers is free once the round is settled, and the entry itself stays unscored.
+    function _claimState(Entry storage entry, bool forPayout) internal view returns (Claim, int64) {
+        Round storage round = _rounds[entry.roundId];
+        if (round.status == RoundStatus.Voided) return (Claim.Voided, 0);
+        if (entry.status != EntryStatus.Committed) return (Claim.Scored, entry.score);
+        if (round.status != RoundStatus.Settled) return (Claim.NotYet, 0);
+        // Casting is safe: the constant is -1.6e10.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        if (block.timestamp >= _revealDeadline(round)) return (Claim.Expired, int64(UNREVEALED_SCORE));
+        if (forPayout && entry.sold == 0) return (Claim.Unsold, 0);
+        return (Claim.NotYet, 0);
+    }
+
+    /// @dev A buyer gets the price back in a voided round, and otherwise the price minus the seller's share,
+    /// which adds compensation from the collateral when the share is negative.
+    function _refundAmount(uint128 price, Claim claim, int64 forecastScore) internal pure returns (uint256) {
+        if (claim == Claim.Voided) return price;
+        // Casting is safe: the seller's share of a copy is between -1.6 of the price and the price.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return uint256(int256(uint256(price)) - ForecastScore.sellerShare(price, forecastScore));
+    }
+
+    /// @dev A seller gets the collateral plus the share of every sold copy. The collateral covers 1.6 of
+    /// the price for every copy, so the result is never negative.
+    function _payoutAmount(Entry storage entry, Claim claim, int64 forecastScore) internal view returns (uint256) {
+        uint256 collateral = entry.collateral;
+        if (claim == Claim.Voided || claim == Claim.Unsold) return collateral;
+        int256 shares = int256(uint256(entry.sold)) * ForecastScore.sellerShare(entry.price, forecastScore);
+        // Casting is safe: see above, the losses of all copies fit in the collateral.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return uint256(int256(collateral) + shares);
+    }
+
+    function _claimRefund(uint256 entryId, address buyer) internal {
+        Entry storage entry = _entries[entryId];
+        if (entry.status == EntryStatus.None) revert UnknownEntry();
+        PurchaseStatus purchase = purchaseOf[entryId][buyer];
+        if (purchase == PurchaseStatus.None) revert NotBuyer();
+        if (purchase == PurchaseStatus.Refunded) revert RefundAlreadyClaimed();
+
+        (Claim claim, int64 forecastScore) = _claimState(entry, false);
+        if (claim == Claim.NotYet) revert NotClaimableYet();
+        if (claim == Claim.Expired) _markUnrevealed(entryId, entry);
+
+        uint256 amount = _refundAmount(entry.price, claim, forecastScore);
+        purchaseOf[entryId][buyer] = PurchaseStatus.Refunded;
+        escrowed -= amount;
+
+        emit RefundClaimed(entry.roundId, entryId, buyer, amount);
+        IERC20(usdc).safeTransfer(buyer, amount);
+    }
+
+    function _claimPayout(uint256 entryId, Entry storage entry) internal {
+        if (entry.payoutClaimed) revert PayoutAlreadyClaimed();
+
+        (Claim claim, int64 forecastScore) = _claimState(entry, true);
+        if (claim == Claim.NotYet) revert NotClaimableYet();
+        if (claim == Claim.Expired) _markUnrevealed(entryId, entry);
+
+        uint256 amount = _payoutAmount(entry, claim, forecastScore);
+        address seller = entry.seller;
+        entry.payoutClaimed = true;
+        escrowed -= amount;
+
+        emit PayoutClaimed(entry.roundId, entryId, seller, amount);
+        IERC20(usdc).safeTransfer(seller, amount);
+    }
+
+    /// @dev Records the unrevealed score. The caller has checked that the reveal deadline passed.
+    function _markUnrevealed(uint256 entryId, Entry storage entry) internal {
+        entry.status = EntryStatus.Unrevealed;
+        // Casting is safe: the constant is -1.6e10.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        entry.score = int64(UNREVEALED_SCORE);
+        emit MarkedUnrevealed(entry.roundId, entryId, entry.seller, UNREVEALED_SCORE);
+    }
+
+    function _revealDeadline(Round storage round) internal view returns (uint64) {
+        return round.settledAt + round.revealWindow;
+    }
+
+    /// @dev Pays the oracle and reads the prices of the round's feeds at its start and at its end.
+    /// Rejects a wrong number of prices, a price that is not positive or is older than the requested
+    /// moment, and a feed whose exponent differs between the two moments.
+    function _readPrices(Round storage round, bytes[] calldata startData, bytes[] calldata endData)
+        internal
+        returns (int64[] memory startValues, int64[] memory endValues, uint256 fee)
+    {
+        // `fee` is the sum for both moments; the end call is paid what is left after the start call.
+        uint256 startFee = IPriceSource(priceSource).updateFee(startData);
+        fee = startFee + IPriceSource(priceSource).updateFee(endData);
+        if (msg.value < fee) revert InsufficientFee();
+
+        bytes32[] memory feedIds = _oracleFeedIds(round.assets, round.benchmark);
+        IPriceSource.Price[] memory startPrices =
+            IPriceSource(priceSource).pricesAt{value: startFee}(feedIds, round.start, startData);
+        IPriceSource.Price[] memory endPrices =
+            IPriceSource(priceSource).pricesAt{value: fee - startFee}(feedIds, round.end, endData);
+
+        if (startPrices.length != feedIds.length || endPrices.length != feedIds.length) revert BadOracleData();
+        (startValues, endValues) = _acceptedValues(startPrices, endPrices, round.start, round.end);
+    }
+
+    /// @dev Takes the price values out of the oracle's answers. A feed is rejected first for a price
+    /// the market cannot use at either moment, and then for an exponent that changed in between.
+    function _acceptedValues(
+        IPriceSource.Price[] memory startPrices,
+        IPriceSource.Price[] memory endPrices,
+        uint64 start,
+        uint64 end
+    ) internal pure returns (int64[] memory startValues, int64[] memory endValues) {
+        startValues = new int64[](startPrices.length);
+        endValues = new int64[](startPrices.length);
+        for (uint256 feed = 0; feed < startPrices.length; ++feed) {
+            if (!_usable(startPrices[feed], start) || !_usable(endPrices[feed], end)) revert BadOraclePrice(feed);
+            if (startPrices[feed].expo != endPrices[feed].expo) revert ExpoMismatch(feed);
+            startValues[feed] = startPrices[feed].price;
+            endValues[feed] = endPrices[feed].price;
+        }
+    }
+
+    /// @dev A price the market can use: above zero and published at or after the requested moment.
+    function _usable(IPriceSource.Price memory price, uint64 notBefore) internal pure returns (bool) {
+        return price.price > 0 && price.publishTime >= notBefore;
+    }
+
+    /// @dev Feed ids for the oracle: the basket as stored, with the benchmark appended last
+    /// when the round has one (a zero benchmark means the dollar and needs no feed).
+    function _oracleFeedIds(bytes32[] memory basket, bytes32 benchmark) internal pure returns (bytes32[] memory) {
+        if (benchmark == bytes32(0)) return basket;
+
+        uint256 last = basket.length;
+        bytes32[] memory feedIds = new bytes32[](last + 1);
+        feedIds[last] = benchmark;
+        while (last != 0) {
+            --last;
+            feedIds[last] = basket[last];
+        }
+        return feedIds;
+    }
+
+    /// @dev Bit `i` is 1 when asset `i` ended higher against the benchmark than it started; a tie is 0.
+    /// The values hold the basket and, for a round with a benchmark, one more value for it at the end.
+    /// The comparison `end / start > benchmarkEnd / benchmarkStart` is done by cross-multiplying.
+    /// Every value is above zero and below 2^63, so a product fits in 126 bits.
+    function _higherMask(uint256 assetCount, int64[] memory startValues, int64[] memory endValues)
+        internal
+        pure
+        returns (uint16 mask)
+    {
+        bool againstBenchmark = startValues.length > assetCount;
+        for (uint256 asset = assetCount; asset != 0;) {
+            --asset;
+            // Casting is safe: the values were checked to be above zero.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            uint256 gained = uint256(uint64(endValues[asset]));
+            // forge-lint: disable-next-line(unsafe-typecast)
+            uint256 baseline = uint256(uint64(startValues[asset]));
+            if (againstBenchmark) {
+                // forge-lint: disable-next-line(unsafe-typecast)
+                gained *= uint256(uint64(startValues[assetCount]));
+                // forge-lint: disable-next-line(unsafe-typecast)
+                baseline *= uint256(uint64(endValues[assetCount]));
+            }
+            mask <<= 1;
+            if (gained > baseline) mask |= 1;
+        }
     }
 
     /// @dev Both arguments fit in 128 bits, so the products cannot overflow.
