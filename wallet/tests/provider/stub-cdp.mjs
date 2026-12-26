@@ -115,7 +115,7 @@ createInterface({ input: process.stdin })
     if (method === "initialize")
       answer(id, {
         protocolVersion: "2024-11-05",
-        serverInfo: { name: "cdp", version: scenario.version },
+        serverInfo: { name: "cdp", version: scenario.version ?? "2.0.182" },
         capabilities: { tools: {} },
       });
     if (method === "tools/list") answer(id, { tools: scenario.tools });

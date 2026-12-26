@@ -1,20 +1,22 @@
 [package]
 name = "youknow-wallet-coinbase"
-description = "Asks the Coinbase helper for accounts, balances and policies with the stored API key"
+description = "Starts the pinned Coinbase CLI with the stored API key and passes on only approved reads"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+getrandom = "0.4"
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.11"
 thiserror.workspace = true
-youknow-wallet-import = { path = "../import" }
+tokio = { workspace = true, features = ["process"] }
 zeroize = "1"
 
 [dev-dependencies]
-youknow-wallet-import = { path = "../import", features = ["testing"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

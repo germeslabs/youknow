@@ -30,7 +30,7 @@ describe("checkBuyer", () => {
   });
 
   it("does not fall back to another account, also when that has the expected name", async () => {
-    const { reader } = await stubReader({ accounts: [[{ address: seller, name: "buyer" }]] });
+    const { reader } = stubReader({ accounts: [[{ address: seller, name: "buyer" }]] });
     expect(await checkBuyer({ accounts: reader, chain }, profileKey, buyer, signal)).toEqual(
       ok({ status: "missing" }),
     );

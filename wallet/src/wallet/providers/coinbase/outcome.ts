@@ -1,13 +1,18 @@
 import { type ErrorCode, refuse } from "#/contracts/public";
 
-/** Everything that can be said about a failed read. Coinbase's own words stay in the child: they can name the project. */
-export type CdpFailure =
+/** What goes wrong with the process. The names are those of `CliError` in `wallet/desktop/crates/coinbase`. */
+export type ConnectionFailure =
   | "artifact_mismatch"
   | "not_started"
-  | "unknown_shape"
+  | "refused"
   | "malformed"
   | "exited"
-  | "timeout"
+  | "timeout";
+
+/** Everything that can be said about a failed read. Coinbase's own words stop at the session: they can name the project. */
+export type CdpFailure =
+  | ConnectionFailure
+  | "unknown_shape"
   | "cancelled"
   | "key_refused"
   | "not_found"
@@ -25,6 +30,7 @@ export const failed = (failure: CdpFailure): { ok: false; failure: CdpFailure } 
 const codes: Readonly<Record<CdpFailure, ErrorCode>> = {
   artifact_mismatch: "provider_unavailable",
   not_started: "provider_unavailable",
+  refused: "provider_unavailable",
   unknown_shape: "provider_unavailable",
   malformed: "provider_unavailable",
   exited: "provider_unavailable",

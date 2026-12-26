@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { addressSchema, ok, refuse, type Result } from "#/contracts/public";
-import type { Account, ProfileKey, SecretStore, WalletProvider } from "#/contracts/service";
+import type { Account, ProfileKey, WalletProvider } from "#/contracts/service";
 import { CDP_NETWORK, USDC, USDC_DECIMALS } from "./network";
 import { type CdpFailure, done, failed, type Outcome, refuseFor } from "./outcome";
-import { type CdpLaunch, type CdpSession, openSession } from "./session";
+import { type CdpHost, type CdpSession, openSession } from "./session";
 
 /** Signatures come with ticket W12. Until then nothing here can sign. */
 export type AccountReader = Omit<WalletProvider, "signPayment" | "signOpening">;
@@ -68,14 +68,12 @@ const noEvidence: readonly CdpFailure[] = [
   "unknown_shape",
 ];
 
-/** Each read starts its own child with the API key alone and waits until the child is gone. */
+/** Each read has its own process at the host, and waits until that is gone. */
 export function createAccountReader({
-  launch,
-  secrets,
+  host,
   report = () => {},
 }: {
-  launch: CdpLaunch;
-  secrets: Pick<SecretStore, "withSecrets">;
+  host: CdpHost;
   report?: (entry: ReadReport) => void;
 }): AccountReader {
   async function read<Value>(
@@ -85,26 +83,26 @@ export function createAccountReader({
     ask: (session: CdpSession) => Promise<Outcome<Value>>,
   ): Promise<Result<Value>> {
     if (signal.aborted) return refuseFor("cancelled");
-    const lent = await secrets.withSecrets(
-      profile,
-      "read_account",
-      async ({ keyId, keySecret }): Promise<Outcome<Value>> => {
-        const startedAt = performance.now();
-        const outcome = await inSession(launch, { keyId, keySecret }, signal, ask);
-        report({
-          operation,
-          outcome: outcome.ok ? "ok" : outcome.failure,
-          elapsedMs: Math.round(performance.now() - startedAt),
-        });
-        return outcome;
-      },
-    );
-    if (!lent.ok) return lent;
-    if (lent.value.ok) return ok(lent.value.value);
-    const { failure } = lent.value;
-    return operation === "readPolicies" && noEvidence.includes(failure)
+    const startedAt = performance.now();
+    const connection = await host.openForReading(profile);
+    if (!connection.ok) return connection;
+
+    let outcome: Outcome<Value>;
+    try {
+      const session = await openSession(connection.value, signal);
+      outcome = session.ok ? await ask(session.value) : session;
+    } finally {
+      await connection.value.close();
+    }
+    report({
+      operation,
+      outcome: outcome.ok ? "ok" : outcome.failure,
+      elapsedMs: Math.round(performance.now() - startedAt),
+    });
+    if (outcome.ok) return ok(outcome.value);
+    return operation === "readPolicies" && noEvidence.includes(outcome.failure)
       ? refuse("policy_unverified")
-      : refuseFor(failure);
+      : refuseFor(outcome.failure);
   }
 
   return {
@@ -182,21 +180,6 @@ export function createAccountReader({
         return done({ account: account.data, project: project.value, attached });
       }),
   };
-}
-
-async function inSession<Value>(
-  launch: CdpLaunch,
-  apiKey: { keyId: string; keySecret: string },
-  signal: AbortSignal,
-  ask: (session: CdpSession) => Promise<Outcome<Value>>,
-): Promise<Outcome<Value>> {
-  const session = await openSession(launch, apiKey, signal);
-  if (!session.ok) return session;
-  try {
-    return await ask(session.value);
-  } finally {
-    await session.value.close();
-  }
 }
 
 /** A list is either complete or a failure: an owner must not choose from a part of it. */

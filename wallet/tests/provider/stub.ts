@@ -1,18 +1,19 @@
-import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { onTestFinished } from "vitest";
-import type { SecretStore } from "#/contracts/service";
-import { type CdpLaunch, createAccountReader, type ReadReport } from "#/wallet/providers/coinbase";
-import { buyer, fakeSecretStore, marker, profileKey, usdc } from "../support/fakes";
+import { ok } from "#/contracts/public";
+import { type CdpHost, createAccountReader, type ReadReport } from "#/wallet/providers/coinbase";
+import { done, failed } from "#/wallet/providers/coinbase/outcome";
+import { marker, usdc } from "../support/fakes";
 import cdpTools from "./cdp-tools-2.0.182.json";
 
 export type Fault =
-  | { kind: "hang" | "flood" | "wrong-id" }
+  | { kind: "hang" | "wrong-id" }
   | { kind: "exit"; code: number }
   | { kind: "raw" | "error"; text: string }
-  | { kind: "bytes"; hex: string }
   | { kind: "result" | "twice"; result: unknown };
 
 export type Scenario = {
@@ -24,8 +25,6 @@ export type Scenario = {
   balances?: readonly unknown[][];
   projectPolicies?: readonly unknown[][];
   accountPolicies?: Record<string, unknown>;
-  /** The address under which the stub reports how it was started. */
-  probe?: string;
 };
 
 export const signal = new AbortController().signal;
@@ -35,16 +34,58 @@ export const balance = (amount: string, contractAddress: string = usdc, decimals
   token: { network: "base-sepolia", symbol: "ANY", name: "Any", contractAddress },
 });
 
-/** A package folder with the stub in it, and a release that names exactly these files. */
-export function stubPackage(scenario: Scenario = {}): CdpLaunch {
-  const packageFolder = mkdtempSync(join(tmpdir(), "youknow-cdp-stub-"));
-  onTestFinished(() => rmSync(packageFolder, { recursive: true, force: true }));
-  const version = "2.0.182";
-  const contents: Record<string, string> = {
-    "package.json": '{"type":"module"}',
-    "dist/index.js": readFileSync(join(import.meta.dirname, "stub-cdp.mjs"), "utf8"),
-    "dist/scenario.json": JSON.stringify({
-      version,
+/** Takes the place of the Rust host. Its own checks are tested in `wallet/desktop/crates/coinbase`. */
+export function processHost(script: string): CdpHost & { sent: string[]; running: () => number } {
+  const sent: string[] = [];
+  let running = 0;
+  return {
+    sent,
+    running: () => running,
+    openForReading: async () => {
+      const env = {
+        CDP_CONFIG_DIR: join(script, "nowhere"),
+        CDP_ENV: "live-youknow-test",
+        CDP_KEY_ID: marker.keyId,
+        CDP_KEY_SECRET: marker.keySecret,
+        CDP_NO_UPDATE_CHECK: "1",
+      };
+      const child = spawn(process.execPath, [script, "mcp"], {
+        env,
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+      running += 1;
+      const gone = new Promise<undefined>((resolve) => {
+        child.once("close", () => {
+          running -= 1;
+          resolve(undefined);
+        });
+      });
+      child.stdin.on("error", () => {});
+      const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+      return ok({
+        exchange: async (message) => {
+          sent.push(message);
+          child.stdin.write(`${message}\n`);
+          if (!("id" in (JSON.parse(message) as object))) return done(undefined);
+          const line = await lines.next();
+          return line.done ? failed("exited") : done(line.value);
+        },
+        close: async () => {
+          child.kill("SIGKILL");
+          await gone;
+        },
+      });
+    },
+  };
+}
+
+export function stubHost(scenario: Scenario = {}) {
+  const folder = mkdtempSync(join(tmpdir(), "youknow-cdp-stub-"));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  copyFileSync(join(import.meta.dirname, "stub-cdp.mjs"), join(folder, "stub.mjs"));
+  writeFileSync(
+    join(folder, "scenario.json"),
+    JSON.stringify({
       tools: cdpTools,
       accounts: [[]],
       balances: [[]],
@@ -52,34 +93,13 @@ export function stubPackage(scenario: Scenario = {}): CdpLaunch {
       accountPolicies: {},
       ...scenario,
     }),
-  };
-  mkdirSync(join(packageFolder, "dist"));
-  const files: Record<string, string> = {};
-  for (const [name, content] of Object.entries(contents)) {
-    writeFileSync(join(packageFolder, name), content);
-    files[name] = createHash("sha256").update(content).digest("hex");
-  }
-  return {
-    nodePath: process.execPath,
-    packageFolder,
-    release: { version, integrity: "stub", files },
-    timeoutMs: 10_000,
-  };
+  );
+  return processHost(join(folder, "stub.mjs"));
 }
 
-/** A reader on the stub with a store that already holds the markers. */
-export async function stubReader(
-  scenario: Scenario = {},
-  { launch = {}, secrets }: { launch?: Partial<CdpLaunch>; secrets?: SecretStore } = {},
-) {
-  const store = secrets ?? fakeSecretStore();
-  await store.stage(profileKey, marker);
-  await store.commit(profileKey, buyer);
+export function stubReader(scenario: Scenario = {}) {
+  const host = stubHost(scenario);
   const reports: ReadReport[] = [];
-  const reader = createAccountReader({
-    launch: { ...stubPackage(scenario), ...launch },
-    secrets: store,
-    report: (entry) => reports.push(entry),
-  });
-  return { reader, reports };
+  const reader = createAccountReader({ host, report: (entry) => reports.push(entry) });
+  return { reader, reports, host };
 }

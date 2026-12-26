@@ -1,193 +1,245 @@
-//! Reads the buyer's Coinbase project through the helper, a Node program built from
-//! `wallet/src/wallet/providers/coinbase/helper-main.ts`. One helper answers one question and ends.
+//! The private process of the Coinbase CLI. Only this crate gives it a credential.
 //!
-//! The API key goes to the helper in one line of its stdin, never in an argument, the environment or a file. The Wallet
-//! Secret has no place in the question. Both sides are tested with `wallet/tests/provider/helper-vectors.json`.
+//! The Wallet Service, which is TypeScript, speaks MCP through [`Session::exchange`] without seeing the key: it gets the
+//! lines of the CLI, and its own lines pass only when they are one of the reads in [`request`].
 //!
 //! ```ignore
-//! // Only the question is asked inside the vault. A slow answer must not block a disconnect.
-//! let pending = vault.with_api_key(generation, |key| helper.ask(key, &Read::Accounts))??;
-//! let answer = pending.wait(&is_cancelled)?;
-//! // Before using the answer, check that `generation` is still the current one.
+//! // The key is used only to start the CLI, so the vault is free again at once.
+//! let session = vault.with_api_key(generation, |key| {
+//!     cli.open_for_reading(ApiKey { id: key.key_id.expose(), secret: key.key_secret.expose() })
+//! })??;
 //! ```
 
-mod wire;
+mod release;
+pub mod request;
 
-use std::io::{Read as _, Write as _};
+use std::ffi::OsString;
 use std::path::PathBuf;
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::process::Stdio;
+use std::time::Duration;
 
 use thiserror::Error;
-use youknow_wallet_import::ApiKeySecret;
-use youknow_wallet_import::vault::Address;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::time::{Instant, timeout_at};
+use zeroize::Zeroizing;
 
-pub use wire::{Account, Answer};
+pub use release::Release;
 
-/// Policies are the longest answer.
-const MAX_ANSWER_BYTES: u64 = 4 * 1024 * 1024;
-const POLL: Duration = Duration::from_millis(50);
-/// The helper stops the Coinbase CLI in this time. When the helper is killed, the CLI ends too, because its stdin closes.
-const GRACE: Duration = Duration::from_secs(1);
+const CDP_URL: &str = "https://api.cdp.coinbase.com/platform/v2";
+/// The list of tools takes 120 KB, a page of accounts far less.
+pub const MAX_ANSWER_BYTES: usize = 1024 * 1024;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Read {
-    Accounts,
-    Account(Address),
-    UsdcBalance(Address),
-    Policies(Address),
-}
-
-/// Has no text of Coinbase or of the operating system.
+/// Has no text of the CLI, of Coinbase or of the operating system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-pub enum ReadError {
-    #[error("the project of this key has no such account")]
-    NotFound,
-    #[error("Coinbase received too many requests")]
-    RateLimited,
-    #[error("the policies of the wallet could not be read completely")]
-    PolicyUnverified,
-    #[error("the read was cancelled")]
-    Cancelled,
-    /// Also when the helper does not start, does not answer in time or answers something unknown.
-    #[error("Coinbase or its helper does not answer correctly")]
-    Unavailable,
+pub enum CliError {
+    #[error("the installed Coinbase CLI is not the pinned build")]
+    ArtifactMismatch,
+    #[error("the Coinbase CLI cannot be started")]
+    NotStarted,
+    /// Nothing was sent, and the session goes on.
+    #[error("this request is not one of the approved reads")]
+    Refused,
+    #[error("the Coinbase CLI sent something that cannot be passed on")]
+    Malformed,
+    #[error("the Coinbase CLI has ended")]
+    Exited,
+    #[error("the Coinbase CLI did not answer in time")]
+    Timeout,
 }
 
-impl ReadError {
-    /// The code in `wallet/src/contracts/public/errors.ts`.
-    pub fn code(self) -> &'static str {
+impl CliError {
+    /// The name in `wallet/src/wallet/providers/coinbase/outcome.ts`.
+    pub fn name(self) -> &'static str {
         match self {
-            Self::NotFound => "not_found",
-            Self::RateLimited => "rate_limited",
-            Self::PolicyUnverified => "policy_unverified",
-            Self::Cancelled => "cancelled",
-            Self::Unavailable => "provider_unavailable",
+            Self::ArtifactMismatch => "artifact_mismatch",
+            Self::NotStarted => "not_started",
+            Self::Refused => "refused",
+            Self::Malformed => "malformed",
+            Self::Exited => "exited",
+            Self::Timeout => "timeout",
         }
     }
 }
 
-/// Files that are installed with the desktop app, as absolute paths. None of them may come from a setting or an agent.
-#[derive(Debug, Clone)]
-pub struct Helper {
-    pub node: PathBuf,
-    pub script: PathBuf,
-    /// The unpacked `@coinbase/cdp-cli`. The helper compares it with the pinned build.
-    pub cli: PathBuf,
-    /// For the whole read. A list can have many pages.
-    pub timeout: Duration,
+/// Enough to read, not to sign. There is no field for the Wallet Secret.
+#[derive(Clone, Copy)]
+pub struct ApiKey<'a> {
+    pub id: &'a [u8],
+    pub secret: &'a [u8],
 }
 
-impl Helper {
-    /// Starts the read and hands over the key. Returns as soon as the helper has the question.
-    pub fn ask(&self, key: &ApiKeySecret, read: &Read) -> Result<Pending, ReadError> {
-        let question = wire::question(key, read)?;
-        if ![&self.node, &self.script, &self.cli]
-            .iter()
-            .all(|path| path.is_absolute())
-        {
-            return Err(ReadError::Unavailable);
+/// Files that are installed with the desktop app, as absolute paths. None of them may come from a setting, the Wallet
+/// Service or an agent.
+#[derive(Debug, Clone)]
+pub struct Cli {
+    pub node: PathBuf,
+    /// The unpacked `@coinbase/cdp-cli`.
+    pub package: PathBuf,
+    pub release: Release,
+    pub answer_timeout: Duration,
+    /// Of a whole session. A list can have many pages, but no CLI stays for long.
+    pub session_timeout: Duration,
+}
+
+impl Cli {
+    pub fn new(node: PathBuf, package: PathBuf) -> Self {
+        Self {
+            node,
+            package,
+            release: Release::pinned(),
+            answer_timeout: Duration::from_secs(15),
+            session_timeout: Duration::from_secs(120),
         }
+    }
+
+    /// Checks the files and starts the CLI. Call it inside a Tokio runtime.
+    pub fn open_for_reading(&self, key: ApiKey<'_>) -> Result<Session, CliError> {
+        let package = self.release.verify(&self.package)?;
+        if !self.node.is_absolute() {
+            return Err(CliError::NotStarted);
+        }
+        let nowhere = package.join(release::NO_CONFIG);
+        let mut allowed = OsString::from("--allow-fs-read=");
+        allowed.push(&package);
 
         let mut command = Command::new(&self.node);
         command
-            .arg(&self.script)
-            .arg(&self.cli)
-            .current_dir(&self.cli)
+            // Node lets the CLI read its own files and use the network. It cannot write a file or start a program.
+            .args(["--permission", "--allow-net"])
+            .arg(allowed)
+            .arg(package.join("dist").join("index.js"))
+            .arg("mcp")
+            .current_dir(&package)
+            // Built from nothing: no proxy, debug flag, NODE_OPTIONS or login of another CLI profile gets in.
             .env_clear()
+            .env("HOME", &nowhere)
+            .env("CDP_CONFIG_DIR", &nowhere)
+            .env("CDP_ENV", environment_name()?)
+            .env("CDP_URL", CDP_URL)
+            .env("CDP_KEY_ID", text(key.id)?)
+            .env("CDP_KEY_SECRET", text(key.secret)?)
+            .env("CDP_NO_HISTORY", "1")
+            .env("CDP_NO_UPDATE_CHECK", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        // Windows needs it to open a connection. It goes on to the CLI as an argument.
+            // Warnings and texts of Coinbase. Nobody reads them, so they cannot leak.
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
         #[cfg(windows)]
-        if let Some(root) = std::env::var_os("SystemRoot") {
-            use std::os::windows::process::CommandExt;
+        {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command
-                .env("SystemRoot", &root)
-                .arg(root)
-                .creation_flags(CREATE_NO_WINDOW);
+            command.creation_flags(CREATE_NO_WINDOW);
+            // Without it Windows cannot open a network connection.
+            if let Some(root) = std::env::var_os("SystemRoot") {
+                command.env("SystemRoot", root);
+            }
         }
 
-        let mut child = command.spawn().map_err(|_| ReadError::Unavailable)?;
-        let stdin = child.stdin.take();
-        let stdout = child.stdout.take();
-        // From here on dropping it stops the helper, also after an error.
-        let (sender, answer) = mpsc::channel();
-        let mut pending = Pending {
+        let mut child = command.spawn().map_err(|_| CliError::NotStarted)?;
+        let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+            return Err(CliError::NotStarted);
+        };
+        Ok(Session {
             child,
             stdin,
-            answer,
-            read: read.clone(),
-            deadline: Instant::now() + self.timeout,
-        };
-        let (Some(stdin), Some(stdout)) = (pending.stdin.as_mut(), stdout) else {
-            return Err(ReadError::Unavailable);
-        };
-        thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let is_read = stdout
-                .take(MAX_ANSWER_BYTES + 1)
-                .read_to_end(&mut bytes)
-                .is_ok();
-            // Nobody listens any more after a timeout.
-            let _ = sender.send(is_read.then_some(bytes));
-        });
-        stdin
-            .write_all(&question)
-            .and_then(|()| stdin.flush())
-            .map_err(|_| ReadError::Unavailable)?;
-        Ok(pending)
+            stdout: BufReader::new(stdout),
+            secret: Zeroizing::new(key.secret.to_vec()),
+            answer_timeout: self.answer_timeout,
+            ends_at: Instant::now() + self.session_timeout,
+            is_usable: true,
+        })
     }
 }
 
-/// A helper that has its question. Holds no key.
-#[derive(Debug)]
-pub struct Pending {
+/// The CLI looks for a missing Wallet Secret in the keychain under the name of its environment, whatever the settings
+/// folder is. A new random name each time finds nothing. The prefix `live-` means Coinbase's production service.
+fn environment_name() -> Result<String, CliError> {
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|_| CliError::NotStarted)?;
+    Ok(format!("live-youknow-{:016x}", u64::from_be_bytes(random)))
+}
+
+fn text(value: &[u8]) -> Result<&str, CliError> {
+    match std::str::from_utf8(value) {
+        Ok(text) if !text.is_empty() && !text.contains('\0') => Ok(text),
+        _ => Err(CliError::NotStarted),
+    }
+}
+
+/// One running CLI. Dropping it kills the process.
+pub struct Session {
     child: Child,
-    /// Open while the answer is wanted: closing it cancels the read.
-    stdin: Option<ChildStdin>,
-    answer: Receiver<Option<Vec<u8>>>,
-    read: Read,
-    deadline: Instant,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+    /// Only to make sure that the CLI never sends it back.
+    secret: Zeroizing<Vec<u8>>,
+    answer_timeout: Duration,
+    ends_at: Instant,
+    is_usable: bool,
 }
 
-impl Pending {
-    /// Blocks until the answer, the timeout or `is_cancelled`. The helper is gone when it returns.
-    pub fn wait(self, is_cancelled: &AtomicBool) -> Result<Answer, ReadError> {
-        loop {
-            if is_cancelled.load(Ordering::Acquire) {
-                return Err(ReadError::Cancelled);
-            }
-            let left = self.deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(ReadError::Unavailable);
-            }
-            match self.answer.recv_timeout(left.min(POLL)) {
-                Ok(Some(bytes)) if bytes.len() as u64 <= MAX_ANSWER_BYTES => {
-                    return wire::answer(&bytes, &self.read);
-                }
-                Ok(_) | Err(RecvTimeoutError::Disconnected) => return Err(ReadError::Unavailable),
-                Err(RecvTimeoutError::Timeout) => {}
-            }
+impl Session {
+    /// Passes one MCP message to the CLI and returns its one answer, or `None` for a notification. Every error but
+    /// [`CliError::Refused`] ends the CLI, and so does dropping the future before it is ready: a late answer would belong
+    /// to an older question.
+    pub async fn exchange(&mut self, line: &str) -> Result<Option<String>, CliError> {
+        let request = request::approve(line).ok_or(CliError::Refused)?;
+        if !self.is_usable {
+            return Err(CliError::Exited);
         }
+        self.is_usable = false;
+        let until = self.ends_at.min(Instant::now() + self.answer_timeout);
+        let result = timeout_at(until, self.pass(&request))
+            .await
+            .unwrap_or(Err(CliError::Timeout));
+        self.is_usable = result.is_ok();
+        if result.is_err() {
+            let _ = self.child.start_kill();
+        }
+        result
+    }
+
+    /// Kills the CLI and waits until it is gone.
+    pub async fn close(mut self) {
+        let _ = self.child.kill().await;
+    }
+
+    async fn pass(&mut self, request: &request::Approved) -> Result<Option<String>, CliError> {
+        self.stdin
+            .write_all(request.line.as_bytes())
+            .await
+            .map_err(|_| CliError::Exited)?;
+        self.stdin.flush().await.map_err(|_| CliError::Exited)?;
+        if !request.has_answer {
+            return Ok(None);
+        }
+        let mut line = Vec::new();
+        let limit = MAX_ANSWER_BYTES as u64 + 1;
+        (&mut self.stdout)
+            .take(limit)
+            .read_until(b'\n', &mut line)
+            .await
+            .map_err(|_| CliError::Exited)?;
+        if line.pop() != Some(b'\n') {
+            return Err(if line.len() < MAX_ANSWER_BYTES {
+                CliError::Exited
+            } else {
+                CliError::Malformed
+            });
+        }
+        let line = String::from_utf8(line).map_err(|_| CliError::Malformed)?;
+        if repeats_secret(&line, &self.secret) {
+            return Err(CliError::Malformed);
+        }
+        Ok(Some(line))
     }
 }
 
-impl Drop for Pending {
-    fn drop(&mut self) {
-        drop(self.stdin.take());
-        let until = Instant::now() + GRACE;
-        while Instant::now() < until {
-            if !matches!(self.child.try_wait(), Ok(None)) {
-                return;
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
+/// A PEM key can come back with its line breaks escaped in several ways, so each of its lines is looked for.
+fn repeats_secret(line: &str, secret: &[u8]) -> bool {
+    secret
+        .split(|byte| matches!(byte, b'\r' | b'\n'))
+        .filter(|part| part.len() >= 12 && !part.starts_with(b"-----"))
+        .any(|part| line.as_bytes().windows(part.len()).any(|seen| seen == part))
 }
