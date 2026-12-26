@@ -62,18 +62,22 @@ text that is not JSON close the connection.
 
 1. The first request is `hello` with `installationId` and `profileId`, without `session`. The host asks the operating
    system who the peer is. These ids name what the peer wants and prove nothing. The answer has a `session` and the
-   `generation` of the profile.
+   `generation` of the profile. Only one binding attempt is allowed per connection. A second `hello` gets `unbound`,
+   even while the first is pending. If verification fails, the service sends the refusal and closes the connection.
+   A verification that finishes after closure cannot establish a session.
 2. Each later request carries the `session`, which works only on its own connection. Otherwise the answer is `unbound`.
 3. The operations are the five wallet tools and `cancel`, which names the `requestId` to stop. The answer to the stopped call
    itself says whether it came in time: `cancelled`, or its usual result once a signature may have left the service.
 4. Another version gets `unsupported_version`, and the connection closes. A repeated `id` closes it without an answer.
+   In both cases the service ignores all later frames, including those in the same batch.
 5. All schemas are strict in both directions. The service checks each answer, also a refusal, before sending it, and sends
    `internal` instead of one with an extra field. The agent hangs up on such an answer and passes on nothing.
 6. When the connection is lost, open calls end: `buy_forecast` with `pending_verification`, because its outcome is unknown,
    the others with `service_unavailable`.
 
 A strict schema stops extra fields and wrong forms. It cannot see that a 32-byte value in `txHash` is something else, so the
-service must build every answer from checked fields.
+service must build every answer from checked fields. On both channels the service serializes the result of schema
+validation. It never reads the handler's original object again to send the answer.
 
 `wallet/tests/vectors/ipc-v1.json` has frames and messages that both ends must accept or refuse.
 `wallet/src/wallet/service/serve-agent.ts` is the end of the service.
@@ -109,11 +113,15 @@ neither the agent nor the page can import it. Frames are the same, up to 4 MiB, 
 | `invalidate` | The store was locked, or the user or the profile changed. All approvals and checks are void |
 | `window_action` | A button of the window, with the generation that the owner saw |
 
-**One signature.** The service sends the checked fields, never typed data or a text to sign, in `request_approval`. The host
-shows them, verifies the owner and keeps the request. The service then checks the order, the policy and the time again, makes
-the whole request anew and repeats it in `open_cdp`. The host compares every field, uses the approval up, builds the only
-signing call itself and lets through just that one. The signature comes back in `cdp_exchange` to the service, which verifies
-it and sends it to the market. It never enters the channel of the agent, a log or the journal.
+**One signature.** The service sends the checked fields, never typed data or a text to sign, in `request_approval`.
+A payment requires a nonempty `orderId` of at most 100 characters, matching the limit in the HTTP MCP.
+The host shows the operation details, verifies the owner and keeps the request. The service then checks the order,
+the policy and the time again, rebuilds the request and repeats it in `open_cdp`. The host compares every field,
+uses the approval up, builds the signing call itself and lets through just that one call. The signature comes back in
+`cdp_exchange` to the service, which verifies it and sends it to the market. It never enters the channel of the agent,
+the window, a log or the journal. A `read_account` connection cannot sign.
+Replacing or erasing the active credentials voids their approvals. The host
+checks the installation, profile and active generation again when opening a signing connection.
 
 Names and forms of credentials are searched in every message of the CLI. This is a second net and does not know every
 secret. What keeps them out is that the host never puts one into a message.
@@ -170,7 +178,11 @@ is `readiness` and the proven `client` of a connection. `ApprovalService` is `re
 is no approval object in TypeScript, because only the host can use one up.
 
 `CheckedOrder` and `CheckedOpening` can be made only by their own checks in typed code. The journal alone decides what became
-of a payment: only its `settle`, which gets facts from the chain, reaches `verified`, `not_charged` and `conflict`.
+of a payment. Only `settle`, which gets facts from the chain, reaches `verified`, `not_charged` and `conflict`.
+Reservations identify the buyer, chain, market and entry. Hexadecimal addresses and nonces compare without regard to
+letter case. A live nonce cannot be reused by the same buyer. Before changing an operation, `settle` matches the buyer,
+full entry reference, the block’s chain ID and nonce against that operation. A mismatch returns `order_mismatch` and keeps
+the reservation, even when a safe block shows an unused nonce after expiry.
 
 ## 7. Boundaries
 
