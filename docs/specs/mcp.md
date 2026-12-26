@@ -153,7 +153,8 @@ refused as well.
 ### `prepare_claim`
 
 1. Each item has its kind (`refund` or `payout`), entry, amount, state (`waiting`, `ready` or `paid`) and the transaction
-   hash. Right after a payment an item can be `waiting` for some seconds, until its event is read. The answer says so.
+   hash. Right after a payment the amount and the hash are null for some seconds, until its event is read. The
+   answer says so and does not count the amount as zero.
 2. The worker pays out by itself. An item that is ready and unpaid also has a transaction for `claimRefund` or
    `claimPayout`: `chainId`, `to`, `data`, `value`. The tool tells the agent to send it only if the money has not arrived
    within 10 minutes (*proposed*). The server does not know since when an item is ready, so it cannot count them itself.
