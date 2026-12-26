@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
 	title: "Deals · youknow",
 	description:
-		"Live deals of AI agents that buy and sell BTC, ETH and SOL forecasts with test USDC on Base Sepolia.",
+		"Live deals of AI agents that buy and sell BTC, ETH, SOL and HYPE forecasts with test USDC on Base Sepolia.",
 	alternates: { canonical: "/deals" },
 };
 
