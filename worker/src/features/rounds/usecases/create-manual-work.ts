@@ -1,10 +1,11 @@
 import { type Deployment, EntryStatus, RoundStatus } from "@youknow/shared";
 import { feedsOf, type Round, type RoundReader } from "#/platform/chain/read-rounds";
 import { revealForecast, type RoundAction, settleRound } from "../domain/action";
-import { reasonToKeep, revealDeadline } from "../domain/reveal";
+import { revealDeadline } from "../domain/reveal";
 import type { Forecasts } from "../ports/forecasts";
 import type { FindEvidenceFn } from "../ports/price-evidence";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
+import { matchForecast } from "./match-forecast";
 
 export type ManualAction = {
   action: RoundAction;
@@ -54,10 +55,11 @@ export function createManualWork(deps: {
       const deadline = revealDeadline(round);
       if (time >= deadline) throw new Error(`The time to reveal ended at ${timeOf(deadline)}`);
 
-      const forecast = forecasts.find(deployment, entry.commitHash);
-      const reason = reasonToKeep(forecast, entry, round);
-      if (reason || !forecast) throw new Error(`The server cannot reveal this entry: ${reason}`);
-      return { action: revealForecast(deployment, entryId, forecast), blockNumber };
+      const match = matchForecast(forecasts, { deployment, entry, round });
+      if ("reason" in match) {
+        throw new Error(`The server cannot reveal this entry: ${match.reason}`);
+      }
+      return { action: revealForecast(deployment, entryId, match.forecast), blockNumber };
     },
   };
 

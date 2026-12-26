@@ -45,6 +45,7 @@ it("runs the two senders only when there is something to send with", () => {
     "problems",
     "balances",
     "organizer",
+    "reveal-watch",
     "relayer",
   ]);
   // One market has no contract yet.

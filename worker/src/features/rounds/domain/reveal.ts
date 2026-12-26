@@ -1,23 +1,17 @@
-import { belongsToEntry, type Envelope } from "@youknow/shared";
+import { EntryStatus, RoundStatus } from "@youknow/shared";
 import type { Entry, Round } from "#/platform/chain/read-rounds";
 
-/** An entry that can be revealed now. */
 export type Unrevealed = { entry: Entry; round: Round };
 
 export const revealDeadline = ({ settledAt, revealWindow }: Round) => settledAt + revealWindow;
 
-/**
- * Why a stored forecast cannot be revealed for this entry, or nothing when it can. The contract accepts a copied hash, so
- * looking at the hash alone would publish somebody else's forecast.
- */
-export function reasonToKeep(
-  forecast: Omit<Envelope, "chainId" | "market"> | undefined,
-  entry: Entry,
-  round: Round,
-): string | undefined {
-  if (!forecast || !belongsToEntry(forecast, entry)) return "no matching forecast";
-  if (forecast.probs.length !== round.assets.length) return "a wrong number of assets";
-  return undefined;
+/** Never before the settlement: the call holds the forecast, and the node sees it. */
+export function canReveal({ entry, round }: Unrevealed, time: bigint): boolean {
+  return (
+    entry.status === EntryStatus.Committed &&
+    round.status === RoundStatus.Settled &&
+    time < revealDeadline(round)
+  );
 }
 
 /** Less than a quarter of the window is left: then a reveal goes before payments. */

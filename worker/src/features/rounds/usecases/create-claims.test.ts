@@ -172,6 +172,19 @@ it("waits for buyers that the event reader has not found yet", async () => {
   expect(finished).toEqual([]);
 });
 
+it("gives up after five failures also when transactions are mined and revert, until a restart", async () => {
+  const next = claims();
+  for (let i = 0; i < 5; i++) {
+    const action = await next();
+    expect(action?.key).toBe(refundKey(alice));
+    if (i === 0) action?.onRejected?.({ reason: "Blocked" });
+    else action?.onReverted?.();
+  }
+  expect(problems).toEqual([`claim_blocked ${refundKey(alice)}`]);
+  expect((await next())?.key).toBe(refundKey(bob));
+  expect((await claims()())?.key).toBe(refundKey(alice));
+});
+
 it("gives up on a buyer who cannot be paid after five rejections, and pays the others", async () => {
   const next = claims();
   for (let i = 0; i < 5; i++) {

@@ -11,6 +11,8 @@ export type RoundAction = {
   urgent: boolean;
   /** A contract refused the call before anything was sent. */
   onRejected?: (rejection: { reason: string }) => void;
+  /** The transaction was mined and failed. */
+  onReverted?: () => void;
 };
 
 export const openKey = ({ market }: Deployment, start: bigint, duration: number) =>
