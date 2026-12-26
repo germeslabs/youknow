@@ -11,7 +11,7 @@ import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
 import type { ChooseActionFn } from "#/features/transactions/usecases/create-sender";
 import type { ChainClient } from "#/platform/chain/client";
-import { createRoundReader } from "#/platform/chain/read-rounds";
+import { createRoundReader, feedsOf } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
 import { createProblemLog as createProblems } from "#/platform/logging/problem-log";
 import { createSenderStep, type SenderSettings } from "./sender-step";
@@ -42,13 +42,19 @@ export function createLoops(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
+  /** The markets whose contracts were found at the start. */
   deployments: Deployment[];
+  /**
+   * Every market in `shared/`, also one that the node has not shown at the start. The series must not open a round before
+   * all of them have been read: the round may exist there already.
+   */
+  configured: Deployment[];
   pythApiKey: string | undefined;
   /** The hourly series. Not given when it is off. */
   series?: { lastStart: bigint };
   sending?: SenderSettings;
 }): LoopDefinition[] {
-  const { db, client, logger, deployments, pythApiKey, series, sending } = deps;
+  const { db, client, logger, deployments, configured, pythApiKey, series, sending } = deps;
   const readEvents = createEventReader({
     source: createViemEventSource(client, logger),
     store: createSqliteEventStore(db),
@@ -78,10 +84,13 @@ export function createLoops(deps: {
       sending: settings,
       chooseOrganizerAction: createOrganizerActions({
         reader: rounds,
-        loadPrices: (deployment, roundId, boundary) =>
-          prices.load({ deployment, roundId, boundary }),
+        loadPrices: (deployment, round, boundary) =>
+          prices.load(
+            { deployment, roundId: round.id, boundary },
+            { second: Number(round[boundary]), feeds: feedsOf(round) },
+          ),
         settlementFee: createSettlementFee(client),
-        deployments,
+        deployments: configured,
         current: settings.market,
         ...(series ? { series } : {}),
         reportProblem: createProblems(logger),

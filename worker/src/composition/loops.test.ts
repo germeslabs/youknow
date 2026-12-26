@@ -26,7 +26,14 @@ const sending = {
 it("runs the two senders only when there is something to send with", () => {
   const db = openDatabase();
   const client = createChainClient("http://127.0.0.1:1");
-  const deps = { db, client, logger, deployments: [market], pythApiKey: undefined };
+  const deps = {
+    db,
+    client,
+    logger,
+    deployments: [market],
+    configured: [market],
+    pythApiKey: undefined,
+  };
   const names = (loops: ReturnType<typeof createLoops>) => loops.map((loop) => loop.name);
 
   expect(names(createLoops(deps))).toEqual(["events", "prices"]);

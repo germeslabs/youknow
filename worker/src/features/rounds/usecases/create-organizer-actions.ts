@@ -1,10 +1,13 @@
 import { type Deployment, RoundStatus, roundTemplates } from "@youknow/shared";
+import { createFinality } from "#/platform/chain/finality";
 import type { Round, RoundReader } from "#/platform/chain/read-rounds";
 import { openKey, openRound, type RoundAction, settleKey, settleRound } from "../domain/action";
 import { nextSeriesStart } from "../domain/schedule";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
 
 const SETTLEMENT_LATE_S = 600n;
+/** One failed answer is normal. */
+const UNREADABLE_AFTER_MS = 3 * 60_000;
 /** A failure before the queue sees the action. The queue has its own pauses for everything after that. */
 const PREPARE_RETRY_MS = 15_000;
 
@@ -24,15 +27,22 @@ export function createOrganizerActions(deps: {
   current: Deployment;
   /** Not given when the series is off. `lastStart` is in seconds since 1970. */
   series?: { lastStart: bigint };
-  reportProblem: (code: "settlement_late", subject: string, isOpen: boolean) => void;
+  reportProblem: (
+    code: "market_unreadable" | "settlement_late",
+    subject: string,
+    isOpen: boolean,
+  ) => void;
   /** Called when one market or round fails and the work goes on with the others. */
   onError: (error: unknown, subject: string) => void;
   now: () => number;
 }) {
   const { reader, loadPrices, settlementFee, deployments, current, series } = deps;
   const { reportProblem, onError, now } = deps;
-  /** Settled and voided rounds do not change any more. They are still needed to see which starts are taken. */
+  /** Rounds that were settled or voided for good. They are still needed to see which starts are taken. */
   const closed = new Map<string, Map<bigint, Round>>();
+  const isFinal = createFinality<string>();
+  /** Since when each market could not be read. */
+  const unreadable = new Map<string, number>();
   const notBefore = new Map<string, number>();
 
   return async function chooseAction(state: {
@@ -69,13 +79,14 @@ export function createOrganizerActions(deps: {
 
     async function readMarkets(blockNumber: bigint): Promise<Market[]> {
       const results = await Promise.allSettled(
-        deployments.map((deployment) => readRounds(deployment, blockNumber)),
+        deployments.map((deployment) => readRounds(deployment, blockNumber, time)),
       );
       const errors: unknown[] = [];
       const read: Market[] = [];
       for (const [index, result] of results.entries()) {
         const deployment = deployments[index];
         if (!deployment) continue;
+        reportUnreadable(deployment, result.status === "rejected");
         if (result.status === "fulfilled") {
           read.push({ deployment, rounds: result.value });
           reportLate(deployment, result.value, time);
@@ -91,7 +102,11 @@ export function createOrganizerActions(deps: {
     }
   };
 
-  async function readRounds(deployment: Deployment, blockNumber: bigint): Promise<Round[]> {
+  async function readRounds(
+    deployment: Deployment,
+    blockNumber: bigint,
+    time: bigint,
+  ): Promise<Round[]> {
     const known = closed.get(deployment.market) ?? new Map<bigint, Round>();
     closed.set(deployment.market, known);
     const count = await reader.roundCount(deployment, blockNumber);
@@ -103,10 +118,19 @@ export function createOrganizerActions(deps: {
     );
     for (const round of read) {
       const { status } = round;
-      if (status === RoundStatus.Settled || status === RoundStatus.Voided)
-        known.set(round.id, round);
+      const isClosed = status === RoundStatus.Settled || status === RoundStatus.Voided;
+      if (isFinal(`${deployment.market} ${round.id}`, isClosed, time)) known.set(round.id, round);
     }
     return [...known.values(), ...read.filter(({ id }) => !known.has(id))];
+  }
+
+  /** While it lasts, the series opens nothing. */
+  function reportUnreadable({ market }: Deployment, hasFailed: boolean): void {
+    if (hasFailed) unreadable.set(market, unreadable.get(market) ?? now());
+    else unreadable.delete(market);
+    const since = unreadable.get(market);
+    const isOpen = since !== undefined && now() - since >= UNREADABLE_AFTER_MS;
+    reportProblem("market_unreadable", market, isOpen);
   }
 
   function reportLate(deployment: Deployment, rounds: Round[], time: bigint): void {
@@ -122,8 +146,8 @@ export function createOrganizerActions(deps: {
     round: Round,
     blockNumber: bigint,
   ): Promise<RoundAction | undefined> {
-    const start = loadPrices(deployment, round.id, "start");
-    const end = loadPrices(deployment, round.id, "end");
+    const start = loadPrices(deployment, round, "start");
+    const end = loadPrices(deployment, round, "end");
     if (!start || !end) return undefined;
     const key = settleKey(deployment, round.id);
     try {
