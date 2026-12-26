@@ -6,11 +6,9 @@ import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
 import { ColumnChart } from "@/components/ui/column-chart";
-
 import { Countdown } from "@/components/ui/countdown";
 import { DataListRow, List } from "@/components/ui/list";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
