@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { onTestFinished } from "vitest";
-import { ok } from "#/contracts/public";
-import { type CdpHost, createAccountReader, type ReadReport } from "#/wallet/providers/coinbase";
-import { done, failed } from "#/wallet/providers/coinbase/outcome";
+import { ok, refuse } from "#/contracts/public";
+import type { NativeHost } from "#/contracts/service";
+import { createAccountReader, type ReadReport } from "#/wallet/providers/coinbase";
 import { marker, usdc } from "../support/fakes";
 import cdpTools from "./cdp-tools-2.0.182.json";
 
@@ -35,13 +35,18 @@ export const balance = (amount: string, contractAddress: string = usdc, decimals
 });
 
 /** Takes the place of the Rust host. Its own checks are tested in `wallet/desktop/crates/coinbase`. */
-export function processHost(script: string): CdpHost & { sent: string[]; running: () => number } {
-  const sent: string[] = [];
-  let running = 0;
+export function processHost(script: string): Pick<NativeHost, "openCdp"> & {
+  sent: Record<string, unknown>[];
+  /** Resolves when every process is gone. */
+  stopped: () => Promise<unknown>;
+} {
+  const sent: Record<string, unknown>[] = [];
+  const processes: Promise<void>[] = [];
   return {
     sent,
-    running: () => running,
-    openForReading: async () => {
+    stopped: () => Promise.all(processes),
+    openCdp: async (purpose) => {
+      if (purpose.kind !== "read_account") return refuse("cancelled");
       const env = {
         CDP_CONFIG_DIR: join(script, "nowhere"),
         CDP_ENV: "live-youknow-test",
@@ -53,27 +58,22 @@ export function processHost(script: string): CdpHost & { sent: string[]; running
         env,
         stdio: ["pipe", "pipe", "ignore"],
       });
-      running += 1;
-      const gone = new Promise<undefined>((resolve) => {
-        child.once("close", () => {
-          running -= 1;
-          resolve(undefined);
-        });
-      });
+      processes.push(new Promise((resolve) => child.once("close", () => resolve())));
       child.stdin.on("error", () => {});
       const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
       return ok({
         exchange: async (message) => {
           sent.push(message);
-          child.stdin.write(`${message}\n`);
-          if (!("id" in (JSON.parse(message) as object))) return done(undefined);
+          child.stdin.write(`${JSON.stringify(message)}\n`);
+          if (!("id" in message)) return ok(undefined);
           const line = await lines.next();
-          return line.done ? failed("exited") : done(line.value);
-        },
-        close: async () => {
+          try {
+            if (!line.done) return ok(JSON.parse(line.value) as Record<string, unknown>);
+          } catch {}
           child.kill("SIGKILL");
-          await gone;
+          return refuse("provider_unavailable");
         },
+        close: () => void child.kill("SIGKILL"),
       });
     },
   };

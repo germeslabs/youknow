@@ -9,9 +9,9 @@ const toolText = (text: string) => ({ content: [{ type: "text", text }], isError
 
 describe("a CLI that answers wrongly", () => {
   it.each<[string, string, Fault, string]>([
-    ["ends at the start", "initialize", { kind: "exit", code: 3 }, "exited"],
-    ["ends during a call", list, { kind: "exit", code: 0 }, "exited"],
-    ["prints text", list, { kind: "raw", text: "Update available!\n" }, "malformed"],
+    ["ends at the start", "initialize", { kind: "exit", code: 3 }, "disconnected"],
+    ["ends during a call", list, { kind: "exit", code: 0 }, "disconnected"],
+    ["prints text", list, { kind: "raw", text: "Update available!\n" }, "disconnected"],
     ["answers another question", list, { kind: "wrong-id" }, "malformed"],
     ["answers with an unknown shape", list, { kind: "result", result: [] }, "unknown_shape"],
     ["answers with no JSON inside", list, { kind: "result", result: toolText("hi") }, "malformed"],
@@ -25,7 +25,7 @@ describe("a CLI that answers wrongly", () => {
       error: { code: outcome === "rate_limited" ? "rate_limited" : "provider_unavailable" },
     });
     expect(reports).toMatchObject([{ outcome }]);
-    expect(host.running()).toBe(0);
+    await host.stopped();
   });
 
   it("does not take a late second answer for the next one", async () => {
@@ -45,7 +45,7 @@ it("stops the process when the owner cancels", async () => {
   setTimeout(() => owner.abort(), 300);
   expect(await answer).toEqual({ ok: false, error: { code: "cancelled" } });
   expect(reports).toMatchObject([{ outcome: "cancelled" }]);
-  expect(host.running()).toBe(0);
+  await host.stopped();
   const sent = host.sent.length;
   expect(await reader.listAccounts(profileKey, owner.signal)).toEqual({
     ok: false,
@@ -96,6 +96,5 @@ it("sends only messages that the host approves", async () => {
   ])
     expect(await read).toMatchObject({ ok: true });
   const unique = (messages: unknown[]) => [...new Set(messages.map((one) => JSON.stringify(one)))];
-  const sent = host.sent.map((line) => JSON.parse(line) as unknown);
-  expect(unique(sent).toSorted()).toEqual(unique(requests.approved).toSorted());
+  expect(unique(host.sent).toSorted()).toEqual(unique(requests.approved).toSorted());
 });

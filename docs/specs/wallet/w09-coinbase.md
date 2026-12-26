@@ -52,10 +52,12 @@ seconds at the latest, an answer after 15.
 | The key in an answer | The host drops an answer that repeats it and ends the CLI. Standard error is not connected to anything |
 | Text of Coinbase reaching the model or a log | The client uses only the HTTP status. A report has the operation, a code and the time |
 
-**The exchange.** The CLI answers each message with one line and sends nothing unasked. So the host has one call, a message in
-and a line out. A line above 1 MB, broken UTF-8, a timeout or an end is a failure with a fixed name, and the session is over.
+**The exchange.** The client opens a connection with `NativeHost.openCdp({ kind: "read_account", profile })`. The CLI answers
+each message with one line and sends nothing unasked. So there is one call, a message in and its answer out. A line above 1 MB,
+broken UTF-8, a timeout or an end is a failure, and the session is over. The client learns only that the connection is lost.
 Dropping a session kills the CLI. Both sides are tested with `wallet/tests/provider/cdp-requests.json`: the client sends
-exactly the approved messages, and the host lets exactly these through.
+exactly the approved messages, and the host lets exactly these through. The real list of tools passes the checks of the
+channel in `wallet/src/ipc/host/`.
 
 **The answers.** The client requires the exact protocol, server version and arguments of the five tools. Coinbase may add
 fields to an answer: they are dropped, except in policies, which go to W10 as they are. A list is read to the last page or
@@ -68,13 +70,16 @@ project is the same. `describeWallet` makes the answer of `get_wallet`.
 
 ### Open
 
-- The channel between the Wallet Service and the host, from W01 and W04. Until then the client takes a `CdpHost` as an
-  argument, and nothing connects the two parts outside of tests.
-- The call of the vault of W05. The crate takes the bytes of the key, and the host has to connect both.
+- The Rust end of the channel, from W04: `open_cdp`, `cdp_exchange` and `close_cdp` have to call this crate with the key from
+  the vault of W05. Until then the client and the crate meet only in tests.
 - The local tool `get_wallet` in `wallet/src/tools/`: it waits for the common wrapper of wallet tools from W04. The choice
   of the address in the window waits for the Wallet Service.
 - On Linux a program of the same user can read the environment of a running child, and the API key is there while a read
-  runs. W02 has to decide whether that is acceptable. The CLI takes a key only from the environment, a file or the keychain.
+  runs. W02 measured it (#205) and found two ways out: a separate system user, or a runtime that users can start but not
+  read. Both need the installer of W18, and the owners have not chosen yet. The CLI takes a key only from the
+  environment, a file or the keychain.
+- An owner can have a login of the Coinbase CLI of their own. The process of the wallet does not see it, but an agent can
+  start that CLI itself and sign. The wallet cannot close this way. W02 looks for such a login before it allows signing.
 - A real key is not tested, and no request was sent to Coinbase.
 
 ## Acceptance tests

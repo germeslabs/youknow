@@ -49,7 +49,7 @@ pub enum CliError {
 }
 
 impl CliError {
-    /// The name in `wallet/src/wallet/providers/coinbase/outcome.ts`.
+    /// For a log of the host. The Wallet Service gets `provider_unavailable` for all of them.
     pub fn name(self) -> &'static str {
         match self {
             Self::ArtifactMismatch => "artifact_mismatch",

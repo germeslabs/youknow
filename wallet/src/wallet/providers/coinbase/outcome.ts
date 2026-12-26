@@ -1,17 +1,10 @@
 import { type ErrorCode, refuse } from "#/contracts/public";
 
-/** What goes wrong with the process. The names are those of `CliError` in `wallet/desktop/crates/coinbase`. */
-export type ConnectionFailure =
-  | "artifact_mismatch"
-  | "not_started"
-  | "refused"
-  | "malformed"
-  | "exited"
-  | "timeout";
-
 /** Everything that can be said about a failed read. Coinbase's own words stop at the session: they can name the project. */
 export type CdpFailure =
-  | ConnectionFailure
+  /** The CLI has ended, is silent or has answered no JSON. The host closes the connection then. */
+  | "disconnected"
+  | "malformed"
   | "unknown_shape"
   | "cancelled"
   | "key_refused"
@@ -28,13 +21,9 @@ export const failed = (failure: CdpFailure): { ok: false; failure: CdpFailure } 
 });
 
 const codes: Readonly<Record<CdpFailure, ErrorCode>> = {
-  artifact_mismatch: "provider_unavailable",
-  not_started: "provider_unavailable",
-  refused: "provider_unavailable",
-  unknown_shape: "provider_unavailable",
+  disconnected: "provider_unavailable",
   malformed: "provider_unavailable",
-  exited: "provider_unavailable",
-  timeout: "provider_unavailable",
+  unknown_shape: "provider_unavailable",
   cancelled: "cancelled",
   key_refused: "provider_unavailable",
   not_found: "not_found",

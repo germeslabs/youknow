@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { addressSchema, ok, refuse, type Result } from "#/contracts/public";
-import type { Account, ProfileKey, WalletProvider } from "#/contracts/service";
+import type { Account, NativeHost, ProfileKey, WalletProvider } from "#/contracts/service";
 import { CDP_NETWORK, USDC, USDC_DECIMALS } from "./network";
 import { type CdpFailure, done, failed, type Outcome, refuseFor } from "./outcome";
-import { type CdpHost, type CdpSession, openSession } from "./session";
+import { type CdpSession, openSession } from "./session";
 
 /** Signatures come with ticket W12. Until then nothing here can sign. */
 export type AccountReader = Omit<WalletProvider, "signPayment" | "signOpening">;
@@ -68,12 +68,12 @@ const noEvidence: readonly CdpFailure[] = [
   "unknown_shape",
 ];
 
-/** Each read has its own process at the host, and waits until that is gone. */
+/** Each read has its own process at the host. */
 export function createAccountReader({
   host,
   report = () => {},
 }: {
-  host: CdpHost;
+  host: Pick<NativeHost, "openCdp">;
   report?: (entry: ReadReport) => void;
 }): AccountReader {
   async function read<Value>(
@@ -84,7 +84,7 @@ export function createAccountReader({
   ): Promise<Result<Value>> {
     if (signal.aborted) return refuseFor("cancelled");
     const startedAt = performance.now();
-    const connection = await host.openForReading(profile);
+    const connection = await host.openCdp({ kind: "read_account", profile });
     if (!connection.ok) return connection;
 
     let outcome: Outcome<Value>;
@@ -92,7 +92,7 @@ export function createAccountReader({
       const session = await openSession(connection.value, signal);
       outcome = session.ok ? await ask(session.value) : session;
     } finally {
-      await connection.value.close();
+      connection.value.close();
     }
     report({
       operation,

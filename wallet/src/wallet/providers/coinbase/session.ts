@@ -1,26 +1,10 @@
 import { z } from "zod";
-import type { Result } from "#/contracts/public";
-import type { ProfileKey } from "#/contracts/service";
+import type { CdpConnection } from "#/contracts/service";
 import { type CdpFailure, done, failed, type Outcome } from "./outcome";
 import { hasKnownShape, type ReadArguments, type ReadTool } from "./tools";
 
 const PROTOCOL = "2024-11-05";
 const CLI_VERSION = "2.0.182";
-
-/**
- * A running Coinbase CLI, seen through the desktop host. The host is Rust: it starts the process, gives it the API key and
- * lets only the approved reads through. This side never sees a credential.
- */
-export type CdpConnection = {
-  /** One JSON-RPC message, and the one line that answers it. Undefined for a notification. */
-  exchange: (message: string) => Promise<Outcome<string | undefined>>;
-  /** Resolves when the process is gone. */
-  close: () => Promise<void>;
-};
-export type CdpHost = {
-  /** Also for a staged profile. Refuses with the codes of the credential store. */
-  openForReading: (profile: ProfileKey) => Promise<Result<CdpConnection>>;
-};
 
 /** Calls go one after another. */
 export type CdpSession = {
@@ -51,14 +35,16 @@ export async function openSession(
 ): Promise<Outcome<CdpSession>> {
   let lastId = 0;
 
+  async function send(message: Record<string, unknown>): Promise<Outcome<unknown>> {
+    const answer = await exchange(message);
+    return answer.ok ? done(answer.value) : failed("disconnected");
+  }
+
   async function request(method: string, params: object): Promise<Outcome<unknown>> {
     const id = ++lastId;
-    const answer = await orCancelled(
-      exchange(JSON.stringify({ jsonrpc: "2.0", id, method, params })),
-      signal,
-    );
+    const answer = await orCancelled(send({ jsonrpc: "2.0", id, method, params }), signal);
     if (!answer.ok) return answer;
-    const message = answerSchema.safeParse(parseJson(answer.value));
+    const message = answerSchema.safeParse(answer.value);
     if (!message.success || message.data.id !== id) return failed("malformed");
     return "result" in message.data ? done(message.data.result) : failed("request_failed");
   }
@@ -71,7 +57,7 @@ export async function openSession(
   if (!hello.ok) return hello;
   if (!helloSchema.safeParse(hello.value).success) return failed("unknown_shape");
   const noted = await orCancelled(
-    exchange(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })),
+    send({ jsonrpc: "2.0", method: "notifications/initialized" }),
     signal,
   );
   if (!noted.ok) return noted;
@@ -118,9 +104,9 @@ export function orCancelled<Value>(
   });
 }
 
-function parseJson(text: string | undefined): unknown {
+function parseJson(text: string): unknown {
   try {
-    return text === undefined ? undefined : JSON.parse(text);
+    return JSON.parse(text);
   } catch {
     return undefined;
   }

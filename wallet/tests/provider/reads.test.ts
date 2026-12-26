@@ -182,7 +182,7 @@ describe("readPolicies", () => {
 describe("what stays out", () => {
   it("keeps the reason of the credential store when it is locked", async () => {
     const reader = createAccountReader({
-      host: { openForReading: async () => refuse("wallet_locked") },
+      host: { openCdp: async () => refuse("wallet_locked") },
     });
     expect(await reader.listAccounts(profileKey, signal)).toEqual(refuse("wallet_locked"));
   });
