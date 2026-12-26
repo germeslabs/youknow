@@ -1,5 +1,5 @@
 import { hashForecast } from "@youknow/shared";
-import { concat, encodeAbiParameters, keccak256, slice } from "viem";
+import { concat, encodeAbiParameters, type Hex, keccak256, slice } from "viem";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
 	agent,
@@ -69,36 +69,95 @@ it("sells a forecast: one collateral, however often the agent repeats", async ()
 	expect(log.join("\n")).not.toContain(signature.slice(2, 40));
 });
 
-it("gives everything to check the nonce by the text of the answer alone", async () => {
-	const { call } = await startMarket();
-	const { envelope, price, collateral, typedData, check } = await call(
-		"prepare_commit",
-		forecast,
-	);
-	const [chainId, market, roundId] = envelope.round.split("/");
-	// Not with the function of the server: this is what an agent does with the text.
-	const tag = check.join(" ").match(/nonce = (0x[0-9a-f]{16}) /)?.[1];
-	const order = keccak256(
+type Request = {
+	round: string;
+	seller: string;
+	probabilities: Record<string, number>;
+	price?: string;
+	copies?: number;
+};
+
+/** Encodes the values by a formula of the text, so a formula in a wrong order gives a wrong hash. */
+function hashByText(text: string, after: string, values: object): Hex {
+	const formula = text.slice(text.indexOf(after)).match(/abi\.encode\((.*?)\)/);
+	const fields = (formula?.[1] ?? "").split(", ").map((field) => {
+		const [type = "", name = ""] = field.split(" ");
+		return { type, value: values[name as never] };
+	});
+	return keccak256(
 		encodeAbiParameters(
-			["uint256", "address", "uint256", "bytes32", "uint256", "uint256"].map(
-				(type) => ({ type }),
-			),
-			[
-				BigInt(chainId),
-				market,
-				BigInt(roundId),
-				envelope.commitHash,
-				BigInt(price),
-				BigInt(collateral),
-			],
+			fields.map(({ type }) => ({ type })),
+			fields.map(({ value }) => value),
 		),
 	);
+}
 
-	expect(typedData.message).toMatchObject({
-		nonce: concat([tag, slice(order, 0, 24)]),
-		to: market,
-		value: collateral,
+/** What an agent does by the text of `check`, with its own request and without any function of the server. */
+function isSaleOf(request: Request, answer: ReturnType<typeof JSON.parse>) {
+	const { envelope, assets, typedData } = answer;
+	const { message, domain } = typedData;
+	const text: string = answer.check.join("\n");
+	const [chainId = "", market = "", roundId = ""] = request.round.split("/");
+	const price = BigInt(request.price ?? 1_000_000);
+	const collateral = (price * BigInt(request.copies ?? 3) * 16n) / 10n;
+	const { salt } = envelope;
+	const probs = assets.map((name: string) => request.probabilities[name]);
+	const commitHash = hashByText(text, "envelope.commitHash =", {
+		roundId: BigInt(roundId),
+		seller: request.seller,
+		probs,
+		salt,
 	});
+	const tag = text.match(/nonce = (0x[0-9a-f]{16}) /)?.[1] as Hex;
+	const order = hashByText(text, "typedData.message.nonce =", {
+		chainId: BigInt(chainId),
+		market,
+		roundId: BigInt(roundId),
+		commitHash,
+		price,
+		collateral,
+	});
+	return (
+		envelope.round === request.round &&
+		envelope.seller.toLowerCase() === request.seller.toLowerCase() &&
+		assets.length === Object.keys(request.probabilities).length &&
+		String(envelope.probs) === String(probs) &&
+		answer.price === String(price) &&
+		answer.copies === (request.copies ?? 3) &&
+		answer.collateral === String(collateral) &&
+		envelope.commitHash === commitHash &&
+		message.nonce === concat([tag, slice(order, 0, 24)]) &&
+		message.from.toLowerCase() === request.seller.toLowerCase() &&
+		message.to === market &&
+		message.value === String(collateral) &&
+		String(domain.chainId) === chainId
+	);
+}
+
+it("gives everything to check that the sale is the one the agent asked for", async () => {
+	const { call } = await startMarket();
+	const request = {
+		...forecast,
+		probabilities: { ETH: 7500, SOL: 2500 },
+		price: "1000000",
+		copies: 3,
+	};
+	const answer = await call("prepare_commit", request);
+	expect(isSaleOf(request, answer)).toBe(true);
+	expect(answer.check.join()).toContain(
+		"0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+	);
+	expect(answer.summary).toContain("without it you trust this server");
+
+	// Valid answers, but to other requests. The collateral of the second one is the same.
+	for (const change of [
+		{ probabilities: { ETH: 2500, SOL: 7500 } },
+		{ price: "500000", copies: 6 },
+	]) {
+		const other = await call("prepare_commit", { ...request, ...change });
+		expect(isSaleOf({ ...request, ...change }, other)).toBe(true);
+		expect(isSaleOf(request, other)).toBe(false);
+	}
 });
 
 it("does not tell whether the same forecast was prepared before", async () => {
