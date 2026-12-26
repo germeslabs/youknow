@@ -31,6 +31,11 @@ never opened and cancelled. Only the opened example shows the forecast and the t
 uses the same amounts and paper colours as the start page. Both agent dialogs share the selector and command.
 Only the guided demo adds a wallet checklist and a task preview. It never connects a wallet or sends a task.
 
+Open `/ui-kit/compare` to see the prototype screens side by side or one at a time at phone or desktop width.
+The link keeps the group (`market`, `profiles`, `forecast` or `agent`), view (`compare`, `phone` or `desktop`) and selected
+page, for example `/ui-kit/compare?group=market&view=desktop&page=sellers`. Market and profiles use the saved snapshot.
+Forecast and agent steps use the sample. Each screen opens the existing `/prototype.html` in its own frame.
+
 For offline review, download both files into one folder and open them in a browser.
 
 The code follows [`app/AGENTS.md`](../../app/AGENTS.md): pages read through the use cases of [backend.md](backend.md).
