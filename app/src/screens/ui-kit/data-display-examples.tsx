@@ -229,6 +229,9 @@ function DataDisplayExamples() {
 						<DisplayText size="lg">
 							<Countdown seconds={seconds} />
 						</DisplayText>
+						<Text size="sm" tone="muted">
+							Compact: <Countdown format="compact" seconds={seconds} />
+						</Text>
 						<ProgressBar
 							label="Time passed"
 							max={3600}
