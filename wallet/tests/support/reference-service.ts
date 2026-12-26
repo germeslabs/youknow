@@ -11,6 +11,7 @@ import {
   type IpcRequest,
   isWalletTool,
   parseResponse,
+  refusalSchema,
   requestSchema,
 } from "#/ipc";
 
@@ -96,8 +97,11 @@ export function serveReference(
     const message = answer.ok
       ? { ...head, ok: true, result: answer.value }
       : { ...head, ok: false, error: answer.error };
-    // The last gate: whatever does not fit the schema, such as a signature in a result, never leaves the service.
-    const isSafe = !answer.ok || (isOperation(op) && parseResponse(op, message) !== undefined);
+    // The last gate: whatever does not fit the schema, such as a signature in a result or a text of the provider in a
+    // refusal, never leaves the service. An operation that we do not know can only be refused.
+    const isSafe = isOperation(op)
+      ? parseResponse(op, message) !== undefined
+      : refusalSchema.safeParse(message).success;
     connection.send(encodeFrame(isSafe ? message : { ...head, ...refuse("internal") }));
   }
 }
