@@ -36,7 +36,8 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				market: round.market,
 				roundId: round.id,
 			};
-			// First the envelope: an order for a forecast that we do not have is refused.
+			await application.checkSale({ ...place, price, collateral }, seller);
+			// Then the envelope: an order for a forecast that we do not have is refused.
 			const { salt, commitHash } = await application.submitEnvelope({
 				...place,
 				seller,

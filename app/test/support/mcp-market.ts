@@ -175,6 +175,9 @@ export async function startMarket() {
 		chain,
 		application,
 		envelopes,
+		pausePayments: () => {
+			db.exec("DELETE FROM worker_status");
+		},
 		payments,
 		/** The answer of a tool, or `{ error }`. */
 		call: async (name: string, args: Record<string, unknown>) => {

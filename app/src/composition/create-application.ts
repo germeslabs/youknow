@@ -26,6 +26,7 @@ import {
 	waitForPayment,
 } from "#/features/payments/usecases/get-payment";
 import {
+	checkSale,
 	prepareOrder,
 	submitOrder,
 } from "#/features/payments/usecases/prepare-order";
@@ -91,6 +92,11 @@ export function createApplication(deps: ApplicationDeps) {
 		/** For MCP: the agent signs the order and sends back only its id and the signature. */
 		prepareOrder: (order: Order, wallet: `0x${string}`) =>
 			prepareOrder(payments, order, wallet),
+		/** Before `submitEnvelope`: refuses a sale that could not be paid for. */
+		checkSale: (
+			order: Parameters<typeof checkSale>[1],
+			wallet: `0x${string}`,
+		) => checkSale(payments, order, wallet),
 		submitOrder: (orderId: string, signature: `0x${string}`) =>
 			submitOrder(payments, orderId, signature),
 		/** The order without its signature, to know which market and round a payment is for. */
