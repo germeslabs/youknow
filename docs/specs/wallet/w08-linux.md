@@ -69,8 +69,8 @@ erase, so the owner has to set a password again or delete the items in "Password
   generation, is good for 30 seconds and is gone after one use. A lock of the screen during the prompt voids it.
 
 The prompt cannot show a price or a seller, because polkit accepts such details only from the administrator. The window has to
-show them, and W12 has to bind the exact request. The package has to install `polkit/markets.youknow.wallet.policy` into
-`/usr/share/polkit-1/actions/` (W18). Without it every request is refused.
+show them, and W12 has to bind the exact request. The Linux package installs `polkit/markets.youknow.wallet.policy` into
+`/usr/share/polkit-1/actions/`. Without it every request is refused.
 
 The TypeScript Wallet Service is a child process of the app and talks through its pipe (W01). Whether its files are the packaged
 ones is a matter of W18.
