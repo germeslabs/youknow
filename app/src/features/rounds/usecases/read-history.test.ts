@@ -389,6 +389,46 @@ it("groups purchases by seller over all markets, the most frequent first", async
 	]);
 });
 
+it("shows how the bought forecasts did by asset", async () => {
+	const { deps, open, commit, buy, add } = setupTraded();
+	// Not known yet, so it does not count.
+	open(2);
+	commit(2, 3, seller, 1);
+	buy(2, 3, buyer);
+	expect((await readAccount(deps, buyer)).boughtStats).toEqual([
+		{
+			kind: "demo",
+			assets: [
+				{
+					feedId: feeds[0]?.id,
+					symbol: "ETH",
+					forecasts: 2,
+					calls: 1,
+					higherCalls: 1,
+					accuracy: 10_000,
+					confidence: 8000,
+					avgScore: "-3720000000",
+				},
+			],
+		},
+	]);
+	const sold = await readAccount(deps, seller);
+	expect(sold.boughtStats).toEqual([]);
+	expect(sold.sellerStats[0]?.assets).toMatchObject([
+		{ symbol: "ETH", forecasts: 1, avgScore: "8560000000" },
+	]);
+	// A purchase in a round that we never saw opened. Its deal fails, so it must be on another page.
+	add("ForecastCommitted", 9, 9, seller, { seller });
+	add("ForecastBought", 9, 9, buyer, { price: "1000000" });
+	const { pastPurchases } = await deps.history.readAccount(
+		[market],
+		buyer,
+		{ after: { block: 17, logIndex: 0 }, limit: 50 },
+		200,
+	);
+	expect(pastPurchases).toHaveLength(3);
+});
+
 it("serves the first page when an older purchase has no commit event", async () => {
 	const { deps, open, commit, buy, pay } = setup();
 	for (let id = 1; id <= 52; id++) {

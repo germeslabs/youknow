@@ -113,6 +113,12 @@ export type AccountRecord = {
 		round: RoundRecord;
 		asOf: number | null;
 	}[];
+	/** The newest purchases, without those whose entry or round we do not have. `asOf` as in `past`. */
+	pastPurchases: {
+		record: EntryRecord;
+		round: RoundRecord;
+		asOf: number | null;
+	}[];
 };
 
 type Placed = { position: Position };
