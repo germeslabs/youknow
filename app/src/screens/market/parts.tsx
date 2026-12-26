@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { ComparisonBar } from "@/components/ui/scale-bar";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { cn } from "@/lib/utils";
 import { plural, signed } from "./format";
 import styles from "./market.module.css";
@@ -125,22 +126,21 @@ export function Section({
 	);
 }
 
+/** The numbers under the main one. On a phone four of them make two rows. */
 export function Facts({
 	items,
-	className,
 }: {
 	items: readonly (readonly [string, ReactNode])[];
-	className?: string;
 }) {
 	return (
-		<dl className={cn(styles.facts, className)}>
+		<StatGroup
+			layout={items.length > 3 ? "pairs" : "row"}
+			className="mt-[18px] md:mt-6"
+		>
 			{items.map(([name, value]) => (
-				<div key={name}>
-					<dt>{name}</dt>
-					<dd>{value}</dd>
-				</div>
+				<Stat key={name} size="compact" label={name} value={value} />
 			))}
-		</dl>
+		</StatGroup>
 	);
 }
 
