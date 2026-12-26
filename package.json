@@ -1,0 +1,17 @@
+{
+  "name": "youknow",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @youknow/app dev",
+    "build": "pnpm --filter @youknow/app build",
+    "start": "pnpm --filter @youknow/app start",
+    "test": "pnpm -r test",
+    "validate": "pnpm --filter @youknow/shared validate && pnpm --filter @youknow/app validate"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "packageManager": "pnpm@10.23.0"
+}
