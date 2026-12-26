@@ -78,12 +78,23 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 			const payment = await application.waitForPayment(accepted);
 			const prepared = await application.getPreparedOrder(orderId);
 			if (!prepared) throw new Error("The order of a payment is gone");
-			const { chainId, market } = prepared.order;
+			const { order, authorization } = prepared;
+			const { chainId, market } = order;
+			const isBought = order.kind === "buy" && payment.state === "done";
+			const purchase = isBought
+				? await application.describePurchase({
+						chainId,
+						market,
+						entryId: order.entryId,
+						buyer: authorization.from,
+					})
+				: null;
 			const { kind, state, entryId, txHash, reason } = payment;
 			return {
 				kind,
 				state,
 				entry: entryId ? { chainId, market, id: BigInt(entryId) } : null,
+				opensAt: purchase?.start ?? null,
 				txHash,
 				reason,
 			};

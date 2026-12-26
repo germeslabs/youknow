@@ -24,6 +24,8 @@ export type RoundData = {
 	start: number;
 	end: number;
 	revealDeadline: number | null;
+	/** A feed id, or zero for the US dollar. */
+	benchmark: Hex;
 	assets: readonly {
 		feedId: Hex;
 		expo: number | null;
@@ -84,6 +86,9 @@ export function describeRound(round: RoundData) {
 		start: round.start,
 		end: round.end,
 		revealDeadline: round.revealDeadline,
+		benchmark: /^0x0+$/.test(round.benchmark)
+			? "USD"
+			: assetName(round.benchmark),
 		assets: round.assets.map(({ feedId, expo, startPrice, endPrice, up }) => ({
 			asset: assetName(feedId),
 			startPrice: formatPrice(startPrice, expo),

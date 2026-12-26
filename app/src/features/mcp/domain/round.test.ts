@@ -18,6 +18,7 @@ const round: RoundData = {
 	start: 100,
 	end: 200,
 	revealDeadline: null,
+	benchmark: `0x${"0".repeat(64)}`,
 	assets: feeds.map(({ id, expo }, index) => ({
 		feedId: id,
 		expo,
@@ -51,6 +52,18 @@ it("shows prices in dollars and results by asset", () => {
 			{ asset: "SOL", endPrice: "3450.12", endedHigher: false },
 		],
 	});
+});
+
+it("names the benchmark, because a rising price can still be a miss", () => {
+	expect(describeRound(round).benchmark).toBe("USD");
+	const [eth] = feeds;
+	expect(
+		describeRound({ ...round, benchmark: eth?.id ?? "0x" }).benchmark,
+	).toBe("ETH");
+	const unknown = `0x${"9".repeat(64)}` as const;
+	expect(describeRound({ ...round, benchmark: unknown }).benchmark).toBe(
+		unknown,
+	);
 });
 
 it("says whether an entry can be bought", () => {

@@ -19,7 +19,7 @@ import {
 	toHex,
 	toReference,
 } from "./fields";
-import { describePayment, paymentOutput } from "./payment-answer";
+import { describePayment, paymentOutput, walletLimit } from "./payment-answer";
 import { registerTool } from "./register-tool";
 
 const DEFAULT_PRICE = "1000000";
@@ -156,7 +156,7 @@ export function registerPrepareCommit(
 				.map(assetName);
 			return {
 				state: "sign" as const,
-				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} after a confident miss, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The rest comes back after the round. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}.`,
+				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} after a confident miss, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The rest comes back after the round. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
 				entry: null,
 				orderId: order.orderId,
 				expiresAt: Number(order.expiresAt),

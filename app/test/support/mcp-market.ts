@@ -81,6 +81,7 @@ export async function startMarket() {
 		balance: 10_000_000n,
 		/** What the contract would pay for any claim now. */
 		claimable: [false, 0n] as [boolean, bigint],
+		isSilent: false,
 	};
 	const readMarket = (data: Hex) => {
 		const { functionName, args } = decodeFunctionData({ abi: marketAbi, data });
@@ -145,6 +146,7 @@ export async function startMarket() {
 		chain: baseSepolia,
 		transport: custom({
 			request: async ({ method, params }) => {
+				if (chain.isSilent) throw new Error("The node is down");
 				if (method === "eth_getBlockByNumber")
 					return {
 						timestamp: numberToHex(chain.now),

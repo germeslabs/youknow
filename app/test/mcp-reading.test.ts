@@ -53,6 +53,7 @@ it("leads an agent from the list of rounds to an order", async () => {
 				kind: "hour",
 				phase: "open",
 				start: Number(START),
+				benchmark: "USD",
 				assets: [
 					{ asset: "ETH", startPrice: null, endedHigher: null },
 					{ asset: "SOL" },
