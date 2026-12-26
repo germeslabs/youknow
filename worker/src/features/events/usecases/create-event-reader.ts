@@ -6,8 +6,8 @@ import type { ReportProblemFn } from "../ports/problems";
 /** 5 minutes on Base Sepolia. Its `safe` block was up to 129 seconds behind the latest one. */
 const BLOCKS_PER_PART = 1_500;
 const REREAD_EVERY_MS = 60_000;
-/** The last part may take one more request timeout, 10 seconds. A step must end within 25. */
-const LAST_PART_STARTS_MS = 12_000;
+/** After it come one more request timeout, 10 seconds, and 5 seconds for a locked database. A step must end within 25. */
+const LAST_PART_STARTS_MS = 9_000;
 const BEHIND_AFTER_S = 60;
 
 /** Returns the step of the loop `events`: it stores what is new and reads the last blocks again once a minute. */
@@ -16,10 +16,12 @@ export function createEventReader(deps: {
   store: EventStore;
   deployments: Deployment[];
   reportProblem: ReportProblemFn;
+  /** Called when one deployment fails and the step goes on with the others. */
+  onError: (error: unknown, market: string) => void;
   /** Milliseconds since 1970. */
   now: () => number;
 }): () => Promise<void> {
-  const { source, store, deployments, reportProblem, now } = deps;
+  const { source, store, deployments, reportProblem, onError, now } = deps;
   const rereadAt = new Map<Deployment, number>();
 
   async function read(deployment: Deployment): Promise<void> {
@@ -37,7 +39,8 @@ export function createEventReader(deps: {
       const range = { from, to: Math.min(from + BLOCKS_PER_PART - 1, latest.number) };
       const events = await source.getEvents(deployment, range);
       store.replaceEvents(deployment, range, events);
-      // Already after the first part, which covers all of the old blocks. Otherwise a slow node would get stuck there.
+      // Not before the part is saved: a failed attempt must be repeated. And not after the later parts: they are new
+      // blocks, and a slow node would never get past the old ones.
       if (isRereadDue) rereadAt.set(deployment, startedAt);
       from = range.to + 1;
     }
@@ -47,20 +50,22 @@ export function createEventReader(deps: {
   const isBehind = (time: number) => now() / 1_000 - time > BEHIND_AFTER_S;
 
   return async () => {
-    const results = await Promise.allSettled(
+    const failures: { market: string; error: unknown }[] = [];
+    await Promise.all(
       deployments.map(async (deployment) => {
-        try {
-          await read(deployment);
-        } finally {
-          const caughtUpTo = store.loadCursor(deployment)?.caughtUpTo ?? 0;
-          reportProblem("events_behind", deployment.market, isBehind(caughtUpTo));
-        }
+        const { market } = deployment;
+        await read(deployment).catch((error: unknown) => failures.push({ market, error }));
+        const caughtUpTo = store.loadCursor(deployment)?.caughtUpTo ?? 0;
+        reportProblem("events_behind", market, isBehind(caughtUpTo));
       }),
     );
-    const errors = results.flatMap((result) =>
-      result.status === "rejected" ? [result.reason] : [],
-    );
-    if (errors.length === 1) throw errors[0];
-    if (errors.length > 1) throw new AggregateError(errors, "Several markets could not be read");
+    // One broken deployment must not slow down the others. When all fail, the loop has to know.
+    if (failures.length > 0 && failures.length === deployments.length) {
+      throw new AggregateError(
+        failures.map(({ error }) => error),
+        "No market could be read",
+      );
+    }
+    for (const { error, market } of failures) onError(error, market);
   };
 }

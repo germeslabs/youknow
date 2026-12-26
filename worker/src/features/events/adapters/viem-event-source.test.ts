@@ -1,4 +1,4 @@
-import { youKnowMarketAbi } from "@youknow/shared";
+import { youKnowMarketAbis } from "@youknow/shared";
 import { encodeAbiParameters, encodeEventTopics, type Log } from "viem";
 import { expect, it, vi } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
@@ -8,6 +8,7 @@ import { createViemEventSource } from "./viem-event-source";
 const market = {
   chainId: 84532,
   market: "0x00000000000000000000000000000000000000aa",
+  abi: 1,
   deployBlock: 1,
   usdc: "0x00000000000000000000000000000000000000bb",
   priceSource: "0x00000000000000000000000000000000000000cc",
@@ -22,7 +23,7 @@ const revealed = {
   transactionHash: `0x${"AB".repeat(32)}`,
   logIndex: 3,
   topics: encodeEventTopics({
-    abi: youKnowMarketAbi,
+    abi: youKnowMarketAbis[1],
     eventName: "ForecastRevealed",
     args: { roundId: 1n, entryId: 2n ** 60n, seller },
   }),
