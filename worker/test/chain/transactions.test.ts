@@ -259,6 +259,36 @@ it("sends a transaction again when a reorganization drops the block with it", as
   expect(await roundCount()).toBe(1n);
 });
 
+it("first sends the dropped transaction when a reorganization hits while a later one is open", async () => {
+  const soon = Math.floor(now() / 1000) + 7200;
+  const opened = new Set<string>();
+  // Two different rounds. Each is chosen once, as if the contract was asked.
+  const step = startWorker(async () => {
+    const next = [openRound(soon), openRound(soon + 3600)].find(({ key }) => !opened.has(key));
+    if (next) opened.add(next.key);
+    return next;
+  });
+  const before = await local.client.snapshot();
+  await step();
+  network = "loses transactions";
+  await step();
+  expect(states()).toEqual(["succeeded", "open"]);
+
+  await local.client.revert({ id: before });
+  await local.client.mine({ blocks: 5 });
+  await step();
+  await passTime(61_000);
+  await step();
+  expect(states()).toEqual(["open", "open"]);
+
+  network = "works";
+  await passTime(31_000);
+  for (let i = 0; i < 3; i++) await step();
+  expect(states()).toEqual(["succeeded", "succeeded"]);
+  expect(await roundCount()).toBe(2n);
+  expect(problems).toEqual(new Set());
+});
+
 it("goes on after somebody else used the nonce of its transaction", async () => {
   network = "loses transactions";
   const step = startWorker(openMissingRound);
