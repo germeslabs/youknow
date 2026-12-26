@@ -246,29 +246,58 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 	);
 }
 
-/** What happened to a forecast, in one quiet panel. What the seller says stays hidden until it is public. */
-function useOutcome(entry: Entry): readonly [title: string, text: string] {
+/** A single decorative path, shared across renders as the round clock ticks. */
+const payoutLines = Array.from(
+	{ length: 27 },
+	(_, i) =>
+		`M-2 ${68 + i * 3.1} C70 ${130 + i * 1.2} 112 ${-42 + i * 5.8} 170 ${9 + i * 2.8} S236 ${28 - i * 3} 255 ${-35 - i * 3}`,
+).join(" ");
+
+function SellerPayment({ value }: { value: number }) {
+	return (
+		<div className={styles.payout}>
+			<svg aria-hidden="true" viewBox="0 0 230 110" preserveAspectRatio="none">
+				<path d={payoutLines} fill="none" stroke="#459e88" strokeWidth="0.78" />
+			</svg>
+			<div>The seller paid</div>
+			<div className={styles.payoutLine}>
+				<strong>{amount(value)}</strong> <span>USDC</span> per copy
+			</div>
+		</div>
+	);
+}
+
+/** What the seller says stays hidden until it is public. */
+function ForecastOutcome({ entry, isPaid }: { entry: Entry; isPaid: boolean }) {
 	const { now } = usePage();
 	const clockOf = useClock();
 	const { round, price, probs, score } = entry;
-	const change = Math.abs(price * (score ?? 0));
+	const panel = (title: string, text: string) => (
+		<div className={cn(styles.panel, isPaid && styles.panelPaid)}>
+			<b>{title}</b>
+			<span>{text}</span>
+		</div>
+	);
 	switch (entryStage(entry, now)) {
 		case "sale":
-			return ["Sealed", `Buyers read it at ${clockOf(round.start)}`];
+			return panel("Sealed", `Buyers read it at ${clockOf(round.start)}`);
 		case "shut":
-			return ["Sealed", `Opens for buyers at ${clockOf(round.start)}`];
+			return panel("Sealed", `Opens for buyers at ${clockOf(round.start)}`);
 		case "run":
-			return ["Sealed", `Public after ${clockOf(round.end)}`];
+			return panel("Sealed", `Public after ${clockOf(round.end)}`);
 		case "wait":
-			return ["Time is up", "Counting the result"];
+			return panel("Time is up", "Counting the result");
 		case "void":
-			return ["Cancelled", "The buyers got their money back"];
-		case "done":
-			if (!probs) return ["Never opened", "So the buyers were paid"];
-			return [
-				isGain(-(score ?? 0)) ? "The seller paid" : "The seller earned",
-				`${amount(change)} USDC a copy`,
-			];
+			return panel("Cancelled", "The buyers got their money back");
+		case "done": {
+			if (!probs) return panel("Never opened", "So the buyers were paid");
+			const change = Math.abs(price * (score ?? 0));
+			return isGain(-(score ?? 0)) ? (
+				<SellerPayment value={change} />
+			) : (
+				panel("The seller earned", `${amount(change)} USDC a copy`)
+			);
+		}
 	}
 }
 
@@ -277,7 +306,6 @@ function ForecastCard({ entry }: { entry: Entry }) {
 	const clockOf = useClock();
 	const seller = useAccounts()(entry.seller);
 	const stage = entryStage(entry, now);
-	const [title, text] = useOutcome(entry);
 	const { round, price, probs, score, deals, maxCopies } = entry;
 	const isOver = stage === "done" || stage === "void";
 	const back = stage === "done" ? price * (1 - (score ?? 0)) : price;
@@ -291,10 +319,7 @@ function ForecastCard({ entry }: { entry: Entry }) {
 			<p className={styles.muted}>
 				Will {coins} rise from {clockOf(round.start)} to {clockOf(round.end)}?
 			</p>
-			<div className={cn(styles.panel, isPaid && styles.panelPaid)}>
-				<b>{title}</b>
-				<span>{text}</span>
-			</div>
+			<ForecastOutcome entry={entry} isPaid={isPaid} />
 			{stage === "done" && probs ? (
 				<ul className={styles.calls}>
 					{round.assets.map(({ symbol }, i) => {

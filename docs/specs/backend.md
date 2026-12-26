@@ -335,11 +335,14 @@ with equal prices "not higher" is right.
 | `feedId`, `symbol` | The asset. `symbol` is null for a feed that we do not know |
 | `forecasts` | How many of the entries were in rounds with this asset, also unrevealed ones |
 | `calls`, `accuracy`, `confidence` | As above, for this asset only |
-| `higherCalls` | How many of the calls said that the price ends higher |
+| `higherCalls` | How many of the calls said that the price ends higher against the benchmark of the round |
 | `avgScore` | The mean of the asset's own part of the score, rounded toward zero. An unrevealed forecast is −160% for every asset |
 
 The score of an entry is the mean of the parts of its assets, so when all rounds have the same assets, the mean of these
 `avgScore` is the `avgScore` of the seller, apart from rounding.
+
+Each call is relative to the benchmark of its round, and one row can combine rounds with different benchmarks. So an
+accuracy of 50% for ETH is not always about ETH against USD. The current templates all use USD.
 
 **Example** with ETH and SOL:
 
