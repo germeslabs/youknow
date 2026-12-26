@@ -301,3 +301,30 @@ it("keeps a request while its market cannot be read, also after the start, and n
   await choose();
   expect([...results.values()]).toEqual([{ state: "done", roundId: 1n }]);
 });
+
+it("finishes a request at the first reading of its market, also when a settlement goes first", async () => {
+  const start = Number(request().start);
+  const other = Number(request().start) + 60;
+  requests = [request({ id: "missed" }), request({ id: "opened", start: BigInt(other) })];
+  // This round has ended and can be settled.
+  rounds.set(current, [round(1n, TEN - HOUR)]);
+  broken.add(old);
+  const choose = actions({});
+  time = start + 120;
+  expect((await choose())?.key).toBe(settleKey(current, 1));
+  expect(results.size).toBe(0);
+
+  broken.clear();
+  rounds.set(old, [demo(other)]);
+  expect((await choose())?.key).toBe(settleKey(current, 1));
+  expect(results.get("missed")).toEqual({ state: "failed", reason: "the start has passed" });
+  expect(results.get("opened")).toEqual({ state: "done", roundId: 1n });
+});
+
+it("settles before it opens a requested round, which stays queued", async () => {
+  requests = [request()];
+  rounds.set(current, [round(1n, TEN - HOUR)]);
+  const choose = actions({});
+  expect((await choose())?.key).toBe(settleKey(current, 1));
+  expect(results.size).toBe(0);
+});
