@@ -53,6 +53,10 @@ export type Account = {
 	coins: Map<string, { calls: number; rightCalls: number }>;
 };
 
+/** Only a list that also has somebody else marks our own agents. */
+export const hasOutside = (accounts: readonly Account[]) =>
+	accounts.some(({ isOurs }) => !isOurs);
+
 export type Market = {
 	/** The time of the data, in seconds since 1970. */
 	now: number;

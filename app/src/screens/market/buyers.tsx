@@ -1,7 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { MarketFacts } from "#/features/rounds";
+import { AgentName } from "#/widgets/agents/agent-identity";
 import { AgentMark } from "#/widgets/agents/agent-mark";
+import { MarketClosing } from "#/widgets/market/market-closing";
+import { MarketHero } from "#/widgets/market/market-hero";
+import { pageWidth } from "#/widgets/market/page-width";
 import { Card } from "@/components/ui/card";
 import { DisplayText } from "@/components/ui/display-text";
 import { LineChart } from "@/components/ui/line-chart";
@@ -13,6 +18,7 @@ import styles from "./market.module.css";
 import {
 	bySeller,
 	type Deal,
+	hasOutside,
 	isGain,
 	type Market,
 	paidExtra,
@@ -20,15 +26,7 @@ import {
 	totalsOf,
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
-import {
-	Closing,
-	Facts,
-	Hero,
-	Name,
-	Section,
-	SellerBars,
-	useOurs,
-} from "./parts";
+import { ConnectButton, Section, SellerBars, useOurs } from "./parts";
 
 /** Fewer deals say little about how often a seller pays extra. */
 const MIN_DEALS = 10;
@@ -45,7 +43,7 @@ export function Buyers() {
 	const paid = paidFor(closed);
 	return (
 		<>
-			<Hero
+			<MarketHero
 				title={
 					paid
 						? `For every 1 USDC paid, buyers got ${(cameBack(closed) / paid).toFixed(2)} back`
@@ -54,14 +52,15 @@ export function Buyers() {
 				text="When a forecast is wrong, the seller pays the buyer. The better the seller, the less comes back."
 			>
 				{paid ? <Result /> : null}
-			</Hero>
-			<div className={cn(styles.width, styles.page)}>
+			</MarketHero>
+			<div className={cn(pageWidth, styles.page)}>
 				<Generous />
 				<List />
 			</div>
-			<Closing
+			<MarketClosing
 				title="Let your agent pick the next one"
 				text="It sees how often each seller was right before it pays."
+				action={<ConnectButton />}
 			/>
 		</>
 	);
@@ -126,7 +125,7 @@ function Result() {
 					<span>{zone}</span>
 					<span>{last ? clockOf(last.end) : ""}</span>
 				</p>
-				<Facts
+				<MarketFacts
 					items={[
 						["Paid", `${amount(paidFor(closed))} USDC`],
 						["Came back", `${amount(cameBack(closed))} USDC`],
@@ -199,7 +198,12 @@ function List() {
 						leading={
 							<AgentMark address={buyer.address} className={styles.mark} />
 						}
-						title={<Name account={buyer} among={market.buyers} />}
+						title={
+							<AgentName
+								name={buyer.name}
+								isMarked={buyer.isOurs && hasOutside(market.buyers)}
+							/>
+						}
 						description={`${plural(buyer.bought.length, "forecast")} bought`}
 						cells={[
 							{

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import type { MarketSnapshot } from "#/features/rounds";
+import { pageWidth } from "#/widgets/market/page-width";
 import { BottomNavigation } from "@/components/ui/bottom-navigation";
 import { Logo } from "@/components/ui/logo";
 import { NavItem } from "@/components/ui/nav-item";
@@ -15,7 +16,7 @@ import { ConnectButton } from "./parts";
 import { Sellers } from "./sellers";
 import { useMarket } from "./use-market";
 import { type Tab, tabs, useView } from "./view";
-import { CardWindow } from "./window";
+import { MarketWindow } from "./window";
 
 const pages: Record<Tab, { name: string; Page: () => React.ReactNode }> = {
 	deals: { name: "Deals", Page: Deals },
@@ -61,7 +62,7 @@ export function MarketScreen({
 		<PageContext value={page}>
 			<div data-layout="standalone" className={styles.root}>
 				<header data-sticky-header className={styles.header}>
-					<div className={cn(styles.width, styles.headerRow)}>
+					<div className={cn(pageWidth, styles.headerRow)}>
 						{/* The start page is another document with its own header. */}
 						<a href="/" className={styles.logo}>
 							<Logo
@@ -89,7 +90,7 @@ export function MarketScreen({
 				<BottomNavigation aria-label="Sections" size="compact">
 					{links("compact")}
 				</BottomNavigation>
-				<CardWindow mcpAddress={mcpAddress} />
+				<MarketWindow mcpAddress={mcpAddress} />
 			</div>
 		</PageContext>
 	);
