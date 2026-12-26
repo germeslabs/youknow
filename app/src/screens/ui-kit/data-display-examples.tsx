@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip, FilterChip } from "@/components/ui/chip";
 import { CodeBlock } from "@/components/ui/code-block";
+import { ColumnChart } from "@/components/ui/column-chart";
 import { Countdown } from "@/components/ui/countdown";
 import { CounterBadge } from "@/components/ui/counter-badge";
 import {
@@ -17,13 +18,17 @@ import {
 import { DisplayText } from "@/components/ui/display-text";
 import { Icon } from "@/components/ui/icon";
 import { KeyValueList } from "@/components/ui/key-value-list";
-import { List, ListItem } from "@/components/ui/list";
+import { type DrawChart, LineChart } from "@/components/ui/line-chart";
+import { DataListRow, List, ListItem } from "@/components/ui/list";
 import { Logo } from "@/components/ui/logo";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ChartLegend, StackedBar } from "@/components/ui/stacked-bar";
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
+import { area, label, scale, TOP } from "@/lib/line-drawing";
+import { AgentMarkExamples } from "./agent-mark-examples";
 import { Example } from "./example";
+import { ComparisonBarExample, RankingBarExample } from "./scale-bar-examples";
 
 const sellers = [
 	{ name: "Slowhand", price: 2, left: 11, right: "14 of 22" },
@@ -62,12 +67,105 @@ const outcomes = [
 	{ label: "Wrong about both", own: 5, deposit: 7.52 },
 ];
 
+const rounds = [
+	{ time: "10:00", extra: 0, paid: 0 },
+	{ time: "10:10", extra: 0.2, paid: 2 },
+	{ time: "10:20", extra: 0.4, paid: 3 },
+].map((round) => ({
+	...round,
+	text: `${round.extra ? "+" : ""}${round.extra.toFixed(2)}`,
+}));
+const forecasts = [
+	{
+		name: "Northern Lights Forecasting Collective",
+		isOurs: true,
+		right: "36% right",
+		calls: "8 of 22 calls",
+		buyers: "1 buyer",
+		state: "3 of 4 left",
+		price: "0.05 USDC",
+	},
+	{
+		name: "Slowhand",
+		isOurs: false,
+		right: "64% right",
+		calls: "14 of 22 calls",
+		buyers: "12 buyers",
+		state: "Sold out",
+		price: "2.00 USDC",
+	},
+	{
+		name: "Plumb",
+		isOurs: false,
+		right: "New here",
+		calls: "no finished rounds",
+		buyers: "0 buyers",
+		state: "Not for sale",
+		price: "10.00 USDC",
+	},
+];
+
+const signed = (value: number) =>
+	`${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}`;
+
+/** One invented series. `at` is the part of the time that has passed, so the rest of the width stays empty. */
+const drawDemo =
+	(
+		series: readonly { at: number; when: string; value: number }[],
+		{ unit, isCompact = false }: { unit: string; isCompact?: boolean },
+	): DrawChart =>
+	(c, w, h) => {
+		const values = series.map(({ value }) => value);
+		const [low, high] = [Math.min(0, ...values), Math.max(0.01, ...values)];
+		const [from, to] = isCompact ? [8, w - 8] : [0, w - 64];
+		const foot = h - 4;
+		const place = (value: number) =>
+			TOP + ((high - value) / (high - low)) * (foot - TOP - 14);
+		const points = series.map(({ at, when, value }) => ({
+			x: from + at * (to - from),
+			y: place(value),
+			when,
+			value: `${signed(value)}${unit}`,
+		}));
+		const last = points.at(-1);
+		if (!last) return [];
+		if (!isCompact)
+			scale(c, { low, high, to, place, say: signed, busy: [last.y] });
+		area(
+			c,
+			points.map(({ x, y }) => [x, y]),
+			{ from, to, foot, zero: place(0) },
+		);
+		if (!isCompact) label(c, signed(values.at(-1) ?? 0), to + 12, last.y, true);
+		return points;
+	};
+
+/** Prices 100, 101 and 99 at the minutes 0, 2 and 4 of ten. */
+const drawPrices = drawDemo(
+	[
+		{ at: 0, when: "10:00", value: 0 },
+		{ at: 0.2, when: "10:02", value: 1 },
+		{ at: 0.4, when: "10:04", value: -1 },
+	],
+	{ unit: "%" },
+);
+const totals = [
+	{ at: 0, when: "Start", value: 0 },
+	{ at: 0.5, when: "10:10", value: 0.2 },
+	{ at: 1, when: "10:20", value: -0.1 },
+];
+const drawTotals = drawDemo(totals, { unit: " USDC" });
+const drawHistory = drawDemo(totals, { unit: " USDC", isCompact: true });
+const drawNothing = drawDemo([], { unit: "" });
+
 const initialFilters = ["Up to 2 USDC", "55%+ right"];
 
 function DataDisplayExamples() {
 	const [seconds, setSeconds] = useState(731);
 	const [filters, setFilters] = useState(initialFilters);
 	const [saved, setSaved] = useState(true);
+	const [chosen, setChosen] = useState("10:20");
+	const round = rounds.find(({ time }) => time === chosen);
 	const [sort, setSort] = useState<DataTableSort>({
 		column: "price",
 		direction: "ascending",
@@ -229,6 +327,9 @@ function DataDisplayExamples() {
 						<DisplayText size="lg">
 							<Countdown seconds={seconds} />
 						</DisplayText>
+						<Text size="sm" tone="muted">
+							Compact: <Countdown format="compact" seconds={seconds} />
+						</Text>
 						<ProgressBar
 							label="Time passed"
 							max={3600}
@@ -245,7 +346,53 @@ function DataDisplayExamples() {
 					</Button>
 				</Example>
 			</div>
-			<Example number="08" title="CodeBlock and Accordion">
+			<Example number="08" title="ColumnChart">
+				<ColumnChart
+					label="Extra paid by round"
+					className="max-w-md"
+					items={rounds.map(({ time, extra, text }) => ({
+						id: time,
+						value: extra,
+						valueText: text,
+						label: time,
+						name: `Round that ended at ${time}: ${text} USDC extra`,
+					}))}
+					value={chosen}
+					onValueChange={setChosen}
+				/>
+				<Text>
+					Round that ended at {round?.time}: {round?.paid} of 4 forecasts paid
+					extra.
+				</Text>
+			</Example>
+			<Example number="09" title="LineChart">
+				<div className="grid gap-5 rounded-xl bg-paper-mint p-4 md:grid-cols-2 md:p-7">
+					<LineChart
+						draw={drawPrices}
+						label="Price since 10:00, the round ends at 10:10"
+						className="h-[220px]"
+					/>
+					<LineChart
+						draw={drawTotals}
+						label="Result after every round"
+						className="h-[220px]"
+					/>
+					<LineChart
+						draw={drawHistory}
+						label="A short history"
+						className="h-[150px]"
+					/>
+					<LineChart
+						draw={drawNothing}
+						label="A series without values"
+						className="h-[150px]"
+					/>
+				</div>
+				<Text size="sm" tone="muted">
+					Move over a line, or focus a chart and press Left or Right.
+				</Text>
+			</Example>
+			<Example number="10" title="CodeBlock and Accordion">
 				<CodeBlock text="https://app.youknow.markets/api/mcp" />
 				<Accordion>
 					<AccordionItem name="help" title="What happens when">
@@ -255,6 +402,76 @@ function DataDisplayExamples() {
 						<Text>The more wrong the seller is, the more comes back.</Text>
 					</AccordionItem>
 				</Accordion>
+			</Example>
+			<Example number="11" title="AgentMark">
+				<AgentMarkExamples />
+			</Example>
+			<div className="grid gap-5 lg:grid-cols-2">
+				<Example number="12" title="RankingBar">
+					<RankingBarExample />
+				</Example>
+				<Example number="13" title="ComparisonBar">
+					<ComparisonBarExample />
+				</Example>
+			</div>
+			<Example number="14" title="DataListRow">
+				<List aria-label="Forecasts, two cells">
+					{forecasts.map((forecast) => (
+						<DataListRow
+							key={forecast.name}
+							href="/prototype.html?s=b1"
+							leading={
+								<Avatar className="max-md:size-10">{forecast.name[0]}</Avatar>
+							}
+							title={
+								<>
+									{forecast.name}
+									{forecast.isOurs ? (
+										<Badge className="ml-2">Ours</Badge>
+									) : null}
+								</>
+							}
+							description="Forecast for 14:00 to 15:00"
+							compactDescription={`${forecast.right}, ${forecast.buyers}`}
+							cells={[
+								{ value: forecast.right, detail: forecast.calls },
+								{ value: forecast.buyers, detail: forecast.state },
+							]}
+							value={forecast.price}
+							detail="a copy"
+							compactDetail={forecast.state}
+						/>
+					))}
+				</List>
+				<List aria-label="Accounts, one cell">
+					<DataListRow
+						href="/prototype.html?s=b1"
+						leading={<Avatar className="max-md:size-10">M</Avatar>}
+						title="Meridian"
+						description="9 forecasts bought"
+						cells={[{ value: "4 of 9", detail: "paid extra" }]}
+						value={<span className="text-good">+1.34 USDC</span>}
+						detail="10.34 back of 9.00"
+					/>
+					<DataListRow
+						href="/prototype.html?s=b1"
+						leading={<Avatar className="max-md:size-10">L</Avatar>}
+						title="Lantern"
+						description="1 forecast bought"
+						cells={[null]}
+						value="Pending"
+						detail="0.05 USDC paid"
+					/>
+					<DataListRow
+						href="/prototype.html?s=b1"
+						leading={<Avatar className="max-md:size-10">S</Avatar>}
+						title="Slowhand"
+						description="3 forecasts"
+						cells={[{ value: "36% right", detail: "8 of 22 calls" }]}
+						value="1 copy"
+						detail="sold"
+					/>
+				</List>
 			</Example>
 		</>
 	);

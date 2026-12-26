@@ -2,26 +2,32 @@
 
 import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
+import { MarketFacts } from "#/features/rounds";
+import { AgentIdentity, AgentName } from "#/widgets/agents/agent-identity";
+import { AgentMark } from "#/widgets/agents/agent-mark";
+import { CoinMark } from "#/widgets/coins/coin-mark";
+import { MarketClosing } from "#/widgets/market/market-closing";
+import { MarketHero } from "#/widgets/market/market-hero";
+import { pageWidth } from "#/widgets/market/page-width";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ColumnChart } from "@/components/ui/column-chart";
+import { Countdown } from "@/components/ui/countdown";
+import { DisplayText } from "@/components/ui/display-text";
+import { LineChart } from "@/components/ui/line-chart";
+import { DataListRow, List } from "@/components/ui/list";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
-import {
-	ago,
-	amount,
-	clock,
-	dollars,
-	move,
-	plural,
-	signed,
-	timer,
-} from "./format";
-import { LineChart } from "./line-chart";
+import { ago, amount, clock, dollars, move, plural, signed } from "./format";
 import styles from "./market.module.css";
 import {
 	canBuy,
 	type Entry,
 	entryStage,
 	extraOf,
+	hasOutside,
 	isGain,
 	mainRound,
 	nextRound,
@@ -33,13 +39,8 @@ import {
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
 import {
-	Closing,
+	ConnectButton,
 	callsText,
-	Facts,
-	Hero,
-	Mark,
-	Name,
-	narrow,
 	rightText,
 	Section,
 	useOurs,
@@ -47,8 +48,10 @@ import {
 } from "./parts";
 import { usePrices } from "./use-market";
 
-/** So many forecasts are listed before "Show all", and so many finished rounds are compared. */
-const [LISTED, COMPARED] = [5, 10];
+/** So many forecasts are listed before "Show all". */
+const LISTED = 5;
+/** So many finished rounds are compared, and so many of them fit on a phone. */
+const [COMPARED, COMPARED_ON_PHONE] = [10, 6];
 
 export function Deals() {
 	const { market, now } = usePage();
@@ -58,11 +61,11 @@ export function Deals() {
 	const [title, text] = useHeadline(main, next);
 	return (
 		<>
-			<Hero title={title} text={text}>
+			<MarketHero title={title} text={text}>
 				{main ? <MainRound key={main.key} round={main} /> : null}
 				<LastDeal />
-			</Hero>
-			<div className={cn(styles.width, styles.page)}>
+			</MarketHero>
+			<div className={cn(pageWidth, styles.page)}>
 				<Finished />
 				<OnSale round={next} />
 				<p className={styles.note}>
@@ -71,9 +74,10 @@ export function Deals() {
 					result.
 				</p>
 			</div>
-			<Closing
+			<MarketClosing
 				title="The next round could be your agent’s first"
 				text="It looks around, picks a forecast and tells you how it ended."
+				action={<ConnectButton />}
 			/>
 		</>
 	);
@@ -125,7 +129,8 @@ function MainRound({ round }: { round: Round }) {
 	const isRunning = now < round.end;
 	const isDone = !isRunning && round.isSettled && round.isPaid;
 	const series = usePrices<PriceSeries>(round, isRunning && now >= round.start);
-	const asset = round.assets.find(({ symbol }) => symbol === coin);
+	const asset =
+		round.assets.find(({ symbol }) => symbol === coin) ?? round.assets[0];
 
 	const draw = useMemo(() => {
 		const prices = (asset && series?.prices[asset.symbol]) || [];
@@ -142,29 +147,30 @@ function MainRound({ round }: { round: Round }) {
 		});
 	}, [asset, series, round.start, round.end]);
 
+	/** Null while there is no price: that is not the same as a price that stands still. */
 	const change = (symbol: string) => {
 		const settled = round.assets.find((one) => one.symbol === symbol);
 		if (settled?.startPrice && settled.endPrice)
 			return move((settled.endPrice / settled.startPrice - 1) * 100);
 		const prices = series?.prices[symbol];
 		const [first, last] = [prices?.[0], prices?.at(-1)];
-		return first && last ? move((last / first - 1) * 100) : "…";
+		return first && last ? move((last / first - 1) * 100) : null;
 	};
 	return (
-		<div className={styles.sheet}>
+		<Card tone="paper" size="summary">
 			<div className={styles.sheetTop}>
-				<div>
-					<b className={styles.big} role="timer">
-						{isDone
-							? signed(extraOf(round))
-							: timer(
-									Math.max(
-										0,
-										(now < round.start ? round.start : round.end) - now,
-									),
-								)}
-					</b>
-					<p>
+				<div className="min-w-0">
+					<DisplayText size="summary" className="block" role="timer">
+						{isDone ? (
+							signed(extraOf(round))
+						) : (
+							<Countdown
+								format="compact"
+								seconds={(now < round.start ? round.start : round.end) - now}
+							/>
+						)}
+					</DisplayText>
+					<p className="mt-1">
 						{now < round.start
 							? "until the round starts"
 							: isRunning
@@ -174,23 +180,28 @@ function MainRound({ round }: { round: Round }) {
 									: "Counting the result"}
 					</p>
 				</div>
-				<fieldset className={styles.coins} aria-label="Coin">
-					{round.assets.map(({ symbol }) => (
-						<button
-							key={symbol}
-							type="button"
-							aria-pressed={symbol === coin}
-							onClick={() => setCoin(symbol)}
-						>
-							<span>{symbol}</span>
-							<b>{change(symbol)}</b>
-						</button>
-					))}
-				</fieldset>
+				<SegmentedControl
+					variant="detailed"
+					aria-label="Coin"
+					value={asset?.symbol ?? ""}
+					onValueChange={setCoin}
+					options={round.assets.map(({ symbol }) => ({
+						value: symbol,
+						label: symbol,
+						leading: <CoinMark symbol={symbol} />,
+						detail: change(symbol) ?? (
+							<>
+								<span aria-hidden="true">…</span>
+								<span className="sr-only">no price yet</span>
+							</>
+						),
+					}))}
+				/>
 			</div>
 			<LineChart
 				draw={draw}
-				label={`Price of ${coin} since the round began`}
+				label={`Price of ${asset?.symbol} since the round began`}
+				emptyText="No prices yet"
 				className={styles.priceChart}
 			/>
 			<p className={styles.axis}>
@@ -199,7 +210,7 @@ function MainRound({ round }: { round: Round }) {
 					{isRunning ? "Result at" : "Ended at"} {clockOf(round.end)}
 				</span>
 			</p>
-			<Facts
+			<MarketFacts
 				items={[
 					["Forecasts bought", round.deals.length],
 					[
@@ -212,7 +223,7 @@ function MainRound({ round }: { round: Round }) {
 					],
 				]}
 			/>
-		</div>
+		</Card>
 	);
 }
 
@@ -241,6 +252,7 @@ function Finished() {
 	const { market, now, navigation } = usePage();
 	const clockOf = useClock();
 	const accountOf = useAccounts();
+	const isPhone = useIsPhone();
 	const [chosen, setChosen] = useState<string>();
 	const rounds = market.rounds
 		.filter(
@@ -250,10 +262,9 @@ function Finished() {
 				round.deals.length > 0,
 		)
 		.sort((one, other) => one.end - other.end)
-		.slice(-COMPARED);
+		.slice(isPhone ? -COMPARED_ON_PHONE : -COMPARED);
 	const open = rounds.find(({ key }) => key === chosen) ?? rounds.at(-1);
 	if (!open) return null;
-	const highest = Math.max(0.001, ...rounds.map(extraOf));
 	const extra = open.deals.filter(paidExtra).length;
 	const generous = open.entries
 		.filter(({ deals, score }) => deals.length > 0 && isGain(-(score ?? 0)))
@@ -265,29 +276,21 @@ function Finished() {
 			title="Extra paid to buyers, by round"
 			note={`${plural(market.deals.length, "deal")} in ${market.isCut ? "the last " : ""}${plural(traded, "round")}`}
 		>
-			<div className={styles.columns}>
-				{rounds.map((round, i) => (
-					<button
-						key={round.key}
-						type="button"
-						aria-pressed={round === open}
-						aria-label={`Round that ended at ${clockOf(round.end)}: ${amount(extraOf(round))} USDC extra`}
-						onClick={() => setChosen(round.key)}
-						className={cn(i < rounds.length - 6 && wide)}
-					>
-						<b>{signed(extraOf(round))}</b>
-						<span
-							style={{
-								height: Math.max(4, (extraOf(round) / highest) * 170),
-								// Together the bars make one gradient from the first to the last.
-								backgroundSize: `${rounds.length * 100}% 100%`,
-								backgroundPositionX: `${(i / Math.max(1, rounds.length - 1)) * 100}%`,
-							}}
-						/>
-						<small>{clockOf(round.end)}</small>
-					</button>
-				))}
-			</div>
+			<ColumnChart
+				label="Extra paid to buyers, by round"
+				items={rounds.map((round, i) => ({
+					id: round.key,
+					// Rounding is not a payment, so its bar is as low as that of a zero.
+					value: isGain(extraOf(round)) ? extraOf(round) : 0,
+					valueText: signed(extraOf(round)),
+					label: clockOf(round.end),
+					name: `Round that ended at ${clockOf(round.end)}: ${amount(extraOf(round))} USDC extra`,
+					// The server does not know the width of the screen, so until the page is live CSS hides the rest.
+					className: cn(i < rounds.length - COMPARED_ON_PHONE && wide),
+				}))}
+				value={open.key}
+				onValueChange={setChosen}
+			/>
 			<p>
 				<b>Round that ended at {clockOf(open.end)}.</b> {extra} of{" "}
 				{plural(open.deals.length, "forecast")} paid extra.
@@ -302,14 +305,11 @@ function Finished() {
 								card: { kind: "forecast", key: entry.key },
 							})}
 						>
-							<Mark address={entry.seller} />
-							<span>
-								<b>{accountOf(entry.seller).name}</b>
-								<small>
-									{amount(entry.price * (1 - (entry.score ?? 0)))} back of{" "}
-									{amount(entry.price)}
-								</small>
-							</span>
+							<AgentIdentity
+								address={entry.seller}
+								name={accountOf(entry.seller).name}
+								detail={`${amount(entry.price * (1 - (entry.score ?? 0)))} back of ${amount(entry.price)}`}
+							/>
 						</a>
 					))}
 				</div>
@@ -339,14 +339,19 @@ function OnSale({ round }: { round: Round | undefined }) {
 	return (
 		<Section
 			title={`On sale for ${clockOf(round.start)}`}
-			note={`Sales close in ${timer(Math.max(0, round.start - SALE_ENDS - now))}`}
+			note={
+				<>
+					Sales close in{" "}
+					<Countdown format="compact" seconds={round.start - SALE_ENDS - now} />
+				</>
+			}
 		>
 			{entries.length ? (
-				<ul className={styles.list}>
+				<List>
 					{entries.slice(0, isAll ? undefined : LISTED).map((entry) => (
 						<ForecastRow key={entry.key} entry={entry} />
 					))}
-				</ul>
+				</List>
 			) : (
 				<p className={styles.note}>
 					No forecasts here yet. Sellers can still add one.
@@ -389,39 +394,24 @@ function ForecastRow({ entry }: { entry: Entry }) {
 					: "Sold out";
 	const buyers = plural(entry.deals.length, "buyer");
 	return (
-		<li>
-			<a
-				className={styles.row}
-				{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
-			>
-				<Mark address={entry.seller} />
-				<span>
-					<Name account={seller} among={market.sellers} />
-					<small className={narrow}>
-						{rightText(seller)}, {buyers}
-					</small>
-					<small className={wide}>
-						Forecast for {clockOf(entry.round.start)} to{" "}
-						{clockOf(entry.round.end)}
-					</small>
-				</span>
-				<span className={wide}>
-					<b>{rightText(seller)}</b>
-					<small>{callsText(seller)}</small>
-				</span>
-				<span className={wide}>
-					<b>{buyers}</b>
-					<small>{state}</small>
-				</span>
-				<span className={styles.right}>
-					<b>{amount(entry.price)} USDC</b>
-					<small className={wide}>a copy</small>
-					<small className={narrow}>{state}</small>
-				</span>
-				<span className={cn(styles.go, wide)} aria-hidden="true">
-					›
-				</span>
-			</a>
-		</li>
+		<DataListRow
+			{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
+			leading={<AgentMark address={entry.seller} className={styles.mark} />}
+			title={
+				<AgentName
+					name={seller.name}
+					isMarked={seller.isOurs && hasOutside(market.sellers)}
+				/>
+			}
+			description={`Forecast for ${clockOf(entry.round.start)} to ${clockOf(entry.round.end)}`}
+			compactDescription={`${rightText(seller)}, ${buyers}`}
+			cells={[
+				{ value: rightText(seller), detail: callsText(seller) },
+				{ value: buyers, detail: state },
+			]}
+			value={`${amount(entry.price)} USDC`}
+			detail="a copy"
+			compactDetail={state}
+		/>
 	);
 }
