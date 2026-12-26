@@ -38,6 +38,17 @@ export type Authorization = {
 /** Name and version in the EIP-712 domain of USDC on Base Sepolia. Wallets sign them. */
 export const usdcDomain = { name: "USDC", version: "2" } as const;
 
+export const transferTypes = {
+	TransferWithAuthorization: [
+		{ name: "from", type: "address" },
+		{ name: "to", type: "address" },
+		{ name: "value", type: "uint256" },
+		{ name: "validAfter", type: "uint256" },
+		{ name: "validBefore", type: "uint256" },
+		{ name: "nonce", type: "bytes32" },
+	],
+} as const;
+
 /**
  * The rule of the contract. A seller signs one certain nonce, so the payment is good for this entry only. A buyer
  * chooses the nonce, but not one that looks like a seller's.
@@ -88,6 +99,26 @@ export type Quote = {
 
 /** The worker needs time to send a payment. The contract refuses everything from the first second of the round. */
 export const SECONDS_BEFORE_START = { commit: 60n, buy: 30n } as const;
+
+/** Whether a payment sent now would no longer arrive before the round starts. */
+export function isTooLate(
+	kind: Order["kind"],
+	now: bigint,
+	start: bigint,
+): boolean {
+	return now + SECONDS_BEFORE_START[kind] > start;
+}
+
+/** The latest moment to hand in a signed payment. Its signature is valid for a little longer. */
+export function acceptedUntil(
+	kind: Order["kind"],
+	start: bigint,
+	validBefore: bigint,
+): bigint {
+	const lastArrival = start - SECONDS_BEFORE_START[kind];
+	return lastArrival < validBefore ? lastArrival : validBefore;
+}
+
 /** A signature lives this long at most, */
 export const MAX_SIGNATURE_SECONDS = 300n;
 /** and ends this long before the round starts: the contract refuses one that ends later than the start. */

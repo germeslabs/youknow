@@ -196,15 +196,65 @@ it("does not take a payment for the old forecast of an entry for the new one", a
 	for (const change of [
 		{ commitHash: bytes32("9") },
 		{ seller: address("3") },
+		{ price: 2_000_000n },
 	]) {
-		const loadEntry = async () => ({ ...before, ...change });
+		const entry = { ...before, ...change };
+		const loadEntry = async () => entry;
 		await expect(
 			acceptPayment({ ...deps, reader: { ...deps.reader, loadEntry } }, buy, {
 				...signedBuy,
+				value: entry.price,
 				nonce: bytes32("2"),
 			}),
 		).rejects.toMatchObject({ code: "payments.order_in_progress" });
 	}
+	expect(rows()).toHaveLength(1);
+});
+
+it("does not answer a new price with the payment at the old one when the nonce is the same", async () => {
+	const { deps, rows, finish } = setup();
+	const first = await acceptPayment(deps, buy, signedBuy);
+	const before = await deps.reader.loadEntry(deployment, 5n);
+	if (!before) throw new Error("No entry");
+	const loadEntry = async () => ({ ...before, price: 2_000_000n });
+	const later = { ...deps, reader: { ...deps.reader, loadEntry } };
+	const signedAgain = { ...signedBuy, value: 2_000_000n };
+
+	await expect(acceptPayment(later, buy, signedAgain)).rejects.toMatchObject({
+		code: "payments.order_in_progress",
+	});
+	// An exact repeat still finds its payment.
+	expect(await acceptPayment(later, buy, signedBuy)).toEqual(first);
+	expect(rows()).toHaveLength(1);
+
+	// The failed payment took nothing, so the new price can be paid.
+	finish("failed", "5");
+	const second = await acceptPayment(later, buy, signedAgain);
+	expect(second).toMatchObject({ state: "queued" });
+	expect(second.paymentId).not.toBe(first.paymentId);
+	// Each signature leads to its own payment.
+	expect(await acceptPayment(later, buy, signedBuy)).toMatchObject({
+		paymentId: first.paymentId,
+		state: "failed",
+	});
+	expect(await acceptPayment(later, buy, signedAgain)).toEqual(second);
+	expect(rows()).toMatchObject([{ price: "1000000" }, { price: "2000000" }]);
+});
+
+it("notices the new price also when both requests arrive together", async () => {
+	const { deps, rows } = setup();
+	const before = await deps.reader.loadEntry(deployment, 5n);
+	if (!before) throw new Error("No entry");
+	const loadEntry = async () => ({ ...before, price: 2_000_000n });
+	const later = { ...deps, reader: { ...deps.reader, loadEntry } };
+	const answers = await Promise.allSettled([
+		acceptPayment(deps, buy, signedBuy),
+		acceptPayment(later, buy, { ...signedBuy, value: 2_000_000n }),
+	]);
+	expect(answers).toMatchObject([
+		{ status: "fulfilled" },
+		{ status: "rejected", reason: { code: "payments.order_in_progress" } },
+	]);
 	expect(rows()).toHaveLength(1);
 });
 

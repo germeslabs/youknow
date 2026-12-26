@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { McpMarket } from "../domain/market";
 import { describeMarketRules } from "../domain/rules";
 import { registerTool } from "./register-tool";
 
@@ -27,8 +28,8 @@ const output = z.object({
 	}),
 });
 
-export function registerGetRules(server: McpServer): void {
-	registerTool(server, {
+export function registerGetRules(server: McpServer, market: McpMarket): void {
+	registerTool(server, market.checkRate, {
 		name: "get_rules",
 		title: "Rules of the market",
 		description:

@@ -38,7 +38,8 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
   `shared/src/deployments.json` gives 404.
 - Money (USDC base units), scores, oracle prices and ids are decimal strings. Probabilities (basis points), counts and
   times (Unix seconds) are integers. Addresses and hashes are returned in lowercase.
-- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null }`, the next page with `?cursor=`.
+- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null, "now": null }`. `now` is the block time that the phases were
+  computed with; it is null only when no market is served. A single round has it too. The next page comes with `?cursor=`.
   A page can be shorter, even empty: one request reads at most 1,000 stored rounds. The list ends when `nextCursor` is
   null. Rounds in `open` and `live` are found by their end, without reading the past ones.
 - Errors: `{ "error": { "code": "<slice>.<reason>", "message": "..." } }`.
@@ -121,12 +122,13 @@ Checks, in this order. Nothing is stored until all pass:
    the node. The nonce follows the rule of the contract, otherwise 402 `payments.wrong_nonce`: for an entry it is
    exactly `commitNonceOf` of this order, for a purchase it does not start with `COMMIT_NONCE_TAG`.
 4. The same authorization is already stored: return that payment, also after the round start. With another order: 409
-   `payments.signature_used`.
+   `payments.signature_used`. A purchase signed again with the same nonce for another price: 409
+   `payments.order_in_progress`, or a new payment when the earlier one has failed.
 5. The participant already has this entry or purchase in the contract: 200 with `state` `done`, nothing is charged.
    An entry with another hash: 409 `payments.already_committed`. The node does not know it, but `events` has it: 503
    `chain.behind`.
 6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
-   store the new one. For another forecast: 409 `payments.order_in_progress`.
+   store the new one. For another forecast or another price: 409 `payments.order_in_progress`.
 7. Payments are accepted now: 503 `payments.paused` when the row `payments_ready` in `worker_status` is missing or older
    than a minute. The worker renews it only when it could send a payment: it has keys and gas, and no stuck transaction.
 8. At least 60 seconds are left before the start for an entry, 30 for a purchase. `validBefore` has not passed and
@@ -147,6 +149,10 @@ an entry. A seller's client computes the nonce itself from the order it sends, w
 [contract.md](contract.md), section 9. The 402 answer has our result in `accepts[0].extra.commitNonce`, only to
 compare: a nonce taken unchecked from a server protects nothing. The answer says so in its message and in the resource
 description. `shared/` has the function `commitNonce`.
+
+**The nonce of a purchase.** The buyer's client chooses it itself, as an ordinary x402 client does. If it gets a ready
+nonce from a server, also from ours, it refuses before signing one that starts with `COMMIT_NONCE_TAG`. Our check 3
+cannot replace this: the rule protects the buyer from the server too.
 
 | Answer | When |
 | --- | --- |
@@ -175,7 +181,8 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
   worker's check and the block can still give the buyer another forecast at the same price. Only a contract that takes
   the forecast hash with a purchase can close this.
 - The nonce is fixed when the order is prepared: random for a purchase, `commitNonce` for an entry. So signing the same
-  order twice is still one payment. A seller checks the commit hash and the nonce before signing.
+  order twice is still one payment. A seller checks the commit hash and the nonce before signing, a buyer
+  checks that the nonce does not start with `COMMIT_NONCE_TAG`.
 - A repeat of the order id and the signature returns the existing payment, also after `valid_before` and when the entry
   has changed or the node does not know it. Without one the order is refused after `valid_before` and has to be prepared
   again. An entry then gets a new envelope too.
