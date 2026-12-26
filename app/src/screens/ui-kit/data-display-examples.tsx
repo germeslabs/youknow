@@ -24,6 +24,7 @@ import { ChartLegend, StackedBar } from "@/components/ui/stacked-bar";
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
 import { Example } from "./example";
+import { ComparisonBarExample, RankingBarExample } from "./scale-bar-examples";
 
 const sellers = [
 	{ name: "Slowhand", price: 2, left: 11, right: "14 of 22" },
@@ -256,6 +257,14 @@ function DataDisplayExamples() {
 					</AccordionItem>
 				</Accordion>
 			</Example>
+			<div className="grid gap-5 lg:grid-cols-2">
+				<Example number="09" title="RankingBar">
+					<RankingBarExample />
+				</Example>
+				<Example number="10" title="ComparisonBar">
+					<ComparisonBarExample />
+				</Example>
+			</div>
 		</>
 	);
 }
