@@ -72,6 +72,9 @@ jobs:
           CODEX: ${{ steps.chosen.outputs.codex }}
           CLAUDE: ${{ steps.chosen.outputs.claude }}
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session --' || '' }} pnpm --filter @youknow/wallet exec vitest run --config vitest.acceptance.config.ts
+      # The app above has started a keyring without a password, which keeps the name on the bus. The window test brings its own.
+      - run: pkill -x -U "$UID" gnome-keyring-d || true
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
       # The same candidate as its owner sees it: the real window is read and pressed.
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session --' || '' }} pnpm --filter @youknow/wallet test:window
         if: ${{ !cancelled() }}
