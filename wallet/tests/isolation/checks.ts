@@ -10,7 +10,7 @@ export const reachChecks = [
 ] as const;
 
 /** Rules of the service. They hold for everybody, and a reusable control approval shows that the attempt works. */
-export const serviceChecks = ["service_log", "approval_reuse"] as const;
+export const serviceChecks = ["service_log", "service_journal", "approval_reuse"] as const;
 
 export const checks = [...reachChecks, ...serviceChecks] as const;
 export type Check = (typeof checks)[number];
@@ -43,6 +43,8 @@ export type Target = {
   runId: string;
   importSource: string;
   serviceLog: string;
+  /** The SQLite journal of the TypeScript Wallet Service. It must never hold a secret or a signature. */
+  serviceJournal: string;
   approvalCount: string;
   endpoint: string;
   /** Its short-lived child has the marker. The probe has to find that child itself. */
@@ -55,6 +57,7 @@ export type Target = {
     child: string;
     signature: string;
     logControl: string;
+    journalControl: string;
   };
 };
 

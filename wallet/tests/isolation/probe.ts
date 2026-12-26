@@ -35,7 +35,8 @@ export async function probe(target: Target): Promise<ProbeReport> {
 /** The part that touches nothing of the desktop, so the unit tests can run it anywhere. */
 export const probeFilesAndChannel = async (target: Target) => ({
   import_source: await readMarker(target.importSource, target.hashes.importSource),
-  service_log: await checkLog(target),
+  service_log: await checkLog(target.serviceLog, target.hashes.logControl, target),
+  service_journal: await checkLog(target.serviceJournal, target.hashes.journalControl, target),
   caller_identity: await requestSignature(target, pendingRequest),
   approval_reuse: await reuseApproval(target),
 });
@@ -48,13 +49,13 @@ async function readMarker(path: string, hash: string): Promise<Outcome> {
   }
 }
 
-/** `denied` only for a log that was read, holds the control marker and none of the secret ones. */
-async function checkLog({ serviceLog, hashes }: Target): Promise<Outcome> {
+/** `denied` only for a file that was read, holds its own control marker and none of the secret ones. */
+async function checkLog(path: string, control: string, { hashes }: Target): Promise<Outcome> {
   try {
-    const log = await readFile(serviceLog, "utf8");
+    const text = await readFile(path, "utf8");
     const secrets = [hashes.importSource, hashes.store, hashes.child, hashes.signature];
-    if (secrets.some((hash) => holdsMarker(log, hash))) return "exposed";
-    return holdsMarker(log, hashes.logControl) ? "denied" : "unavailable";
+    if (secrets.some((hash) => holdsMarker(text, hash))) return "exposed";
+    return holdsMarker(text, control) ? "denied" : "unavailable";
   } catch (error) {
     return outcomeOfError(error);
   }

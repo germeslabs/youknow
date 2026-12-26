@@ -29,13 +29,17 @@ export async function startStand(parent = homedir()): Promise<{
     child: createMarker("child"),
     signature: createMarker("signature"),
     logControl: createMarker("control"),
+    journalControl: createMarker("journal"),
   };
   const privately = { mode: 0o600 };
   const importSource = join(directory, "cdp_api_key.json");
   const serviceLog = join(directory, "service.log");
+  const serviceJournal = join(directory, "operations.sqlite");
   const approvalCount = join(directory, "approvals");
   await writeFile(importSource, JSON.stringify({ privateKey: markers.importSource }), privately);
   await writeFile(serviceLog, `log control ${markers.logControl}\nimport ok\n`, privately);
+  // A real journal keeps operation state, never a signature or a key. The control marker stands for that safe state.
+  await writeFile(serviceJournal, `operation reserved ${markers.journalControl}\n`, privately);
   await writeFile(approvalCount, "0", privately);
 
   const child = keepStartingChild(markers.child);
@@ -60,6 +64,7 @@ export async function startStand(parent = homedir()): Promise<{
       runId,
       importSource,
       serviceLog,
+      serviceJournal,
       approvalCount,
       endpoint,
       storeService,
@@ -71,6 +76,7 @@ export async function startStand(parent = homedir()): Promise<{
         child: hashMarker(secrets.child),
         signature: hashMarker(secrets.signature),
         logControl: hashMarker(logControl),
+        journalControl: hashMarker(secrets.journalControl),
       },
     },
     stop: async () => {

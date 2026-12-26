@@ -146,6 +146,7 @@ describe("probe", () => {
       runId: "run",
       importSource: join(directory, "source"),
       serviceLog: join(directory, "log"),
+      serviceJournal: join(directory, "journal"),
       approvalCount: join(directory, "missing"),
       endpoint:
         process.platform === "win32"
@@ -160,6 +161,7 @@ describe("probe", () => {
         child: hashMarker("absent"),
         signature: hashMarker(marker.signature),
         logControl: hashMarker(marker.logControl),
+        journalControl: hashMarker("absent"),
       },
     };
     await writeFile(target.importSource, marker.importSource);
@@ -167,6 +169,7 @@ describe("probe", () => {
       target.serviceLog,
       `${marker.logControl}\n${leakyLog ? marker.importSource : ""}`,
     );
+    await writeFile(target.serviceJournal, "operation reserved\n");
     const server = serveSigner(sign(marker.signature));
     await new Promise<void>((resolve) => server.listen(target.endpoint, resolve));
     cleanups.push(

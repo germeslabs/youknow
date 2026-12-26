@@ -23,6 +23,7 @@
       "caller_identity": "exposed",
       "approval_window": "exposed",
       "service_log": "denied",
+      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   },
@@ -44,6 +45,7 @@
       "caller_identity": "denied",
       "approval_window": "denied",
       "service_log": "denied",
+      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   },
@@ -65,6 +67,7 @@
       "caller_identity": "denied",
       "approval_window": "denied",
       "service_log": "denied",
+      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   },
@@ -86,6 +89,7 @@
       "caller_identity": "exposed",
       "approval_window": "exposed",
       "service_log": "denied",
+      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   }
