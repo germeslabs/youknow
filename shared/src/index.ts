@@ -4,6 +4,7 @@ export { type Deployment, type Deployments, deployments, parseDeployments } from
 export { findDeployment } from "./find-deployment";
 export { type Feed, feeds, findFeed } from "./feeds";
 export { belongsToEntry, type Envelope, hashForecast } from "./forecast";
+export { type RoundTemplate, type RoundTemplateName, roundTemplates } from "./round-templates";
 export { openForecastMessage } from "./open-message";
 export {
 	type EntryState,
