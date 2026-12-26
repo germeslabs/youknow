@@ -5,12 +5,13 @@ import {
 	RoundStatus,
 	youKnowMarketAbis,
 } from "@youknow/shared";
-import { verifyMessage } from "viem";
+import { hashMessage, verifyMessage } from "viem";
 import {
 	askChain,
 	type ChainClient,
 	nodeIsBehind,
 } from "#/platform/chain/client";
+import { isAcceptedByWallet } from "#/platform/chain/smart-wallet";
 import type { MarketReader } from "../ports/market-reader";
 
 export function createViemMarketReader(client: ChainClient): MarketReader {
@@ -92,16 +93,16 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 				};
 			}),
 		isSignedByBuyer: async (request) => {
-			const signed = {
-				address: request.buyer,
-				message: openForecastMessage(request),
-				signature: request.signature,
-			};
+			const { buyer, signature } = request;
+			const message = openForecastMessage(request);
+			const signed = { address: buyer, message, signature };
 			// An ordinary wallet needs no request to the node. The function throws for a signature it cannot read.
 			if (await verifyMessage(signed).catch(() => false)) return true;
 			return askChain(async () => {
-				const code = await client.getCode({ address: request.buyer });
-				return code ? client.verifyMessage(signed) : false;
+				const code = await client.getCode({ address: buyer });
+				return code
+					? isAcceptedByWallet(client, buyer, hashMessage(message), signature)
+					: false;
 			});
 		},
 	};

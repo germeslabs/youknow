@@ -106,6 +106,13 @@ it("gives the buyer the forecast from the first second of the round", async () =
 	expect(await open(await sign())).toEqual(forecast);
 });
 
+it("takes a signature until its last second", async () => {
+	const { open } = await setup();
+	expect(await open(await sign({ expiresAt: Number(START) }))).toEqual(
+		forecast,
+	);
+});
+
 it("asks to repeat when the node is behind and does not know the entry or the purchase", async () => {
 	const { open, seen } = await setup({ hasBought: false });
 	await expect(open(await sign())).rejects.toMatchObject({ kind: "forbidden" });

@@ -31,7 +31,9 @@ function answer(data: Hex, knownEntry: object = {}): Hex {
 		return encodeFunctionResult({ abi, functionName, result });
 	}
 	if (functionName === "purchaseOf") {
-		const result = args[1] === address("8") ? 1 : 0;
+		// Bought, bought and refunded, or nothing.
+		const result =
+			args[1] === address("8") ? 1 : args[1] === address("7") ? 2 : 0;
 		return encodeFunctionResult({ abi, functionName, result });
 	}
 	if (functionName === "getEntry") {
@@ -105,6 +107,9 @@ it("reads whether somebody has bought an entry", async () => {
 		...facts,
 		hasBought: true,
 	});
+	expect(await reader.loadPurchase(deployment, 5n, address("7"))).toMatchObject(
+		{ hasBought: true },
+	);
 	expect(await reader.loadPurchase(deployment, 5n, address("9"))).toEqual({
 		...facts,
 		hasBought: false,
@@ -142,4 +147,43 @@ it("reports a silent node as unavailable, not as a missing round, and does not l
 		code: "chain.unavailable",
 	});
 	expect(JSON.stringify(log.mock.calls)).not.toContain("secret-path");
+});
+
+it("lets a smart wallet decide about its signature, and does not take a failed node for a refusal", async () => {
+	vi.spyOn(console, "error").mockImplementation(() => {});
+	const ask = (call: () => Promise<Hex>) =>
+		createViemMarketReader(
+			createPublicClient({
+				chain: baseSepolia,
+				transport: custom(
+					{
+						request: async ({ method }) =>
+							method === "eth_getCode" ? "0x60" : call(),
+					},
+					{ retryCount: 0 },
+				),
+			}) as unknown as ChainClient,
+		).isSignedByBuyer({
+			chainId: 84532,
+			market: deployment.market,
+			entryId: 5n,
+			buyer: address("8"),
+			expiresAt: 100,
+			signature: "0x12",
+		});
+	const fail = (code: number, message: string) => async () => {
+		throw Object.assign(new Error(message), { code });
+	};
+	expect(await ask(async () => `0x1626ba7e${"0".repeat(56)}`)).toBe(true);
+	expect(await ask(async () => `0xffffffff${"0".repeat(56)}`)).toBe(false);
+	expect(await ask(async () => "0x")).toBe(false);
+	expect(await ask(fail(3, "execution reverted"))).toBe(false);
+	for (const failure of [
+		fail(429, "too many requests"),
+		fail(-32603, "internal error"),
+	])
+		await expect(ask(failure)).rejects.toMatchObject({
+			kind: "unavailable",
+			code: "chain.unavailable",
+		});
 });
