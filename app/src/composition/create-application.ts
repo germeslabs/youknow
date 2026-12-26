@@ -30,8 +30,11 @@ import {
 } from "#/features/payments/usecases/prepare-order";
 import { quoteOrder } from "#/features/payments/usecases/quote-order";
 import { createBlockTime } from "#/features/rounds/adapters/block-time";
+import { createSqliteClaimStore } from "#/features/rounds/adapters/sqlite-claim-store";
 import { createSqliteRoundStore } from "#/features/rounds/adapters/sqlite-round-store";
+import { createClaimableReader } from "#/features/rounds/adapters/viem-claimable";
 import type { Position } from "#/features/rounds/domain/round";
+import { listClaims } from "#/features/rounds/usecases/list-claims";
 import {
 	listRounds,
 	readEntry,
@@ -85,6 +88,8 @@ export function createApplication(deps: ApplicationDeps) {
 	const rounds = {
 		markets: deployments.all,
 		store: createSqliteRoundStore(db),
+		claims: createSqliteClaimStore(db),
+		loadClaimable: createClaimableReader(chain, findMarket),
 		loadNow: createBlockTime(chain, clock),
 		hasEnvelope: envelopes.store.hasForEntry,
 	};
@@ -96,6 +101,9 @@ export function createApplication(deps: ApplicationDeps) {
 		readRound: (id: Parameters<typeof readRound>[1], cursor?: Position) =>
 			readRound(rounds, id, cursor),
 		readEntry: (id: Parameters<typeof readEntry>[1]) => readEntry(rounds, id),
+		/** Refunds and payouts of an account. */
+		listClaims: (account: `0x${string}`, cursor?: Position) =>
+			listClaims(rounds, account, cursor),
 		submitEnvelope: (input: SubmitEnvelopeInput) =>
 			submitEnvelope(envelopes, input),
 		describePurchase: (request: PurchaseRequest) =>

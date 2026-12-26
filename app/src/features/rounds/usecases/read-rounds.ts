@@ -158,7 +158,7 @@ async function describeEntry(
 
 type Market = Pick<Deployment, "chainId" | "market">;
 
-function isServed(
+export function isServed(
 	markets: readonly Market[],
 	{ chainId, market }: Pick<RoundRecord, "chainId" | "market">,
 ): boolean {
@@ -173,14 +173,14 @@ function servedMarket({ markets }: ReadRoundsDeps, market: Market): Market {
 }
 
 /** Read before the data: what is stored in between only makes the answer newer than it says. */
-async function completeUpTo(
-	store: RoundStore,
+export async function completeUpTo(
+	store: Pick<RoundStore, "getCaughtUpTo">,
 	markets: readonly Market[],
 ): Promise<number | null> {
 	const times = await Promise.all(
 		markets.map(({ chainId, market }) => store.getCaughtUpTo(chainId, market)),
 	);
-	return times.reduce((oldest, time) =>
-		oldest === null || time === null ? null : Math.min(oldest, time),
-	);
+	return times.length === 0 || times.includes(null)
+		? null
+		: Math.min(...times.map(Number));
 }
