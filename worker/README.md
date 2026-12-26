@@ -17,6 +17,8 @@ pnpm dev:worker
   transactions and run only with wallet keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
+- **Prices.** Gets the signed Pyth prices for the start and the end of every open round and stores them. See
+  [worker.md](../docs/specs/worker.md), section 3.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
   `shared/src/deployments.json` has no contract. Any other market without a contract is logged and not watched. If the node
   does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
@@ -41,6 +43,7 @@ pnpm dev:worker
 | `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` | The node. A paid address has a key inside |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | none | Two different wallets. Set both, or neither: then the worker sends no transactions |
+| `PYTH_API_KEY` | none | The key of Hermes, the Pyth price server. Without it the worker gets no prices |
 | `MAX_FEE_GWEI` | `1` | The highest gas price the worker may offer. Above it the worker waits |
 
 ## Commands

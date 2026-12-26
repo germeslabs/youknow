@@ -1,8 +1,8 @@
 # Worker
 
 Status: approved as a draft. Built so far: the four loops, the lease, the heartbeat, a clean stop, the reading of
-contract events, and the transaction queue, connected to both wallets. No action is written yet, so the worker sends
-nothing. [worker/README.md](../../worker/README.md) says what works now.
+contract events, the transaction queue, connected to both wallets, and the loop that collects prices. No action is
+written yet, so the worker sends nothing. [worker/README.md](../../worker/README.md) says what works now.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -78,7 +78,9 @@ prepares a list of transactions in advance, because the state changes after each
 2. Rounds start on the hour, HH:00, and end at HH:55. The five minutes in between are for settlement.
 3. The next round is opened when the current one starts. Sellers and buyers get about an hour, and exactly one round of
    the series is open for them until the last one starts.
-4. If less than 10 minutes are left before the next hour, the worker skips it and opens the one after it (*proposed*).
+4. If the round of the next hour is missing and less than 10 minutes are left before it, the worker skips that hour and
+   opens the one after it. If the round exists, the worker opens nothing until it starts. Otherwise two rounds would be
+   open for the last 10 minutes of every hour.
 5. Before opening a round of the series, the worker checks every deployment for a round with the same start and
    duration. If there is one, it opens nothing. A requested round (below) is checked the same way on its own deployment,
    and an existing round completes the request.
@@ -93,11 +95,10 @@ prepares a list of transactions in advance, because the state changes after each
 
 **The jury round.** Only the organizer key can open a round, and only the worker may use that key while it runs. So a
 person does not send the transaction. Instead, a command in the worker container adds a row to `round_requests`, and the
-running worker opens the round. The command takes a template, the delay before the start and the deployment, `current`
-by default. A new deployment gets its trial round this way before `current` moves to it. The template `demo` is 8
-minutes long and starts 2 minutes after the request, with a reveal window of 10 minutes and a void delay of 1 hour. The
-start is fixed when the request is added. If the start has already passed, the request fails and is not moved to a later
-time.
+running worker opens the round. The command takes a template, the delay before the start, 2 minutes by default, and the
+deployment, `current` by default. A new deployment gets its trial round this way before `current` moves to it. The
+template `demo` is 8 minutes long, with a reveal window of 10 minutes and a void delay of 1 hour. The start is fixed
+when the request is added. If the start has already passed, the request fails and is not moved to a later time.
 
 ### What the worker does at each stage
 
@@ -152,8 +153,12 @@ checked again until the next start of the worker.
    within 60 seconds. Each string in `binary.data`, with `0x` in front, is one element of `startData` or `endData`.
 2. The worker asks for the start prices right after the round starts and stores them. This leaves almost the whole round
    to notice a key that has stopped working.
+   Stored prices are used only for the same second and the same feeds: a chain reorganization can put another round under
+   the same id. For the same reason a settled or voided round is read again until it has been closed for 5 minutes.
 3. Before storing, it checks what the contract will check: every feed is present, the price is positive, and
-   `prev_publish_time < second <= publish_time <= second + 60`. The first of these times is in `parsed[].metadata`.
+   `prev_publish_time < second <= publish_time <= second + 60`. The first of these times is in `parsed[].metadata`. An
+   answer without one of the feeds, or with a price of another second, says nothing about the price: it is handled like an
+   outage.
 4. To settle, it asks the price source for `updateFee` of both sets and sends exactly the sum. The fee is small but not
    zero on Base Sepolia.
 5. Redirects are refused, so that the key does not reach another host. The key never appears in logs or error texts.
@@ -161,9 +166,13 @@ checked again until the next start of the worker.
 | Hermes answers | Meaning | Worker |
 | --- | --- | --- |
 | 404 within 5 minutes after the boundary | Usually too recent | Retries every 3 seconds, after a minute every 15 |
-| 404 later, or the first price is over 60 seconds late | The price may not exist. "Voiding" below decides | Reports `price_missing`, keeps retrying every 5 minutes |
+| 404 later, or the first price is over 60 seconds late or not positive | The price may not exist. "Voiding" below decides | Reports `price_missing`, keeps retrying every 5 minutes |
 | 401, 403 | The key is missing, expired or not allowed for this feed | Reports `pyth_key_rejected` at once, retries every minute |
 | 429, 5xx, timeout | Limit or outage | Waits longer each time, up to a minute. Reports `pyth_unavailable` after 3 minutes |
+
+These problems are reported for one boundary of one round, and are gone when its prices are stored or the round is no
+longer open. A key that is not set is reported in the same way as a rejected one, and also at the start of the worker if
+there is a current deployment.
 
 Without a working key nobody can settle: the contract is open to everyone, but only Hermes gives out signed prices. A
 short outage costs nothing, because old prices stay available and can be fetched later. The team saw this work for
@@ -461,6 +470,9 @@ The columns that `web` and the worker must agree on (*proposed*):
   `tx_hash`, `created_at`. `entry_id` is empty for a commit until it is `done`. `commit_hash` and `collateral` are empty
   for a purchase.
 - `envelopes`: `chain_id`, `market`, `commit_hash`, `round_id`, `seller`, `probs` (JSON), `salt`, `created_at`.
+- `price_updates`: `chain_id`, `market`, `round_id`, `boundary` (`start` or `end`), `second` (the time of the boundary),
+  `feeds` (JSON, the feeds that the round needs),
+  `data` (JSON, the elements of `startData` or `endData`), `created_at`. Only the worker and its commands use it.
 - `round_requests`: `id`, `chain_id`, `market`, `template`, `start`, `state` (`queued`, `done`, `failed`), `reason`,
   `round_id`.
 
