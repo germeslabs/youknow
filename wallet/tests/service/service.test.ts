@@ -333,6 +333,23 @@ it("does not look like no wallet while the host is asked", async () => {
   expect(host.views.at(-1)?.state).toBe("blocked");
 });
 
+it("says which part a deletion has left", async () => {
+  const host = await startHost({ credential_state: stored, erase_credentials: "delete_pending" });
+  await host.press({ kind: "delete" });
+  await settle();
+  expect(host.views.at(-1)).toMatchObject({ state: "delete_pending", remaining: "credentials" });
+  host.table.erase_credentials = {};
+  host.table.remove_bindings = "delete_pending";
+  await host.press({ kind: "delete" });
+  await settle();
+  expect(host.views.at(-1)).toMatchObject({ state: "delete_pending", remaining: "client_entry" });
+  host.table.remove_bindings = {};
+  host.table.credential_state = { active: null, staged: null };
+  await host.press({ kind: "delete" });
+  await settle();
+  expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", remaining: null });
+});
+
 it("does not use keys that are being deleted", async () => {
   const usdcBalance = vi.fn<WalletProvider["usdcBalance"]>(async () => ok(1n));
   const host = await startHost(

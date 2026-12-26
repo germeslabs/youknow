@@ -48,6 +48,7 @@ describe("each state", () => {
     ["blocked", "Purchases are off"],
     ["disabled", "The wallet is disconnected"],
     ["delete-pending", "Not everything is deleted yet"],
+    ["delete-pending-entry", "Not everything is deleted yet"],
   ] as const)("%s has its page", async (name, title) => {
     await show(name);
     expect(heading()).toBe(title);
@@ -98,6 +99,39 @@ describe("the page can only ask", () => {
     await act(async () => fireEvent.click(screen.getByText("Review and confirm…")));
     expect(service.requestReview).toHaveBeenCalledWith(read("consent-pay"), "0a".repeat(16));
     expect(screen.getByRole("status").textContent).toBe("Continue in the window of your system.");
+  });
+
+  it.each([
+    ["Disconnect…", "Disconnect the wallet", "disconnect"],
+    ["Delete…", "Delete the keys", "delete"],
+  ] as const)("asks once more after %s", async (button, confirm, kind) => {
+    const { service } = await show("ready");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    expect(service.act).not.toHaveBeenCalled();
+    expect(screen.getByText(/already sent is not cancelled/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: confirm })));
+    expect(service.act).toHaveBeenCalledWith(read("ready"), { kind });
+  });
+
+  it("has nothing to disconnect or delete before there is a wallet", async () => {
+    await show("unconfigured");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.queryByText("Disconnect or delete")).toBeNull();
+  });
+
+  it.each([
+    ["disabled", "Connect again", "reconnect"],
+    ["delete-pending", "Try again", "delete"],
+  ] as const)("goes on from %s", async (name, button, kind) => {
+    const { service } = await show(name);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: button })));
+    expect(service.act).toHaveBeenCalledWith(read(name), { kind });
+  });
+
+  it("says that the entry of an agent client has to be deleted by hand", async () => {
+    await show("delete-pending-entry");
+    expect(screen.getByText(/Delete it in the settings of that program/)).toBeTruthy();
   });
 
   it("quits from the settings", async () => {

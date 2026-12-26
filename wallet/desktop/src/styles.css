@@ -254,3 +254,7 @@ dd {
   display: block;
   overflow-wrap: anywhere;
 }
+.choices {
+  display: flex;
+  gap: 12px;
+}

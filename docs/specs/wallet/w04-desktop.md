@@ -44,7 +44,9 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - `get_wallet` and the page never show `ready` yet. A verified policy alone gives `blocked` with `isolation_unverified`,
   because nothing makes the test signature.
 - A store that is locked or broken is not shown as an empty wallet: the state is `blocked` with the reason.
-- `disconnect` is refused: it has to outlive a restart, and nothing stores it yet. The page has no button for it.
+- The settings have buttons to disconnect and to delete, and both ask once more. `disconnect` is still refused, because it
+  has to outlive a restart and nothing stores it before `profile-lifecycle.ts` of W16 is joined. A deletion that is not
+  finished says what is left: `remaining` in the view.
 - The page of the wallet is not part of the site, so `.github/CODEOWNERS` leaves it to the two owners of everything.
 
 Checked by tests: `crates/host` against `host-v1.json` and a service played by hand, `tests/service/` against a host played

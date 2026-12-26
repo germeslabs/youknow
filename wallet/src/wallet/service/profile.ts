@@ -50,6 +50,7 @@ export function createProfile(
   let isAddressFound = false;
   let balance: bigint | undefined;
   let problem: ErrorCode | undefined;
+  let remaining: View["remaining"] = null;
   let setupAskedBy: View["setupAskedBy"] = null;
   /** Ends whatever was started for the former state of the profile. */
   let step = new AbortController();
@@ -71,6 +72,7 @@ export function createProfile(
       markets: [...(policy?.payments.markets ?? [])],
       checks: { address: isAddressFound, policy: policy !== undefined, signature: false },
       problem: problem ?? null,
+      remaining,
       setupAskedBy,
       request: null,
       isSimulated: false,
@@ -195,8 +197,17 @@ export function createProfile(
     begin("delete_pending");
     for (const profile of profiles) {
       const erased = await host.eraseCredentials(profile);
-      if (!erased.ok) return fail(erased.error.code);
+      if (!erased.ok) {
+        remaining = "credentials";
+        return fail(erased.error.code);
+      }
     }
+    const unbound = await host.removeBindings(PROFILE_ID);
+    if (!unbound.ok) {
+      remaining = "client_entry";
+      return fail(unbound.error.code);
+    }
+    remaining = null;
     await load();
   }
 
@@ -227,7 +238,7 @@ export function createProfile(
         run(erase());
         break;
       case "disconnect":
-        // It has to outlive a restart, and nothing stores it yet. Until then the page has no such button.
+        // It has to outlive a restart, and nothing stores it yet. The page says that it cannot be done now.
         return refuse("internal");
     }
     return ok({ state });
