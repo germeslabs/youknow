@@ -25,8 +25,8 @@ const PREPARE_RETRY_MS = 15_000;
 type Market = { deployment: Deployment; rounds: Round[] };
 
 /**
- * Chooses the next transaction of the organizer: first settling, then voiding what can never be settled, then
- * opening what a person asked for, then the series. It keeps no plan: every time it looks at the contract, at the block it was given, and finds what is missing.
+ * Chooses the next transaction of the organizer: first settling, then voiding what can never be settled, then settling
+ * again what has failed, then opening what a person asked for, then the series. It keeps no plan: every time it looks at the contract, at the block it was given, and finds what is missing.
  */
 export function createOrganizerActions(deps: {
   reader: RoundReader;
@@ -61,6 +61,10 @@ export function createOrganizerActions(deps: {
   /** Since when each market could not be read. */
   const unreadable = new Map<string, number>();
   const notBefore = new Map<string, number>();
+  /** Settlements that were chosen before. If such a round is still open, the settlement has failed. */
+  const tried = new Set<string>();
+  /** Failing settlements get at most every second step. With enough of them one is always due, and nothing else would run. */
+  let hasJustRetried = false;
 
   return async function chooseAction(state: {
     block: { number: bigint; timestampMs: number };
@@ -74,12 +78,20 @@ export function createOrganizerActions(deps: {
       .flatMap(({ deployment, rounds }) => rounds.map((round) => ({ deployment, round })))
       .filter(({ round }) => round.status === RoundStatus.Open && time >= round.end)
       .toSorted((a, b) => Number(a.round.end - b.round.end));
-    for (const { deployment, round } of ended) {
-      const key = settleKey(deployment, round.id);
-      if (isDelayed(key) || now() < (notBefore.get(key) ?? 0)) continue;
-      const action = await prepareSettlement(deployment, round, block.number);
-      if (action) return action;
-    }
+    const settle = async (isRetry: boolean): Promise<RoundAction | undefined> => {
+      for (const { deployment, round } of ended) {
+        const key = settleKey(deployment, round.id);
+        if (tried.has(key) !== isRetry) continue;
+        if (isDelayed(key) || now() < (notBefore.get(key) ?? 0)) continue;
+        const action = await prepareSettlement(deployment, round, block.number);
+        if (!action) continue;
+        tried.add(key);
+        return action;
+      }
+      return undefined;
+    };
+    const settlement = await settle(false);
+    if (settlement) return settlement;
 
     // One check in a step, because it waits for the price server. The next step comes in 3 seconds.
     // The round that has waited longest goes first: with slow answers the oldest rounds are due again too soon.
@@ -101,6 +113,10 @@ export function createOrganizerActions(deps: {
         onError(error, voidKey(deployment, round.id));
       }
     }
+
+    const retry = hasJustRetried ? undefined : await settle(true);
+    hasJustRetried = retry !== undefined;
+    if (retry) return retry;
 
     for (const request of requests.queued()) {
       const action = await prepareRequest(request, markets, time, isDelayed);
@@ -158,7 +174,10 @@ export function createOrganizerActions(deps: {
     for (const round of read) {
       const { status } = round;
       const isClosed = status === RoundStatus.Settled || status === RoundStatus.Voided;
-      if (isClosed) voidCheck.forget(deployment, round);
+      if (isClosed) {
+        voidCheck.forget(deployment, round);
+        tried.delete(settleKey(deployment, round.id));
+      }
       if (isFinal(`${deployment.market} ${round.id}`, isClosed, time)) known.set(round.id, round);
     }
     return [...known.values(), ...read.filter(({ id }) => !known.has(id))];
