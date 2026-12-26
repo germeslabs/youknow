@@ -24,7 +24,7 @@ beforeEach(async () => {
     abi: 1,
     deployBlock: 1,
     usdc: local.usdc.address,
-    priceSource: local.usdc.address,
+    priceSource: local.priceSource.address,
   };
 }, 20_000);
 afterEach(() => local.stop());
@@ -71,7 +71,7 @@ it("sends through the connected queue only under the lease, and logs the result"
   db.close();
 });
 
-it("sends nothing from the real loops yet", async () => {
+it("sends nothing from the real loops when the series is off and there are no rounds", async () => {
   const db = openDatabase();
   const client = createChainClient(local.url);
   const sending = { accounts: { organizer, relayer }, market, maxFeePerGas: 100n * 10n ** 9n };

@@ -5,6 +5,7 @@ export type PriceKey = { deployment: Deployment; roundId: bigint; boundary: Boun
 
 export type PriceStore = {
   has: (key: PriceKey) => boolean;
+  load: (key: PriceKey) => Hex[] | undefined;
   /** Replaces what was stored for this boundary. */
   save: (key: PriceKey, second: number, data: Hex[], now: number) => void;
 };

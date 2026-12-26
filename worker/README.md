@@ -1,7 +1,7 @@
 # youknow worker
 
 The background process that runs the market. So far it copies the events of the market contract into the database. The
-transaction queue is connected to both wallets, but no action is written yet, so nothing is sent.
+transaction queue is connected to both wallets. The organizer opens and settles rounds. The relayer sends nothing yet.
 
 Run from the repository root, with Node 24:
 
@@ -19,6 +19,8 @@ pnpm dev:worker
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
 - **Prices.** Gets the signed Pyth prices for the start and the end of every open round and stores them. See
   [worker.md](../docs/specs/worker.md), section 3.
+- **Rounds.** Settles every round that has ended, on every market in the list, and opens the hourly series on the
+  `current` one when it is switched on.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
   `shared/src/deployments.json` has no contract. Any other market without a contract is logged and not watched. If the node
   does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
@@ -44,6 +46,8 @@ pnpm dev:worker
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | none | Two different wallets. Set both, or neither: then the worker sends no transactions |
 | `PYTH_API_KEY` | none | The key of Hermes, the Pyth price server. Without it the worker gets no prices |
+| `ROUND_SERIES` | `off` | `hour` opens a round every hour. First pass a trial round on a new market |
+| `ROUND_SERIES_LAST_START` | none | The last start of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required with `hour` |
 | `MAX_FEE_GWEI` | `1` | The highest gas price the worker may offer. Above it the worker waits |
 
 ## Commands

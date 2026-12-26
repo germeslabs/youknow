@@ -1,25 +1,30 @@
-import type { Deployment } from "@youknow/shared";
+import { type Deployment, roundTemplates } from "@youknow/shared";
+import { openDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { createLoops } from "#/composition/loops";
+import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
 import { createChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
-import { CHAIN_ID, type LocalChain, startLocalChain } from "./local-chain";
+import { createLogger } from "#/platform/logging/logger";
+import { CHAIN_ID, type LocalChain, organizer, relayer, startLocalChain } from "./local-chain";
 
 let local: LocalChain;
+let deployment: Deployment;
 beforeEach(async () => {
   local = await startLocalChain();
+  deployment = {
+    chainId: CHAIN_ID,
+    market: local.market.address,
+    abi: 1,
+    deployBlock: 1,
+    usdc: local.usdc.address,
+    priceSource: local.priceSource.address,
+  };
 }, 20_000);
 afterEach(() => local.stop());
 
 it("reads every round in one request, as it was at the given block", async () => {
-  const { client, market, usdc } = local;
-  const deployment: Deployment = {
-    chainId: CHAIN_ID,
-    market: market.address,
-    abi: 1,
-    deployBlock: 1,
-    usdc: usdc.address,
-    priceSource: usdc.address,
-  };
+  const { client, market } = local;
   const reader = createRoundReader(createChainClient(local.url));
   const feeds = [`0x${"1".repeat(64)}`, `0x${"2".repeat(64)}`] as const;
   const zero = `0x${"0".repeat(64)}` as const;
@@ -50,4 +55,79 @@ it("reads every round in one request, as it was at the given block", async () =>
     benchmark: zero,
     assets: feeds,
   });
+});
+
+it("opens one round of the series, settles it with the exact fee and opens the next one", async () => {
+  const { client, priceSource } = local;
+  const db = openDatabase();
+  const chain = createChainClient(local.url);
+  const reader = createRoundReader(chain);
+  const lines: string[] = [];
+  const logger = createLogger({ stream: { write: (line: string) => void lines.push(line) } });
+  // A new set of loops is what a restarted worker has: only the database and the chain remain.
+  const organizerStep = async () => {
+    const loops = createLoops({
+      db,
+      client: chain,
+      logger,
+      deployments: [deployment],
+      pythApiKey: undefined,
+      series: { lastStart: 10n ** 11n },
+      sending: {
+        accounts: { organizer, relayer },
+        market: deployment,
+        maxFeePerGas: 100n * 10n ** 9n,
+      },
+    });
+    await loops.find(({ name }) => name === "organizer")?.step({ holdsLease: () => true });
+  };
+  const allRounds = async () => {
+    const { number } = await reader.latestBlock();
+    const count = await reader.roundCount(deployment, number);
+    const ids = Array.from({ length: Number(count) }, (_, index) => BigInt(index + 1));
+    return reader.rounds(deployment, ids, number);
+  };
+  const moveTo = async (timestamp: bigint) => {
+    await client.setNextBlockTimestamp({ timestamp });
+    await client.mine({ blocks: 1 });
+  };
+
+  // 20 minutes before an hour, so that the hour is not skipped.
+  const { time } = await reader.latestBlock();
+  const start = (time / 3_600n + 2n) * 3_600n;
+  await moveTo(start - 1_200n);
+  await organizerStep();
+  await organizerStep();
+  const [first, ...others] = await allRounds();
+  expect(others).toEqual([]);
+  expect(first).toMatchObject({ start, end: start + 3_300n, status: 1 });
+  expect(first?.assets).toEqual(roundTemplates.hour.assets);
+
+  const prices = createSqlitePriceStore(db);
+  for (const boundary of ["start", "end"] as const) {
+    const at = boundary === "start" ? start : start + 3_300n;
+    const price = { price: boundary === "start" ? 100n : 101n, expo: -8, publishTime: at };
+    const hash = await client.writeContract({
+      ...priceSource,
+      functionName: "setPrices",
+      args: [at, [price, price]],
+    });
+    await client.waitForTransactionReceipt({ hash });
+    prices.save({ deployment, roundId: 1n, boundary }, Number(at), ["0x0102", "0x03"], 0);
+  }
+  // The mock refuses any other amount than the fee, as the real price source does.
+  await client.waitForTransactionReceipt({
+    hash: await client.writeContract({ ...priceSource, functionName: "setFeePerByte", args: [7n] }),
+  });
+
+  await moveTo(start + 3_300n);
+  await organizerStep();
+  await moveTo(start + 3_600n);
+  await organizerStep();
+  await organizerStep();
+  const rounds = await allRounds();
+  expect(rounds.map(({ status }) => status)).toEqual([2, 1]);
+  expect(rounds[1]?.start).toBe(start + 7_200n);
+  expect(lines.join("")).not.toContain('"level":"error"');
+  db.close();
 });

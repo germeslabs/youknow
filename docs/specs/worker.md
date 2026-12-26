@@ -1,8 +1,8 @@
 # Worker
 
 Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
-lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, and the loop
-that collects prices. No action is written yet, so the worker sends nothing.
+lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
+that collects prices, and settling rounds and opening the hourly series. The relayer sends nothing yet.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -545,7 +545,7 @@ reverts.
 | `BASE_SEPOLIA_RPC_URL` | The node |
 | `PYTH_API_KEY` | The Hermes key |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets. Set both, or neither to only read events |
-| `ROUND_SERIES` | `off` (default) or `hour`. To be added to the example env file with the code |
+| `ROUND_SERIES` | `off` (default) or `hour` |
 | `ROUND_SERIES_LAST_START` | Start of the last round of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required when the series is on |
 | `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default |
 | `DATA_STORE`, `SQLITE_PATH` | The database. Set in `deploy/compose.yaml` |

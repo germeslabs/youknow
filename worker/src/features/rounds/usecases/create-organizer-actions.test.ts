@@ -1,0 +1,180 @@
+import { type Deployment, roundTemplates } from "@youknow/shared";
+import { beforeEach, expect, it } from "vitest";
+import type { Round } from "#/platform/chain/read-rounds";
+import { createOrganizerActions } from "./create-organizer-actions";
+
+const deployment = (digit: string): Deployment => ({
+  chainId: 84532,
+  market: `0x${digit.repeat(40)}`,
+  abi: 1,
+  deployBlock: 1,
+  usdc: `0x${"b".repeat(40)}`,
+  priceSource: `0x${"c".repeat(40)}`,
+});
+const [current, old] = [deployment("a"), deployment("d")];
+const TEN = 36_000;
+const HOUR = 3_600;
+const round = (id: bigint, start: number, status = 1): Round => ({
+  id,
+  start: BigInt(start),
+  end: BigInt(start + 3_300),
+  revealWindow: 3_600n,
+  voidDelay: 21_600n,
+  settledAt: 0n,
+  status,
+  benchmark: `0x${"0".repeat(64)}`,
+  assets: roundTemplates.hour.assets,
+});
+const openKey = (start: number) => `open:${current.market}:${start}:3300`;
+const settleKey = ({ market }: Deployment, id: number) => `settle:${market}:${id}`;
+
+let time: number;
+let rounds: Map<Deployment, Round[]>;
+let withoutPrices: Set<bigint>;
+let withoutFee: Set<string>;
+let broken: Set<Deployment>;
+let delayed: Set<string>;
+let problems: Set<string>;
+let errors: string[];
+let reads: bigint[][];
+
+beforeEach(() => {
+  time = TEN;
+  rounds = new Map();
+  withoutPrices = new Set();
+  withoutFee = new Set();
+  broken = new Set();
+  delayed = new Set();
+  problems = new Set();
+  errors = [];
+  reads = [];
+});
+
+function actions(
+  options: { series?: { lastStart: bigint } } = { series: { lastStart: 10n ** 9n } },
+) {
+  const choose = createOrganizerActions({
+    reader: {
+      latestBlock: () => Promise.reject(new Error("the queue gives the block")),
+      roundCount: async (item) => {
+        if (broken.has(item)) throw new Error("not a market");
+        return BigInt(rounds.get(item)?.length ?? 0);
+      },
+      rounds: async (item, ids) => {
+        reads.push(ids);
+        return (rounds.get(item) ?? []).filter(({ id }) => ids.includes(id));
+      },
+    },
+    loadPrices: (_, id, boundary) =>
+      withoutPrices.has(id) ? undefined : [boundary === "start" ? "0x01" : "0x02"],
+    settlementFee: async ({ market }) => {
+      if (withoutFee.has(market)) throw new Error("reverted");
+      return 40n;
+    },
+    deployments: [current, old],
+    current,
+    ...options,
+    reportProblem: (code, subject, isOpen) => {
+      if (isOpen) problems.add(`${code} ${subject}`);
+      else problems.delete(`${code} ${subject}`);
+    },
+    onError: (_, subject) => errors.push(subject),
+    now: () => time * 1_000,
+  });
+  return async () =>
+    choose({
+      block: { number: 1n, timestampMs: time * 1_000 },
+      isDelayed: (key) => delayed.has(key),
+    });
+}
+
+it("opens the next hour once, and not when the round exists on an older market", async () => {
+  const choose = actions();
+  expect((await choose())?.key).toBe(openKey(TEN + HOUR));
+
+  rounds.set(old, [round(1n, TEN + HOUR)]);
+  expect(await choose()).toBeUndefined();
+});
+
+it("opens nothing when the series is off or another market cannot be read", async () => {
+  expect(await actions({})()).toBeUndefined();
+
+  broken.add(old);
+  expect(await actions()()).toBeUndefined();
+  expect(errors).toEqual([old.market]);
+});
+
+it("settles before it opens, the oldest round first, on every market", async () => {
+  time = TEN + HOUR;
+  rounds.set(current, [round(1n, TEN)]);
+  rounds.set(old, [round(1n, TEN - HOUR)]);
+  const choose = actions();
+
+  const first = await choose();
+  expect(first).toMatchObject({
+    key: settleKey(old, 1),
+    call: { to: old.market, value: 40n },
+    doneErrors: ["RoundNotOpen"],
+    urgent: true,
+  });
+  delayed.add(settleKey(old, 1));
+  expect((await choose())?.key).toBe(settleKey(current, 1));
+  delayed.add(settleKey(current, 1));
+  expect((await choose())?.key).toBe(openKey(TEN + 2 * HOUR));
+});
+
+it("does not settle a round that has not ended or has no prices yet", async () => {
+  rounds.set(current, [round(1n, TEN)]);
+  const choose = actions({});
+  time = TEN + 3_299;
+  expect(await choose()).toBeUndefined();
+  time = TEN + 3_300;
+  withoutPrices.add(1n);
+  expect(await choose()).toBeUndefined();
+  withoutPrices.clear();
+  expect((await choose())?.key).toBe(settleKey(current, 1));
+});
+
+it("goes on with other rounds when the price source refuses the prices of one", async () => {
+  time = TEN + HOUR;
+  rounds.set(old, [round(1n, TEN - HOUR)]);
+  rounds.set(current, [round(1n, TEN)]);
+  withoutFee.add(old.market);
+  const choose = actions();
+  expect((await choose())?.key).toBe(settleKey(current, 1));
+  await choose();
+  expect(errors).toEqual([settleKey(old, 1)]);
+
+  withoutFee.clear();
+  time += 15;
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+});
+
+it("reports a round that is not settled 10 minutes after its end, until it is", async () => {
+  rounds.set(current, [round(1n, TEN)]);
+  withoutPrices.add(1n);
+  const choose = actions({});
+  time = TEN + 3_300 + 599;
+  await choose();
+  expect(problems.size).toBe(0);
+  time += 1;
+  await choose();
+  expect([...problems]).toEqual([`settlement_late ${current.market} round 1`]);
+  rounds.set(current, [round(1n, TEN, 2)]);
+  await choose();
+  expect(problems.size).toBe(0);
+});
+
+it("does not read finished rounds again, but remembers their starts", async () => {
+  rounds.set(current, [round(1n, TEN + HOUR, 3)]);
+  const choose = actions();
+  expect(await choose()).toBeUndefined();
+  reads = [];
+  expect(await choose()).toBeUndefined();
+  expect(reads).toEqual([[], []]);
+});
+
+it("fails when no market can be read, so that the loop knows", async () => {
+  broken.add(old).add(current);
+  await expect(actions()()).rejects.toThrow("no market");
+});

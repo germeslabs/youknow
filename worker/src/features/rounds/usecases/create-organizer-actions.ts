@@ -1,0 +1,140 @@
+import { type Deployment, RoundStatus, roundTemplates } from "@youknow/shared";
+import type { Round, RoundReader } from "#/platform/chain/read-rounds";
+import { openKey, openRound, type RoundAction, settleKey, settleRound } from "../domain/action";
+import { nextSeriesStart } from "../domain/schedule";
+import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
+
+const SETTLEMENT_LATE_S = 600n;
+/** A failure before the queue sees the action. The queue has its own pauses for everything after that. */
+const PREPARE_RETRY_MS = 15_000;
+
+type Market = { deployment: Deployment; rounds: Round[] };
+
+/**
+ * Chooses the next transaction of the organizer: first settling, then opening. It keeps no plan: every time it looks at
+ * the contract, at the block it was given, and finds what is missing.
+ */
+export function createOrganizerActions(deps: {
+  reader: RoundReader;
+  loadPrices: LoadPricesFn;
+  settlementFee: SettlementFeeFn;
+  /** Every deployment whose rounds must be finished. */
+  deployments: Deployment[];
+  /** Where the series runs. */
+  current: Deployment;
+  /** Not given when the series is off. `lastStart` is in seconds since 1970. */
+  series?: { lastStart: bigint };
+  reportProblem: (code: "settlement_late", subject: string, isOpen: boolean) => void;
+  /** Called when one market or round fails and the work goes on with the others. */
+  onError: (error: unknown, subject: string) => void;
+  now: () => number;
+}) {
+  const { reader, loadPrices, settlementFee, deployments, current, series } = deps;
+  const { reportProblem, onError, now } = deps;
+  /** Settled and voided rounds do not change any more. They are still needed to see which starts are taken. */
+  const closed = new Map<string, Map<bigint, Round>>();
+  const notBefore = new Map<string, number>();
+
+  return async function chooseAction(state: {
+    block: { number: bigint; timestampMs: number };
+    isDelayed: (actionKey: string) => boolean;
+  }): Promise<RoundAction | undefined> {
+    const { block, isDelayed } = state;
+    const time = BigInt(Math.floor(block.timestampMs / 1_000));
+    const markets = await readMarkets(block.number);
+
+    const ended = markets
+      .flatMap(({ deployment, rounds }) => rounds.map((round) => ({ deployment, round })))
+      .filter(({ round }) => round.status === RoundStatus.Open && time >= round.end)
+      .toSorted((a, b) => Number(a.round.end - b.round.end));
+    for (const { deployment, round } of ended) {
+      const key = settleKey(deployment, round.id);
+      if (isDelayed(key) || now() < (notBefore.get(key) ?? 0)) continue;
+      const action = await prepareSettlement(deployment, round, block.number);
+      if (action) return action;
+    }
+
+    // Without one of the markets nobody knows which starts are taken, and a second round could not be taken back.
+    if (!series || markets.length < deployments.length) return undefined;
+    const { hour } = roundTemplates;
+    const isTaken = (start: bigint) =>
+      markets.some(({ rounds }) =>
+        rounds.some(
+          (round) => round.start === start && round.end === start + BigInt(hour.duration),
+        ),
+      );
+    const start = nextSeriesStart(time, series.lastStart, isTaken);
+    if (start === undefined || isDelayed(openKey(current, start, hour.duration))) return undefined;
+    return openRound(current, start, hour);
+
+    async function readMarkets(blockNumber: bigint): Promise<Market[]> {
+      const results = await Promise.allSettled(
+        deployments.map((deployment) => readRounds(deployment, blockNumber)),
+      );
+      const errors: unknown[] = [];
+      const read: Market[] = [];
+      for (const [index, result] of results.entries()) {
+        const deployment = deployments[index];
+        if (!deployment) continue;
+        if (result.status === "fulfilled") {
+          read.push({ deployment, rounds: result.value });
+          reportLate(deployment, result.value, time);
+        } else {
+          errors.push(result.reason);
+          onError(result.reason, deployment.market);
+        }
+      }
+      if (errors.length > 0 && read.length === 0) {
+        throw new AggregateError(errors, "The rounds of no market could be read");
+      }
+      return read;
+    }
+  };
+
+  async function readRounds(deployment: Deployment, blockNumber: bigint): Promise<Round[]> {
+    const known = closed.get(deployment.market) ?? new Map<bigint, Round>();
+    closed.set(deployment.market, known);
+    const count = await reader.roundCount(deployment, blockNumber);
+    const ids = Array.from({ length: Number(count) }, (_, index) => BigInt(index + 1));
+    const read = await reader.rounds(
+      deployment,
+      ids.filter((id) => !known.has(id)),
+      blockNumber,
+    );
+    for (const round of read) {
+      const { status } = round;
+      if (status === RoundStatus.Settled || status === RoundStatus.Voided)
+        known.set(round.id, round);
+    }
+    return [...known.values(), ...read.filter(({ id }) => !known.has(id))];
+  }
+
+  function reportLate(deployment: Deployment, rounds: Round[], time: bigint): void {
+    for (const { id, status, end } of rounds) {
+      const isLate = status === RoundStatus.Open && time >= end + SETTLEMENT_LATE_S;
+      reportProblem("settlement_late", `${deployment.market} round ${id}`, isLate);
+    }
+  }
+
+  /** Nothing while a price is missing: the loop `prices` gets it and reports the reason. */
+  async function prepareSettlement(
+    deployment: Deployment,
+    round: Round,
+    blockNumber: bigint,
+  ): Promise<RoundAction | undefined> {
+    const start = loadPrices(deployment, round.id, "start");
+    const end = loadPrices(deployment, round.id, "end");
+    if (!start || !end) return undefined;
+    const key = settleKey(deployment, round.id);
+    try {
+      const fee = await settlementFee(deployment, { start, end }, blockNumber);
+      notBefore.delete(key);
+      return settleRound(deployment, round.id, { start, end, fee });
+    } catch (error) {
+      // Another round may still be settled, and the next one opened.
+      notBefore.set(key, now() + PREPARE_RETRY_MS);
+      onError(error, key);
+      return undefined;
+    }
+  }
+}

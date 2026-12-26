@@ -7,6 +7,9 @@ import { createEventReader } from "#/features/events/usecases/create-event-reade
 import { createHermes } from "#/features/prices/adapters/hermes";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
 import { createPriceCollector } from "#/features/prices/usecases/create-price-collector";
+import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
+import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
+import type { ChooseActionFn } from "#/features/transactions/usecases/create-sender";
 import type { ChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
@@ -41,9 +44,11 @@ export function createLoops(deps: {
   logger: Logger;
   deployments: Deployment[];
   pythApiKey: string | undefined;
+  /** The hourly series. Not given when it is off. */
+  series?: { lastStart: bigint };
   sending?: SenderSettings;
 }): LoopDefinition[] {
-  const { db, client, logger, deployments, pythApiKey, sending } = deps;
+  const { db, client, logger, deployments, pythApiKey, series, sending } = deps;
   const readEvents = createEventReader({
     source: createViemEventSource(client, logger),
     store: createSqliteEventStore(db),
@@ -52,10 +57,12 @@ export function createLoops(deps: {
     onError: (error, market) => logger.error({ err: error, market }, "could not read a market"),
     now: Date.now,
   });
+  const rounds = createRoundReader(client);
+  const prices = createSqlitePriceStore(db);
   const collectPrices = createPriceCollector({
-    rounds: createRoundReader(client),
+    rounds,
     server: createHermes({ apiKey: pythApiKey }),
-    store: createSqlitePriceStore(db),
+    store: prices,
     deployments,
     reportProblem: createProblems(logger),
     onError: (error, market) =>
@@ -63,12 +70,32 @@ export function createLoops(deps: {
     onStored: (details) => logger.info(details, "stored the prices of a round"),
     now: Date.now,
   });
+  const senderLoops = (settings: SenderSettings) =>
+    createSenderLoops({
+      db,
+      client,
+      logger,
+      sending: settings,
+      chooseOrganizerAction: createOrganizerActions({
+        reader: rounds,
+        loadPrices: (deployment, roundId, boundary) =>
+          prices.load({ deployment, roundId, boundary }),
+        settlementFee: createSettlementFee(client),
+        deployments,
+        current: settings.market,
+        ...(series ? { series } : {}),
+        reportProblem: createProblems(logger),
+        onError: (error, subject) =>
+          logger.error({ err: error, subject }, "could not prepare the work on rounds"),
+        now: Date.now,
+      }),
+    });
   return [
     // Copies contract events into the database. When to change the pause: docs/specs/worker-events.md, section 3.
     { name: "events", intervalMs: 10_000, step: readEvents },
     // Gets the missing signed prices of open rounds.
     { name: "prices", intervalMs: 3_000, step: collectPrices },
-    ...(sending ? createSenderLoops({ db, client, logger, sending }) : []),
+    ...(sending ? senderLoops(sending) : []),
   ];
 }
 
@@ -77,6 +104,7 @@ function createSenderLoops(deps: {
   client: ChainClient;
   logger: Logger;
   sending: SenderSettings;
+  chooseOrganizerAction: ChooseActionFn;
 }): LoopDefinition[] {
   const { organizer, relayer } = deps.sending.accounts;
   return [
@@ -84,7 +112,11 @@ function createSenderLoops(deps: {
     {
       name: "organizer",
       intervalMs: 3_000,
-      step: createSenderStep({ ...deps, account: organizer, chooseAction: nothingToSendYet }),
+      step: createSenderStep({
+        ...deps,
+        account: organizer,
+        chooseAction: deps.chooseOrganizerAction,
+      }),
     },
     // Sends from the relayer wallet: payments, reveals, refunds and payouts.
     {

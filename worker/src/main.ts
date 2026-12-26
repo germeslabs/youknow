@@ -54,13 +54,17 @@ try {
   }
 
   const db = openDatabase(config.sqlitePath);
+  const { series } = config;
   const sending = accounts && market && { accounts, market, maxFeePerGas };
+  if (series && sending) logger.info({ lastStart: String(series.lastStart) }, "opening rounds");
+  else if (series) logger.error("the series is on, but there is no market or no key to open with");
   const loops = createLoops({
     db,
     client,
     logger,
     deployments: usable,
     pythApiKey: config.pythApiKey,
+    ...(series ? { series } : {}),
     ...(sending ? { sending } : {}),
   });
   const result = await runWorker({ db, logger, loops }, stop.signal);

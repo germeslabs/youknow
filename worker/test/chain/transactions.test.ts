@@ -152,7 +152,8 @@ it.each<[string, (chain: WalletChain) => Partial<WalletChain>, boolean]>([
   await expect(startWorker(openMissingRound, { ...chain, ...broken(chain) })()).rejects.toThrow(
     "the process was killed",
   );
-  expect(await roundCount()).toBe(isMined ? 1n : 0n);
+  // Anvil answers the broadcast before the block is there.
+  await expect.poll(() => roundCount()).toBe(isMined ? 1n : 0n);
 
   const restarted = startWorker(openMissingRound);
   for (let i = 0; i < 4; i++) await restarted();
