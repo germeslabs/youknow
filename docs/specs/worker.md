@@ -105,14 +105,15 @@ time.
 | Round open, `now >= start`, no start prices stored | Get and store the start prices | None | Same row in `price_updates` |
 | Round open, `now >= end` | Get the end prices, `settleRound` | Organizer | `RoundNotOpen` |
 | Round settled, entry without a score, reveal deadline not reached | `revealForecast` | Relayer | `AlreadyScored` |
-| Reveal deadline reached, entry without a score | `markUnrevealed` | Organizer | `AlreadyScored` |
+| Round settled, reveal deadline reached, entry without a score | `markUnrevealed` | Organizer | `AlreadyScored` |
 | Round open, `now >= end + voidDelay`, and it cannot be settled | `voidRound`, see section 3 | Organizer | `RoundNotOpen` |
 | `claimableRefund` is ready | `claimRefundFor` for each buyer | Relayer | `RefundAlreadyClaimed` |
 | `claimablePayout` is ready | `claimPayoutFor` | Relayer | `PayoutAlreadyClaimed` |
 
-A round is finished when every entry is paid out, every buyer is refunded and, unless the round was voided, every entry
-has a score. A claim that is `blocked` (below) counts as done. Finished rounds are not checked again until the next
-start of the worker.
+`revealDeadline` returns 0 for a round that is not settled or was voided, so the worker checks the status of the round
+before it compares the deadline. A round is finished when every entry is paid out, every buyer is refunded and, unless
+the round was voided, every entry has a score. A claim that is `blocked` (below) counts as done. Finished rounds are not
+checked again until the next start of the worker.
 
 ### Reveal
 
@@ -158,7 +159,7 @@ start of the worker.
 | Hermes answers | Meaning | Worker |
 | --- | --- | --- |
 | 404 within 5 minutes after the boundary | Usually too recent | Retries every 3 seconds, after a minute every 15 |
-| 404 later, or the first price is over 60 seconds late | This round cannot be settled | Reports `price_missing`, keeps retrying every 5 minutes |
+| 404 later, or the first price is over 60 seconds late | The price may not exist. "Voiding" below decides | Reports `price_missing`, keeps retrying every 5 minutes |
 | 401, 403 | The key is missing, expired or not allowed for this feed | Reports `pyth_key_rejected` at once, retries every minute |
 | 429, 5xx, timeout | Limit or outage | Waits longer each time, up to a minute. Reports `pyth_unavailable` after 3 minutes |
 
@@ -170,11 +171,22 @@ prices 45 days old.
 until someone does. The worker always prefers to settle, and voids only when both are true:
 
 - the void delay has passed;
-- the round cannot be settled. Either Hermes has answered that the price does not exist (the second row above), or
-  `settleRound` is rejected because of the prices, and still is after both sets were fetched again.
+- the round cannot be settled, and this was found out after the void delay had passed. An older answer does not count.
 
-It never voids because of a rejected key, a limit, an outage or missing gas. Those can be repaired, and voiding would
-take the compensation from buyers and the fee from sellers. A person decides.
+Only these findings mean that a round cannot be settled:
+
+- Hermes answers 404 for a boundary with no stored prices, and at the same time returns a current price for every feed
+  of the round. A 404 also means that a feed is not found or not available. If any current price is missing or more than
+  a minute old, the worker does not void and reports `price_unclear`.
+- Hermes returns the first price at the boundary, and it is more than 60 seconds late.
+- Both sets were fetched again, and the simulation of `settleRound` with the new sets, even if they fail the check in
+  rule 3, is rejected with `BadOraclePrice`, `ExpoMismatch` or Pyth's own `PriceFeedNotFoundWithinRange`.
+
+Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` or another Pyth error, is reported as
+`settlement_late` and goes to a person.
+
+The worker never voids because of a rejected key, a limit, an outage or missing gas. Those can be repaired, and voiding
+would take the compensation from buyers and the fee from sellers. A person decides.
 
 ## 4. Transactions
 
@@ -210,8 +222,8 @@ Order in the organizer queue: settle, void, open, mark.
    row as failed and read the state again.
 5. No receipt after 30 seconds: broadcast the same bytes again. After 60 seconds sign the same call with the same nonce
    and fees at least 20% higher, store it as another attempt and broadcast it. Do this at most five times, only while
-   the node answers with a fresh block and the nonce is unused. Then only repeat the last attempt and report
-   `action_failing`.
+   the node answers with a fresh block and the nonce is unused, and never above `MAX_FEE_GWEI`. Then only repeat the
+   last attempt and report `transaction_stuck`.
 6. Any attempt may be the one that is mined, so look for the receipts of all of them.
 
 Storing before broadcasting is what makes a restart safe. A lost answer from the node says nothing about the
@@ -220,6 +232,17 @@ never be executed twice.
 
 `openRound` needs this most: the contract does not reject a second round with the same start. While an `open:` row is
 not closed, the worker opens nothing else.
+
+**A transaction stays stuck.** Its wallet sends nothing else until the nonce is used, so a person acts at once:
+
+1. Compare the last fee with the current gas price, and the balance with the cost. If either is too low, top up the
+   wallet or raise `MAX_FEE_GWEI`, whatever a block explorer shows: it may not list waiting transactions.
+2. Otherwise look up the wallet's nonce and the hashes from the log in a block explorer. If one is mined, or none is
+   known, the node is at fault: change `BASE_SEPOLIA_RPC_URL`.
+3. Recreate the worker's container. It finds the receipt or broadcasts the stored bytes again, and may raise the fee
+   five more times. `docker compose restart` is not enough: it keeps the old env values.
+4. Do not delete the row in `transactions` and do not send anything from this key by hand. While this lasts, a round can
+   be settled and an entry revealed with the commands from section 10, which use another wallet.
 
 ### Nonces
 
@@ -257,14 +280,21 @@ not closed, the worker opens nothing else.
 1. A payment is unique by chain, `from` and `nonce` of the authorization. The same signature sent again returns the same
    row.
 2. Before sending, the worker checks that the round has not started, `validBefore` has not passed and is not later than
-   the round start, and for a new entry that the database holds a matching forecast. Without one the entry could be sold
-   but never revealed.
+   the round start, and for a new entry that the database holds a matching forecast. It computes the hash of that
+   forecast again and checks that the number of probabilities equals the number of assets in the round. If something
+   does not match, nothing is sent and the payment becomes `failed`. Otherwise the entry could be sold but never
+   revealed, and the seller would lose the collateral. The round is read at a fresh block, as in rule 4. Status 0 means
+   that the node does not know the round yet: the worker tries again and does not fail the payment.
 3. Before every attempt it asks the contract about `accounted(from, nonce)`. If it is true, the authorization was
-   already used, and the worker looks for the result: an entry of this seller in the round with the same `commitHash`,
-   or a purchase by this buyer. Found means `done`. Not found means that the money was returned: `failed`, reason
-   `returned`. This also covers a database restored from an older copy.
-4. A rejection is final: a named contract error such as `SoldOut` or `AlreadyBought`, or a USDC error such as too little
-   money, makes the payment `failed` at once. Node errors and timeouts are not rejections, and the worker tries again.
+   already used, and the worker looks for the result at the same block: an entry of this seller in the round with the
+   same `commitHash`, or a purchase by this buyer. Found means `done`. Not found means that the money was returned:
+   `failed`, reason `returned`. This also covers a database restored from an older copy.
+4. One rejection is not final. A node that is behind can answer `UnknownEntry` or report too little money for a valid
+   payment. After a named contract error or a USDC error the worker waits 5 seconds (*proposed*) and simulates again on
+   a fresh block: later than the first one, not older than any block the worker has seen, and at most 10 seconds behind
+   the server clock (*proposed*). At that same block it first reads `accounted` again. If it is true, rule 3 applies.
+   Otherwise the payment becomes `failed` only if this simulation is rejected too. Meanwhile other payments go on. Node
+   errors and timeouts are not rejections, and the worker tries again.
 5. A payment nobody could submit in time becomes `failed` when `validBefore` has passed. For a `sent` payment,
    `accounted` must also be false at a block after that moment. No answer from the node never means `failed`.
 6. The row in `transactions` and the state of its payment change in one database transaction, when the bytes are stored
@@ -330,6 +360,9 @@ and keeps trying if the node does not answer:
 A requested round on another deployment is opened only if that deployment passes the same checks.
 
 A missing Pyth key or low gas is a problem to report, not a reason to exit: payments and payouts still work.
+
+**Keys.** The organizer and the relayer are two separate wallets, created for this market on Base Sepolia. They are used
+for nothing else and never on a main network, so a leaked key costs only test money.
 
 **One worker at a time.** The worker holds a lease: a row with its random id and the time of the last renewal. A second
 process waits until the lease is 30 seconds old (*proposed*). The lease is checked in the same database transaction that
@@ -404,14 +437,16 @@ Rules:
 | Code | When | What a person does |
 | --- | --- | --- |
 | Worker silent | No completed step for 3 minutes | Look at the log, restart the worker |
-| `settlement_late` | A round is not settled 10 minutes after its end | Run the `settle` command |
+| `settlement_late` | A round is not settled 10 minutes after its end | Look at the error in the log, run the `settle` command |
 | `reveal_at_risk` | A sold entry is not revealed and half of the window has passed | Run the `reveal` command |
 | `forecast_missing` | A sold entry has no matching forecast on the server | Ask the seller to reveal it |
-| `pyth_key_rejected` | Hermes answers 401 or 403 | Put a new key into the env file, restart the worker |
+| `pyth_key_rejected` | Hermes answers 401 or 403 | Put a new key into the env file, recreate the worker's container |
 | `pyth_unavailable`, `price_missing` | Section 3 | Check Hermes. If the price does not exist, the round will be voided |
+| `price_unclear` | The void delay has passed, and Hermes returns neither the old nor a current price | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
 | `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet |
 | `events_behind`, `rpc_behind` | More than a minute behind | Check the node, switch the URL |
 | `payment_intercepted` | Section 5 | Stop the worker, check the transaction, call `returnIntercepted` |
+| `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
 
@@ -435,6 +470,7 @@ reverts.
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets |
 | `ROUND_SERIES` | `off` (default) or `hour`. To be added to the example env file with the code |
 | `ROUND_SERIES_LAST_START` | Start of the last round of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required when the series is on |
+| `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default (*proposed*). To be added to the example env file with the code |
 | `DATA_STORE`, `SQLITE_PATH` | The database. Set in `deploy/compose.yaml` |
 
 Deployments, ABIs, feeds and round templates come from `shared/`; the contract deployment writes the addresses there.
@@ -459,10 +495,11 @@ They are part of the image, so a new deployment or template reaches the worker w
 
 1. Event reader with cursors, the lease and the heartbeat.
 2. The transaction queue with stored attempts.
-3. Prices, opening and settling: `round_requests`, the `settle` command, then the hourly series.
+3. Prices, opening and settling: `round_requests` and the `settle` command.
 4. Reveal and its command, refunds, payouts, marking and voiding.
-5. Signed payments.
-6. Problems in `/api/health` and messages to the team.
+5. Problems in `/api/health` and messages to the team's Telegram group.
+6. The hourly series. It does not run overnight before a test message from step 5 has arrived.
+7. Signed payments.
 
 Steps 1 and 2 can start as soon as the ABI is in `shared/`, before the contract is deployed. One deployment is planned,
 but the code takes the deployment as a parameter from the start, because a fix is always a new one.
@@ -500,6 +537,11 @@ The second and the third are team decisions, the others are *proposed*.
   forecast.
 - [ ] After the `events` and `cursors` rows are deleted, the site shows the same history again.
 - [ ] With a wrong Pyth key a message arrives, and after the right key is set the round settles.
+- [ ] A round whose old price gets a 404 is not voided while a feed has no current price, and is voided after the void
+  delay when all have one.
+- [ ] A round that is not settled or was voided never gets `markUnrevealed`.
+- [ ] A forecast with a wrong number of probabilities is never submitted.
+- [ ] A valid payment rejected once by a node that is behind still becomes an entry or a purchase.
 - [ ] With the relayer below its limit no payments are sent, but reveals and payouts continue.
 - [ ] A second worker started on the server sends nothing.
 - [ ] An old round finishes on the old deployment after `current` has moved to a new one.
