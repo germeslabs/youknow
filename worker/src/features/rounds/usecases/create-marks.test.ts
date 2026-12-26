@@ -1,4 +1,5 @@
-import type { Deployment } from "@youknow/shared";
+import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
+import { decodeFunctionData } from "viem";
 import { expect, it } from "vitest";
 import type { Entry, Round } from "#/platform/chain/read-rounds";
 import { type ClosedEntry, createEntryLook } from "./create-entry-look";
@@ -50,7 +51,7 @@ it("never marks an entry of a voided round or one that has a score", async () =>
 
 it("marks without a restart after reorganizations have undone the settlement and then the reveal", async () => {
   let { entry, round } = item(1n, 2, 2);
-  let time = 0;
+  let serverTime = 0;
   const choose = createMarks({
     entries: createEntryLook({
       reader: {
@@ -62,21 +63,30 @@ it("marks without a restart after reorganizations have undone the settlement and
       },
       deployments: [deployment],
       onError: () => {},
-      now: () => time * 1_000,
+      now: () => serverTime * 1_000,
     }),
   });
   const at = (seconds: number) => {
-    time = seconds;
+    // Let the idle pause expire even when consecutive blocks are only a second apart.
+    serverTime = Math.max(seconds, serverTime + 3);
     const block = { number: BigInt(seconds), timestampMs: seconds * 1_000 };
     return choose({ block, isDelayed: () => false });
   };
 
   expect(await at(10_003)).toBeUndefined();
-  round = { ...round, status: 1 };
+  round = { ...round, status: 1, settledAt: 0n };
   expect(await at(10_009)).toBeUndefined();
-  round = { ...round, status: 2 };
+  round = { ...round, status: 2, settledAt: 10_303n };
   expect(await at(10_306)).toBeUndefined();
   entry = { ...entry, status: 1 };
   expect(await at(10_309)).toBeUndefined();
-  expect((await at(DEADLINE))?.key).toBe(key(1));
+
+  const newDeadline = 13_903;
+  expect(await at(DEADLINE)).toBeUndefined();
+  expect(await at(newDeadline - 1)).toBeUndefined();
+  const action = await at(newDeadline);
+  expect(action).toMatchObject({ key: key(1), call: { to: deployment.market } });
+  expect(
+    decodeFunctionData({ abi: youKnowMarketAbis[1], data: action?.call.data ?? "0x" }),
+  ).toEqual({ functionName: "markUnrevealed", args: [1n] });
 });
