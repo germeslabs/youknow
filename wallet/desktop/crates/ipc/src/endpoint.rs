@@ -200,3 +200,24 @@ impl tokio::io::AsyncWrite for Shared {
         std::pin::Pin::new(&mut &*self.0).poll_shutdown(context)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `wallet/tests/config/launch.test.ts` expects the same.
+    #[test]
+    fn listens_where_the_agent_looks() {
+        let id = "0123456789abcdef".repeat(2);
+        let name = Name::try_from(id.clone()).unwrap();
+        let expected = if cfg!(windows) {
+            format!(r"\\.\pipe\youknow-wallet-{id}")
+        } else {
+            format!("/home/ann/.youknow/run/{id}.sock")
+        };
+        assert_eq!(
+            Endpoint::new(Path::new("/home/ann"), &name).address(),
+            Path::new(&expected)
+        );
+    }
+}

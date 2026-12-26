@@ -35,3 +35,4 @@ youknow-wallet-ipc = { path = "../crates/ipc" }
 
 [dev-dependencies]
 tauri = { version = "2.13", features = ["test"] }
+tokio.workspace = true
