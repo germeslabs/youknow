@@ -28,12 +28,20 @@ const roundOutput = {
 	start: z.int().describe("Unix time"),
 	end: z.int(),
 	revealDeadline: z.int().nullable(),
+	benchmark: z
+		.string()
+		.describe(
+			"USD: the question is whether the price in dollars rises. Another asset: whether it does better than that asset",
+		),
 	assets: z.array(
 		z.object({
 			asset: z.string(),
 			startPrice: z.string().nullable().describe("US dollars"),
 			endPrice: z.string().nullable(),
-			endedHigher: z.boolean().nullable().describe("Null before the result"),
+			endedHigher: z
+				.boolean()
+				.nullable()
+				.describe("Against the benchmark. Null before the result"),
 		}),
 	),
 	entryCount: z.int(),
