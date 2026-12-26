@@ -1,5 +1,11 @@
 import type { EventLog, PaymentAction } from "../domain/action";
-import { actionKeyOf, paymentIdOf, type QueuedPayment, reasonToRefuse } from "../domain/payment";
+import {
+  actionKeyOf,
+  isAgreedEntry,
+  paymentIdOf,
+  type QueuedPayment,
+  reasonToRefuse,
+} from "../domain/payment";
 import type { Block, MarketChain } from "../ports/market-chain";
 import type { PaymentChanges, PaymentStore } from "../ports/payment-store";
 import type { Problems } from "../ports/problems";
@@ -7,6 +13,8 @@ import type { AccountedResolver } from "./create-accounted-resolver";
 
 /** Below this the relayer sends no payments. A missed reveal costs a seller the collateral, a payment costs nobody. */
 const RESERVED_BALANCE = 500_000_000_000_000n;
+/** How often to check the balance without a payment. The site waits for a minute. */
+const READY_REFRESH_MS = 15_000;
 /** An older block does not show that a rejection was final. */
 const MAX_BLOCK_AGE_MS = 10_000;
 
@@ -26,6 +34,7 @@ export function createPaymentSender(deps: {
   /** The block of the first rejection. One is not final: a node that is behind rejects a valid payment. */
   const rejections = new Map<string, bigint>();
   let newestBlock = 0n;
+  let readyAt = 0;
 
   async function chooseAction(state: {
     block: Block;
@@ -34,14 +43,8 @@ export function createPaymentSender(deps: {
     const { block, isDelayed } = state;
     if (block.number > newestBlock) newestBlock = block.number;
     const queue = store.queued();
-    if (queue.length === 0) return undefined;
-
-    const balance = await chain.relayerBalance(block.number);
-    if (balance < RESERVED_BALANCE) {
-      problems.report("payments_paused", "relayer", { balance: String(balance) });
-      return undefined;
-    }
-    problems.clear("payments_paused", "relayer");
+    if (queue.length === 0 && now() - readyAt < READY_REFRESH_MS) return undefined;
+    if (!(await isReady(block))) return undefined;
 
     for (const payment of queue) {
       // The checker closes payments that are late or already accounted for.
@@ -57,6 +60,19 @@ export function createPaymentSender(deps: {
     return undefined;
   }
 
+  /** The site hears of it too: it takes no new payments while the relayer cannot send them. */
+  async function isReady(block: Block): Promise<boolean> {
+    const balance = await chain.relayerBalance(block.number);
+    if (balance < RESERVED_BALANCE) {
+      problems.report("payments_paused", "relayer", { balance: String(balance) });
+      return false;
+    }
+    problems.clear("payments_paused", "relayer");
+    readyAt = now();
+    store.saveReady(readyAt);
+    return true;
+  }
+
   /** After a rejection the next answer may be final, so it must come from a newer and fresh block. */
   function canDecide(payment: QueuedPayment, block: Block): boolean {
     const rejectedAt = rejections.get(payment.id);
@@ -68,9 +84,19 @@ export function createPaymentSender(deps: {
 
   async function prepare(payment: QueuedPayment, block: Block): Promise<PaymentAction | undefined> {
     const { id } = payment;
-    if (resolver.isKnown(payment) || (await chain.isAccounted(payment, block.number))) {
+    if (await chain.isAccounted(payment, block.number)) {
       resolver.resolve(payment, block.number);
       return undefined;
+    }
+    resolver.forget(payment);
+    const { order } = payment;
+    if (order.kind === "buy") {
+      const entry = await chain.entry(order.entryId, payment, block.number);
+      // An unknown entry goes on to the simulation: the contract refuses it, and one rejection is not final.
+      if (entry && !isAgreedEntry(payment, entry)) {
+        store.fail(id, "entry_changed");
+        return undefined;
+      }
     }
     const round = await chain.round(payment, block.number);
     if (!round) return undefined;
