@@ -43,7 +43,10 @@ const deps = {
 const mining = setInterval(() => void local.client.mine({ blocks: 1 }).catch(() => {}), 1_000);
 try {
   process.send?.({ url: local.url, organizer: organizer.address, deployment: market });
-  const fast = createLoops(deps).map((loop) => ({ ...loop, intervalMs: 200 }));
+  // Without the prices: there is no price server here, and the worker reports that as a problem once a round has started.
+  const fast = createLoops(deps)
+    .filter(({ name }) => name !== "prices")
+    .map((loop) => ({ ...loop, intervalMs: 200 }));
   await runWorker({ db, logger, loops: fast }, stop.signal);
 } finally {
   clearInterval(mining);

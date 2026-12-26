@@ -257,9 +257,16 @@ it("sells, delivers, settles and pays a round on the real contract with the real
 	}
 	expect(await balanceOf(market)).toBe(0n);
 
-	// Not printed on a failure, because the log could then have what must stay secret.
+	// Only the texts of errors are printed on a failure: the whole log could have what must stay secret.
 	const log = local.log();
-	expect(log.includes('"level":"error"')).toBe(false);
+	const errors = log
+		.split("\n")
+		.filter((line) => line.includes('"level":"error"'))
+		.map((line) => {
+			const { message, problem, code } = JSON.parse(line);
+			return { message, problem, code };
+		});
+	expect(errors).toEqual([]);
 	for (const { envelope } of delivered)
 		expect(log.includes(envelope.salt.slice(2))).toBe(false);
 });
