@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import type { MarketSnapshot } from "#/features/rounds";
+import { pageWidth } from "#/widgets/market/page-width";
 import { BottomNavigation } from "@/components/ui/bottom-navigation";
 import { Logo } from "@/components/ui/logo";
 import { NavItem } from "@/components/ui/nav-item";
@@ -10,12 +11,12 @@ import { Buyers } from "./buyers";
 import { Deals } from "./deals";
 import { ago } from "./format";
 import styles from "./market.module.css";
-import { PageContext } from "./page-context";
+import { PageContext, usePage } from "./page-context";
 import { ConnectButton } from "./parts";
 import { Sellers } from "./sellers";
 import { useMarket } from "./use-market";
 import { type Tab, tabs, useView } from "./view";
-import { CardWindow } from "./window";
+import { MarketWindow } from "./window";
 
 const pages: Record<Tab, { name: string; Page: () => React.ReactNode }> = {
 	deals: { name: "Deals", Page: Deals },
@@ -37,8 +38,7 @@ export function MarketScreen({
 }) {
 	const { market, now, isLive } = useMarket(snapshot);
 	const navigation = useView();
-	const { tab } = navigation.view;
-	const { Page, name } = pages[tab];
+	const { name } = pages[navigation.view.tab];
 	const page = useMemo(
 		() => ({ market, now, navigation }),
 		[market, now, navigation],
@@ -46,6 +46,27 @@ export function MarketScreen({
 	useEffect(() => {
 		document.title = `${name} · youknow`;
 	}, [name]);
+	return (
+		<PageContext value={page}>
+			<MarketFrame isLive={isLive} mcpAddress={mcpAddress} home="/" />
+		</PageContext>
+	);
+}
+
+/** Everything a visitor sees. Its data and navigation come from the context, so the examples of the UI kit use it too. */
+export function MarketFrame({
+	isLive,
+	mcpAddress,
+	home,
+}: {
+	isLive: boolean;
+	mcpAddress: string;
+	/** Where the logo leads. Without it the logo is only a picture. */
+	home?: string;
+}) {
+	const { market, now, navigation } = usePage();
+	const { tab } = navigation.view;
+	const { Page } = pages[tab];
 	const links = (variant: "inline" | "compact") =>
 		tabs.map((one) => (
 			<NavItem
@@ -58,39 +79,37 @@ export function MarketScreen({
 			</NavItem>
 		));
 	return (
-		<PageContext value={page}>
-			<div data-layout="standalone" className={styles.root}>
-				<header data-sticky-header className={styles.header}>
-					<div className={cn(styles.width, styles.headerRow)}>
-						{/* The start page is another document with its own header. */}
-						<a href="/" className={styles.logo}>
-							<Logo
-								label="youknow, start page"
-								className="h-6 w-[108px] md:h-7 md:w-32"
-							/>
-						</a>
-						<nav aria-label="Sections" className="flex gap-7 max-md:hidden">
-							{links("inline")}
-						</nav>
-						<ConnectButton
-							size="sm"
-							className="ml-auto shrink-0 max-md:min-h-11 max-sm:px-2.5 max-sm:text-sm"
+		<div data-layout="standalone" className={styles.root}>
+			<header data-sticky-header className={styles.header}>
+				<div className={cn(pageWidth, styles.headerRow)}>
+					{/* The start page is another document with its own header. */}
+					<a href={home} className={styles.logo}>
+						<Logo
+							label={home ? "youknow, start page" : "youknow"}
+							className="h-6 w-[108px] md:h-7 md:w-32"
 						/>
-					</div>
-				</header>
-				{isLive ? null : (
-					<p role="status" className={styles.stale}>
-						Live updates have stopped. These numbers are from{" "}
-						{ago(now - market.now)}.
-					</p>
-				)}
-				<Page />
-				{/* The same sections under the thumb. CSS shows one of the two menus at a time. */}
-				<BottomNavigation aria-label="Sections" size="compact">
-					{links("compact")}
-				</BottomNavigation>
-				<CardWindow mcpAddress={mcpAddress} />
-			</div>
-		</PageContext>
+					</a>
+					<nav aria-label="Sections" className="flex gap-7 max-md:hidden">
+						{links("inline")}
+					</nav>
+					<ConnectButton
+						size="sm"
+						className="ml-auto shrink-0 max-md:min-h-11 max-sm:px-2.5 max-sm:text-sm"
+					/>
+				</div>
+			</header>
+			{isLive ? null : (
+				<p role="status" className={styles.stale}>
+					Live updates have stopped. These numbers are from{" "}
+					{ago(now - market.now)}.
+				</p>
+			)}
+			<Page />
+			{/* The same sections under the thumb. CSS shows one of the two menus at a time. */}
+			<BottomNavigation aria-label="Sections" size="compact">
+				{links("compact")}
+			</BottomNavigation>
+			<MarketWindow mcpAddress={mcpAddress} />
+		</div>
 	);
 }

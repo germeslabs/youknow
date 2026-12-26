@@ -26,7 +26,7 @@ async function startWithPurchase() {
 		revealWindow: "3600",
 		voidDelay: "21600",
 		benchmark: `0x${"0".repeat(64)}`,
-		assets: feeds.map(({ id }) => id),
+		assets: feeds.slice(0, 3).map(({ id }) => id),
 	});
 	addEvent(
 		"ForecastCommitted",

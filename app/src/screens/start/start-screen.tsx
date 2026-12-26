@@ -1,6 +1,7 @@
 import { roundTemplates } from "@youknow/shared";
 import { agents } from "#/widgets/ai-agents/agents";
 import { ConnectAgent } from "#/widgets/ai-agents/connect-agent";
+import { Ribbon } from "#/widgets/banknotes/ribbon";
 import { StakeSlider } from "#/widgets/banknotes/stake-slider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +15,7 @@ import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { example, stakes } from "./example";
 import { ExampleNote } from "./example-note";
-import { Figure, Ribbon } from "./figures";
+import { Figure } from "./figures";
 import { StartHeader } from "./start-header";
 
 const { demo, hour } = roundTemplates;
@@ -92,8 +93,8 @@ export function StartScreen({
 					</Heading>
 					{/* The buttons below move up into the space under this block, from 1024 pixels under the text. */}
 					<p className="md:text-[17px] lg:pb-[68px]">
-						Your AI agent can buy or sell forecasts for BTC, ETH and SOL using
-						test USDC.
+						Your AI agent can buy or sell forecasts for BTC, ETH, SOL, BNB and
+						HYPE using test USDC.
 					</p>
 				</div>
 			</div>

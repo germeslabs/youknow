@@ -24,8 +24,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
 	return (
+		// Extensions of the browser, such as wallets, add their own attributes to <html> before React starts.
 		<html
 			lang="en"
+			suppressHydrationWarning
 			className={`${heading.variable} ${mono.variable} ${sans.variable}`}
 		>
 			<body>
