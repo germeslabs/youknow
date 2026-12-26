@@ -268,6 +268,116 @@ fn removes_the_entry_from_any_place_among_others() {
     }
 }
 
+/// For the parser a comment belongs to the table below it, so these would go with our entry.
+#[test]
+fn a_removal_keeps_the_comments_of_the_user() {
+    let ours = "[mcp_servers.youknow]\ncommand = COMMAND\nargs = [\"--profile\", \"main\"]\n";
+    let off = "# [mcp_servers.docs]\n# command = 'docs'\n";
+    for (before, after) in [
+        // The user switched off the server above ours.
+        (
+            format!("model = \"gpt\"\n\n{off}\n{ours}"),
+            format!("model = \"gpt\"\n\n{off}"),
+        ),
+        (format!("{off}\n{ours}"), off.to_owned()),
+        (
+            format!("a = 1\n\n{off}\n{ours}\n# work\n[projects.\"/w\"]\nb = 1\n# end\n"),
+            format!("a = 1\n\n{off}\n# work\n[projects.\"/w\"]\nb = 1\n# end\n"),
+        ),
+        // The next header is an array, and the one of our own subtable does not count.
+        (
+            format!("{off}{ours}# mine\nenabled = true\n\n# more\n[mcp_servers.youknow.tools.x]\na = 1\n\n[[hooks]]\nb = 1\n"),
+            format!("{off}# mine\n\n# more\n\n[[hooks]]\nb = 1\n"),
+        ),
+        // One line in a table with all servers.
+        (
+            "[mcp_servers]\n# first\nyouknow = { command = COMMAND, args = [\"--profile\", \"main\"] }\n# second\ndocs = { command = 'docs' }\n".to_owned(),
+            "[mcp_servers]\n# first\n# second\ndocs = { command = 'docs' }\n".to_owned(),
+        ),
+        (
+            "[mcp_servers]\ndocs = { command = 'docs' }\n# last\nyouknow = { command = COMMAND, args = [\"--profile\", \"main\"] }\n\n[x]\na = 1\n".to_owned(),
+            "[mcp_servers]\ndocs = { command = 'docs' }\n# last\n\n[x]\na = 1\n".to_owned(),
+        ),
+    ] {
+        for end in ["\n", "\r\n"] {
+            let home = Home::new();
+            let launch = home.launch("youknow");
+            let command = json!(launch.command()).to_string();
+            let text = before.replace("COMMAND", &command).replace('\n', end);
+            home.write(Client::Codex, &text);
+            // The entry is already right, so this only gives the receipt.
+            let receipt = home.register(Client::Codex, &launch, &[]).unwrap();
+            assert_eq!(home.read(Client::Codex), text);
+            plan_removal(&receipt).unwrap().apply().unwrap();
+            assert_eq!(home.read(Client::Codex), after.replace('\n', end));
+        }
+    }
+}
+
+#[test]
+fn keeps_line_ends_that_are_not_all_the_same() {
+    for client in Client::ALL {
+        let home = Home::new();
+        // Each second line ends in another way.
+        let before: String = settings_of(client)
+            .lines()
+            .enumerate()
+            .map(|(index, line)| format!("{line}{}", ["\n", "\r\n"][index % 2]))
+            .collect();
+        home.write(client, &before);
+        let receipt = home.register(client, &home.launch("youknow"), &[]).unwrap();
+        let after = home.read(client);
+        let lost: Vec<_> = before
+            .split_inclusive('\n')
+            .filter(|line| !after.contains(line))
+            .collect();
+        // JSON needs a comma behind the server above ours.
+        assert!(
+            lost.len() <= usize::from(client == Client::ClaudeCode),
+            "{lost:?}"
+        );
+        plan_removal(&receipt).unwrap().apply().unwrap();
+        assert_eq!(home.read(client), before);
+    }
+}
+
+#[test]
+fn makes_the_settings_folder_that_a_client_was_told_to_use() {
+    for client in Client::ALL {
+        let home = Home::new();
+        let mut installation = home.client(client);
+        installation.settings = home.path("new/folder/settings");
+        let plan = plan_registration(&installation, &home.launch("youknow"), &[]).unwrap();
+        let receipt = plan.apply().unwrap().unwrap();
+        assert!(installation.settings.is_file());
+        plan_removal(&receipt).unwrap().apply().unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |name| fs::metadata(home.path(name)).unwrap().permissions().mode();
+            assert_eq!(mode("new") & 0o777, 0o700);
+            assert_eq!(mode("new/folder") & 0o777, 0o700);
+        }
+    }
+}
+
+/// Only root, or a member of a second group, can make such a file.
+#[cfg(unix)]
+#[test]
+fn keeps_the_group_of_the_file() {
+    use std::os::unix::fs::{MetadataExt, chown};
+    let home = Home::new();
+    let settings = home.settings(Client::Codex);
+    home.write(Client::Codex, CODEX);
+    let own = fs::metadata(&settings).unwrap().gid();
+    if chown(&settings, None, Some(own + 1)).is_err() {
+        return;
+    }
+    home.register(Client::Codex, &home.launch("youknow"), &[])
+        .unwrap();
+    assert_eq!(fs::metadata(&settings).unwrap().gid(), own + 1);
+}
+
 #[test]
 fn repeating_the_setup_changes_nothing() {
     for client in Client::ALL {
@@ -512,6 +622,10 @@ fn leaves_direct_wallet_access_and_allows_only_public_reads() {
         (
             Client::Codex,
             "[mcp_servers.w]\ncommand = \"x\"\nenv_vars = [\"CDP_WALLET_SECRET\"]\n",
+        ),
+        (
+            Client::Codex,
+            "[mcp_servers.w]\ncommand = \"x\"\nenv = { CDP_KEY_ID = \"a\", CDP_KEY_SECRET = \"secret-token\" }\n",
         ),
         (
             Client::ClaudeCode,

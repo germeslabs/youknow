@@ -101,7 +101,7 @@ impl Entry {
             .any(|part| stem(part) == "cdp")
             && parts().any(|part| part == "mcp"))
             || self.variables.iter().any(|name| {
-                ["CDP_API_KEY", "CDP_WALLET_SECRET"]
+                ["CDP_API_KEY", "CDP_KEY", "CDP_WALLET_SECRET"]
                     .iter()
                     .any(|prefix| name.to_uppercase().starts_with(prefix))
             })

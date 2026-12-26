@@ -23,7 +23,8 @@ the service may read. It knows nothing about the market.
   options of the runtime, and one that got some is no longer ours.
 - **Nothing is written before consent.** `Registrations::plan` returns the exact entry and what it found, `register` writes
   it.
-- **Only our entry changes.** Comments, order, line endings, the byte order mark, links and the mode of the file stay.
+- **Only our entry changes.** Comments, order, line endings, the byte order mark, links, the mode and the group of the file
+  stay. Comments above our entry stay too when it is removed, because they can be a server that the user switched off.
 - **An entry is ours only if it starts exactly what the list says.** Time limits, tool lists and `enabled` may differ.
   With another command, variable, folder or unknown field it stays, and the owner is told.
 - **What we registered is on a list,** a file of the app such as `~/.youknow/registrations.json`. It is written before the

@@ -263,16 +263,53 @@ impl Content {
     }
 
     fn encode(&self, text: &str) -> Vec<u8> {
-        let crlf = self.text.matches("\r\n").count();
-        let mut text = text.to_owned();
-        if crlf > 0 && crlf == self.text.matches('\n').count() {
-            text = text.replace("\r\n", "\n").replace('\n', "\r\n");
-        }
+        let mut text = with_line_ends_of(&self.text, text);
         if self.marked {
             text.insert(0, MARK);
         }
         text.into_bytes()
     }
+}
+
+/// The library for TOML writes one kind of line end. Lines before and after the change get their own back, and new ones are
+/// like the first line of the file.
+fn with_line_ends_of(old: &str, new: &str) -> String {
+    fn split(text: &str) -> Vec<(&str, &str)> {
+        let lines = text.split_inclusive('\n');
+        let split = lines.map(|line| {
+            let content = line.trim_end_matches('\n');
+            let content = content.strip_suffix('\r').unwrap_or(content);
+            line.split_at(content.len())
+        });
+        split.collect()
+    }
+    let (old, new) = (split(old), split(new));
+    let shorter = old.len().min(new.len());
+    let same = |(a, b): &(&(&str, &str), &(&str, &str))| a.0 == b.0;
+    let before = old.iter().zip(&new).take_while(same).count();
+    let after = old.iter().rev().zip(new.iter().rev());
+    let after = after.take(shorter - before).take_while(same).count();
+    let usual = old.first().map_or("\n", |line| line.1);
+
+    let mut text = String::new();
+    for (index, (content, end)) in new.iter().enumerate() {
+        let from_end = new.len() - index;
+        let old_end = if index < before {
+            old[index].1
+        } else if from_end <= after {
+            old[old.len() - from_end].1
+        } else {
+            usual
+        };
+        text.push_str(content);
+        // The last line can have no end at all, before or after the change.
+        text.push_str(match (*end, old_end) {
+            ("", _) => "",
+            (_, "\r\n") => "\r\n",
+            _ => "\n",
+        });
+    }
+    text
 }
 
 fn entries(client: Client, text: &str) -> Option<Vec<Entry>> {

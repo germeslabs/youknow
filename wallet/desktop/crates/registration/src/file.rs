@@ -75,7 +75,8 @@ fn resolve(path: &Path) -> Result<Option<PathBuf>, Problem> {
     }
 }
 
-/// An exchange needs only access to the folder. Refuse it for a file that the user may not write, and keep its mode.
+/// An exchange needs only access to the folder. Refuse it for a file that the user may not write, and keep its mode and
+/// group: with the same mode and another group, other people could read it.
 fn keep_access(target: &Path, new_file: &Path) -> Result<(), Problem> {
     let old = fs::metadata(target)?;
     if old.permissions().readonly() {
@@ -85,8 +86,12 @@ fn keep_access(target: &Path, new_file: &Path) -> Result<(), Problem> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        if old.uid() != fs::metadata(new_file)?.uid() {
+        let new = fs::metadata(new_file)?;
+        if old.uid() != new.uid() {
             return Err(Problem::PermissionDenied);
+        }
+        if old.gid() != new.gid() {
+            std::os::unix::fs::chown(new_file, None, Some(old.gid()))?;
         }
         fs::set_permissions(new_file, old.permissions())?;
     }
@@ -98,12 +103,15 @@ fn keep_access(target: &Path, new_file: &Path) -> Result<(), Problem> {
 #[cfg(unix)]
 fn create_private_folder(folder: &Path) -> io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
-    fs::DirBuilder::new().mode(0o700).create(folder)
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)
 }
 
 #[cfg(not(unix))]
 fn create_private_folder(folder: &Path) -> io::Result<()> {
-    fs::create_dir(folder)
+    fs::create_dir_all(folder)
 }
 
 /// The lock of Claude Code itself: a folder next to its settings. Every process of it takes the lock for each write and
@@ -129,6 +137,12 @@ impl ClaudeLock {
             match fs::create_dir(&folder) {
                 Ok(()) => return Ok(Self(folder)),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                // `CLAUDE_CONFIG_DIR` can name a folder that Claude Code has not made yet.
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    let parent = settings.parent().filter(|parent| !parent.exists());
+                    create_private_folder(parent.ok_or(error)?)?;
+                    continue;
+                }
                 Err(error) => return Err(error.into()),
             }
             let age = fs::metadata(&folder)
