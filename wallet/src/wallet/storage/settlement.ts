@@ -1,31 +1,6 @@
-import type { Operation, PaymentEvidence } from "#/contracts/service";
+import type { Operation, PaymentEvidence, Settlement } from "#/contracts/service";
 
 type Hex = `0x${string}`;
-
-export type Settlement =
-  /** This payment bought this entry. */
-  | { state: "verified"; txHash: Hex }
-  /** Money moved without the expected purchase. */
-  | {
-      state: "conflict";
-      txHash: Hex;
-      reason: "unexpected_transfer" | "payment_not_accounted" | "no_matching_purchase";
-    }
-  /** This payment can never take money, or the money is back. */
-  | {
-      state: "not_charged";
-      txHash: Hex | undefined;
-      reason:
-        | "authorization_expired"
-        | "authorization_cancelled"
-        | "bought_otherwise"
-        | "payment_returned";
-    }
-  /** Not known yet. Ask again later. */
-  | {
-      state: "pending_verification";
-      reason: "authorization_still_valid" | "awaiting_safe_block" | "awaiting_events";
-    };
 
 const waitFor = (
   reason: Extract<Settlement, { state: "pending_verification" }>["reason"],
@@ -44,7 +19,7 @@ export function settlePayment(
 ): Settlement {
   const whenSafe = (settlement: Settlement) =>
     evidence.isSafe ? settlement : waitFor("awaiting_safe_block");
-  const { authorization, purchase, returnedIn } = evidence;
+  const { authorization, purchase, recorded, returnedIn } = evidence;
 
   if (returnedIn !== undefined) {
     return whenSafe({ state: "not_charged", txHash: returnedIn, reason: "payment_returned" });
@@ -76,10 +51,16 @@ export function settlePayment(
         return whenSafe({ state: "conflict", txHash, reason: "payment_not_accounted" });
       }
       if (purchase.state === "bought_without_event") return waitFor("awaiting_events");
-      if (purchase.state === "bought" && isSameHex(purchase.txHash, txHash)) {
-        return { state: "verified", txHash };
+      if (purchase.state !== "bought" || !isSameHex(purchase.txHash, txHash)) {
+        return whenSafe({ state: "conflict", txHash, reason: "no_matching_purchase" });
       }
-      return whenSafe({ state: "conflict", txHash, reason: "no_matching_purchase" });
+      const isSameForecast =
+        recorded !== undefined &&
+        isSameHex(recorded.seller, payment.seller) &&
+        isSameHex(recorded.commitHash, payment.commitHash);
+      return isSameForecast
+        ? { state: "verified", txHash }
+        : whenSafe({ state: "conflict", txHash, reason: "another_forecast" });
     }
   }
 }

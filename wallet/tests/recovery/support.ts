@@ -30,6 +30,8 @@ export const payment: NonNullable<Operation["payment"]> = {
   orderId: "order-1",
   nonce: hash("11"),
   value: 1_000_000n,
+  seller: `0x${"5e".repeat(20)}`,
+  commitHash: hash("c0"),
   deadlines,
 };
 
@@ -80,6 +82,7 @@ export const expiredUnused: PaymentEvidence = {
   head: { chainId: 84_532, blockNumber: 1n, blockHash: hash("bb"), time: deadlines.validBefore },
   isSafe: true,
   authorization: { state: "unused" },
+  recorded: { seller: payment.seller, commitHash: payment.commitHash },
   isAccounted: false,
   purchase: { state: "not_bought" },
   returnedIn: undefined,

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import type { PaymentEvidence } from "#/contracts/service";
-import { type Settlement, settlePayment } from "#/wallet/storage";
+import type { PaymentEvidence, Settlement } from "#/contracts/service";
+import { settlePayment } from "#/wallet/storage";
 import { deadlines, expiredUnused, hash, market, paid, payment } from "./support";
 
 const waiting = (
@@ -86,6 +86,21 @@ const cases: [string, PaymentEvidence, Settlement][] = [
     "the purchase is in another transaction",
     { ...paid, purchase: elsewhere },
     conflict("no_matching_purchase"),
+  ],
+  [
+    "another forecast has the id",
+    { ...paid, recorded: { seller: payment.seller, commitHash: hash("c1") } },
+    conflict("another_forecast"),
+  ],
+  [
+    "a forecast of another seller has the id",
+    { ...paid, recorded: { seller: `0x${"5f".repeat(20)}`, commitHash: payment.commitHash } },
+    conflict("another_forecast"),
+  ],
+  [
+    "no forecast has the id, not safe",
+    { ...paid, recorded: undefined, isSafe: false },
+    waiting("awaiting_safe_block"),
   ],
   [
     "another receiver",

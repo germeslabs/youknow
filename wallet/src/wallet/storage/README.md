@@ -2,7 +2,7 @@
 
 Part of the Wallet Service. It makes sure that two agents, a crash or a lost response cannot cause a second payment for the
 same buyer and entry. Specification: [W13](../../../../docs/specs/wallet/w13-recovery.md). It implements `OperationStore`
-with the SQLite of Node, `node:sqlite`, and adds `settle` and `close`.
+with the SQLite of Node, `node:sqlite`, and adds `close`.
 
 It signs nothing, sends nothing and has no place for a signature, a credential or a forecast.
 
@@ -36,6 +36,7 @@ It signs nothing, sends nothing and has no place for a signature, a credential o
 | Nonce unused, block time at or after `validBefore` | `not_charged` |
 | Authorization cancelled, or the money returned by the organizer | `not_charged` |
 | Money moved, but not to this market, not this amount, or without this purchase | `conflict` |
+| Bought, but the entry with this id is another forecast or is gone | `conflict` |
 | Anything else, also a missing event | No change, ask again |
 
 `not_charged` and `conflict` are final and need a safe block. The balance of the wallet is not an input, because it changes

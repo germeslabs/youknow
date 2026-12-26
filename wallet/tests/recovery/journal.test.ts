@@ -67,6 +67,7 @@ test("a purchase goes from the reservation to the chain", async () => {
     payment,
     txHash: hash("aa"),
     opensAt: start,
+    reason: undefined,
   });
   expect((await reserve(journal)).isNew).toBe(false);
 });
@@ -266,7 +267,15 @@ test.each(steps)("after a restart from %s", async (step) => {
   const expected = isSent ? "pending_verification" : "cancelled";
   const recovered = unwrap(await journal.recover());
   expect(recovered.map(({ operationId, state }) => [operationId, state])).toEqual([[id, expected]]);
+  expect(recovered[0]?.reason).toBe(isSent ? undefined : "cancelled");
   expect((await reserve(journal)).isNew).toBe(!isSent);
+});
+
+test("the reason of a refusal is kept", async () => {
+  const journal = service();
+  const id = await advanceTo(journal, "checked");
+  unwrap(await journal.advance(id, "checked", "refused", { reason: "price_too_high" }));
+  expect(unwrap(await journal.read(id, profile)).reason).toBe("price_too_high");
 });
 
 test("a missing or foreign journal is never replaced", () => {
@@ -293,7 +302,7 @@ test("the schema has the states of the contract and no place for a secret", () =
   service().close();
   const db = new DatabaseSync(path);
   const insert = db.prepare(
-    `INSERT INTO operations VALUES (?, 'i', 'p', 1, 'r', 84532, 'm', 7, 'b', ?, 'o', 'n', '1', 1, 1, NULL, NULL, 1, 1)`,
+    `INSERT INTO operations VALUES (?, 'i', 'p', 1, 'r', 84532, 'm', 7, 'b', ?, 'o', 'n', '1', 's', 'c', 1, 1, NULL, NULL, NULL, 1, 1)`,
   );
   for (const state of purchaseStates) {
     db.exec("DELETE FROM operations");
@@ -306,7 +315,7 @@ test("the schema has the states of the contract and no place for a secret", () =
   // A new column needs a look at this list: no signature, credential, forecast or raw request.
   expect(columns.map(({ name }) => name).join(" ")).toBe(
     "id installation_id profile_id generation run chain_id market entry_id buyer state order_id nonce value " +
-      "submit_before valid_before tx_hash opens_at created_at updated_at",
+      "seller commit_hash submit_before valid_before tx_hash opens_at reason created_at updated_at",
   );
 });
 

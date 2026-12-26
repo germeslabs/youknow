@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   addressSchema,
   canMovePurchase,
+  errorCodeSchema,
   formatReference,
   hash32Schema,
   mayHaveCharged,
@@ -22,18 +23,14 @@ import {
   type OperationStore,
   type PaymentEvidence,
   type ProfileKey,
+  type Settlement,
 } from "#/contracts/service";
 import { migrate } from "./schema";
-import { isSameHex, type Settlement, settlePayment } from "./settlement";
+import { isSameHex, settlePayment } from "./settlement";
 
 type Hex = `0x${string}`;
 
 export type Journal = OperationStore & {
-  /** Applies what the chain shows about one payment. This is the only way to a final state after `submitted`. */
-  settle: (
-    operationId: string,
-    evidence: PaymentEvidence,
-  ) => Promise<Result<{ operation: Operation; settlement: Settlement }>>;
   /** Lets go of the file, for a clean stop of the service. */
   close: () => void;
 };
@@ -174,6 +171,8 @@ function createJournal(db: DatabaseSync, clock: Clock): Journal {
             order_id: payment.orderId,
             nonce,
             value: String(payment.value),
+            seller: lower(payment.seller),
+            commit_hash: lower(payment.commitHash),
             submit_before: submitBefore,
             valid_before: validBefore,
           }),
@@ -200,6 +199,7 @@ function createJournal(db: DatabaseSync, clock: Clock): Journal {
             state: to,
             ...(facts.txHash !== undefined && { tx_hash: lower(facts.txHash) }),
             ...(facts.opensAt !== undefined && { opens_at: facts.opensAt }),
+            ...(facts.reason !== undefined && { reason: facts.reason }),
           }),
         );
       }),
@@ -224,8 +224,12 @@ function createJournal(db: DatabaseSync, clock: Clock): Journal {
           rows.map((row) => {
             const { operation } = readRow(row);
             if (operation.state === "pending_verification") return operation;
-            const state = mayHaveCharged(operation.state) ? "pending_verification" : "cancelled";
-            return save(operation.operationId, { state });
+            return save(
+              operation.operationId,
+              mayHaveCharged(operation.state)
+                ? { state: "pending_verification" }
+                : { state: "cancelled", reason: "cancelled" },
+            );
           }),
         );
       }),
@@ -286,10 +290,13 @@ const rowSchema = z.object({
     .string()
     .regex(/^[1-9]\d*$/)
     .nullable(),
+  seller: address.nullable(),
+  commit_hash: hash32.nullable(),
   submit_before: time.nullable(),
   valid_before: time.nullable(),
   tx_hash: hash32.nullable(),
   opens_at: time.nullable(),
+  reason: errorCodeSchema.nullable(),
 });
 
 /** Throws on a row that this version would not write, and the caller gets `storage_unavailable`. */
@@ -299,6 +306,8 @@ function readRow(raw: unknown): { run: string; operation: Operation } {
     order_id: orderId,
     nonce,
     value,
+    seller,
+    commit_hash: commitHash,
     submit_before: submitBefore,
     valid_before: validBefore,
   } = row;
@@ -306,6 +315,8 @@ function readRow(raw: unknown): { run: string; operation: Operation } {
     orderId !== null &&
     nonce !== null &&
     value !== null &&
+    seller !== null &&
+    commitHash !== null &&
     submitBefore !== null &&
     validBefore !== null;
   const entry: Reference = { chainId: Number(row.chain_id), market: row.market, id: row.entry_id };
@@ -322,10 +333,18 @@ function readRow(raw: unknown): { run: string; operation: Operation } {
       buyer: row.buyer,
       state: row.state,
       payment: hasPayment
-        ? { orderId, nonce, value: BigInt(value), deadlines: { submitBefore, validBefore } }
+        ? {
+            orderId,
+            nonce,
+            value: BigInt(value),
+            seller,
+            commitHash,
+            deadlines: { submitBefore, validBefore },
+          }
         : undefined,
       txHash: row.tx_hash ?? undefined,
       opensAt: row.opens_at ?? undefined,
+      reason: row.reason ?? undefined,
     },
   };
 }

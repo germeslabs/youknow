@@ -23,15 +23,21 @@ CREATE TABLE operations (
   nonce           TEXT,
   -- USDC base units in decimal, because a uint128 does not fit into an integer of SQLite.
   value           TEXT,
+  -- Of the checked order: after a reorganization the same id can be another forecast.
+  seller          TEXT,
+  commit_hash     TEXT,
   submit_before   INTEGER,
   valid_before    INTEGER,
   tx_hash         TEXT,
   opens_at        INTEGER,
+  -- A code of errors.ts, never a text.
+  reason          TEXT,
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL,
   -- Whatever may have been paid has the data needed to look for the payment.
   CHECK (state IN ('reserved', 'refused', 'cancelled') OR (
     order_id IS NOT NULL AND nonce IS NOT NULL AND value IS NOT NULL
+    AND seller IS NOT NULL AND commit_hash IS NOT NULL
     AND submit_before IS NOT NULL AND valid_before IS NOT NULL))
 ) STRICT;
 
