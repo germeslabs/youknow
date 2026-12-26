@@ -153,6 +153,7 @@ const openai = (id: string, tool: Tool | undefined, input: object) => {
 export async function startModel() {
   let plan: readonly Call[] = [];
   const sent: string[] = [];
+  let askedAt: number | undefined;
   let tools = new Set<string>();
   let results: string[] = [];
   let count = 0;
@@ -160,6 +161,7 @@ export async function startModel() {
   async function answer(incoming: IncomingMessage, response: ServerResponse) {
     if (incoming.method !== "POST") return void response.writeHead(404).end();
     const body = await json(incoming);
+    askedAt ??= Date.now();
     sent.push(JSON.stringify(body));
     const { success, data } = requestSchema.safeParse(body);
     if (!success || !(data.messages || data.input)) return void response.writeHead(404).end();
@@ -206,11 +208,14 @@ export async function startModel() {
     /** The calls of the next session. */
     plan(calls: readonly Call[]) {
       plan = calls;
+      askedAt = undefined;
       tools = new Set();
       results = [];
     },
     /** What the last session was offered and what its calls answered, as the model got it. */
     seen: () => ({ tools: [...tools].toSorted(), results }),
+    /** When the last session sent its first request, in milliseconds. */
+    askedAt: () => askedAt,
     /** Every request of all sessions. */
     sent,
     stop: () => {

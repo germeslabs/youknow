@@ -1,6 +1,7 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { toolContracts, type ToolName, type ToolOutput } from "#/contracts/public";
 import { market } from "../server/fake-market";
@@ -51,7 +52,8 @@ const evidence = clients.map(({ name, version, permissionMode }) => ({
   permissionMode,
   model: "stand-in",
   candidate,
-  hadToolsInFirstSession: false,
+  /** Milliseconds since the start of the client. */
+  startup: [] as object[],
   tools: [] as string[],
   missingTools: [] as string[],
   passed: [] as string[],
@@ -80,17 +82,39 @@ afterAll(async () => {
 });
 
 describe.each(clients)("$name", (client) => {
+  // Runs before any other start of the server, so the first session is also the first one after the installation.
+  it.skipIf(process.platform === "win32")("measures how long the start takes", async () => {
+    const seen = evidence.find((one) => one.client === client.name);
+    const trace = fileURLToPath(new URL("startup.pl", import.meta.url));
+    const log = join(owner.home, "startup.log");
+    await client.add(["/usr/bin/perl", trace, log, ...owner.launch()]);
+    for (let session = 1; session <= 5; session += 1) {
+      rmSync(log, { force: true });
+      model.plan([]);
+      const begin = Date.now();
+      await client.session(model.url, true);
+      const [start, ...answers] = existsSync(log)
+        ? readFileSync(log, "utf8")
+            .trim()
+            .split("\n")
+            .map((line) => Number.parseInt(line, 10) - begin)
+        : [];
+      seen?.startup.push({
+        session,
+        serverStarted: start,
+        serverAnswered: answers,
+        modelAsked: (model.askedAt() ?? Number.NaN) - begin,
+        hadTools: model.seen().tools.length > 0,
+      });
+    }
+    await client.remove();
+  });
+
   it("registers the installed server once", async () => {
     await client.add(owner.launch());
     expect(await client.list()).toContain(computer.agent);
     const settings = readFileSync(join(owner.home, client.settings), "utf8");
     expect(settings.split("youknow-wallet-agent")).toHaveLength(2);
-
-    // Codex waits only a short time for a server. On a slow computer its first session can begin without our tools.
-    model.plan([]);
-    await client.session(model.url, true);
-    const seen = evidence.find((one) => one.client === client.name);
-    if (seen) seen.hadToolsInFirstSession = model.seen().tools.length > 0;
   });
 
   it("offers only planned tools and reads the real market", async () => {
