@@ -72,7 +72,7 @@ function LayoutSurfacesExamples() {
 			<Container width="narrow">
 				<SectionHeader
 					title="Narrow page"
-					description="600 px, for a single task such as connecting an agent."
+					description="600 px, for a single task."
 				/>
 				<Card tone="highlight">
 					<SectionHeader
@@ -80,7 +80,7 @@ function LayoutSurfacesExamples() {
 						title="New here?"
 						description="A highlighted card offers a next step."
 					/>
-					<Link href="/prototype.html?s=r1" className="justify-self-start">
+					<Link href="/prototype.html?s=g8" className="justify-self-start">
 						See how the last round ended
 					</Link>
 				</Card>
@@ -92,7 +92,7 @@ function LayoutSurfacesExamples() {
 					description="Sales close in 12:11."
 					actions={
 						<Button asChild variant="outline" className="max-md:w-full">
-							<a href="/prototype.html?s=s1">Make a forecast</a>
+							<a href="/prototype.html?s=a6">Let my agent sell</a>
 						</Button>
 					}
 				/>
