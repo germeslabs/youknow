@@ -127,7 +127,7 @@ Checks, in this order. Nothing is stored until all pass:
    An entry with another hash: 409 `payments.already_committed`. The node does not know it, but `events` has it: 503
    `chain.behind`.
 6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
-   store the new one. For another forecast: 409 `payments.order_in_progress`.
+   store the new one. For another forecast or another price: 409 `payments.order_in_progress`.
 7. Payments are accepted now: 503 `payments.paused` when the row `payments_ready` in `worker_status` is missing or older
    than a minute. The worker renews it only when it could send a payment: it has keys and gas, and no stuck transaction.
 8. At least 60 seconds are left before the start for an entry, 30 for a purchase. `validBefore` has not passed and

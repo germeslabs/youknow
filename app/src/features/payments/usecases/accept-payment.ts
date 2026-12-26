@@ -110,7 +110,7 @@ function answerToRepeat(stored: StoredPayment, order: Order): Payment {
 /** Another signature of a participant who already has a payment for this round or entry. */
 function answerToSecond(
 	stored: StoredPayment,
-	{ order, forecast }: Quote,
+	{ order, forecast, price }: Quote,
 ): Payment {
 	if (order.kind === "buy") {
 		const paidFor = stored.seller && {
@@ -118,9 +118,14 @@ function answerToSecond(
 			seller: stored.seller,
 			commitHash: stored.commitHash,
 		};
-		if (paidFor && isSameForecast(paidFor, forecast)) return toPayment(stored);
+		if (
+			paidFor &&
+			isSameForecast(paidFor, forecast) &&
+			stored.price === String(price)
+		)
+			return toPayment(stored);
 		throw conflict(
-			"You have a payment for this entry from before its forecast changed. Wait until that payment ends",
+			"You have a payment for this entry from before its forecast or price changed. Wait until that payment ends",
 			"payments.order_in_progress",
 		);
 	}

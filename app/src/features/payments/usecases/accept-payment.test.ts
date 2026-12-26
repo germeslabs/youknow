@@ -196,11 +196,14 @@ it("does not take a payment for the old forecast of an entry for the new one", a
 	for (const change of [
 		{ commitHash: bytes32("9") },
 		{ seller: address("3") },
+		{ price: 2_000_000n },
 	]) {
-		const loadEntry = async () => ({ ...before, ...change });
+		const entry = { ...before, ...change };
+		const loadEntry = async () => entry;
 		await expect(
 			acceptPayment({ ...deps, reader: { ...deps.reader, loadEntry } }, buy, {
 				...signedBuy,
+				value: entry.price,
 				nonce: bytes32("2"),
 			}),
 		).rejects.toMatchObject({ code: "payments.order_in_progress" });
