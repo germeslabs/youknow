@@ -14,6 +14,17 @@ it("continues after a failed step", async () => {
   expect(onError).toHaveBeenCalledExactlyOnceWith(new Error("node is down"));
 });
 
+it("retries after `maxPauseMs` at the latest, also when the usual pause is longer", async () => {
+  const step = vi.fn(async () => {});
+  step.mockRejectedValueOnce(new Error("locked"));
+  const loop = startLoop({ intervalMs: 60_000, maxPauseMs: 1, step, onError: vi.fn() });
+
+  await vi.waitFor(() => expect(step).toHaveBeenCalledTimes(2));
+  await sleep(20);
+  expect(step).toHaveBeenCalledTimes(2);
+  await loop.stop();
+});
+
 it("waits for the step in flight, then starts no other", async () => {
   const { promise, resolve } = Promise.withResolvers<void>();
   const step = vi.fn(() => promise);

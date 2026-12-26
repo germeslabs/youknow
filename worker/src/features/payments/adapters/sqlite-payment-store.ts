@@ -1,7 +1,6 @@
 import { belongsToEntry } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import { inTransaction } from "#/platform/sqlite/transaction";
-import { saveStep } from "#/platform/sqlite/worker-status";
 import { actionKeyOf, type Hex, type Payment, type QueuedPayment } from "../domain/payment";
 import type { PaymentChanges, PaymentStore } from "../ports/payment-store";
 
@@ -52,7 +51,11 @@ export function createSqlitePaymentStore(deps: {
 
     saveReady: (now) =>
       inTransaction(db, () => {
-        if (holdsLease()) saveStep(db, "payments_ready", now);
+        if (!holdsLease()) return;
+        db.prepare(
+          `INSERT INTO worker_status (name, updated_at) VALUES ('payments_ready', ?)
+           ON CONFLICT (name) DO UPDATE SET updated_at = excluded.updated_at`,
+        ).run(now);
       }),
 
     forecastOf: ({ chainId, market, roundId, from, order }) => {
