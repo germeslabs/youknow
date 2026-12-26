@@ -14,6 +14,8 @@ Register one installed local YouKnow server in Codex, Claude Code or both, witho
 
 ## Scope
 
+Register only the agent-facing TypeScript stdio executable. The desktop Rust host owns startup of the separate TypeScript Wallet Service and private CDP children. Do not register either as an agent server. Verify that a clean client configuration cannot select the privileged entry point or inject runtime options.
+
 Resolve each client's supported configuration format and installation scope on all three operating systems. Show the exact proposed change in the desktop wizard. Apply only with owner approval. Keep the installed executable path and non-secret profile ID as the only YouKnow launch inputs. W18 supplies the final bundles.
 
 ## Configuration transaction
