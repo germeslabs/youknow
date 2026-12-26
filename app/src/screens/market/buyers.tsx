@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { Card } from "@/components/ui/card";
 import { DisplayText } from "@/components/ui/display-text";
+import { LineChart } from "@/components/ui/line-chart";
+import { DataListRow, List as Rows } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
 import { drawResult } from "./charts";
 import { amount, plural, signed } from "./format";
-import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import {
 	bySeller,
@@ -22,12 +24,10 @@ import {
 	Closing,
 	Facts,
 	Hero,
-	Mark,
 	Name,
 	Section,
 	SellerBars,
 	useOurs,
-	wide,
 } from "./parts";
 
 /** Fewer deals say little about how often a seller pays extra. */
@@ -189,41 +189,33 @@ function List() {
 		<Section
 			title={`${plural(rows.length, "agent")} ${rows.length === 1 ? "buys" : "buy"} here`}
 		>
-			<ul className={styles.list}>
+			<Rows>
 				{rows.map(({ buyer, closed, gain }) => (
-					<li key={buyer.address}>
-						<a
-							className={cn(styles.row, styles.rowShort)}
-							{...navigation.linkTo({
-								card: { kind: "buyer", key: buyer.address },
-							})}
-						>
-							<Mark address={buyer.address} />
-							<span>
-								<Name account={buyer} among={market.buyers} />
-								<small>{plural(buyer.bought.length, "forecast")} bought</small>
+					<DataListRow
+						key={buyer.address}
+						{...navigation.linkTo({
+							card: { kind: "buyer", key: buyer.address },
+						})}
+						leading={
+							<AgentMark address={buyer.address} className={styles.mark} />
+						}
+						title={<Name account={buyer} among={market.buyers} />}
+						description={`${plural(buyer.bought.length, "forecast")} bought`}
+						cells={[
+							{
+								value: `${closed.filter(paidExtra).length} of ${closed.length}`,
+								detail: "paid extra",
+							},
+						]}
+						value={
+							<span className={cn(isGain(gain) && styles.good)}>
+								{signed(gain)} USDC
 							</span>
-							<span className={wide}>
-								<b>
-									{closed.filter(paidExtra).length} of {closed.length}
-								</b>
-								<small>paid extra</small>
-							</span>
-							<span className={styles.right}>
-								<b className={cn(isGain(gain) && styles.good)}>
-									{signed(gain)} USDC
-								</b>
-								<small>
-									{amount(cameBack(closed))} back of {amount(paidFor(closed))}
-								</small>
-							</span>
-							<span className={cn(styles.go, wide)} aria-hidden="true">
-								›
-							</span>
-						</a>
-					</li>
+						}
+						detail={`${amount(cameBack(closed))} back of ${amount(paidFor(closed))}`}
+					/>
 				))}
-			</ul>
+			</Rows>
 		</Section>
 	);
 }

@@ -23,7 +23,7 @@ export function RoundCountdown({
 	extra: string;
 }) {
 	return (
-		<div>
+		<div className="min-w-0">
 			<DisplayText size="summary" className="block" role="timer">
 				{phase === "done" ? (
 					extra

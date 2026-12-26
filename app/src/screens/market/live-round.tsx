@@ -5,10 +5,10 @@ import type { PriceSeries } from "#/features/prices";
 import { RoundCountdown } from "#/features/rounds";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Card } from "@/components/ui/card";
+import { LineChart } from "@/components/ui/line-chart";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { drawPrice } from "./charts";
 import { amount, clock, dollars, move, signed } from "./format";
-import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import { extraOf, type Round } from "./model";
 import { useClock, usePage } from "./page-context";
@@ -106,6 +106,7 @@ function RoundPriceChart({
 			<LineChart
 				draw={draw}
 				label={`Price of ${asset?.symbol} since the round began`}
+				emptyText="No prices yet"
 				className={styles.priceChart}
 			/>
 			<p className={styles.axis}>

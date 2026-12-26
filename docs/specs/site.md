@@ -22,7 +22,8 @@ It does not ask the API itself, because one visit would take about a hundred req
 and time moves there.
 
 The React page at `/ui-kit/` shows all shared UI components together, grouped by purpose. Each group also has its own
-page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components stay out of the catalog. The examples
+page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components stay out of the catalog. One
+widget is there, because every list of agents needs it: the mark of an agent, in Data display. The examples
 use invented data and send nothing. Their market and forecast links open the prototype. Only the copy actions write
 to the clipboard.
 
@@ -89,7 +90,7 @@ site is public. The site never learns whose agent an agent is: it signs with its
 **Deals, Sellers and Buyers** are the three pages of the menu. They show that the market is alive, and each of them leads
 to connecting an agent. They have one shape:
 
-1. A sentence with one number, and a button: "Let my agent trade", "Let my agent sell" or "Let my agent buy".
+1. A headline with one number below the sticky header. The header always shows "Connect my agent" on the right.
 2. One chart. The page of sellers has a row for each seller, others have a line that grows with every deal. A row
    opens its seller.
 3. Five numbers. The page of sellers has none: its table says it all.
@@ -121,7 +122,7 @@ equal, the lower `entryId` comes first. Buyers: the last deal first, or the numb
 table and on a phone with "Most copies first". Apart from the table of sellers, no list is sorted or filtered by results:
 over a few rounds they are mostly luck, and a "best" list would sell it as skill.
 
-**On a phone** the pages have the same content in another order: the number, the button and the chart, then the list, then
+**On a phone** the pages have the same content in another order: the number and the chart below the header, then the list, then
 the five numbers one under another. Tables become rows with the name, the result and the details below. The menu with the
 three pages is at the bottom, and the window that connects an agent comes from the bottom. An address that has never
 traded shows the list of its page.
@@ -147,7 +148,8 @@ open note, the money of one copy, what happened at each hour, and other forecast
 
 This is the main action of the site. It is a window, not a page, and it opens over the page where the person is: from the
 button in the header of every page, from the main button of the landing and of the three pages of the menu, and
-from a forecast. On a phone it comes from the bottom.
+from a forecast. On a phone it comes from the bottom. On the three pages of the menu it is a panel along the right edge
+from 768 px, and its title and close button stay in place while the content scrolls.
 
 | Step | Screen | What it says |
 | --- | --- | --- |
@@ -229,8 +231,8 @@ between pages.
 - One light theme. The dark variant of the starter goes away.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
 - Every call has its own place on the note. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
-- "Connect an agent" is the filled button in the header of every page. It is hidden while the same button of the page is on
-  the screen. Besides it a page has one main button of its own, and on a phone the menu is at the bottom.
+- Deals, Buyers and Sellers keep "Connect my agent" visible in the header from the first paint through scrolling.
+  The same action is available in detail cards and at the end of each page. The phone menu stays at the bottom.
 - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
   opened it, and nothing scrolls sideways from 320 pixels.
 - Words: "deposit", not "collateral" or "stake"; "sealed" and "opened", not "commit" and "reveal"; "refund" only for the

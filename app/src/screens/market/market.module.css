@@ -42,8 +42,7 @@
 }
 /* The links of the menus have their own outline: this one would leave the bar at the bottom of a phone. */
 .root a:not([data-slot="nav-item"]):focus-visible,
-.root button:focus-visible,
-.chart:focus-visible {
+.root button:focus-visible {
 	outline: 2px solid #2b34b5;
 	outline-offset: 3px;
 	border-radius: 6px;
@@ -79,10 +78,7 @@
 	background: #9cd9c3;
 }
 .intro {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 20px 48px;
-	align-items: end;
+	max-width: 900px;
 	margin-bottom: 34px;
 }
 .intro .title {
@@ -95,16 +91,8 @@
 	margin-top: 12px;
 	font-size: 17px;
 }
-.action {
-	display: grid;
-	gap: 8px;
-	justify-items: end;
-}
-.action small,
 .caption {
 	color: #26304f;
-}
-.caption {
 	max-width: 90ch;
 	margin-top: 20px;
 	font-size: 14px;
@@ -140,23 +128,10 @@
 	font-size: 14px;
 }
 .axisNarrow {
-	padding-right: 44px;
+	padding-right: 52px;
 }
 
 /* Charts */
-.chart {
-	position: relative;
-	border-radius: 6px;
-	cursor: crosshair;
-	touch-action: pan-y;
-	user-select: none;
-}
-.chart canvas {
-	display: block;
-	width: 100%;
-	height: 100%;
-	animation: reveal 1.1s cubic-bezier(0.4, 0.1, 0.3, 1) both;
-}
 .priceChart {
 	height: 280px;
 	margin-top: 8px;
@@ -169,46 +144,6 @@
 	height: 170px;
 	margin: 4px 0 8px;
 }
-.cross {
-	position: absolute;
-	inset: 38px auto 0;
-	border-left: 1px solid rgb(23 23 74 / 0.4);
-	pointer-events: none;
-}
-.spot {
-	position: absolute;
-	width: 11px;
-	height: 11px;
-	margin: -5.5px 0 0 -5.5px;
-	border: 2.5px solid #2b34b5;
-	border-radius: 50%;
-	background: white;
-	pointer-events: none;
-}
-.tip {
-	position: absolute;
-	top: 0;
-	padding: 6px 12px;
-	border-radius: 6px;
-	background: white;
-	box-shadow: 0 2px 10px rgb(10 14 50 / 0.12);
-	font-size: 14px;
-	line-height: 1.45;
-	white-space: nowrap;
-	pointer-events: none;
-}
-.tip b {
-	font-weight: 600;
-}
-@keyframes reveal {
-	from {
-		clip-path: inset(0 100% 0 0);
-	}
-	to {
-		clip-path: inset(0);
-	}
-}
-
 /* The white part of a page */
 .page {
 	display: grid;
@@ -230,49 +165,12 @@
 	align-items: baseline;
 	gap: 6px 28px;
 }
-.list {
-	border-top: 1.5px solid #17174a;
-}
-.list li {
-	border-bottom: 1px solid #d3dbd9;
-}
-.row {
-	display: grid;
-	grid-template-columns:
-		44px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr)
-		16px;
-	gap: 16px;
-	align-items: center;
-	min-height: 70px;
-	padding: 10px 0;
-}
-.rowShort {
-	grid-template-columns:
-		44px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.9fr)
-		16px;
-}
-.row:hover {
-	background: linear-gradient(
-		90deg,
-		transparent,
-		rgb(23 23 74 / 0.06) 8% 92%,
-		transparent
-	);
-}
-.row > span:not(.mark, .go) {
-	display: grid;
-}
-.row small,
 .bars small,
 .tiles small {
 	color: #4f5370;
 }
 .right {
 	text-align: right;
-}
-.go {
-	color: #4f5370;
-	font-size: 20px;
 }
 .mark {
 	position: relative;
@@ -335,26 +233,6 @@
 }
 .bars small {
 	font-size: 14px;
-}
-/* The whole width is every deal. */
-.track {
-	height: 18px;
-	background: rgb(23 23 74 / 0.06);
-}
-.track i {
-	--blend: linear-gradient(90deg, #2b34b5, #c8607a);
-	display: block;
-	height: 18px;
-	background: var(--blend);
-}
-.track i {
-	mask:
-		linear-gradient(black, black) right / 2.25px 100% no-repeat,
-		repeating-linear-gradient(
-			135deg,
-			rgb(0 0 0 / 0.6) 0 1px,
-			transparent 1px 5.6px
-		);
 }
 
 /* How each seller did */
@@ -722,22 +600,11 @@
 		padding: 19px 0 26px;
 	}
 	.intro {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 18px;
 		margin-bottom: 24px;
 	}
 	.intro p {
 		margin-top: 8px;
 		font-size: 16px;
-	}
-	.action {
-		justify-items: stretch;
-	}
-	.action a {
-		min-height: 48px;
-	}
-	.action small {
-		text-align: center;
 	}
 	.sheetTop {
 		flex-direction: column;
@@ -755,17 +622,11 @@
 		font-size: 13px;
 	}
 	.axisNarrow {
-		padding-right: 38px;
+		padding-right: 52px;
 	}
 	.page {
 		gap: 34px;
 		padding-block: 30px 48px;
-	}
-	.row,
-	.rowShort {
-		grid-template-columns: 40px minmax(0, 1fr) auto;
-		gap: 12px;
-		min-height: 74px;
 	}
 	.mark {
 		width: 40px;
@@ -781,9 +642,6 @@
 	}
 	.bars.barsNarrow a {
 		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
-	}
-	.track {
-		display: none;
 	}
 	.bars .mark {
 		width: 32px;
@@ -846,10 +704,5 @@
 	}
 	.calls b {
 		font-size: 18px;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.chart canvas {
-		animation: none;
 	}
 }
