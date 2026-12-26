@@ -76,9 +76,10 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 		FROM event LEFT JOIN events payment ON payment.rowid =
 			(SELECT other.rowid FROM ${sameEntry("RefundClaimed")} AND other.account = event.account)`,
 	);
+	// Grouped: after a reorganization one purchase can be stored twice. `log_index` is of the row with the highest block.
 	const listPurchasedEntries = db.prepare(
 		`SELECT event.entry_id FROM events event WHERE event.name = 'ForecastBought' AND ${mine}
-		ORDER BY +event.block_number DESC, event.log_index DESC LIMIT ?4`,
+		GROUP BY event.entry_id ORDER BY max(event.block_number) DESC, event.log_index DESC LIMIT ?4`,
 	);
 	const listEntries = db.prepare(
 		`${pageOfMine("ForecastCommitted")}

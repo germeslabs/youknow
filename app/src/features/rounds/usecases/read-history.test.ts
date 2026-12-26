@@ -477,6 +477,9 @@ it("counts the newest 200 purchases by asset, and no miss that only our delay ex
 	const read = async () =>
 		(await readAccount(deps, buyer)).boughtStats[0]?.assets;
 	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 10_000 }]);
+	// A reorganization can leave a purchase in the database twice. It takes one place of the 200.
+	buy(1, 201, buyer);
+	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 10_000 }]);
 	// The deadline has passed, but our data is not complete up to it.
 	commit(2, 202, seller, 1);
 	buy(2, 202, buyer);
