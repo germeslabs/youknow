@@ -26,3 +26,16 @@ it.each([
 ])("does not match %s", (_, other) => {
 	expect(belongsToEntry(envelope, other)).toBe(false);
 });
+
+it("refuses a value of a wrong size without repeating it", () => {
+	const wrong = [
+		{ salt: `0x${"ab".repeat(31)}` as const },
+		{ salt: `0x${"zz".repeat(32)}` as const },
+		{ probs: [70_123, 4500] },
+		{ probs: [61.77, 4500] },
+		{ probs: [-1234, 4500] },
+	];
+	for (const change of wrong) {
+		expect(() => hashForecast({ ...envelope, ...change })).toThrow(/^(The salt|Every probability) must/);
+	}
+});
