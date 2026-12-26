@@ -50,19 +50,20 @@ export function createRounds(deps: {
     onError,
     now: Date.now,
   });
-  const createLook = () => createEntryLook({ reader, deployments, onError, now: Date.now });
   const forecasts = createSqliteForecasts(db);
   const reveals = createReveals({
-    entries: createLook(),
+    entries: createEntryLook({ reader, deployments, onError, now: Date.now }),
     forecasts,
     onSkipped: (subject, reason) => logger.warn({ subject, reason }, "cannot reveal a forecast"),
     onError,
   });
   const watchReveals = createRevealWatch({
     reader,
-    entries: createLook(),
+    deployments,
     forecasts,
     reportProblem: createProblemLog(logger),
+    onError,
+    now: Date.now,
   });
   return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all, watchReveals };
 }
