@@ -9,7 +9,7 @@ import type { LoadPricesFn } from "#/features/rounds/ports/prices";
 import type { ChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
-import { createProblemLog } from "#/platform/logging/problem-log";
+import type { ProblemBook } from "#/platform/problems/create-problems";
 
 /** Signed prices: `collect` runs in a loop of its own, `load` gives the stored ones to the settlement, and
  * `findEvidence` asks again before a round is voided. */
@@ -17,10 +17,11 @@ export function createPrices(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
+  problems: ProblemBook;
   deployments: Deployment[];
   pythApiKey: string | undefined;
 }) {
-  const { db, client, logger, deployments, pythApiKey } = deps;
+  const { db, client, logger, problems, deployments, pythApiKey } = deps;
   const store = createSqlitePriceStore(db);
   const server = createHermes({ apiKey: pythApiKey });
   const load: LoadPricesFn = (deployment, roundId, boundary) =>
@@ -40,7 +41,7 @@ export function createPrices(deps: {
       server,
       store,
       deployments,
-      reportProblem: createProblemLog(logger),
+      reportProblem: problems.set,
       onError: (error, market) =>
         logger.error({ err: error, market }, "could not collect the prices of a market"),
       onStored: (details) => logger.info(details, "stored the prices of a round"),

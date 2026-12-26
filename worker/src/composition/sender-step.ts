@@ -2,7 +2,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import type { LocalAccount } from "viem";
-import { createLogProblems } from "#/features/transactions/adapters/log-problems";
 import {
   createSqliteTransactionStore,
   type TransactionHooks,
@@ -12,6 +11,7 @@ import { type ChooseActionFn, createSender } from "#/features/transactions/useca
 import type { ChainClient } from "#/platform/chain/client";
 import { pythErrors } from "#/platform/chain/pyth-errors";
 import type { Logger } from "#/platform/logging/logger";
+import type { ProblemBook } from "#/platform/problems/create-problems";
 import type { StepContext } from "./loops";
 
 export type SenderSettings = {
@@ -25,13 +25,14 @@ export function createSenderStep(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
+  problems: ProblemBook;
   sending: SenderSettings;
   account: LocalAccount;
   chooseAction: ChooseActionFn;
   /** Changes of other tables that belong to the same database transaction as the rows of the queue. */
   hooks?: TransactionHooks;
 }): (context: StepContext) => Promise<void> {
-  const { db, client, logger, sending, account, chooseAction, hooks } = deps;
+  const { db, client, logger, problems, sending, account, chooseAction, hooks } = deps;
   const { chainId, abi } = sending.market;
   let holdsLease = () => false;
 
@@ -49,7 +50,7 @@ export function createSenderStep(deps: {
       holdsLease: () => holdsLease(),
       ...(hooks ? { hooks } : {}),
     }),
-    problems: createLogProblems(logger),
+    problems,
     chooseAction,
     maxFeePerGas: sending.maxFeePerGas,
     now: Date.now,

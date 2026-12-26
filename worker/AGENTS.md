@@ -14,7 +14,7 @@ The linter enforces that, and the rules marked with (lint).
 | `src/features/rounds/` | Choosing the next transaction for rounds: opening, settling, revealing, refunds and payouts | platform, `@youknow/shared`; other slices never import it |
 | `src/features/transactions/` | The queue of signed transactions of one wallet | platform, `@youknow/shared`; other slices never import it |
 | `src/features/payments/` | Which signed payment to submit, and what became of it | platform, `@youknow/shared`; other slices never import it |
-| `src/platform/` | Settings, log, node client, loop runner, database queries | `@youknow/shared`, never composition (lint) |
+| `src/platform/` | Settings, log, problems, node client, loop runner, database queries | `@youknow/shared`, never composition (lint) |
 
 Product code goes into `src/features/<slice>/`, with the same layers inside as in
 [`app/AGENTS.md`](../app/AGENTS.md): `domain`, `ports`, `usecases`, `adapters`. Slices meet only in `composition`.
@@ -31,7 +31,8 @@ Product code goes into `src/features/<slice>/`, with the same layers inside as i
 6. Every package is bundled into `dist/`, so all of them are `devDependencies`.
 
 7. Send only through `features/transactions`. A saved row that is still `open` is never deleted or skipped.
-8. No silent failures: throw, or report a problem. An error text from the node goes through `withoutCallData`, because
+8. No silent failures: throw, or report a problem through `platform/problems`. Report it again on every step while it
+   lasts: one that is not reported for 15 minutes counts as gone. An error text from the node goes through `withoutCallData`, because
    viem puts the whole request into it.
 9. The relayer has one queue. Add its actions to the list in `composition/loops.ts`: the order there is the priority.
 

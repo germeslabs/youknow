@@ -26,13 +26,17 @@ export function createClaims(deps: {
   const { entries, reader, reportProblem, onError } = deps;
   /** How often a contract has refused each claim. Starts again after a restart. */
   const rejections = new Map<string, number>();
-  const isBlocked = ({ key }: RoundAction) => (rejections.get(key) ?? 0) >= REJECTIONS_TO_BLOCK;
+  /** Claims that are not tried any more, with the reason. */
+  const blocked = new Map<string, string>();
+  const isBlocked = ({ key }: RoundAction) => blocked.has(key);
 
   return async function chooseAction(state: {
     block: { number: bigint; timestampMs: number };
     isDelayed: (actionKey: string) => boolean;
   }): Promise<RoundAction | undefined> {
     const { block, isDelayed } = state;
+    // Every time, because a problem that is not reported any more counts as gone.
+    for (const [key, reason] of blocked) reportProblem("claim_blocked", key, true, { reason });
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
     const found = (await entries.look(block.number)).filter((item) => mayClaim(item, time));
 
@@ -77,7 +81,7 @@ export function createClaims(deps: {
     return ({ reason }: { reason: string }) => {
       const count = (rejections.get(key) ?? 0) + 1;
       rejections.set(key, count);
-      if (count >= REJECTIONS_TO_BLOCK) reportProblem("claim_blocked", key, true, { reason });
+      if (count >= REJECTIONS_TO_BLOCK) blocked.set(key, reason);
     };
   }
 

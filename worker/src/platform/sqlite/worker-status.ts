@@ -43,6 +43,28 @@ export function forgetOtherLoops(db: SqliteDatabase, loops: string[]): void {
   );
 }
 
+/**
+ * Gives every loop a row before its first step. Without one, a loop that has never completed a step would not be missed.
+ * An old row stays: a worker that crashes again and again must look silent.
+ */
+export function addMissingLoops(db: SqliteDatabase, loops: string[], now: number): void {
+  db.prepare(
+    `INSERT INTO worker_status (name, updated_at) SELECT value, ? FROM json_each(?) WHERE true
+     ON CONFLICT (name) DO NOTHING`,
+  ).run(now, JSON.stringify(loops));
+}
+
+/** When the slowest of these loops has completed its last step. */
+export function oldestStep(db: SqliteDatabase, loops: string[]): number {
+  const row = db
+    .prepare(
+      `SELECT min(updated_at) AS time FROM worker_status
+       WHERE name IN (SELECT value FROM json_each(?))`,
+    )
+    .get(JSON.stringify(loops));
+  return Number(row?.time ?? 0);
+}
+
 /** Records that a loop has completed a step. */
 export function saveStep(db: SqliteDatabase, loop: string, now: number): void {
   db.prepare(

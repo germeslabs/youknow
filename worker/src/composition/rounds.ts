@@ -15,7 +15,7 @@ import type { ChainClient } from "#/platform/chain/client";
 import { findMarketMistakes } from "#/platform/chain/check-market";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
-import { createProblemLog } from "#/platform/logging/problem-log";
+import type { ProblemBook } from "#/platform/problems/create-problems";
 import type { createPrices } from "./prices";
 import type { SenderSettings } from "./sender-step";
 
@@ -24,12 +24,13 @@ export function createRounds(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
+  problems: ProblemBook;
   deployments: Deployment[];
   sending: SenderSettings;
   series: { lastStart: bigint } | undefined;
   prices: ReturnType<typeof createPrices>;
 }) {
-  const { db, client, logger, deployments, sending, series, prices } = deps;
+  const { db, client, logger, problems, deployments, sending, series, prices } = deps;
   const reader = createRoundReader(client);
   const onError = (error: unknown, subject: string) =>
     logger.error({ err: error, subject }, "could not prepare the work on rounds");
@@ -45,7 +46,7 @@ export function createRounds(deps: {
       settlementFee,
       trial: createSettlementTrial(client, sending.accounts.organizer.address),
       savePrices: prices.save,
-      reportProblem: createProblemLog(logger),
+      reportProblem: problems.set,
       now: Date.now,
     }),
     requests: createSqliteRoundRequests(db),
@@ -57,7 +58,7 @@ export function createRounds(deps: {
     deployments,
     current: sending.market,
     ...(series ? { series } : {}),
-    reportProblem: createProblemLog(logger),
+    reportProblem: problems.set,
     onError,
     now: Date.now,
   });
@@ -65,14 +66,14 @@ export function createRounds(deps: {
   const reveals = createReveals({
     entries,
     forecasts: createSqliteForecasts(db),
-    reportProblem: createProblemLog(logger),
+    reportProblem: problems.set,
     onSkipped: (subject, reason) => logger.warn({ subject, reason }, "cannot reveal a forecast"),
     onError,
   });
   const claims = createClaims({
     entries,
     reader: createClaimReader(client, db),
-    reportProblem: createProblemLog(logger),
+    reportProblem: problems.set,
     onError,
   });
   // Each wallet has its own look at the entries: the two loops run at the same time and pause at different moments.

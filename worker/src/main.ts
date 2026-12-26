@@ -29,15 +29,9 @@ try {
     relayer: privateKeyToAccount(walletKeys.relayer),
   };
   const market = deployments.current;
-  if (!accounts) {
-    // Normal before the first deployment. After it nobody settles rounds or sends payments.
-    if (market) logger.error({ problem: "no_wallet_keys" }, "no wallet keys, sending nothing");
-    else logger.warn("no wallet keys, sending no transactions");
-  }
-
-  if (market && !config.pythApiKey) {
-    logger.error({ problem: "pyth_key_rejected" }, "no Pyth key, rounds cannot be settled");
-  }
+  // Normal before the first deployment. After it the worker also reports missing keys as problems.
+  if (!accounts) logger.warn("no wallet keys, sending no transactions");
+  if (!config.pythApiKey) logger.warn("no Pyth key, rounds cannot be settled");
 
   const stop = new AbortController();
   process.once("SIGTERM", () => stop.abort());
@@ -63,6 +57,7 @@ try {
     client,
     logger,
     deployments: usable,
+    current: market,
     pythApiKey: config.pythApiKey,
     ...(series ? { series } : {}),
     ...(sending ? { sending } : {}),

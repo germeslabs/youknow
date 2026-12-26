@@ -1,16 +1,21 @@
 import type { Deployment } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
-import { createProblemLog } from "#/features/events/adapters/log-problems";
 import { createSqliteEventStore } from "#/features/events/adapters/sqlite-event-store";
 import { createViemEventSource } from "#/features/events/adapters/viem-event-source";
 import { createEventReader } from "#/features/events/usecases/create-event-reader";
+import { createBalanceWatch } from "#/features/transactions/usecases/create-balance-watch";
 import type { ChainClient } from "#/platform/chain/client";
 import type { Logger } from "#/platform/logging/logger";
+import { createProblems, type ProblemBook } from "#/platform/problems/create-problems";
+import { oldestStep } from "#/platform/sqlite/worker-status";
 import { firstAction } from "./first-action";
 import { createPayments } from "./payments";
 import { createPrices } from "./prices";
 import { createRounds } from "./rounds";
 import { createSenderStep, type SenderSettings } from "./sender-step";
+
+/** A loop without a completed step for this long is failing. Longer than the longest pause between two steps. */
+const LOOP_IS_LATE_MS = 90_000;
 
 export type StepContext = {
   /**
@@ -37,17 +42,20 @@ export function createLoops(deps: {
   client: ChainClient;
   logger: Logger;
   deployments: Deployment[];
+  /** The market that needs both keys. Nothing before the first deployment. */
+  current: Deployment | undefined;
   pythApiKey: string | undefined;
   /** The hourly series. Not given when it is off. */
   series?: { lastStart: bigint };
   sending?: SenderSettings;
 }): LoopDefinition[] {
-  const { db, client, logger, deployments, pythApiKey, series, sending } = deps;
+  const { db, client, logger, deployments, current, pythApiKey, series, sending } = deps;
+  const problems = createProblems({ db, logger, now: Date.now });
   const readEvents = createEventReader({
     source: createViemEventSource(client, logger),
     store: createSqliteEventStore(db),
     deployments,
-    reportProblem: createProblemLog(logger),
+    reportProblem: problems.set,
     onError: (error, market) => logger.error({ err: error, market }, "could not read a market"),
     now: Date.now,
   });
@@ -55,23 +63,25 @@ export function createLoops(deps: {
   const payments = createPayments({
     db,
     client,
-    logger,
+    problems,
     deployments,
     relayer: sending?.accounts.relayer.address,
     holdsLease: () => holdsLease(),
   });
-  const prices = createPrices({ db, client, logger, deployments, pythApiKey });
+  const prices = createPrices({ db, client, logger, problems, deployments, pythApiKey });
   const createSenders = (settings: SenderSettings) =>
     createSenderLoops({
       db,
       client,
       logger,
+      problems,
       sending: settings,
       payments: payments.sender,
       rounds: createRounds({
         db,
         client,
         logger,
+        problems,
         deployments,
         sending: settings,
         series,
@@ -85,8 +95,19 @@ export function createLoops(deps: {
     { name: "prices", intervalMs: 3_000, step: prices.collect },
     // Ends payments that are late and finds the ones that somebody else has submitted.
     { name: "payments", intervalMs: 5_000, step: payments.check },
+    // Reports what is wrong with the settings, and closes the problems that nobody reports any more.
+    {
+      name: "problems",
+      intervalMs: 10_000,
+      step: async () => {
+        problems.set("no_wallet_keys", "settings", current !== undefined && !sending);
+        problems.set("pyth_key_rejected", "settings", current !== undefined && !pythApiKey);
+        problems.closeForgotten(Date.now() - oldestStep(db, working) < LOOP_IS_LATE_MS);
+      },
+    },
     ...(sending ? createSenders(sending) : []),
   ];
+  const working = loops.map(({ name }) => name).filter((name) => name !== "problems");
   return loops.map((loop) => ({
     ...loop,
     step: (context) => {
@@ -100,6 +121,7 @@ function createSenderLoops(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
+  problems: ProblemBook;
   sending: SenderSettings;
   payments: ReturnType<typeof createPayments>["sender"];
   rounds: ReturnType<typeof createRounds>;
@@ -107,6 +129,16 @@ function createSenderLoops(deps: {
   const { payments, rounds, ...common } = deps;
   const { organizer, relayer } = deps.sending.accounts;
   return [
+    // Warns before a wallet runs out of ETH.
+    {
+      name: "balances",
+      intervalMs: 60_000,
+      step: createBalanceWatch({
+        wallets: [organizer.address, relayer.address],
+        readBalance: (address) => deps.client.getBalance({ address }),
+        reportProblem: deps.problems.set,
+      }),
+    },
     // Sends from the organizer wallet: opens, settles, voids and marks.
     {
       name: "organizer",

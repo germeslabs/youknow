@@ -73,6 +73,7 @@ it("opens one round of the series, settles it with the exact fee and opens the n
       client: chain,
       logger,
       deployments: [deployment],
+      current: deployment,
       pythApiKey: undefined,
       series: { lastStart: 10n ** 11n },
       sending: {
@@ -144,6 +145,7 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
     deployments: [lowercase],
+    current: lowercase,
     pythApiKey: undefined,
     sending: {
       accounts: { organizer, relayer },
@@ -227,6 +229,7 @@ it("marks an unsold entry that nobody has revealed, from the organizer wallet", 
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: () => {} } }),
     deployments: [deployment],
+    current: deployment,
     pythApiKey: undefined,
     sending: {
       accounts: { organizer, relayer },

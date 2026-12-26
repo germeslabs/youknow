@@ -4,6 +4,7 @@ import type { SqliteDatabase } from "@youknow/shared/db";
 import type { Logger } from "#/platform/logging/logger";
 import { startLoop } from "#/platform/runtime/loop";
 import {
+  addMissingLoops,
   forgetOtherLoops,
   holdsLease,
   releaseLease,
@@ -57,10 +58,9 @@ export async function runWorker(
     return "stopped";
   }
 
-  forgetOtherLoops(
-    db,
-    loops.map((loop) => loop.name),
-  );
+  const names = loops.map((loop) => loop.name);
+  forgetOtherLoops(db, names);
+  addMissingLoops(db, names, now());
 
   const leaseLost = new AbortController();
   let renewedAt = now();
@@ -94,7 +94,7 @@ export async function runWorker(
       onError: (error) => logger.error({ err: error, loop: name }, "step failed"),
     }),
   );
-  logger.info({ loops: loops.map((loop) => loop.name) }, "worker started");
+  logger.info({ loops: names }, "worker started");
 
   await aborted(AbortSignal.any([signal, leaseLost.signal]));
   if (leaseLost.signal.aborted) logger.error("lost the lease, stopping");

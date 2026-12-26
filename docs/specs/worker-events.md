@@ -2,13 +2,13 @@
 
 Status: approved. Built, except for the events of a real deployment: there is none yet.
 
-The event reader is one of the four loops of the worker. It copies the events of the market contract into the database,
+The event reader is one of the loops of the worker. It copies the events of the market contract into the database,
 where the site, the API and the MCP server read lists and history. The worker itself needs it for one thing: the list of
 buyers to refund, which the contract does not return. Everything else about the worker is in [worker.md](worker.md), the
 events themselves are in [contract.md](contract.md#7-events).
 
-Decided by Alex on 26 December: the reader runs every 10 seconds, uses the public node, and writes delays to the log
-only. Showing them in `/api/health` and in Telegram is step 5 of [worker.md](worker.md#13-first-version-and-later).
+Decided by Alex on 26 December: the reader runs every 10 seconds, uses the public node, and only reports
+delays. Showing them in `/api/health` and in Telegram is step 5 of [worker.md](worker.md#13-first-version-and-later).
 
 Out of scope: queries of the site, transactions, prices, the table `worker_problems`, and the court market.
 
@@ -95,7 +95,7 @@ rejected, and 400 requests, 8 at a time, took 7 seconds without an error. A day 
    without code is logged as an error and not read, so that it does not stop the work on the current one. If the node does
    not answer, the worker keeps trying.
 
-Two problems are logged with their code, once when they appear and once when they are gone:
+Two problems are reported (`docs/specs/worker.md`, section 10):
 
 | Code | When |
 | --- | --- |

@@ -180,8 +180,8 @@ it("gives up on a buyer who cannot be paid after five rejections, and pays the o
     expect(problems).toEqual([]);
     action?.onRejected?.({ reason: "Blocked" });
   }
-  expect(problems).toEqual([`claim_blocked ${refundKey(alice)}`]);
   expect((await next())?.key).toBe(refundKey(bob));
+  expect(problems).toEqual([`claim_blocked ${refundKey(alice)}`]);
 
   refunds.set(bob, "refunded");
   isPayoutReady = false;
