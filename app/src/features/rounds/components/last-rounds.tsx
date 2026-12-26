@@ -33,7 +33,7 @@ export function LastRounds({
 			role="img"
 			aria-label={`Last ${last.length} ${last.length === 1 ? "round" : "rounds"}: ${parts.map(({ name, count }) => `${count} ${name}`).join(", ")}`}
 			className={cn(
-				"flex w-[82px] gap-1 max-md:mt-[3px] md:w-[104px] min-[68.8rem]:w-[clamp(118px,17vw,220px)]",
+				"flex w-[82px] gap-1 max-[68.8rem]:mt-[3px] md:w-[104px] min-[68.8rem]:w-[clamp(118px,17vw,220px)]",
 				className,
 			)}
 		>

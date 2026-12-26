@@ -19,7 +19,7 @@ import { type Account, hasOutside, isTooSure, sureOf, totalsOf } from "./model";
 import { useMore } from "./more";
 import { usePage } from "./page-context";
 import styles from "./pages.module.css";
-import { callsText, narrow, rightText, wide } from "./parts";
+import { callsText, rightText, wide } from "./parts";
 import { ResultsChart } from "./results-chart";
 import { Section } from "./section";
 import { Honesty } from "./seller-charts";
@@ -166,8 +166,13 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 								address={address}
 								name={name}
 								isMarked={isOurs && hasOutside(data.sellers)}
-								detail={<LastRounds rounds={rounds} className={narrow} />}
-								className="gap-2.5 min-[68.8rem]:gap-3.5 md:[&_b]:whitespace-nowrap"
+								detail={
+									<LastRounds
+										rounds={rounds}
+										className="min-[68.8rem]:hidden"
+									/>
+								}
+								className="gap-2.5 min-[68.8rem]:gap-3.5 max-md:[&_b]:wrap-normal md:[&_b]:whitespace-nowrap"
 								markClassName={cn("size-[38px]", wide)}
 							/>
 						),

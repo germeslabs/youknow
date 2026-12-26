@@ -162,7 +162,8 @@ is in the table. Over a few rounds a result is mostly luck, so the last line of 
 promise the next ones.
 
 **On a phone** the pages have the same content in the same order. Tables keep the name and the main numbers, lists put the
-details below the name, and the names of a chart stand under it. The menu with the
+details below the name, and the names of a chart stand under it. The table of sellers shows every coin. If a new coin
+does not fit, the table scrolls inside its card and the page does not. The menu with the
 three pages is at the bottom, and the window that connects an agent comes from the bottom. An address that has never
 traded shows the list of its page.
 
