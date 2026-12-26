@@ -6,6 +6,7 @@ import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-rou
 import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
 import type { LoadPricesFn } from "#/features/rounds/ports/prices";
 import { createClaims } from "#/features/rounds/usecases/create-claims";
+import { createMarks } from "#/features/rounds/usecases/create-marks";
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
 import { createEntryLook } from "#/features/rounds/usecases/create-entry-look";
 import { createRevealWatch } from "#/features/rounds/usecases/create-reveal-watch";
@@ -75,5 +76,16 @@ export function createRounds(deps: {
     onError,
     now: Date.now,
   });
-  return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all, claims, watchReveals };
+  // Not the look of the relayer: the two loops run at the same time and pause at different moments.
+  const marks = createMarks({
+    entries: createEntryLook({ reader, deployments, onError, now: Date.now }),
+  });
+  return {
+    organizer,
+    marks,
+    urgentReveals: reveals.urgent,
+    reveals: reveals.all,
+    claims,
+    watchReveals,
+  };
 }

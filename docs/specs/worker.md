@@ -3,7 +3,7 @@
 Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
 lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
 that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, revealing
-forecasts, refunds and payouts. Marking and voiding are not written yet.
+forecasts, refunds, payouts, and marking unrevealed entries. Voiding is not written yet.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it

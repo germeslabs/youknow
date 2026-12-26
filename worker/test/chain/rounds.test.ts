@@ -236,6 +236,47 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
   db.close();
 });
 
+it("marks an unsold entry that nobody has revealed, from the organizer wallet", async () => {
+  const { client, market, usdc, priceSource } = local;
+  const db = openDatabase();
+  const loops = createLoops({
+    db,
+    client: createChainClient(local.url),
+    logger: createLogger({ stream: { write: () => {} } }),
+    deployments: [deployment],
+    configured: [deployment],
+    pythApiKey: undefined,
+    sending: {
+      accounts: { organizer, relayer },
+      market: deployment,
+      maxFeePerGas: 100n * 10n ** 9n,
+    },
+  });
+  const send = async (contract: LocalChain["market"], functionName: string, args: unknown[]) => {
+    const hash = await client.writeContract({ ...contract, functionName, args });
+    expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
+  };
+  const start = (await client.getBlock()).timestamp + 600n;
+  const feed: Hex = `0x${"1".repeat(64)}`;
+  await send(market, "openRound", [start, 480n, [feed], `0x${"0".repeat(64)}`, 600n, 3_600n]);
+  await send(usdc, "mint", [organizer.address, 10n ** 7n]);
+  await send(usdc, "approve", [market.address, 10n ** 7n]);
+  await send(market, "commitForecast", [1n, feed, 1_000_000n, 1_600_000n]);
+  for (const at of [start, start + 480n]) {
+    await send(priceSource, "setPrices", [at, [{ price: at, expo: -8, publishTime: at }]]);
+  }
+  await client.setNextBlockTimestamp({ timestamp: start + 480n });
+  await send(market, "settleRound", [1n, [], []]);
+  await client.setNextBlockTimestamp({ timestamp: start + 1_080n });
+  await client.mine({ blocks: 1 });
+
+  await loops.find(({ name }) => name === "organizer")?.step({ holdsLease: () => true });
+  const reader = createRoundReader(createChainClient(local.url));
+  const [entry] = await reader.entries(deployment, [1n], (await reader.latestBlock()).number);
+  expect(entry?.status).toBe(3);
+  db.close();
+});
+
 it("opens nothing when the node did not show the contract of another market at the start", async () => {
   const { client } = local;
   const db = openDatabase();

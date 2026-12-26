@@ -25,6 +25,7 @@ pnpm dev:worker
 - **Reveal.** Sends the stored forecast of every entry from the relayer wallet as soon as its round is settled.
   `reveal-watch` reports the sold entries that are at risk, whatever the relayer is busy with.
 - **Refunds and payouts.** Sends the money to every buyer and seller as soon as the contract allows it.
+- **Marking.** Gives the worst score to an entry that nobody has revealed in time, also when nobody has bought it.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
   `shared/src/deployments.json` has no contract. Any other market without a contract is logged and looked for every
   30 seconds, in a loop `deployments` that runs only then. If the node does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or

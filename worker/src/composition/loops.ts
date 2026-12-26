@@ -131,7 +131,11 @@ function createSenderLoops(deps: {
     {
       name: "organizer",
       intervalMs: 3_000,
-      step: createSenderStep({ ...common, account: organizer, chooseAction: rounds.organizer }),
+      step: createSenderStep({
+        ...common,
+        account: organizer,
+        chooseAction: firstAction([rounds.organizer, rounds.marks]),
+      }),
     },
     // Reports sold entries that may miss their reveal, also while the relayer waits for something else.
     { name: "reveal-watch", intervalMs: 10_000, step: rounds.watchReveals },
