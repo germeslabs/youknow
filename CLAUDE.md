@@ -32,4 +32,9 @@ Remove a folder's `.gitkeep` when you add its first real file.
 ## Rules
 
 - This repository is public. Never commit private keys, API keys, `.env` files or unrevealed forecasts.
-- Changes reach `main` through a pull request approved by a code owner.
+- Changes reach `main` through a pull request approved by a code owner of every changed file, as listed in
+  `.github/CODEOWNERS`. @IvanPavlyshyn and @abraxas93 own everything. @KonAnTur can also approve the interface of the
+  site, and nothing else: not pages that read data, payments, the MCP, the API or other server code of `app/`, and
+  nothing outside `app/`. Nobody approves their own pull request.
+- Add a new interface folder to `.github/CODEOWNERS` in the pull request that creates it. `app/AGENTS.md` says what
+  interface code may not contain.
