@@ -150,15 +150,17 @@ it("asks to repeat when one server of the node knows the entry of a seller and a
 });
 
 it("asks USDC about the balance and the nonce of the signer", async () => {
+	const signed = { ...message, signature: "0x12" } as const;
 	const readContract = vi.fn(async ({ functionName }) =>
 		functionName === "balanceOf" ? 7n : true,
 	);
 	const reader = createViemMarketReader({
 		readContract,
 	} as unknown as ChainClient);
-	expect(
-		await reader.loadWallet(deployment, { ...message, signature: "0x12" }),
-	).toEqual({ balance: 7n, isNonceUsed: true });
+	expect(await reader.loadWallet(deployment, signed)).toEqual({
+		balance: 7n,
+		isNonceUsed: true,
+	});
 	expect(
 		readContract.mock.calls.map(([call]) => [
 			call.address,
