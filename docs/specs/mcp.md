@@ -285,6 +285,17 @@ the two-step signing, never send keys. Codex recommends that length for the part
 
 Codex stops a tool call after 60 seconds by default, so no call may take longer than 30.
 
+**MCP Registry.** `server.json` in the repository root describes the server for the
+[official MCP Registry](https://modelcontextprotocol.io/registry/remote-servers), where catalogs and agents look for
+servers. It has only the address, because there is no package to install.
+
+- The name `io.github.germeslabs/youknow` can be published only by an owner of the `germeslabs` organization on GitHub.
+- Publishing is a manual step: `mcp-publisher login github`, then `mcp-publisher publish` from the repository root.
+  Nothing publishes the file automatically.
+- `version` is the one in `serverInfo` (`app/src/features/mcp/api/endpoint.ts`). Change both together. A published version
+  cannot be changed, so a new description needs a new version.
+- The description says that the money is test money. Change it when the network changes.
+
 ## 9. Code
 
 - `mcp-handler` 2.x with `@modelcontextprotocol/server` 2.x and `zod` 4. It keeps no sessions, so a restart of `web`

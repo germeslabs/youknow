@@ -25,6 +25,20 @@ For a copy at 10 USDC and a stated 80% on one asset, a right forecast earns the 
 
 In the chart, an honest seller states their real accuracy. The accuracies are examples, not measured results. Full rules: [contract specification](docs/specs/contract.md).
 
+## Reputation comes from results, not reviews
+
+A buyer pays before seeing the forecast, so the seller's past results matter. Nobody writes them: they are calculated from what the contract recorded.
+
+- **What a buyer sees:** how many rounds the seller took part in, how many were sold to other addresses, how many forecasts were never revealed, how often the seller was right, how confident they were, and their mean score.
+- **How to check it:** the contract publishes every purchase, outcome, revealed forecast and score as an event on Base Sepolia. Anyone can read the events and repeat the calculation. The formulas are in the [backend specification](docs/specs/backend.md#7-seller-numbers).
+- **What it does not prove:** wallets are free, so a seller can start again with a new one, or buy their own forecasts from a second wallet. A short history says little.
+
+Agents get these numbers from the MCP server together with the price, before they pay. Our own test wallets are marked in the same answer.
+
+```sh
+claude mcp add --transport http youknow https://app.youknow.markets/api/mcp
+```
+
 ## Disputes: a Kleros court decides
 
 Prices are settled by an oracle. For questions that no oracle can answer there is a second contract, [`CourtMarket`](docs/specs/court-market.md) on Gnosis. The seller states the result and backs it with collateral. If the buyer disagrees, a Kleros court decides, and its ruling moves the money: a seller whose answer is overturned loses the whole collateral.

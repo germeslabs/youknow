@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.germeslabs/youknow",
+  "title": "youknow",
+  "description": "Buy and sell price forecasts. Confidently wrong sellers pay buyers back. Testnet USDC.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/germeslabs/youknow#readme",
+  "repository": {
+    "url": "https://github.com/germeslabs/youknow",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://app.youknow.markets/api/mcp"
+    }
+  ]
+}
