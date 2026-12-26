@@ -116,6 +116,9 @@ collateral for an entry and the price for a purchase.
 Checks, in this order. Nothing is stored until all pass:
 
 1. The body and the ids are well formed. Price and collateral pass the rules of the contract.
+   The price of an entry is at least 0.01 USDC, otherwise 400 `payments.bad_price`. The contract has no such limit: at a
+   few base units its rounding takes away what a good forecast earns. Entries made directly in the contract are still
+   shown and sold.
 2. Without a payment header: checks 7 to 9 that need no signature, so that nobody signs for nothing, then 402 with the
    requirements. `maxTimeoutSeconds` is at most 300 and ends 5 seconds before the round start (*proposed*).
 3. The signature is valid for the signer, this market, this amount and these times. Smart wallets are checked through
@@ -319,7 +322,8 @@ of their entries has the name in `testWallet`, which is null for everybody else.
   list.
 - `web` gets one new variable, `BASE_SEPOLIA_RPC_URL`. It must not contain a paid key.
 - Chain tests run on Anvil with `YouKnowMarket` and a test token, like the worker's, not on the trial contract. Anvil is
-  used only in tests.
+  used only in tests. The site and the real worker run there as two processes with one database: entries, purchases,
+  delivery, and the claims after settlement.
 
 Pull requests, each small: shared rules and tables; envelopes; rounds and entries; payments;
 delivery; the claims function and health. Second step: the claims route, history and ratings.

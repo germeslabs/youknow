@@ -27,5 +27,9 @@ it("tells both sides what they can lose or get", () => {
 
 	expect(seller.join(" ")).toContain("at most 1.504 of the price");
 	expect(seller.join(" ")).toContain("costs 1.6 of the price");
-	expect(buyer.join(" ")).toContain("up to 1.504 of the price");
+	expect(seller.join(" ")).toContain("at least 0.01 USDC");
+	expect(buyer.join(" ")).toContain("up to 1.504 of the price before rounding");
+	expect(buyer.join(" ")).toContain(
+		"5 base units or 0.000005 USDC, the largest compensation after a miss is 8 units, 1.6 of the price",
+	);
 });

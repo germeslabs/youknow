@@ -122,6 +122,7 @@ jobs:
           node ../shared/scripts/abi.mjs --check FETCH_HEAD
       - run: forge test
       - run: node --test test/record-deployment.test.mjs
+      - run: node --test test/court/deal.test.mjs
   worker-chain:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.worker-chain != 'false' }}
@@ -143,3 +144,5 @@ jobs:
       - run: forge build
         working-directory: contracts
       - run: pnpm --filter @youknow/worker test:chain
+      # The site next to the real worker, with one database.
+      - run: pnpm --filter @youknow/app test:chain

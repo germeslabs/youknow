@@ -5,9 +5,12 @@ import {
 	COMMIT_NONCE_TAG,
 	MAX_PROBABILITY,
 	MIN_PROBABILITY,
+	MIN_SALE_PRICE,
+	PRICE_STEP,
 	SCORE_SCALE,
 	UNREVEALED_SCORE,
 } from "@youknow/shared";
+import { formatUsdc, largestRefunds } from "./money";
 
 export type MarketRules = {
 	summary: string;
@@ -49,6 +52,7 @@ export function describeMarketRules(): MarketRules {
 	const best = shareOf(assetScore(MAX_PROBABILITY, true));
 	const worst = -shareOf(assetScore(MAX_PROBABILITY, false));
 	const price = 10;
+	const smallestMiss = largestRefunds(PRICE_STEP).afterMiss - PRICE_STEP;
 
 	return {
 		summary:
@@ -66,14 +70,16 @@ export function describeMarketRules(): MarketRules {
 			"Committing is free. You choose the price of one copy and the number of copies.",
 			`You deposit ${collateral} of the price for each copy. It is locked until the round is settled or voided.`,
 			"If the score is above zero, you earn that share of the price for each sold copy, and your deposit comes back.",
-			`If the score is below zero, you earn nothing and pay that share of the price to each buyer from your deposit, at most ${worst} of the price per sold copy before rounding. Amounts are rounded by less than 0.000001 USDC per copy.`,
+			`If the score is below zero, you earn nothing and pay that share of the price to each buyer from your deposit, at most ${worst} of the price per sold copy before rounding. prepare_commit shows the most your own forecast can lose.`,
+			`Amounts are rounded by less than 0.000001 USDC per copy, always in favour of the buyer. A copy costs at least ${formatUsdc(MIN_SALE_PRICE)} here, so that this stays far below what a good forecast earns.`,
 			`A forecast that is not revealed in time costs ${unrevealed} of the price per sold copy. The server reveals it for you if it has it. Keep your own copy of the forecast and the salt.`,
 			"You have one entry in a round. It cannot be changed or cancelled.",
 			"A forecast between 45% and 55% counts as no firm opinion and is marked. On average it earns almost nothing, but one result still moves money: see 55% in the scores. Only 50% always scores zero.",
 		],
 		buyer: [
 			"The price is the most you can pay. You get back the part that the forecast did not earn.",
-			`If the score is below zero, you get the whole price back and a compensation of up to ${worst} of the price. If the forecast was not revealed in time, the compensation is ${unrevealed} of the price.`,
+			`If the score is below zero, you get the whole price back and a compensation of up to ${worst} of the price before rounding. If the forecast was not revealed in time, the compensation is ${unrevealed} of the price.`,
+			`Amounts are rounded by less than 0.000001 USDC per copy, always in your favour. An entry made directly in the contract can cost less than the ${formatUsdc(MIN_SALE_PRICE)} minimum for selling here. At the smallest price of the contract, ${PRICE_STEP} base units or ${formatUsdc(PRICE_STEP)}, the largest compensation after a miss is ${smallestMiss} units, ${Number(smallestMiss) / Number(PRICE_STEP)} of the price. It is never more than that share.`,
 			"A forecast is an opinion about probabilities. A right one can still lose you money in your own trade.",
 			"You can buy one copy of an entry. You do not see the forecast before the round starts.",
 			"get_round shows the past results of each seller. A short history proves little: a lucky seller looks like a good one, and anyone can make many wallets and keep the lucky one.",

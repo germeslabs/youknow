@@ -1,4 +1,9 @@
-import { COMMIT_NONCE_TAG, commitNonce } from "@youknow/shared";
+import {
+	COMMIT_NONCE_TAG,
+	commitNonce,
+	MIN_SALE_PRICE,
+	PRICE_STEP,
+} from "@youknow/shared";
 
 type Hex = `0x${string}`;
 
@@ -132,9 +137,11 @@ export function latestValidBefore(now: bigint, start: bigint): bigint {
 
 const MAX_UINT128 = 2n ** 128n - 1n;
 
-/** The same rules as in the contract, so that nobody signs an order that it would refuse. */
+/** The rules of the contract, so that nobody signs an order that it would refuse, and our own lowest price. */
 export function hasValidPrice({ price }: CommitOrder): boolean {
-	return price > 0n && price % 5n === 0n && price <= MAX_UINT128;
+	return (
+		price >= MIN_SALE_PRICE && price % PRICE_STEP === 0n && price <= MAX_UINT128
+	);
 }
 
 /** The collateral is 1.6 of the price for every copy and must cover at least one. */

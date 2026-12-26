@@ -4,6 +4,7 @@ import {
 	isUnsure,
 	MAX_PROBABILITY,
 	MIN_PROBABILITY,
+	MIN_SALE_PRICE,
 	PRICE_STEP,
 } from "@youknow/shared";
 import { z } from "zod";
@@ -48,10 +49,14 @@ const priceField = z
 			.refine(
 				(price) => BigInt(price) % PRICE_STEP === 0n,
 				`A multiple of ${PRICE_STEP} base units: 1 USDC is 1000000`,
+			)
+			.refine(
+				(price) => BigInt(price) >= MIN_SALE_PRICE,
+				`At least ${MIN_SALE_PRICE} base units, which is ${formatUsdc(MIN_SALE_PRICE)}: 1 USDC is 1000000`,
 			),
 	)
 	.describe(
-		`The most one buyer pays, in USDC base units (6 decimals). Default ${DEFAULT_PRICE}, which is 1 USDC`,
+		`The most one buyer pays, in USDC base units (6 decimals). At least ${MIN_SALE_PRICE}. Default ${DEFAULT_PRICE}, which is 1 USDC`,
 	);
 
 const output = z.object({
@@ -65,7 +70,9 @@ const output = z.object({
 	largestLossAfterMiss: z
 		.string()
 		.optional()
-		.describe("If all copies are sold and every asset is a confident miss"),
+		.describe(
+			"In USDC base units: what this forecast loses if it is revealed, all copies are sold and every asset goes against it. It hints at the forecast: show it to nobody before the round starts",
+		),
 	lossIfNotRevealed: z.string().optional(),
 	startsAt: z.int().optional().describe("Unix time when the round starts"),
 	warning: z.string().optional(),
@@ -188,7 +195,7 @@ export function registerPrepareCommit(
 				price,
 				collateral,
 			});
-			const refunds = largestRefunds(price);
+			const refunds = largestRefunds(price, probs);
 			const lossOf = (refund: bigint) => (refund - price) * BigInt(copies);
 			const afterMiss = lossOf(refunds.afterMiss);
 			const ifNotRevealed = lossOf(refunds.ifNotRevealed);
@@ -197,7 +204,7 @@ export function registerPrepareCommit(
 				.map(assetName);
 			return {
 				state: "sign" as const,
-				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} after a confident miss, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The rest comes back after the round. Do what check says before you sign: it needs code, and without it you trust this server to sell what you asked for. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
+				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} if every asset goes against this forecast, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The loss if every asset goes against you hints at your forecast, so keep it to yourself until the round starts. The rest comes back after the round. Do what check says before you sign: it needs code, and without it you trust this server to sell what you asked for. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
 				entry: null,
 				orderId: order.orderId,
 				expiresAt: Number(order.expiresAt),

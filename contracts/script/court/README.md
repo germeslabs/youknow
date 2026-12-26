@@ -49,8 +49,28 @@ The court is upgradeable. `deploy`, `offer` and `buy` stop if its code is not th
 
 `claim` pays everything that is due. `claim buyer`, `claim seller usdc` or `claim both xdai` pay only a part, for a side that cannot receive one of the coins.
 
+Anyone may trigger a payout, and the money always goes to the participants of the deal. `claim seller` is signed by the seller's wallet, `claim buyer` and a plain `claim` by the buyer's. If the wallet file has no private key for that wallet, the other one signs, so one key is enough. Both addresses are still needed.
+
+`status` shows the seller and the buyer of the deal. A wallet in `contracts/.env` that is not in this deal is shown separately.
+
 `cancel` only withdraws the offer. Run `claim` after it to return the deposits to the seller. Do it before the next offer, or reach the old deal with `DEAL=<id>`.
 
-The script works only with the current `CourtMarket`. It stops at a market of the earlier version, where the offer did not name the buyer; for that one use the script from commit `dffc409`.
+The script works only with the current `CourtMarket`. It stops at a market of the earlier version, where the offer did not name the buyer; for that one use the script from commit `dffc409`. `verify` makes the same check before it contacts the explorer.
 
 If a step fails or is not confirmed, run `status` first. A step that did not happen can be repeated.
+
+## Local regression checks
+
+`contracts/test/court/deal.test.mjs` runs this script on local Anvil nodes with disposable wallets and sends nothing outside.
+CI runs it too. From `contracts/`:
+
+```bash
+node --test test/court/deal.test.mjs
+```
+
+It checks that:
+
+- the seller gets the deposits of a cancelled offer back without the buyer's key, one coin at a time;
+- each `claim` is signed by the wallet described above and waits for a pending transaction of that wallet;
+- `status` and `claim` show the participants of the deal after another buyer was configured;
+- `verify` sends the current market to the explorer once, and never a market of another version.

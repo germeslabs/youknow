@@ -89,6 +89,9 @@ Returns one text kept in the repository, the same one a page can show. It must s
 - the question of a round, and that a tie counts as "not higher";
 - the price is the most a buyer can pay; the score table and one worked example with 80%;
 - what happens to the money in a voided round;
+- the largest compensation, 1.504 of the price, is before rounding: rounding is in favour of the buyer and makes it 1.6
+  at 5 base units, the smallest price of the contract;
+- our server sells no copy below 0.01 USDC;
 - a forecast not revealed in time costs the seller 1.6 of the price per sold copy;
 - a seller has one entry per round and cannot change it, a buyer has one copy per entry;
 - the seller's 1.6 of the price per copy is locked until settlement;
@@ -136,15 +139,18 @@ refused as well.
 2. A value outside 2000-8000 is refused here, although the contract would clip it: `62` instead of `6200` must not
    become a 20% forecast.
 3. Defaults: `price` 1 USDC and `copies` 3, a collateral of 4.8 USDC. The seller may choose other values
-   within the contract rules. The planned wallet policy signs at most 5 USDC at a time, so more copies need a higher
-   wallet limit. The tool takes at most 1,000 copies and a price of at most 15 digits in base units.
+   within the contract rules, but not a price below 0.01 USDC, see section 4 of [backend.md](backend.md).
+   The planned wallet policy signs at most 5 USDC at a time, so more copies need a higher wallet limit. The tool takes at most 1,000 copies and a price of at most 15 digits in base units.
 4. `seller` must be the wallet that signs. The hash contains it, and a forecast for another address can never be revealed.
 5. The server checks the time, the pause and the balance first, so that a refused sale takes no place among the
    forecasts of the round. Then it creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
    server loses its copy, only the seller can reveal the forecast.
-6. The answer states the most the seller can lose with every copy sold, with the same rounding for each copy. Where the
-   product is exact it is 1.504 of the price per copy, or 1.6 if not revealed. For a
-   value between 4500 and 5500 it adds a warning, not a refusal.
+6. The answer states the most the seller can lose with every copy sold, with the same rounding for each copy.
+   `largestLossAfterMiss` is for this very forecast, if every asset goes against it, not the limit of the model: ETH 62%
+   and SOL 49% with three copies at 1 USDC can lose 1.0803 USDC. At 80% on every asset it is 1.504 of the price per copy
+   before rounding. It hints at the sealed forecast, so the answer tells the seller to keep it private until the start.
+   `lossIfNotRevealed` is 1.6 of the price per copy. For a value between 4500 and 5500 the answer adds a
+   warning, not a refusal.
 7. The second call works as in `prepare_buy`. Signing an expired order is refused: prepare again, which also makes a new
    envelope.
 
