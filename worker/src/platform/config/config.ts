@@ -1,16 +1,36 @@
 import { z } from "zod";
 
+/** 32 bytes in hexadecimal, from 1 to the order of the secp256k1 curve minus 1. */
+const privateKeySchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^(0x)?[0-9a-f]{64}$/, "is not a private key")
+  .transform((value) => `0x${value.replace(/^0x/, "")}` as const)
+  .refine((key) => BigInt(key) > 0n && BigInt(key) < CURVE_ORDER, "is not a private key");
+
+const CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+
 const configSchema = z.object({
   SQLITE_PATH: z.string(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  ORGANIZER_PRIVATE_KEY: privateKeySchema.optional(),
+  RELAYER_PRIVATE_KEY: privateKeySchema.optional(),
 });
 
-/** Never written to the log, whoever tries to. */
-const secretVariables = ["PYTH_API_KEY", "ORGANIZER_PRIVATE_KEY", "RELAYER_PRIVATE_KEY"];
+/** Every variable with such a name is a secret, so a new key cannot be forgotten here. */
+const secretName = /_(PRIVATE_KEY|API_KEY|TOKEN)$/;
+
+/** The only node address that may appear in the log. */
+const publicNode = /^https:\/\/sepolia\.base\.org\/?$/;
+
+export type PrivateKey = `0x${string}`;
 
 export type WorkerConfig = {
   sqlitePath: string;
   logLevel: "debug" | "info" | "warn" | "error";
+  /** Not set: the worker sends no transactions. */
+  walletKeys?: { organizer: PrivateKey; relayer: PrivateKey };
 };
 
 type Env = Record<string, string | undefined>;
@@ -27,18 +47,58 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
     });
     throw new Error(`Wrong configuration. ${problems.join(". ")}`);
   }
-  return { sqlitePath: parsed.data.SQLITE_PATH, logLevel: parsed.data.LOG_LEVEL };
+  const { ORGANIZER_PRIVATE_KEY: organizer, RELAYER_PRIVATE_KEY: relayer } = parsed.data;
+  if (Boolean(organizer) !== Boolean(relayer)) {
+    const missing = organizer ? "RELAYER_PRIVATE_KEY" : "ORGANIZER_PRIVATE_KEY";
+    throw new Error(`Wrong configuration. ${missing} is not set. Set both wallet keys or neither`);
+  }
+  if (organizer && organizer === relayer) {
+    throw new Error("Wrong configuration. The organizer and the relayer must be different wallets");
+  }
+  return {
+    sqlitePath: parsed.data.SQLITE_PATH,
+    logLevel: parsed.data.LOG_LEVEL,
+    ...(organizer && relayer ? { walletKeys: { organizer, relayer } } : {}),
+  };
 }
 
+/** Values that are never written to the log, whoever tries to. The longest first, so that a part does not hide the whole. */
 export function loadSecrets(env: Env = process.env): string[] {
-  const keys = secretVariables.map((name) => env[name]?.trim().replace(/^0x/, "") ?? "");
-  return [...keys, ...secretsInUrl(env.BASE_SEPOLIA_RPC_URL?.trim() ?? "")].filter(Boolean);
+  const keys = Object.entries(env)
+    .filter(([name]) => secretName.test(name))
+    .map(([, value]) => value?.trim().replace(/^0x/i, "") ?? "");
+  const secrets = [...keys, ...secretsInUrl(env.BASE_SEPOLIA_RPC_URL?.trim() ?? "")].filter(
+    Boolean,
+  );
+  // Inside a line of JSON a quote or a backslash looks different.
+  const written = secrets.flatMap((secret) => [secret, JSON.stringify(secret).slice(1, -1)]);
+  return [...new Set(written)].toSorted((a, b) => b.length - a.length);
 }
 
-/** A paid node has its key in the address. Libraries log parts of an address, so each part counts by itself. */
+/**
+ * A paid node has its key somewhere in the address: in the path, the query, the host name or the password. Libraries log
+ * the address in parts, encoded or not, so every part counts by itself. Shorter ones, such as `v2`, are not keys, and
+ * cutting them out would spoil the rest of the log.
+ */
+const SHORTEST_KEY = 6;
+
 function secretsInUrl(value: string): string[] {
-  if (!URL.canParse(value)) return [value];
-  const url = new URL(value);
-  const parts = [...url.pathname.split("/"), ...url.searchParams.values()];
-  return [url.username, url.password, ...parts.filter((part) => part.length >= 16)];
+  if (publicNode.test(value)) return [];
+  const forms = [value, ...(URL.canParse(value) ? [new URL(value).href] : [])];
+  const parts = forms.flatMap((form) => [
+    form,
+    ...form.split(/[/?#&=@]+/),
+    ...form.split(/[/?#&=@:.]+/),
+  ]);
+  return parts
+    .flatMap((part) => [part, decoded(part)])
+    .filter((part) => part.length >= SHORTEST_KEY);
+}
+
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
