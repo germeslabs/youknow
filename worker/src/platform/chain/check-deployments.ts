@@ -10,7 +10,7 @@ type Node = Pick<ChainClient, "getChainId" | "getCode">;
 /**
  * Returns the deployments the worker can work with. Reading events from a wrong address gives no error, only an empty
  * list, so this makes sure that the node serves the right chain and that the contracts exist. Throws when the chain or
- * the current deployment is wrong. An old deployment without a contract is logged and left out: it must not stop the
+ * the current deployment is wrong. Any other deployment without a contract is logged and left out: it must not stop the
  * work on the current one. Waits while the node does not answer.
  */
 export async function checkDeployments(
@@ -28,7 +28,7 @@ export async function checkDeployments(
     if (existing.has(deployment)) return true;
     const problem = `There is no contract at the market address ${deployment.market}`;
     if (deployment === current) throw new Error(problem);
-    logger.error(`${problem}. This old deployment is not watched`);
+    logger.error(`${problem}. It is not the current deployment, so the worker goes on without it`);
     return false;
   };
 
