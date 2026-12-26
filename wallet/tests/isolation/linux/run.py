@@ -4,6 +4,7 @@ action and a D-Bus rule, and removes them at the end. See README.md. Prints a ta
 
 import os
 import pty
+import pwd
 import secrets
 import select
 import shutil
@@ -97,6 +98,13 @@ def ask(method, answer):
     return found, screen.decode(errors="replace")
 
 
+def already_there():
+    """What `remove` would delete although this run did not make it."""
+    users = {user.pw_name for user in pwd.getpwall()}
+    paths = [str(path) for path in (POLICY, BUS_RULE, PROGRAMS, FOLDER) if path.exists()]
+    return paths + [user for user in (KEEPER, OWNER) if user in users]
+
+
 def install():
     run("useradd", "--system", "--home-dir", str(FOLDER), "--shell", "/usr/sbin/nologin", KEEPER)
     run("useradd", "--create-home", OWNER)
@@ -170,8 +178,8 @@ def main():
 if __name__ == "__main__":
     if os.geteuid() != 0 or "--throwaway-computer" not in sys.argv:
         sys.exit("Run it as root on a throwaway computer, with --throwaway-computer. It adds users and system rules.")
-    if POLICY.exists() or FOLDER.exists():
-        sys.exit("An earlier run is still installed.")
+    if found := already_there():
+        sys.exit(f"Already on this computer, remove it first: {', '.join(found)}")
     try:
         install()
         main()

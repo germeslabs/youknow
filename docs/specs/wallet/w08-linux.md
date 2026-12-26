@@ -31,7 +31,8 @@ not decide who may pay.
 
 **Result so far: Linux stays reads-only.** The Secret Service gives an unlocked keyring to every program of the same user. A
 test reads a stored Wallet Secret with `secret-tool`. Encryption, our item names and the owner's password do not change that.
-A separate system user does, see [below](#a-separate-system-user). The wallet is not built that way, so `Readiness` has no value that allows a payment, so no code can return one.
+A separate system user does, see [below](#a-separate-system-user). The wallet is not built that way:
+`Readiness` has no value that allows a payment.
 
 ### The store
 
@@ -108,6 +109,8 @@ What it would mean for the design:
   Service has to run under the system user too.
 - The keeper owns the polkit action, so the prompt can show the price and the round. The prompt is then the approval, and a
   window of the user is only a display.
+- The keeper has to check which system user calls and serve only the owner of the wallet. The one in the stand answers every
+  user of the computer, and polkit then asks that user for their own password, not the owner's.
 - The package has to add the user, the service, the D-Bus rule and the polkit action. That needs an administrator (W18).
 
 What stays open, also with this design:
