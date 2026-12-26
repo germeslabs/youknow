@@ -61,17 +61,20 @@ const rowSchema = z.object({
 export function openProfileStore({
   path,
   clock,
+  lockTimeoutMs = 5000,
 }: {
   path: string;
   clock: Clock;
+  /** How long to wait for a service that is just stopping. */
+  lockTimeoutMs?: number;
 }): Result<ProfileStore> {
   let db: DatabaseSync | undefined;
   try {
     // Creates the file for this user alone and leaves an existing one as it is.
     closeSync(openSync(path, "a", 0o600));
-    db = new DatabaseSync(path, { timeout: 5000, readBigInts: true });
-    // The same as in the journal: a commit survives a power failure, and only one service has the file.
-    db.exec("PRAGMA synchronous = EXTRA; PRAGMA fullfsync = ON; PRAGMA locking_mode = EXCLUSIVE");
+    db = new DatabaseSync(path, { timeout: lockTimeoutMs, readBigInts: true });
+    // The same as in the journal: a commit survives a power failure.
+    db.exec("PRAGMA synchronous = EXTRA; PRAGMA fullfsync = ON");
     prepare(db);
     return ok(createStore(db, clock));
   } catch {
@@ -83,7 +86,9 @@ export function openProfileStore({
 
 function prepare(db: DatabaseSync) {
   const read = (name: string) => Number(db.prepare(`PRAGMA ${name}`).get()?.[name]);
-  db.exec("BEGIN EXCLUSIVE");
+  // Only one service has the file until it closes it. The mode comes after BEGIN: set before, a failed attempt would keep
+  // its shared lock, and two services that start together would block each other.
+  db.exec("BEGIN EXCLUSIVE; PRAGMA locking_mode = EXCLUSIVE");
   const found = { application: read("application_id"), version: read("user_version") };
   const isNew = found.application === 0 && found.version === 0;
   const isOurs = found.application === applicationId && found.version === version;

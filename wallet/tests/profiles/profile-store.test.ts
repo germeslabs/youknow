@@ -55,6 +55,17 @@ it("does not open a file of another program", () => {
   expect(open(path)).toEqual(refuse("storage_unavailable"));
 });
 
+it("belongs to one service until it is closed", () => {
+  const path = newPath();
+  const first = unwrap(open(path));
+  const second = () => openProfileStore({ path, clock: fakeClock(1n), lockTimeoutMs: 10 });
+  expect(second()).toEqual(refuse("storage_unavailable"));
+  unwrap(first.save(saved));
+  expect(second()).toEqual(refuse("storage_unavailable"));
+  first.close();
+  unwrap(second()).close();
+});
+
 it("answers with a refusal after it was closed", () => {
   const store = unwrap(open(newPath()));
   store.close();
