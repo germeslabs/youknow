@@ -4,6 +4,7 @@ import { createProblemLog } from "#/features/events/adapters/log-problems";
 import { createSqliteEventStore } from "#/features/events/adapters/sqlite-event-store";
 import { createViemEventSource } from "#/features/events/adapters/viem-event-source";
 import { createEventReader } from "#/features/events/usecases/create-event-reader";
+import { createDeploymentSearch } from "#/platform/chain/check-deployments";
 import type { ChainClient } from "#/platform/chain/client";
 import type { Logger } from "#/platform/logging/logger";
 import { firstAction } from "./first-action";
@@ -48,7 +49,9 @@ export function createLoops(deps: {
   series?: { lastStart: bigint };
   sending?: SenderSettings;
 }): LoopDefinition[] {
-  const { db, client, logger, deployments, configured, pythApiKey, series, sending } = deps;
+  const { db, client, logger, configured, pythApiKey, series, sending } = deps;
+  // The loop `deployments` adds to this list, and the others read it in every step.
+  const deployments = [...deps.deployments];
   const readEvents = createEventReader({
     source: createViemEventSource(client, logger),
     store: createSqliteEventStore(db),
@@ -92,6 +95,16 @@ export function createLoops(deps: {
     { name: "prices", intervalMs: 3_000, step: prices.collect },
     // Ends payments that are late and finds the ones that somebody else has submitted.
     { name: "payments", intervalMs: 5_000, step: payments.check },
+    // Looks again for the markets that the node has not shown at the start.
+    ...(deployments.length < configured.length
+      ? [
+          {
+            name: "deployments",
+            intervalMs: 30_000,
+            step: createDeploymentSearch({ client, logger, all: configured, found: deployments }),
+          },
+        ]
+      : []),
     ...(sending ? createSenders(sending) : []),
   ];
   return loops.map((loop) => ({
