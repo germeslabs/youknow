@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { createLogger } from "#/platform/logging/logger";
 import { loadConfig, loadSecrets } from "./config";
 
 it("fills in defaults, also for variables that are set but empty", () => {
@@ -19,10 +20,74 @@ it("collects the secrets that are set", () => {
   expect(loadSecrets({ RELAYER_PRIVATE_KEY: "0xabc123", PYTH_API_KEY: "" })).toEqual(["abc123"]);
 });
 
-it("finds the key inside the address of a node, and leaves a public address readable", () => {
-  const key = "0123456789abcdefXYZ";
+const organizer = "a".repeat(64);
+const relayer = "b".repeat(64);
+const loadKeys = (ORGANIZER_PRIVATE_KEY?: string, RELAYER_PRIVATE_KEY?: string) => () =>
+  loadConfig({ SQLITE_PATH: "app.sqlite", ORGANIZER_PRIVATE_KEY, RELAYER_PRIVATE_KEY });
 
-  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: `https://node.example/v2/${key}/` })).toEqual([key]);
-  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: `https://node.example/?key=${key}` })).toEqual([key]);
-  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: "https://sepolia.base.org" })).toEqual([]);
+it("takes both wallet keys, with or without 0x, or neither", () => {
+  expect(loadKeys(organizer, `0x${relayer}`)().walletKeys).toEqual({
+    organizer: `0x${organizer}`,
+    relayer: `0x${relayer}`,
+  });
+  expect(loadKeys("", "")().walletKeys).toBeUndefined();
+});
+
+it("refuses one key, the same key twice and a wrong key, and never shows them", () => {
+  expect(loadKeys(organizer)).toThrow(/RELAYER_PRIVATE_KEY is not set/);
+  expect(loadKeys(undefined, relayer)).toThrow(/ORGANIZER_PRIVATE_KEY is not set/);
+  expect(loadKeys(organizer, `0x${organizer}`)).toThrow(/different wallets/);
+  for (const wrong of ["abc123", "0".repeat(64), "f".repeat(64), `${relayer}ff`]) {
+    expect(loadKeys(organizer, wrong)).toThrow(/RELAYER_PRIVATE_KEY: is not a private key/);
+    expect(loadKeys(organizer, wrong)).not.toThrow(new RegExp(wrong));
+  }
+});
+
+it("treats every variable named like a key as a secret", () => {
+  expect(
+    loadSecrets({ SOME_NEW_PRIVATE_KEY: "0Xabc123", BOT_TOKEN: "token-1", OTHER: "x" }),
+  ).toEqual(["token-1", "abc123"]);
+});
+
+const key = "k3y%2FwithSlash";
+it.each([
+  ["path", `https://node.example/v2/${key}/`],
+  ["query", `https://node.example/?key=${key}`],
+  ["password", `https://user:${key}@node.example/`],
+])("finds a key in the %s of the node's address, encoded and decoded", (_place, url) => {
+  const secrets = loadSecrets({ BASE_SEPOLIA_RPC_URL: url });
+
+  expect(secrets[0]).toBe(url);
+  expect(secrets).toEqual(expect.arrayContaining([key, "k3y/withSlash"]));
+  expect(secrets).not.toContain("v2");
+});
+
+it("finds a key in the host name and in a value that is not an address", () => {
+  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: "https://my-key-1.node.example" })).toContain(
+    "my-key-1",
+  );
+  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: "pasted-key" })).toEqual(["pasted-key"]);
+});
+
+it.each([
+  ["https://node.example.com/?key=abcdefgh12+ijklmnop34", "abcdefgh12 ijklmnop34"],
+  ["https://user:pa55@node.example.com/", "pa55"],
+  ["https://node.example.com/v2/ab=cd=ef12", "/v2/ab=cd=ef12"],
+  ["https://node.example.com/v2/ab=cd=ef12", "ab=cd=ef12"],
+  ["https://ab12c.rpc.io:8545/", "ab12c.rpc.io"],
+])("keeps every part of %s out of the log: %s", (url, part) => {
+  let line = "";
+  const secrets = loadSecrets({ BASE_SEPOLIA_RPC_URL: url });
+  createLogger({ secrets, stream: { write: (text) => void (line = text) } }).info(
+    { part, url },
+    part,
+  );
+
+  expect(JSON.parse(line)).toMatchObject({ message: "[redacted]", part: "[redacted]" });
+  expect(line).not.toContain(part);
+  expect(secrets).not.toContain("https:");
+});
+
+it("leaves the public node readable", () => {
+  expect(loadSecrets({ BASE_SEPOLIA_RPC_URL: "https://sepolia.base.org/" })).toEqual([]);
 });

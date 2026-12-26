@@ -8,6 +8,8 @@ export type TransactionHooks = {
   onFirstAttempt?: (attempt: Attempt) => void;
   /** Called again when a transaction was reopened after a chain reorganization and mined once more. */
   onClosed?: (transaction: ClosedTransaction) => void;
+  /** The result reported by `onClosed` is no longer true: the transaction is on its way again. */
+  onReopened?: (transaction: { nonce: number; actionKey: string }) => void;
 };
 
 export function createSqliteTransactionStore(deps: {
@@ -21,11 +23,12 @@ export function createSqliteTransactionStore(deps: {
   const { db, chainId, holdsLease, hooks = {} } = deps;
   const wallet = deps.wallet.toLowerCase();
 
-  const openAttempts = (): Attempt[] =>
+  /** Every open attempt, the lowest nonce first. */
+  const allOpen = (): Attempt[] =>
     db
       .prepare(
         `SELECT hash, nonce, action_key, signed_bytes FROM transactions
-         WHERE chain_id = ? AND wallet = ? AND state = 'open' ORDER BY rowid`,
+         WHERE chain_id = ? AND wallet = ? AND state = 'open' ORDER BY nonce, rowid`,
       )
       .all(chainId, wallet)
       .map((row) => ({
@@ -36,7 +39,10 @@ export function createSqliteTransactionStore(deps: {
       }));
 
   return {
-    openAttempts,
+    openAttempts: () => {
+      const open = allOpen();
+      return open.filter(({ nonce }) => nonce === open[0]?.nonce);
+    },
 
     lastUsed: () => {
       const row = db
@@ -52,8 +58,9 @@ export function createSqliteTransactionStore(deps: {
     add: (attempt, now) =>
       inTransaction(db, () => {
         if (!holdsLease()) return "lease lost";
-        const open = openAttempts();
-        if (open.some((other) => other.nonce !== attempt.nonce)) return "another is open";
+        const open = allOpen();
+        const isFirst = !open.some(({ nonce }) => nonce === attempt.nonce);
+        if (isFirst && open.length > 0) return "another is open";
         db.prepare(
           `INSERT INTO transactions (chain_id, hash, wallet, nonce, action_key, signed_bytes, state, created_at)
            VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`,
@@ -66,7 +73,7 @@ export function createSqliteTransactionStore(deps: {
           attempt.signedBytes,
           now,
         );
-        if (open.length === 0) hooks.onFirstAttempt?.(attempt);
+        if (isFirst) hooks.onFirstAttempt?.(attempt);
         return "added";
       }),
 
@@ -102,13 +109,27 @@ export function createSqliteTransactionStore(deps: {
     reopen: (nonce) =>
       inTransaction(db, () => {
         if (!holdsLease()) return "lease lost";
-        const reopened = db
+        const rows = db
           .prepare(
-            `UPDATE transactions SET state = 'open', block_number = NULL, closed_at = NULL
-             WHERE chain_id = ? AND wallet = ? AND nonce = ? AND state <> 'superseded'`,
+            `SELECT hash, action_key FROM transactions
+             WHERE chain_id = ? AND wallet = ? AND nonce = ? AND state IN ('succeeded', 'reverted')`,
           )
-          .run(chainId, wallet, nonce);
-        return reopened.changes > 0 ? "reopened" : "not ours";
+          .all(chainId, wallet, nonce);
+        const mined = rows[0];
+        if (!mined) return "not safe";
+        const actionKey = String(mined.action_key);
+        const repeated = db
+          .prepare(
+            "SELECT 1 FROM transactions WHERE chain_id = ? AND wallet = ? AND nonce > ? AND action_key = ?",
+          )
+          .get(chainId, wallet, nonce, actionKey);
+        if (repeated) return "not safe";
+        db.prepare(
+          `UPDATE transactions SET state = 'open', block_number = NULL, closed_at = NULL
+           WHERE chain_id = ? AND wallet = ? AND nonce = ?`,
+        ).run(chainId, wallet, nonce);
+        hooks.onReopened?.({ nonce, actionKey });
+        return "reopened";
       }),
   };
 }

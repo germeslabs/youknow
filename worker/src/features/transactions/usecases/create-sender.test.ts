@@ -320,7 +320,56 @@ it("leaves a dropped nonce to a person when it was superseded", async () => {
   await run(step, 80_000);
   expect(rows()).toEqual(["a 0 superseded"]);
   expect(node.broadcasts).toHaveLength(before);
-  expect(problems()).toEqual(["foreign_transaction"]);
+  expect(problems()).toContain("nonce_gap");
+
+  // A person has sent an empty transaction with this nonce.
+  node.used = 1;
+  node.mines = true;
+  await step();
+  expect(rows()).toEqual(["a 0 superseded", "b 1 succeeded"]);
+  expect(problems()).toEqual([]);
+});
+
+it("does not repeat a dropped transaction whose action was sent again later", async () => {
+  vi.spyOn(node.chain, "broadcast").mockImplementationOnce(async (bytes) =>
+    node.mine(bytes, false),
+  );
+  const step = createStep();
+  await run(step, 6_000);
+  expect(rows()).toEqual(["a 0 reverted", "a 1 succeeded"]);
+
+  node.used = 0;
+  node.receipts.clear();
+  await run(step, 80_000);
+  expect(rows()).toEqual(["a 0 reverted", "a 1 succeeded"]);
+  expect(problems()).toEqual(["nonce_gap"]);
+});
+
+it("first repeats the dropped transaction when a later one is already open", async () => {
+  const hooks = { onReopened: vi.fn() };
+  const step = createStep(hooks);
+  await step();
+  node.mines = false;
+  actions = [action("b")];
+  await step();
+  expect(rows()).toEqual(["a 0 succeeded", "b 1 open"]);
+
+  node.used = 0;
+  node.receipts.clear();
+  await run(step, 80_000);
+  expect(rows()).toEqual(["a 0 open", "b 1 open"]);
+  expect(hooks.onReopened).toHaveBeenCalledExactlyOnceWith({ nonce: 0, actionKey: "a" });
+  expect(node.broadcasts.at(-1)).toMatch(/^0x0_/);
+
+  // Raising the fee of the first one is allowed although the second one is open.
+  await run(step, 70_000);
+  expect(rows()).toEqual(["a 0 open", "b 1 open", "a 0 open"]);
+
+  node.mines = true;
+  actions = [];
+  await run(step, 60_000);
+  expect(rows()).toEqual(["a 0 replaced", "b 1 succeeded", "a 0 succeeded"]);
+  expect(problems()).toEqual([]);
 });
 
 it("reads nothing older than the block that showed the nonce as used", async () => {

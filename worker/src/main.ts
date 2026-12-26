@@ -18,6 +18,8 @@ try {
   const config = loadConfig();
   logger = createLogger({ level: config.logLevel, secrets });
 
+  if (!config.walletKeys) logger.warn("no wallet keys, sending no transactions");
+
   const stop = new AbortController();
   process.once("SIGTERM", () => stop.abort());
   process.once("SIGINT", () => stop.abort());

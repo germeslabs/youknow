@@ -3,6 +3,7 @@ export type ProblemCode =
   | "foreign_transaction"
   | "gas_empty"
   | "gas_price_high"
+  | "nonce_gap"
   | "rpc_behind"
   | "transaction_dropped"
   | "transaction_stuck";
