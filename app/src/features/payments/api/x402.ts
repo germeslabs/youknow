@@ -6,7 +6,12 @@ import {
 	bytes32Schema,
 	parseInput,
 } from "#/platform/http/parse";
-import { type Authorization, type Quote, usdcDomain } from "../domain/order";
+import {
+	type Authorization,
+	type Order,
+	type Quote,
+	usdcDomain,
+} from "../domain/order";
 import type { Payment } from "../domain/payment";
 
 /** Headers of x402 version 2. Each holds JSON in base64. */
@@ -50,8 +55,15 @@ export function readAuthorization(headers: Headers): Authorization | undefined {
 }
 
 /** Such a wallet rejects its own signature later, and the contract then cannot return a payment that went past it. */
-export const WALLET_WARNING =
+const WALLET_WARNING =
 	"Do not pay from a smart wallet whose signature expires, such as one with a temporary session key: if somebody intercepts the payment, it cannot be returned. Ordinary wallets and smart wallets with a permanent owner key are fine.";
+
+/** What a client has to know before it signs. An ordinary x402 client signs a random nonce, which is wrong for an entry. */
+export function signingAdvice(order: Order): string {
+	return order.kind === "commit"
+		? `The nonce must be commitNonceOf(roundId, commitHash, price, collateral) of the market. Compute it yourself, extra.commitNonce is only to compare. ${WALLET_WARNING}`
+		: WALLET_WARNING;
+}
 
 export function toPaymentRequired(quote: Quote, url: string): string {
 	return encode({
@@ -63,7 +75,7 @@ export function toPaymentRequired(quote: Quote, url: string): string {
 				quote.order.kind === "commit"
 					? "Collateral for a forecast"
 					: "One copy of a forecast"
-			}. ${WALLET_WARNING}`,
+			}. ${signingAdvice(quote.order)}`,
 			mimeType: "application/json",
 		},
 		accepts: [
