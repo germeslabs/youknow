@@ -126,8 +126,8 @@ fn a_lock_after_the_consent_window_opened_stops_the_signature() {
 #[test]
 fn a_missing_keychain_is_not_an_empty_one() {
     let folder = TempDir::new().unwrap();
-    let missing = Keychain::file(&path_in(folder.path())).unwrap();
-    check_blocked_adapter(&missing, StoreError::Unavailable);
+    let missing = Keychain::file(&path_in(folder.path()));
+    assert_eq!(missing.err(), Some(StoreError::Unavailable));
     assert!(!path_in(folder.path()).exists(), "nothing creates it");
 }
 

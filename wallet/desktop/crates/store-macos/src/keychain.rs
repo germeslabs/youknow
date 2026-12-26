@@ -97,6 +97,10 @@ impl Keychain {
     pub fn file(path: &std::path::Path) -> Result<Self, StoreError> {
         use security_framework::os::macos::keychain::SecKeychain;
 
+        // macOS opens a missing file without an error and then writes somewhere else.
+        if !path.is_file() {
+            return Err(StoreError::Unavailable);
+        }
         let open = || {
             // The guard would allow the prompts again when dropped.
             std::mem::forget(SecKeychain::disable_user_interaction()?);
