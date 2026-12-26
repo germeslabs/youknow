@@ -78,7 +78,10 @@ export async function startMarket() {
 		buyers: new Set<string>(),
 		entryOf: new Map<string, bigint>(),
 		balance: 10_000_000n,
+		price: 1_000_000n,
 		isSilent: false,
+		/** A reorganization took entry 5 away. */
+		isEntryGone: false,
 	};
 	const readMarket = (data: Hex) => {
 		const { functionName, args } = decodeFunctionData({ abi: marketAbi, data });
@@ -101,10 +104,10 @@ export async function startMarket() {
 				return encode({
 					seller: sold.seller,
 					roundId: 1n,
-					status: args[0] === 5n ? 1 : 0,
+					status: args[0] === 5n && !chain.isEntryGone ? 1 : 0,
 					payoutClaimed: false,
 					commitHash: hashForecast(sold),
-					price: 1_000_000n,
+					price: chain.price,
 					collateral: 4_800_000n,
 					sold: 0n,
 					score: 0n,
@@ -146,7 +149,9 @@ export async function startMarket() {
 	}) as unknown as ChainClient;
 
 	const db = openDatabase();
-	db.prepare("INSERT INTO worker_status VALUES ('relayer', NULL, ?)").run(0);
+	db.prepare(
+		"INSERT INTO worker_status VALUES ('payments_ready', NULL, ?)",
+	).run(0);
 	const envelopes = () => db.prepare("SELECT * FROM envelopes").all();
 	const payments = () => db.prepare("SELECT * FROM payments").all();
 	let block = 0;

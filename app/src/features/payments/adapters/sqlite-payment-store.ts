@@ -7,7 +7,7 @@ type Hex = `0x${string}`;
 
 // Without the signature: nothing in the site needs it after it is stored.
 const columns = `id AS paymentId, kind, state, entry_id AS entryId, tx_hash AS txHash, reason, chain_id AS chainId, market,
-	round_id AS roundId, commit_hash AS commitHash, price, collateral, from_address AS "from", nonce`;
+	round_id AS roundId, commit_hash AS commitHash, seller, price, collateral, from_address AS "from", nonce`;
 
 export function createSqlitePaymentStore(db: SqliteDatabase): PaymentStore {
 	const byId = db.prepare(`SELECT ${columns} FROM payments WHERE id = ?`);
@@ -23,9 +23,9 @@ export function createSqlitePaymentStore(db: SqliteDatabase): PaymentStore {
 		AND entry_id = ? AND state <> 'failed'`,
 	);
 	const insert = db.prepare(
-		`INSERT INTO payments (id, chain_id, market, kind, round_id, entry_id, commit_hash, price, collateral, from_address,
-		valid_after, valid_before, nonce, signature, state, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
+		`INSERT INTO payments (id, chain_id, market, kind, round_id, entry_id, commit_hash, seller, price, collateral,
+		from_address, valid_after, valid_before, nonce, signature, state, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
 	);
 
 	const row = (value: unknown) => value as StoredPayment | undefined;
@@ -63,7 +63,8 @@ export function createSqlitePaymentStore(db: SqliteDatabase): PaymentStore {
 					order.kind,
 					String(quote.roundId),
 					isCommit ? null : String(order.entryId),
-					isCommit ? order.commitHash : null,
+					isCommit ? order.commitHash : (quote.forecast?.commitHash ?? null),
+					quote.forecast?.seller ?? null,
 					String(quote.price),
 					isCommit ? String(order.collateral) : null,
 					from,

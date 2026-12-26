@@ -1,3 +1,4 @@
+import { isAppError } from "#/core/errors/app-error";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
 import type { Application } from "./create-application";
 
@@ -70,12 +71,18 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 			const { chainId, market } = order;
 			const isBought = order.kind === "buy" && payment.state === "done";
 			const purchase = isBought
-				? await application.describePurchase({
-						chainId,
-						market,
-						entryId: order.entryId,
-						buyer: authorization.from,
-					})
+				? await application
+						.describePurchase({
+							chainId,
+							market,
+							entryId: order.entryId,
+							buyer: authorization.from,
+						})
+						.catch((error: unknown) => {
+							// After a reorganization the entry can be gone. The payment is still the answer.
+							if (isAppError(error) && error.kind === "not_found") return null;
+							throw error;
+						})
 				: null;
 			const { kind, state, entryId, txHash, reason } = payment;
 			return {
