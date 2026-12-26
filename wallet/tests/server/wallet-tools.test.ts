@@ -53,7 +53,7 @@ const connected: ToolOutput<"get_wallet"> = {
   canBuy: true,
   maxPrice: "1000000",
   markets: [market],
-  checks: { address: true, policy: true, signature: false },
+  checks: { address: true, policy: true, signature: true },
 };
 
 it("offers the wallet tools and names no tool that is missing", async () => {
