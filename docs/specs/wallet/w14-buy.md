@@ -42,7 +42,8 @@ them yet:** the service entry does not create `createPurchases`, and no native h
    `not_charged` and `conflict`. After about 18 minutes without a result the service stops asking by itself, and each
    `get_purchase_status` looks once more.
 
-- **Reasons.** A refused or cancelled purchase has a `reason`, one of our own codes. Texts of the market are dropped.
+- **Reasons.** A refused or cancelled purchase has a `reason`, one of our own codes. Texts of the market are dropped. When this
+  end cannot be saved, the service tries again for 15 seconds.
 - **Stopping.** `stop` ends purchases of which nothing was sent, for one profile or all. Later it changes nothing.
 - **For the service entry.** Call `resume` before the first agent connects, and `close` before the journal is closed.
 

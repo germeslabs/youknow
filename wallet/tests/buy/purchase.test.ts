@@ -142,6 +142,18 @@ describe("nothing is paid", () => {
     expect(world.submitted).toHaveLength(1);
   });
 
+  it.each([
+    [1, "cancelled"],
+    [4, "cancelled"],
+    [5, "awaiting_consent"],
+  ])("after a refusal that could not be saved %i times", async (times, state) => {
+    const { world, finish } = setup();
+    world.decide = async () => refuse("consent_declined");
+    world.lostEnds = times;
+    expect(await finish()).toMatchObject({ state });
+    expect(world.submitted).toEqual([]);
+  });
+
   it("when the owner agrees one second after the last moment to submit", async () => {
     const { world, finish } = setup();
     world.decide = async () => {
