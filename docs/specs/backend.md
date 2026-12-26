@@ -121,8 +121,8 @@ Checks, in this order. Nothing is stored until all pass:
    An entry with another hash: 409 `payments.already_committed`.
 6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
    store the new one. For another forecast: 409 `payments.order_in_progress`.
-7. Payments are accepted now: 503 `payments.paused` when the worker has been silent for a minute or has never run, or
-   `payments_paused` or `no_wallet_keys` is open.
+7. Payments are accepted now: 503 `payments.paused` when the row `payments_ready` in `worker_status` is missing or older
+   than a minute. The worker renews it only when it could send a payment: it has keys and gas, and no stuck transaction.
 8. At least 60 seconds are left before the start for an entry, 30 for a purchase. `validBefore` has not passed and
    is not later than the start. USDC has not used the authorization, and the signer has enough USDC.
 9. For an entry: the matching envelope is stored. For a purchase: copies are left and `envelopeReady` is true. Otherwise
@@ -145,15 +145,19 @@ Until payments are bound to orders, the signature does not name the entry or the
 **Prepared orders.** MCP prepares an order in one call and gets only its id and the signature in the next (accepted by
 Alex), so the model does not copy long fields. The table is *proposed*. `web` stores it in the table `orders`: `id`
 (random), `chain_id`, `market`, `kind`, `round_id`, `entry_id`, `wallet`, `amount`, `price`, `commit_hash`,
-`valid_after`, `valid_before`, `nonce`, `created_at`.
+`seller`, `valid_after`, `valid_before`, `nonce`, `created_at`.
 
 - It holds no probabilities, no salt and no signature. It reserves nothing: copies can sell out before it is signed.
 - The signature must belong to `wallet` and to exactly the stored values. Then the checks above apply without change.
+- For a purchase, the round, the seller, `commit_hash` and the price are what the buyer was shown. After a chain
+  reorganization the same entry id can belong to another forecast: then nothing is taken, and the answer is 409
+  `payments.order_changed`. The same fields go into `payments`, and the worker compares them again before it sends.
 - The nonce is fixed when the order is prepared, so signing the same order twice is still one payment.
 - A repeat of the order id and the signature returns the existing payment, also after `valid_before`. Without one the
   order is refused after `valid_before` and has to be prepared again. An entry then gets a new envelope too.
 - Preparing runs checks 7 to 9, so a paused market refuses before anybody signs.
-- The HTTP path does not need it: there the x402 client chooses the nonce.
+- The HTTP path does not need it: there the x402 client chooses the nonce. A payment is for the forecast that the entry
+  has when the payment arrives, a moment after the 402.
 
 ## 5. Delivering a forecast
 
