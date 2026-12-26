@@ -235,13 +235,13 @@ function ForecastRow({ entry }: { entry: Entry }) {
 
 /** The deals with a final result, the newest first. */
 function FinishedDeals() {
-	const { closed, rounds, isCut } = usePage().market;
+	const { closed, isCut } = usePage().market;
 	const { shown, more } = useMore(closed);
-	const traded = rounds.filter(({ deals }) => deals.length > 0).length;
+	const { size } = new Set(closed.map(({ entry }) => entry.round));
 	return (
 		<Section
 			title="How the last deals ended"
-			text={`${plural(closed.length, "deal")} in ${isCut ? "the last " : ""}${plural(traded, "round")}`}
+			text={`${plural(closed.length, "deal")} in ${isCut ? "the last " : ""}${plural(size, "round")}`}
 		>
 			<List>
 				{shown.map((deal) => (

@@ -151,9 +151,9 @@ export function LinesChart({
 						{text}
 					</small>
 				))}
-				{/* On a phone the names are below the chart, so the two marked lines have theirs here too. */}
-				{drawn.map(({ id, name, ys, end, stop }, i) =>
-					i === 0 || i === lines.length - 1 ? (
+				{/* On a phone the names are below the chart, so the two marked lines have theirs here too. A scale would be under them. */}
+				{drawn.map(({ id, name, ys, end }, i) =>
+					marks.length === 0 && (i === 0 || i === lines.length - 1) ? (
 						<span
 							key={id}
 							aria-hidden="true"
@@ -163,7 +163,7 @@ export function LinesChart({
 								i === 0 ? styles.over : styles.under,
 							)}
 							style={{
-								top: `${(besideEnd(stop < 999 ? ys.slice(-1) : ys, i === 0) / HEIGHT) * 100}%`,
+								top: `${(besideEnd(ys, i === 0) / HEIGHT) * 100}%`,
 							}}
 						>
 							{name}
