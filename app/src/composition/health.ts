@@ -10,6 +10,8 @@ export type Health = {
 	workerSilentSeconds: number | null;
 	/** How old the newest complete copy of the contract events is. Null before the first full reading. */
 	eventsBehindSeconds: number | null;
+	/** Codes of the open problems, see `docs/specs/worker.md`, section 10. Only codes: this answer is public. */
+	workerProblems: string[];
 };
 
 /**
@@ -24,6 +26,7 @@ export function getHealth(): Health {
 		deployCheck: config.hasDeployCheck,
 		workerSilentSeconds: null,
 		eventsBehindSeconds: null,
+		workerProblems: [],
 	};
 	if (config.dataStore !== "sqlite") return health;
 	const db = createSqliteDatabase(config.sqlitePath);
@@ -38,10 +41,16 @@ export function getHealth(): Health {
 		const events = db
 			.prepare("SELECT min(caught_up_to) AS time FROM cursors")
 			.get();
+		const problems = db
+			.prepare(
+				"SELECT DISTINCT code FROM worker_problems WHERE resolved_at IS NULL ORDER BY code",
+			)
+			.all();
 		return {
 			...health,
 			workerSilentSeconds: secondsSince(now, worker?.time),
 			eventsBehindSeconds: secondsSince(now, events?.time),
+			workerProblems: problems.map(({ code }) => String(code)),
 		};
 	} finally {
 		db.close();

@@ -21,6 +21,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm validate
+      - name: The alerts of the server
+        run: node --test deploy/alert.test.mjs
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15
