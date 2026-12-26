@@ -30,6 +30,7 @@ import {
 } from "#/features/payments/usecases/prepare-order";
 import { quoteOrder } from "#/features/payments/usecases/quote-order";
 import type { ChainClient } from "#/platform/chain/client";
+import { createNodeCheck } from "#/platform/chain/node-check";
 import { createRateLimit } from "#/platform/http/rate-limit";
 import type { SqliteDatabase } from "#/platform/sqlite/client";
 
@@ -49,9 +50,11 @@ export function createApplication(deps: ApplicationDeps) {
 		deps;
 	const findMarket = (chainId: number, market: string) =>
 		findDeployment(deployments, chainId, market);
+	const checkNodeKnows = createNodeCheck(db);
 	const envelopes = {
 		findMarket,
 		reader: createViemMarketReader(chain),
+		checkNodeKnows,
 		store: createSqliteEnvelopeStore(db),
 		generateSalt,
 		clock,
@@ -60,6 +63,7 @@ export function createApplication(deps: ApplicationDeps) {
 	const payments = {
 		findMarket,
 		reader: createPaymentReader(chain),
+		checkNodeKnows,
 		hasEnvelope: envelopes.store.hasForEntry,
 		canSendPayments: createWorkerStatus(db, clock).canSendPayments,
 		store: createSqlitePaymentStore(db),
