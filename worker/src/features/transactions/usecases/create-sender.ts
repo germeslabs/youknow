@@ -213,6 +213,7 @@ export function createSender(deps: {
         return onEvent("already done", { action: key, nonce, reason });
       }
       onEvent("rejected before sending", { action: key, nonce, reason });
+      if (!simulation.byNode) action.onRejected?.({ reason, blockNumber: block.number });
       return fail(key, urgent);
     }
 
@@ -351,8 +352,8 @@ export function createSender(deps: {
       const { nonce, actionKey, hash } = attempt;
       const urgent = sending?.nonce === nonce ? sending.urgent : true;
       const outcome = receipt.succeeded ? "succeeded" : "reverted";
-      if (!close({ nonce, actionKey, outcome, hash, blockNumber: receipt.blockNumber }))
-        return true;
+      const { blockNumber, logs } = receipt;
+      if (!close({ nonce, actionKey, outcome, hash, blockNumber, logs })) return true;
       if (receipt.succeeded) succeed(actionKey);
       else fail(actionKey, urgent);
       return true;

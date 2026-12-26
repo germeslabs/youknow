@@ -7,7 +7,7 @@ export type RequestKind = "read" | "write";
 /** Requests a minute from one address. High, because everybody at a venue shares one address. */
 export const REQUESTS_PER_MINUTE: Record<RequestKind, number> = {
 	read: 600,
-	write: 60,
+	write: 300,
 };
 
 const WINDOW_MS = 60_000;

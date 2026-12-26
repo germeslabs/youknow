@@ -23,10 +23,9 @@ it("refuses requests above the limit until the next minute", () => {
 
 it("counts addresses and kinds apart", () => {
 	const { check } = setup();
-	check(from("1.1.1.1"), "write");
-	check(from("1.1.1.1"), "write");
-	expect(() => check(from("1.1.1.1"), "read")).not.toThrow();
-	expect(() => check(from("2.2.2.2"), "write")).not.toThrow();
+	for (let read = 0; read < 3; read++) check(from("1.1.1.1"), "read");
+	expect(() => check(from("1.1.1.1"), "write")).not.toThrow();
+	expect(() => check(from("2.2.2.2"), "read")).not.toThrow();
 });
 
 it("is not fooled by an address the caller made up", () => {
