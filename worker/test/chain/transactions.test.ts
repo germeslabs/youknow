@@ -89,6 +89,12 @@ function startWorker(chooseAction: ChooseActionFn, chain = connect()) {
   });
 }
 
+/** Somebody else sends from the same wallet. Anvil answers before the block is there, and the next step must see it. */
+async function useNonceElsewhere() {
+  const hash = await local.client.sendTransaction({ to: relayer.address, value: 1n });
+  await local.client.waitForTransactionReceipt({ hash });
+}
+
 const roundCount = (blockNumber?: bigint) =>
   local.client.readContract({
     ...local.market,
@@ -293,7 +299,7 @@ it("goes on after somebody else used the nonce of its transaction", async () => 
   network = "loses transactions";
   const step = startWorker(openMissingRound);
   await step();
-  await local.client.sendTransaction({ to: relayer.address, value: 1n });
+  await useNonceElsewhere();
   network = "works";
 
   await step();

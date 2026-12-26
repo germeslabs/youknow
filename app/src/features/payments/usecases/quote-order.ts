@@ -168,7 +168,9 @@ export async function checkWallet(
 	const wallet = await reader.loadWallet(deployment, payment);
 	if (wallet.isNonceUsed)
 		throw paymentRequired(
-			"This payment was already used or cancelled",
+			quote.order.kind === "commit"
+				? "This payment was already used or cancelled. Commit the forecast again with a new salt"
+				: "This payment was already used or cancelled",
 			"payments.used",
 		);
 	if (wallet.balance < quote.amount)

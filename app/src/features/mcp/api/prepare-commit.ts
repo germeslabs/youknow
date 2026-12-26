@@ -1,5 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { MAX_PROBABILITY, MIN_PROBABILITY, PRICE_STEP } from "@youknow/shared";
+import {
+	COMMIT_NONCE_TAG,
+	MAX_PROBABILITY,
+	MIN_PROBABILITY,
+	PRICE_STEP,
+} from "@youknow/shared";
 import { z } from "zod";
 import { conflict, validation } from "#/core/errors/app-error";
 import { assetName, isUnsure, orderProbabilities } from "../domain/forecast";
@@ -58,6 +63,12 @@ const output = z.object({
 	lossIfNotRevealed: z.string().optional(),
 	startsAt: z.int().optional().describe("Unix time when the round starts"),
 	warning: z.string().optional(),
+	check: z
+		.array(z.string())
+		.optional()
+		.describe(
+			"What to compute yourself before signing. Without it you trust this server",
+		),
 	envelope: z
 		.object({
 			round: z.string(),
@@ -71,6 +82,14 @@ const output = z.object({
 			"Your sealed forecast. Save it and show it to nobody before the round starts",
 		),
 });
+
+/** A nonce taken from us unchecked protects nobody from us, so the agent gets the rules of contract.md, section 9. */
+const check = [
+	"envelope.probs are your probabilities in the order of the round, and envelope.seller is your wallet.",
+	"envelope.commitHash = keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt)). roundId is the last part of envelope.round.",
+	`typedData.message.nonce = ${COMMIT_NONCE_TAG} followed by the first 24 bytes of keccak256(abi.encode(uint256 chainId, address market, uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral)). chainId and market are the first two parts of envelope.round.`,
+	"typedData.message.to is that market, and typedData.message.value is the collateral.",
+];
 
 export function registerPrepareCommit(
 	server: McpServer,
@@ -161,7 +180,7 @@ export function registerPrepareCommit(
 				.map(assetName);
 			return {
 				state: "sign" as const,
-				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} after a confident miss, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The rest comes back after the round. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
+				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} after a confident miss, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The rest comes back after the round. If you can run code, do what check says before you sign. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
 				entry: null,
 				orderId: order.orderId,
 				expiresAt: Number(order.expiresAt),
@@ -172,6 +191,7 @@ export function registerPrepareCommit(
 				largestLossAfterMiss: String(afterMiss),
 				lossIfNotRevealed: String(ifNotRevealed),
 				startsAt: Number(start),
+				check,
 				...(unsure.length > 0 && {
 					warning: `Between 45% and 55% a forecast has no firm opinion and earns almost nothing: ${unsure.join(", ")}`,
 				}),
