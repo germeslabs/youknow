@@ -9,6 +9,7 @@ export const errorTexts = {
   not_found: "There is nothing with this reference. Copy it again from another tool.",
   rate_limited: "Too many requests. Try again later.",
   market_unavailable: "The market does not answer correctly. Try again later.",
+  provider_unavailable: "Coinbase does not answer correctly. Try again later.",
   chain_unavailable: "The blockchain node does not answer or is behind. Try again later.",
   service_unavailable: "The YouKnow desktop app is not running. Public market tools still work.",
   unsupported_version: "The local server and the desktop app have different versions. Update both.",

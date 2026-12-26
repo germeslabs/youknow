@@ -16,6 +16,7 @@ import {
   walletTools,
 } from "#/contracts/public";
 import {
+  buyer,
   fakeApprovalService,
   fakeSecretStore,
   marker,
@@ -88,17 +89,15 @@ it("tells the model only texts from our own list", () => {
 describe("the stand-ins keep the promises of the interfaces", () => {
   it("a read never gets the Wallet Secret, and a locked store gives nothing", async () => {
     const store = fakeSecretStore();
-    await store.stage(profileKey, marker);
-    expect(await store.withSecrets(profileKey, "read_account", async () => 1)).toEqual(
+    expect(await store.stage(profileKey, marker)).toEqual({ ok: true, value: profileKey });
+    const names = { ok: true, value: ["keyId", "keySecret"] };
+    const listNames = async (lent: object) => Object.keys(lent);
+    expect(await store.withSecrets(profileKey, "read_account", listNames)).toEqual(names);
+    expect(await store.withSecrets(profileKey, "sign", listNames)).toEqual(
       refuse("wallet_not_configured"),
     );
-    await store.commit(profileKey);
-    expect(
-      await store.withSecrets(profileKey, "read_account", async (lent) => Object.keys(lent)),
-    ).toEqual({
-      ok: true,
-      value: ["keyId", "keySecret"],
-    });
+    await store.commit(profileKey, buyer);
+    expect(await store.withSecrets(profileKey, "read_account", listNames)).toEqual(names);
     store.lock(true);
     expect(await store.withSecrets(profileKey, "sign", async () => 1)).toEqual(
       refuse("wallet_locked"),
