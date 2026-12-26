@@ -202,6 +202,63 @@ it("raises the fee at most five times, and any attempt can still be mined", asyn
   expect(await roundCount()).toBe(1n);
 });
 
+it("recovers from a stuck transaction after a restart", async () => {
+  network = "loses transactions";
+  const step = startWorker(openMissingRound);
+  await step();
+  for (let i = 0; i < 7; i++) {
+    await passTime(61_000);
+    await step();
+  }
+  expect(problems).toContain("transaction_stuck");
+
+  network = "works";
+  await startWorker(openMissingRound)();
+  expect(states().at(-1)).toBe("succeeded");
+  expect(await roundCount()).toBe(1n);
+});
+
+it("closes a transaction that reverts on the chain and uses the next nonce", async () => {
+  // The start is still ahead when the call is simulated, and has passed when it is mined.
+  const start = Math.floor(now() / 1000) + 30;
+  let action: Action | undefined = openRound(start);
+  network = "loses transactions";
+  const step = startWorker(async () => action);
+  await step();
+  await passTime(40_000);
+  network = "works";
+  await step();
+  expect(states()).toEqual(["reverted"]);
+  expect(await roundCount()).toBe(0n);
+
+  action = openRound(Math.floor(now() / 1000) + 7200);
+  await step();
+  expect(states()).toEqual(["reverted", "succeeded"]);
+  expect(await roundCount()).toBe(1n);
+});
+
+it("sends a transaction again when a reorganization drops the block with it", async () => {
+  const before = await local.client.snapshot();
+  const step = startWorker(openMissingRound);
+  await step();
+  expect(states()).toEqual(["succeeded"]);
+
+  await local.client.revert({ id: before });
+  await local.client.mine({ blocks: 5 });
+  expect(await roundCount()).toBe(0n);
+  await step();
+  await passTime(61_000);
+  await step();
+  expect(states()).toEqual(["open"]);
+  expect(problems).toContain("transaction_dropped");
+
+  await step();
+  expect(states()).toEqual(["succeeded"]);
+  expect(problems).toEqual(new Set());
+  expect(new Set(broadcasts).size).toBe(1);
+  expect(await roundCount()).toBe(1n);
+});
+
 it("goes on after somebody else used the nonce of its transaction", async () => {
   network = "loses transactions";
   const step = startWorker(openMissingRound);
