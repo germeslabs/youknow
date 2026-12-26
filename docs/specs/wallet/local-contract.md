@@ -97,6 +97,7 @@ neither the agent nor the page can import it. Frames are the same, up to 4 MiB, 
 | `publish_view`, `show_window` | The window. The host checks the view against the schema of the page |
 | `readiness` | Whether isolation is proven for this connection. Otherwise only reads |
 | `credential_state`, `import_credentials`, `commit_credentials`, `erase_credentials` | The store. Answers have only the generation, the address and an error code |
+| `remove_bindings` | Our entry in the settings of Codex and Claude Code |
 | `request_approval`, `withdraw_approvals` | One decision of the owner about one request |
 | `open_cdp`, `cdp_exchange`, `close_cdp` | The CLI for one purpose, one message and its answer at a time |
 | `agent_send`, `agent_close` | The connection of an agent |
@@ -179,8 +180,9 @@ imports, also re-exports, types and dynamic ones, and the builds of the agent an
 contains a module from elsewhere. Fixtures that break the rules prove that both checks work. The page of the window uses the
 same plugin in its own build. The service cannot import child processes or code of the agent server.
 
-The check covers our own files. It does not inspect the code of allowed packages, and it is no protection against a changed
-program on the computer: that is W02 and W18.
+Packages are allowed by exact entry point, because `@modelcontextprotocol/client/stdio` starts processes. The build also fails
+when a bundled package brings a Node module that the program may not use. Beyond that the code of allowed packages is not
+inspected, and the check is no protection against a changed program on the computer: that is W02 and W18.
 
 ## 8. Targets
 

@@ -12,7 +12,7 @@ import {
   serviceOperations,
 } from "#/ipc/host";
 import { connectionPair } from "../support/connection";
-import { marker, profileKey, quote } from "../support/fakes";
+import { connectionId, marker, profileKey, quote } from "../support/fakes";
 import vectors from "../vectors/host-v1.json" with { type: "json" };
 
 describe("messages between the service and the native host", () => {
@@ -138,6 +138,41 @@ describe("the channel to the native host", () => {
     expect(onEnd).not.toHaveBeenCalled();
     await send(message);
     expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it("ends on a repeated id of a later request, without doing it twice", async () => {
+    const agent_closed = vi.fn(async () => ok({}));
+    const { onEnd, send } = openPair(undefined, { agent_closed });
+    await send(start);
+    const closed = { ...start, id: id("2"), op: "agent_closed", payload: { connectionId } };
+    await send(closed);
+    await send(closed);
+    expect(agent_closed).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it("ends on an answer with another binding", async () => {
+    const { channel, onEnd, send } = openPair(() => ({
+      ok: true,
+      result: {},
+      binding: "a0".repeat(32),
+    }));
+    await send(start);
+    expect(await channel.call("show_window", { view: "setup" })).toEqual(
+      refuse("service_unavailable"),
+    );
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it("answers with nothing but the schema, even when its own handler returns more", async () => {
+    const { send } = openPair(undefined, {
+      window_action: async () => ok({ state: "disabled", keySecret: marker.keySecret } as never),
+    });
+    await send(start);
+    const action = { profileId: "buyer", generation: 1, action: { kind: "disconnect" } };
+    const answer = await send({ ...start, id: id("2"), op: "window_action", payload: action });
+    expect(answer).toMatchObject({ ok: false, error: { code: "internal" } });
+    expect(JSON.stringify(answer)).not.toContain(marker.keySecret);
   });
 
   it("ends when an answer brings a credential, and passes on nothing", async () => {
