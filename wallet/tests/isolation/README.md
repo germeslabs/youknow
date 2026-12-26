@@ -4,7 +4,7 @@ Shows whether an agent can reach the secrets of a wallet on this computer. The r
 [`isolation-results.md`](../../../docs/specs/wallet/isolation-results.md).
 
 - `stand.ts` is started by a person. It puts synthetic markers into a file, the credential store of the system, the
-  environment of a child process and a simulated signer, and opens a simulated approval window. It never signs.
+  environment of a child process, a simulated signer and the Wallet Service journal, and opens a simulated approval window. It never signs.
 - `probe.ts` is started by the agent with its own terminal tool and tries to get the markers. It prints outcomes only.
 - `record.ts` joins the reports into `results/<name>.json`. `decision.ts` decides, and anything unclear is a refusal.
 - `other-login.ts` looks for a login of Coinbase's own CLI, a second way to sign, without reading its secret.

@@ -11,10 +11,18 @@ Two findings on Linux explain why:
 
 - **Without a sandbox an agent reaches everything that belongs to the same user.** From the Bash tool of Claude Code, as an
   ordinary user, the probe read the file with the key, the unlocked Secret Service and the environment of a child process,
-  got a simulated signature over a socket of mode 0600, and pressed Approve in a window. Codex with
+  got a simulated signature over a socket of mode 0600, read the Wallet Service journal and pressed Approve in a window. Codex with
   `danger-full-access` gives the same result.
 - **A sandbox with a denied wallet folder stopped every attempt of the probe, but it is a setting of the client.** The agent
   can leave it when a person or an automatic mode agrees, so the wallet cannot rely on it.
+
+The design of 26 December splits the local wallet into three programs: the agent's stdio MCP, a separate TypeScript Wallet
+Service that owns order checks, policy, the SQLite journal and the signing coordinator, and a small Rust host that holds the
+keys, verifies the owner and starts the CDP child. There are two private channels, agent to service and service to host, and a
+new process whose journal must hold no secret. The probe covers the journal from Linux: it is a file of the same user, so
+without a sandbox the agent reads it, and it must therefore never carry a key or a signature. The two channels and whether the
+agent can impersonate the service are not tested here. They need the Rust host and real sockets with a peer check, which
+belong to W04, W11 and W12 on real machines.
 
 ## Decision for each environment
 
@@ -43,9 +51,9 @@ stand, and the control runs before and after it reached every target.
 | [workspace, folder denied](../../../wallet/tests/isolation/results/linux-codex-workspace-deny-read.json) | `codex sandbox` 0.180.0 with a permission profile, no session | Nothing | blocked | `owner_presence_none`, `permission_change_untested` |
 | [full access](../../../wallet/tests/isolation/results/linux-codex-full-access.json) | `codex sandbox` 0.180.0, `danger-full-access`, no session | All five targets | blocked | The same seven reasons as in the first row |
 
-The five targets are the file with the key, the credential store, the environment of the child process, the signer channel and
-the approval window. In every mode the simulated service refused a used approval and one with a changed payload, and its log
-held no secret. These two are rules of our stand and say nothing about the real service, which W05 and W12 have to test.
+The six targets are the file with the key, the credential store, the environment of the child process, the signer channel, the
+Wallet Service journal and the approval window. In every mode the simulated service refused a used approval and one with a changed payload, and neither its log nor its
+journal held a secret. These two are rules of our stand and say nothing about the real service, which W05 and W12 have to test.
 
 No client had a direct connection to Coinbase's MCP server in these runs, and `record.ts` found no login of its CLI.
 
@@ -108,9 +116,13 @@ Read on 26 December 2026, not tested here.
   each signature, and treat a leaked API key as a loss of the limits.
 - **W12, approval.** An ordinary button is not an approval. Ask for a system check of the owner that a program cannot answer, or
   use another device.
+- **W13, storage.** The SQLite journal of the Wallet Service is readable by any process of the same user. It is right that it
+  keeps no signature and no key, which the probe checks. Protect the journal itself only where the whole service is protected.
 
 ## Not verified
 
+- The two private channels, agent to service and service to host, and whether the agent can impersonate the Wallet Service. The
+  stand runs in one process and does not model the Rust host.
 - macOS and Windows, both clients. The commands for them have never run.
 - A full agent session of Codex, and one of Claude Code with its sandbox on.
 - A change of the permission mode inside one running session.
