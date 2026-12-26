@@ -1,0 +1,34 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keystore/
+keystores/
+
+# Node and Next.js
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Foundry (out/ is covered above; real deployment records in broadcast/ stay tracked)
+/contracts/cache/
+/contracts/broadcast/*/31337/
+/contracts/broadcast/**/dry-run/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
