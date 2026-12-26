@@ -3,7 +3,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import type { Logger } from "#/platform/logging/logger";
 import { startLoop } from "#/platform/runtime/loop";
-import { releaseLease, renewLease, saveStep, takeLease } from "#/platform/sqlite/worker-status";
+import {
+  holdsLease,
+  releaseLease,
+  renewLease,
+  saveStep,
+  takeLease,
+} from "#/platform/sqlite/worker-status";
 import type { LoopDefinition } from "./loops";
 
 /** `stopped`: asked to stop, and every step has finished. The other two are failures. */
@@ -74,12 +80,13 @@ export async function runWorker(
     },
   });
 
+  const context = { holdsLease: () => holdsLease(db, holder) };
   const running = loops.map(({ name, intervalMs, step }) =>
     startLoop({
       intervalMs,
       step: async () => {
         if (!leaseIsUsable()) return;
-        await step();
+        await step(context);
         // The step is done. Without this the loop would slow down and repeat it because of the heartbeat.
         try {
           saveStep(db, name, now());

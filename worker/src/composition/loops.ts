@@ -1,9 +1,17 @@
+export type StepContext = {
+  /**
+   * Whether this worker still holds the lease. A step may outlive it, so ask in the same database transaction that saves
+   * anything a second worker must not repeat.
+   */
+  holdsLease: () => boolean;
+};
+
 export type LoopDefinition = {
   /** Also the name of the loop's row in `worker_status`. */
   name: string;
   intervalMs: number;
   /** Must finish within 25 seconds: that is all a stopping worker waits. */
-  step: () => Promise<void>;
+  step: (context: StepContext) => Promise<void>;
 };
 
 const nothingToDoYet = async () => {};
