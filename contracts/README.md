@@ -46,6 +46,7 @@ The script that runs a court market deal is tested on local Anvil nodes. It take
 
 ```bash
 node --test test/court/deal.test.mjs
+node --test test/court/buyer-agent.test.mjs   # the checks around the AI model, without the model
 ```
 
 Signed payments and settlement are also tested against the real USDC and Pyth on a local fork of Base Sepolia, with real signed prices. Without the variable these tests are skipped:

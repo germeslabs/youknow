@@ -36,6 +36,8 @@ Two test disputes have been judged on mainnet with real money. The seller and th
 | [1162](docs/court-cases/1162/README.md) | Did ETH end an hourly round higher than it started? | 1 h 54 min |
 | [1159](docs/court-cases/1159/README.md) | Was an Ethereum block produced by a given time? | 3 h 10 min |
 
+The buyer's side has an [AI agent](contracts/script/court/README.md#the-buyers-agent). It reads the question, checks its sources without knowing the seller's answer, decides whether to dispute and writes the evidence for the jurors. A person confirms the payments. The agent was made after these two cases. In a replay of case 1162 it reached the same answer as the jurors.
+
 The court market is a separate contract with its own [command-line script](contracts/script/court/README.md). It is not on the site yet.
 
 ## Repository layout

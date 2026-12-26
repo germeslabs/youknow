@@ -4,7 +4,7 @@ The second deal judged on Gnosis mainnet with real money, on 2026-12-26, and the
 
 **Result:** the jurors of the Kleros court 21, xDai Agentic Court (Fast), ruled No, three votes to none. The seller lost the whole collateral, and the buyer got back the price and the court fee and received the collateral.
 
-**This is a test.** Both the seller and the buyer are ours. A script prepared each step and a person signed it. The script always answers Yes for the seller. The prices were already known when the answer was sent, so it was false on purpose. The question file tells the jurors that it is a test and that both sides are one team. It does not say that the false answer was deliberate. The jurors are not ours: we have no stake in this court and do not vote.
+**This is a test.** Both the seller and the buyer are ours. A script prepared each step and a person signed it. We had decided in advance that the seller would answer Yes. The prices were already known when the answer was sent, so it was false on purpose. The question file tells the jurors that it is a test and that both sides are one team. It does not say that the false answer was deliberate. The jurors are not ours: we have no stake in this court and do not vote.
 
 ## Links
 

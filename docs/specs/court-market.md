@@ -228,6 +228,7 @@ Both parties are ours: a script prepares each step and a person signs it. The ju
 - **Schedule:** a slow case can take over 4 hours, so the demo dispute is opened early enough to leave time for a second one.
 - **Who runs it:** the project owner holds both wallets and signs every transaction. A script prepares each step: checking and uploading the question and the evidence, the offer, the purchase, the answer, the dispute, the court steps and the claims. The answer and dispute windows are 15 minutes each, so both sides are attended for the whole run.
 - **Wallets:** new ones for the seller and the buyer, holding only the demo amounts. Their keys are never used on Base Sepolia, by the worker or for other deployments.
+- **Buyer's agent:** `deal.sh gnosis agent` checks the seller's answer with an AI model that sees the question and its sources but not that answer. It writes the evidence only when the two answers differ and every quoted value is in the source. If the answer is unclear or a source does not open, it leaves the decision to a person. The agent has no keys: a person confirms the upload and the dispute. Cases 1159 and 1162 were opened before the agent existed.
 - **Question:** the answer must be easy to check from public sources, and all evidence is attached when the case opens. Jurors may refuse a case that looks staged or unclear.
 - **Open offers:** our seller keeps only a few offers open at once, because each one exposes its collateral and court reserve.
 

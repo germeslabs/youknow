@@ -6,6 +6,7 @@ Runs one `CourtMarket` deal step by step. The rules are in [`docs/specs/court-ma
 | --- | --- |
 | `deal.sh` | The command to run. Without arguments it lists the steps |
 | `CourtDeal.s.sol` | Foundry script with the steps, their checks and the transactions |
+| `buyer-agent.mjs` | The buyer's AI agent: checks the seller's answer and writes the evidence for a dispute |
 | `upload.mjs` | Pays for and uploads a file to IPFS |
 | `check-case-file.mjs` | Checks the fields of a question or an evidence file |
 | `question.example.json` | Example of a question file. The block number and the time are chosen again for every deal |
@@ -58,6 +59,35 @@ Anyone may trigger a payout, and the money always goes to the participants of th
 The script works only with the current `CourtMarket`. It stops at a market of the earlier version, where the offer did not name the buyer; for that one use the script from commit `dffc409`. `verify` makes the same check before it contacts the explorer.
 
 If a step fails or is not confirmed, run `status` first. A step that did not happen can be repeated.
+
+## The buyer's agent
+
+After the seller's answer, and within the dispute window:
+
+```bash
+./deal.sh gnosis agent
+```
+
+1. The agent reads the question of the deal from IPFS and opens the sources that the question names.
+2. An AI model works out the answer by the rule. It is not told what the seller stated, and it has no tools, keys or access to this computer.
+3. The script checks that every value the model quotes is in the source, and compares the answer with the seller's.
+4. The same answer: nothing to dispute. The other answer: the agent writes the evidence, and `deal.sh` uploads it and opens the dispute. A person types `yes` for each of the two payments.
+
+If the answer is unclear, a source does not open or a quote is not in its source, the agent stops and a person decides. Such a stop is not a reason to skip the dispute: check the answer by hand and use `dispute`, the window is only 15 minutes.
+
+The model can be wrong, and a seller can write a question that tries to steer it. It is told to refuse such questions, but nothing guarantees that it will. The seller also chooses the sources, and a dishonest server can show the agent other values than it shows to people. The check of quotes proves only that the values were in the source, not that the reasoning is right.
+
+So before you pay, and also before you accept an answer, read the explanation, open the sources in a browser and compare the quoted values. In a purchase, prefer questions whose sources neither side controls.
+
+The model runs through [Claude Code](https://code.claude.com/docs), which must be installed and signed in. `AGENT_MODEL` changes the model, `opus` by default.
+
+A rehearsal on a finished deal costs nothing and sends nothing. `REPLAY` is the answer that the seller is pretended to have stated. For case 1162, `yes` leads to a dispute and `no` does not:
+
+```bash
+DEAL=1 REPLAY=yes ./deal.sh gnosis agent
+```
+
+The agent reads only text and JSON sources up to 64 KiB, by public https links in the question, at most six. The explorer pages in `question.example.json` are larger, so a question about a block needs a link to an API instead.
 
 ## Local regression checks
 
