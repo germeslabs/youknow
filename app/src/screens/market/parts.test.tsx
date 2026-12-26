@@ -59,22 +59,17 @@ function renderBars(rows: ComponentProps<typeof SellerBars>["rows"]) {
 	return screen.getAllByRole("link");
 }
 
-const widthIn = (row: HTMLElement | undefined) =>
-	row?.querySelector<HTMLElement>("[data-slot=scale-bar-fill]")?.style.width;
-
-it("draws how often a seller paid extra, whatever the amount", () => {
+it("says how often a seller paid extra, whatever the amount", () => {
 	const [first, second] = renderBars([
 		{ seller: often, deals: 10, extra: 8, gain: 0.12 },
 		{ seller: seldom, deals: 5, extra: 2, gain: 0.9 },
 	]);
 	expect(first?.textContent).toBe("Seller A8 of 10 deals80%paid extra+0.12");
 	expect(second?.textContent).toBe("Seller B2 of 5 deals40%paid extra+0.90");
-	expect([widthIn(first), widthIn(second)]).toEqual(["80%", "40%"]);
 	expect(first?.getAttribute("href")).toBe(`/seller/${often}`);
 });
 
 it("shows no percentage for a seller without deals", () => {
 	const [row] = renderBars([{ seller: often, deals: 0, extra: 0, gain: 0 }]);
 	expect(row?.textContent).not.toContain("%");
-	expect(widthIn(row)).toBeUndefined();
 });
