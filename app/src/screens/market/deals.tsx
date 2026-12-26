@@ -8,6 +8,7 @@ import { ColumnChart } from "@/components/ui/column-chart";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
+import { availabilityOf, offersOf } from "./forecast-state";
 import {
 	ago,
 	amount,
@@ -21,9 +22,7 @@ import {
 import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import {
-	canBuy,
 	type Entry,
-	entryStage,
 	extraOf,
 	isGain,
 	mainRound,
@@ -329,11 +328,7 @@ function OnSale({ round }: { round: Round | undefined }) {
 				{null}
 			</Section>
 		);
-	const entries = [...round.entries].sort(
-		(one, other) =>
-			Number(canBuy(other, now)) - Number(canBuy(one, now)) ||
-			one.price - other.price,
-	);
+	const entries = offersOf(round, now);
 	return (
 		<Section
 			title={`On sale for ${clockOf(round.start)}`}
@@ -363,28 +358,11 @@ function OnSale({ round }: { round: Round | undefined }) {
 	);
 }
 
-const stageText = {
-	shut: "Sales closed",
-	run: "Sealed",
-	wait: "Counting",
-	void: "Cancelled",
-	done: "Finished",
-};
-
 function ForecastRow({ entry }: { entry: Entry }) {
 	const { market, now, navigation } = usePage();
 	const clockOf = useClock();
 	const seller = useAccounts()(entry.seller);
-	const stage = entryStage(entry, now);
-	const left = entry.maxCopies - entry.deals.length;
-	const state =
-		stage !== "sale"
-			? stageText[stage]
-			: !entry.isReady
-				? "Not for sale"
-				: left > 0
-					? `${left} of ${entry.maxCopies} left`
-					: "Sold out";
+	const state = availabilityOf(entry, now);
 	const buyers = plural(entry.deals.length, "buyer");
 	return (
 		<li>
