@@ -16,12 +16,19 @@ export type OpenRequest = {
 	signature: `0x${string}`;
 };
 
+export type PurchaseRequest = Pick<
+	OpenRequest,
+	"chainId" | "market" | "entryId" | "buyer"
+>;
+
 /** What the contract says about an entry and one buyer at the moment of the request. */
 export type PurchaseFacts = {
 	roundId: bigint;
 	seller: `0x${string}`;
 	commitHash: `0x${string}`;
 	hasBought: boolean;
+	/** Feed ids of the round, in the order of the probabilities. */
+	assets: readonly `0x${string}`[];
 	start: bigint;
 	/** Time of the latest block, in seconds since 1970. */
 	now: bigint;
