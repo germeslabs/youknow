@@ -1,4 +1,4 @@
-# One image for both containers: the web app and the worker differ only in the command, see compose.yaml.
+# The image of the site and of the backup container. The worker has its own, worker/Dockerfile.
 FROM node:24-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /repo

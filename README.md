@@ -8,10 +8,11 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 
 | Folder | Contents |
 | --- | --- |
-| `app/` | Next.js app and background worker |
+| `app/` | Next.js app |
+| `worker/` | Background worker, a separate Node.js application |
 | `contracts/` | Smart contracts (Foundry) |
-| `shared/` | Code and data used by the other parts: ABIs, addresses, common functions |
-| `deploy/` | Docker image, Compose file and server setup |
+| `shared/` | Code and data used by the other parts: ABIs, addresses, database tables, common functions |
+| `deploy/` | Docker image of the site, Compose file and server setup |
 | `docs/` | Project documentation |
 | `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
 
@@ -29,7 +30,9 @@ pnpm validate   # every check CI runs
 ## Made before the hackathon
 
 The Next.js code in `app/` started from `next-starter`, a generic template that a team member wrote before the
-hackathon. It covers the folder structure, tooling, UI primitives and a health endpoint, and has no product logic. The product is built on top of it during the event.
+hackathon. It covers the folder structure, tooling, UI primitives and a health endpoint, and has no product logic. The tooling, logger and polling loop
+in `worker/` started from `latest-node-boilerplate`, another generic template of the same kind. The product is built on
+top of them during the event.
 
 ## License
 

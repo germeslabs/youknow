@@ -1,8 +1,8 @@
 # Deployment
 
-Docker Compose runs the project on one server. `web` (Next.js) and `worker` (rounds) are separate containers from one image. They share one SQLite file in the `youknow_data` volume. Only the worker gets keys. nginx and certbot run on the host and pass requests to `web` on `127.0.0.1:3100`.
+Docker Compose runs the project on one server. `web` (Next.js) and `worker` (rounds) are separate containers with their own images. They share one SQLite file in the `youknow_data` volume. Only the worker gets keys. nginx and certbot run on the host and pass requests to `web` on `127.0.0.1:3100`.
 
-The worker is off until its code exists, see `compose.yaml`.
+The worker is off while it is a skeleton that does no work, see `compose.yaml`.
 
 Never commit the server address, user names, the domain or filled-in env files.
 
@@ -66,10 +66,10 @@ The worker is only updated by hand, once it is enabled and while it is not sendi
 
 ```bash
 cd ~/projects/youknow/deploy
-flock ~/.local/state/youknow/autodeploy.lock sh -c 'docker compose build web && docker compose up -d --no-deps worker'
+flock ~/.local/state/youknow/autodeploy.lock sh -c 'docker compose build worker && docker compose up -d --no-deps worker'
 ```
 
-`build web` builds the image that all containers use. It does not restart the site.
+The worker has its own image, so this does not touch the site.
 
 The current site image and the one to return to (`youknow:previous`) are kept, older ones are deleted. The server is shared, so never run `docker image prune` without `--filter label=project=youknow`.
 

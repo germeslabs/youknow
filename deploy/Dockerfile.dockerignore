@@ -3,6 +3,7 @@
 contracts
 deploy
 docs
+worker
 **/node_modules
 **/.next
 **/.env*

@@ -31,8 +31,8 @@ There are no slices yet, so `features/`, `screens/` and the application wiring d
 the first feature:
 
 1. `features/<slice>/` with the folders from the table that it needs.
-2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. The
-   worker uses it too, so it must not import `server-only`.
+2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. It does
+   not import `server-only`, so tests can use it with fakes.
 3. `composition/application.ts`: `server-only`, exports `getApplication()`. Keep the instance on `globalThis`,
    because Next can load a module more than once per process.
 
@@ -57,7 +57,7 @@ the first feature:
   or in the use case once the app has users.
 - Add `"use client"` to the smallest component that needs it.
 - Keep shareable UI state, such as filters, in the URL.
-- `composition/application.ts` is `server-only`, so the worker imports `create-application.ts` instead. A feature's `index.ts` exports UI and types only,
+- A feature's `index.ts` exports UI and types only,
   so importing it from a Client Component never pulls in an adapter.
 - Screens live in `src/screens` because Next reserves `src/pages`.
 
@@ -65,7 +65,8 @@ the first feature:
 
 - A use case that writes more than once needs a transaction port. Announce changes to external
   systems through an outbox.
-- `CREATE TABLE IF NOT EXISTS` is enough until the first schema change. Then add migrations.
+- Tables are defined once for the site and the worker, in the repository's `shared/src/db`. Add them there, never here.
+  `CREATE TABLE IF NOT EXISTS` is enough until the first schema change. Then add migrations.
 - Add TanStack Query only for data the browser must poll or refetch by itself.
 
 ## Before finishing

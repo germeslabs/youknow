@@ -1,0 +1,58 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "import", "oxc", "node"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["dist"],
+  "rules": {
+    "eqeqeq": "error",
+    "no-console": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "import/no-cycle": "error",
+    "node/no-process-env": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["**/app/**", "@youknow/app", "@youknow/app/*"],
+            "message": "The worker and the site meet only in the database and in shared/."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/platform/config/**"],
+      "rules": {
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      "files": ["src/platform/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["#/composition/*", "**/composition/**"],
+                "message": "platform must not know what it is used for, see AGENTS.md."
+              },
+              {
+                "group": ["**/app/**", "@youknow/app", "@youknow/app/*"],
+                "message": "The worker and the site meet only in the database and in shared/."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

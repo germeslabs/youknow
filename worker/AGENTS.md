@@ -1,0 +1,28 @@
+# Worker guide
+
+A separate Node.js application. It meets the site only in the database and in `shared/`: import nothing from `app/`.
+The linter enforces that, and the rules marked with (lint).
+
+## Layers
+
+| Folder | Owns | May import |
+| --- | --- | --- |
+| `src/main.ts` | The process: settings, signals, exit code | everything |
+| `src/composition/` | The list of loops, and running them under the lease | platform, `@youknow/shared` |
+| `src/platform/` | Settings, log, loop runner, database queries | `@youknow/shared`, never composition (lint) |
+
+Product code goes into `src/features/<slice>/` with the first slice, with the same layers inside as in
+[`app/AGENTS.md`](../app/AGENTS.md): `domain`, `ports`, `usecases`, `adapters`. Slices meet only in `composition`.
+
+## Rules
+
+1. No classes, no DI container. Pass dependencies as arguments.
+2. Only `platform/config` reads `process.env` (lint).
+3. Tables are defined in `shared/src/db`, never here. Queries live here.
+4. A step finishes within 25 seconds and does not swallow errors: throwing is how a loop learns that it failed. Give
+   every network request a timeout.
+5. A new variable with a key or token goes into `secretVariables` in `platform/config/config.ts`, which keeps its value
+   out of the log. Still never log signed bytes, signatures, salts or unrevealed forecasts.
+6. Every package is bundled into `dist/main.js`, so all of them are `devDependencies`.
+
+Run `pnpm validate` before finishing.
