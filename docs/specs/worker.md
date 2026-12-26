@@ -282,7 +282,7 @@ not closed, the worker opens nothing else.
 | --- | --- |
 | `queued` | Accepted by `web`, and no transaction with it is open |
 | `sent` | A transaction is stored and may be on the way |
-| `done` | The contract has the entry or the purchase. `entryId` and `txHash` are filled in |
+| `done` | The contract has the entry or the purchase. `entryId` and `txHash` are filled in. For a deposit see below |
 | `failed` | It will not become an entry or a purchase. `reason` says why |
 
 1. A payment is unique by chain, `from` and `nonce` of the authorization. The same signature sent again returns the same
@@ -384,13 +384,14 @@ closed, and the owner signs a new limit for it. `web` accepts no purchases of th
    `queued` ones to `failed`, reason `paused`. It checks the pause and adds a purchase in one database transaction. A
    purchase that is already `sent` cannot be stopped. An owner who does not want to rely on the server signs a limit of
    0.
-7. **Disconnecting an agent** is a pause and one `withdraw` with an empty `amount`, which means the whole balance. Every
-   withdrawal of the whole balance, with or without a disconnection, also stops the owner's deposits: `web` changes the
-   `queued` ones to `failed`, reason `withdrawn`, in the same database transaction, and the withdrawal waits until none
-   is `sent`. A `sent` deposit that would go back to `queued` while such a withdrawal is open becomes `failed` with the
-   same reason. The worker reads `agentBalanceOf(owner)` right before signing. Refunds of copies that the agent had
-   already bought come to the balance later. The owner takes them back with another `withdraw` or leaves them to the
-   next agent.
+7. **Disconnecting an agent** is a pause and one `withdraw` with an empty `amount`, which means the whole balance. If
+   one is already `queued`, it is used. Every withdrawal of the whole balance, with or without a disconnection, also
+   stops the owner's deposits: `web` changes the `queued` ones to `failed`, reason `withdrawn`, in the same database
+   transaction, and the withdrawal waits until none is `sent`. A `sent` deposit that would go back to `queued` while
+   such a withdrawal is open becomes `failed` with the same reason. While such a withdrawal is `queued` or `sent`, `web`
+   accepts no deposit from this owner and checks that in the database transaction that would add it. The worker reads
+   `agentBalanceOf(owner)` right before signing. Refunds of copies that the agent had already bought come to the balance
+   later. The owner takes them back with another `withdraw` or leaves them to the next agent.
 8. **A row that `web` has closed is never sent.** The worker changes a request or a deposit from `queued` to `sent` in
    the same database transaction that stores the signed bytes, and only if the row is still `queued`. For a `buy` it
    checks rule 9 in that transaction too.
@@ -413,14 +414,15 @@ may keep an owner from stopping the agent or taking the money back.
   A withdrawal can also wait behind a `sent` one.
 - While a limit is `sent`, a new one is rejected, because its nonce is not known yet. The owner can pause at once and
   sign again a few seconds later.
-- A limit above 0 needs a balance of at least 1 USDC or a checked deposit sent with it. Its deadline is at most 10
-  minutes ahead.
+- A limit above 0 needs a balance of at least 1 USDC or a checked deposit sent with it.
+- The deadline of every limit, also of 0, is at most 10 minutes ahead.
 - One owner sends at most 20 limits above 0 and partial withdrawals a day.
 - A limit of 0 is accepted whenever the limit on the contract is above 0 or another limit is `queued`, except while a
   limit is `sent`, as above. A withdrawal of the whole balance is always accepted when the balance is above zero, a
   deposit is `queued` or `sent`, or an agent is being disconnected. Neither counts towards these caps. Known limit:
   somebody with many wallets can fill the queue with stop requests, but each one costs them a transaction of their own
-  or a counted request. `gas_low` shows it early.
+  or a counted request. `gas_low` shows it early. They can also use up the caps shared by all owners, which delays
+  deposits, limits above 0 and partial withdrawals of others, but not their stop requests.
 - There is at most one open `buy` per owner and entry, and none for a copy the owner already has.
 
 ## 6. Reading events
@@ -458,7 +460,7 @@ can rise at any time, so the limits below leave a wide margin.
 | Balance (*proposed*) | What happens |
 | --- | --- |
 | Below 0.002 ETH on either wallet | `gas_low`: a person tops it up |
-| Relayer below 0.0005 ETH | `payments_paused`: the worker sends only reveals, refunds, payouts, limits of 0 and withdrawals of the whole balance, and `web` accepts no other payments and requests |
+| Relayer below 0.0005 ETH | `payments_paused`: the worker sends only reveals, refunds, payouts, limits of 0 and withdrawals of the whole balance, and `web` accepts no payments and, of the requests, only pauses, limits of 0 and withdrawals of the whole balance |
 | Not enough for the next transaction | `gas_empty`: the worker keeps checking and continues by itself after a top-up |
 
 Payments stop first because a payment that was not accepted costs nobody anything, while a missed reveal costs the
@@ -579,7 +581,7 @@ Rules:
 | `payment_intercepted` | Section 5 | Stop the worker, check the transaction, call `returnIntercepted` |
 | `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
-| `relayer_changed` | Section 8 | Tell owners with a balance on the old deployment to call `withdraw` |
+| `relayer_changed` | Section 8 | Tell owners with a balance on the old deployment to set the limit to 0 and call `withdraw` |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
 
 Nobody sends transactions from the worker's keys by hand while it runs. Two commands help in an emergency:

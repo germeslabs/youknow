@@ -243,7 +243,7 @@ The Pyth adapter calls `parsePriceFeedUpdatesUnique`, which accepts only the fir
 
 An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it and pays the gas. The agent needs neither ETH nor `approve`. This is the message x402 clients sign, which is why the market does not use `ReceiveWithAuthorization`.
 
-- The contract sets the payee (itself) and the amount (the collateral or the price). They are never taken from the request.
+- The contract sets the payee (itself) and the amount (the collateral or the price). They are never taken from the request. The only exception is the amount of a deposit (section 10).
 - It uses the USDC variant with `bytes signature`, which also accepts smart wallets through EIP-1271.
 - All ways to pay share the same rules, copy limit and one-per-participant checks.
 - After a successful commit, purchase or deposit, the pair `(from, nonce)` is marked as accounted.
@@ -432,4 +432,4 @@ Each stage is a separate pull request.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
 5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path. With every function in place, the market is declared as `contract YouKnowMarket is IYouKnowMarket`, so the compiler checks the complete interface, including return types.
 6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
-7. Agent balances: their interfaces, functions, events, errors and tests. Until this stage the ABI does not have them. A deployed contract cannot change, so they come either before the deployment of stage 6 or with a later one. After a later deployment, old rounds finish on the old contract.
+7. Agent balances: their interfaces, functions, events, errors and tests. Until this stage the ABI does not have them. A deployment that has them is written to `shared/deployments.json` with `agentBalances: true`. A deployed contract cannot change, so they come either before the deployment of stage 6 or with a later one. After a later deployment, old rounds finish on the old contract.
