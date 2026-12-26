@@ -7,13 +7,16 @@ const sameRound =
 const sameEntry =
 	"other.chain_id = event.chain_id AND other.market = event.market AND other.entry_id = event.entry_id";
 
-const selectRounds = `SELECT event.*,
+const roundColumns = `event.*,
 	(SELECT data FROM events other WHERE ${sameRound} AND name = 'RoundSettled') AS settled,
 	(SELECT tx_hash FROM events other WHERE ${sameRound} AND name = 'RoundSettled') AS settled_tx,
 	EXISTS (SELECT 1 FROM events other WHERE ${sameRound} AND name = 'RoundVoided') AS is_voided,
 	(SELECT count(*) FROM events other WHERE ${sameRound} AND name = 'ForecastCommitted') AS entry_count,
-	(SELECT count(*) FROM events other WHERE ${sameRound} AND name = 'ForecastBought') AS purchase_count
-	FROM events event WHERE event.name = 'RoundOpened'`;
+	(SELECT count(*) FROM events other WHERE ${sameRound} AND name = 'ForecastBought') AS purchase_count`;
+const selectRounds = `SELECT ${roundColumns} FROM events event WHERE event.name = 'RoundOpened'`;
+// Without INDEXED BY SQLite prefers the index with the right order and reads all past rounds.
+const selectRoundsByEnd = `SELECT ${roundColumns} FROM events event INDEXED BY rounds_by_end
+	WHERE event.name = 'RoundOpened' AND CAST(json_extract(event.data, '$.end') AS INTEGER) > ?`;
 const selectEntries = `SELECT event.*,
 	(SELECT count(*) FROM events other WHERE ${sameEntry} AND name = 'ForecastBought') AS sold,
 	(SELECT data FROM events other WHERE ${sameEntry} AND name = 'ForecastRevealed') AS revealed,
@@ -24,6 +27,7 @@ const page = `AND (event.block_number, event.log_index) < (?, ?)
 
 export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
 	const listRounds = db.prepare(`${selectRounds} ${page}`);
+	const listRoundsByEnd = db.prepare(`${selectRoundsByEnd} ${page}`);
 	const getRound = db.prepare(
 		`${selectRounds} AND event.chain_id = ? AND event.market = ? AND event.round_id = ?`,
 	);
@@ -37,8 +41,11 @@ export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
 		"SELECT caught_up_to FROM cursors WHERE chain_id = ? AND market = ?",
 	);
 	return {
-		listRounds: async (page) =>
-			listRounds.all(...pageOf(page)).map((row) => toRoundRecord(row)),
+		listRounds: async (page, endsAfter) =>
+			(endsAfter === undefined
+				? listRounds.all(...pageOf(page))
+				: listRoundsByEnd.all(endsAfter, ...pageOf(page))
+			).map((row) => toRoundRecord(row)),
 		getRound: async (chainId, market, roundId) => {
 			const row = getRound.get(chainId, market, String(roundId));
 			return row && toRoundRecord(row);
