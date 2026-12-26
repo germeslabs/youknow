@@ -93,3 +93,13 @@
     @apply scroll-pt-17 md:scroll-pt-20;
   }
 }
+
+/* LineChart draws itself from the left once. */
+@keyframes chart-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
