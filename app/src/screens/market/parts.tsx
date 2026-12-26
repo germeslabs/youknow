@@ -1,10 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback } from "react";
 import { Ribbon } from "#/screens/start/figures";
-import { type Draw, Engraving } from "#/widgets/banknotes/engraving";
-import { blend, lattice } from "#/widgets/banknotes/press";
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -25,58 +23,6 @@ import type { View } from "./view";
 /** For text that only a wide or only a narrow screen has room for. */
 export const wide = "max-md:hidden!";
 export const narrow = "md:hidden!";
-
-/** Petals, their depth and the number of lines. An address always gets the same drawing. */
-const flowers = [
-	[4, 0.2, 16],
-	[8, 0.12, 11],
-	[14, 0.06, 7],
-	[3, 0.22, 18],
-	[5, 0.17, 14],
-	[6, 0.2, 12],
-	[12, 0.09, 8],
-	[7, 0.1, 12],
-	[10, 0.13, 9],
-	[5, 0.08, 15],
-	[9, 0.18, 9],
-	[3, 0.12, 18],
-	[6, 0.1, 13],
-] as const;
-
-export function Mark({
-	address,
-	className,
-}: {
-	address: string;
-	className?: string;
-}) {
-	const draw = useCallback<Draw>(
-		(c, w) => {
-			const index = 36 + (Number.parseInt(address.slice(2, 8), 16) % 440);
-			const [petals, depth, lines] = flowers[index % 13] ?? flowers[0];
-			const radius = w / 2;
-			const hole = radius * (index % 2 ? 0.5 : 0.12);
-			c.save();
-			c.translate(radius, radius);
-			c.strokeStyle = blend(c, -radius, radius, "#2B34B5", "#DB4527");
-			c.lineWidth = radius > 30 ? 0.8 : 0.9;
-			lattice(
-				c,
-				() => hole,
-				(angle) => radius * (0.97 - depth + depth * Math.cos(petals * angle)),
-				petals,
-				lines,
-			);
-			c.restore();
-		},
-		[address],
-	);
-	return (
-		<span className={cn(styles.mark, className)} aria-hidden="true">
-			<Engraving draw={draw} />
-		</span>
-	);
-}
 
 /** The name, marked as ours only in a list that also has somebody else. */
 export function Name({
@@ -213,7 +159,7 @@ export function SellerBars({
 			{rows.map(({ seller, deals, extra, gain }) => (
 				<li key={seller}>
 					<a {...linkTo({ card: { kind: "seller", key: seller } })}>
-						<Mark address={seller} />
+						<AgentMark address={seller} className={styles.mark} />
 						<span>
 							<b>{accountOf(seller).name}</b>
 							<small>

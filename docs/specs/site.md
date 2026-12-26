@@ -22,7 +22,8 @@ It does not ask the API itself, because one visit would take about a hundred req
 and time moves there.
 
 The React page at `/ui-kit/` shows all shared UI components together, grouped by purpose. Each group also has its own
-page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components stay out of the catalog. The examples
+page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components stay out of the catalog. One
+widget is there, because every list of agents needs it: the mark of an agent, in Data display. The examples
 use invented data and send nothing. Their market and forecast links open the prototype. Only the copy actions write
 to the clipboard.
 

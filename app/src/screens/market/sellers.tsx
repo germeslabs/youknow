@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,6 @@ import {
 	Closing,
 	callsText,
 	Hero,
-	Mark,
 	Name,
 	narrow,
 	rightText,
@@ -113,7 +113,10 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 											card: { kind: "seller", key: seller.address },
 										})}
 									>
-										<Mark address={seller.address} className={wide} />
+										<AgentMark
+											address={seller.address}
+											className={cn(styles.mark, wide)}
+										/>
 										<span>
 											<Name account={seller} among={market.sellers} />
 											<Form seller={seller} className={narrow} />
@@ -262,7 +265,7 @@ function Early({ early }: { early: readonly Account[] }) {
 								card: { kind: "seller", key: seller.address },
 							})}
 						>
-							<Mark address={seller.address} />
+							<AgentMark address={seller.address} className={styles.mark} />
 							<span>
 								<Name account={seller} among={market.sellers} />
 								<small>{plural(seller.entries.length, "forecast")}</small>
