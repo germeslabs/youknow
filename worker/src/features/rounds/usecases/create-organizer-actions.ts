@@ -28,6 +28,8 @@ export function createOrganizerActions(deps: {
   findMistakes: (deployment: Deployment) => Promise<string[]>;
   /** Every deployment whose rounds must be finished. */
   deployments: Deployment[];
+  /** Those whose events and prices are collected. Others get no new round. Read in every step, because it can grow. */
+  watched: readonly Deployment[];
   /** Where the series runs. */
   current: Deployment;
   /** Not given when the series is off. `lastStart` is in seconds since 1970. */
@@ -42,7 +44,7 @@ export function createOrganizerActions(deps: {
   now: () => number;
 }) {
   const { reader, loadPrices, settlementFee, requests, findMistakes } = deps;
-  const { deployments, current, series, reportProblem, onError, now } = deps;
+  const { deployments, watched, current, series, reportProblem, onError, now } = deps;
   /** Rounds that were settled or voided for good. They are still needed to see which starts are taken. */
   const closed = new Map<string, Map<bigint, Round>>();
   const isFinal = createFinality<string>();
@@ -194,6 +196,8 @@ export function createOrganizerActions(deps: {
       const existing = findRound(rounds, start, template.duration);
       if (existing) return finish({ state: "done", roundId: existing.id });
       if (time >= start) return fail("the start has passed");
+      // Its contract was missing when the worker started. The request waits until it is found, or until the start.
+      if (!watched.includes(deployment)) return undefined;
       const mistakes = await findMistakes(deployment);
       if (mistakes.length > 0) return fail(mistakes.join(". "));
       if (isDelayed(openKey(deployment, start, template.duration))) return undefined;

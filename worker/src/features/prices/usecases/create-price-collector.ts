@@ -15,6 +15,7 @@ const UNAVAILABLE_AFTER_MS = 3 * 60_000;
 type Waiting = {
   market: string;
   second: number;
+  feeds: string;
   failures: number;
   nextAt: number;
   /** Since when the price server has given no answer that says anything. */
@@ -102,10 +103,11 @@ export function createPriceCollector(deps: {
     });
   }
 
-  /** Nothing when a reorganization has moved the round: its new time has not been asked for yet. */
+  /** Nothing when a reorganization has changed the time or the feeds: that has not been asked for yet. */
   function previousOf(item: Needed): Waiting | undefined {
     const previous = waiting.get(subjectOf(item));
-    return previous?.second === item.second ? previous : undefined;
+    const isSame = previous?.second === item.second && previous.feeds === item.feeds.join();
+    return isSame ? previous : undefined;
   }
 
   function fail(item: Needed, failure: Failure, reason: string): void {
@@ -117,6 +119,7 @@ export function createPriceCollector(deps: {
     waiting.set(subject, {
       market: item.deployment.market,
       second: item.second,
+      feeds: item.feeds.join(),
       failures,
       nextAt: now() + priceRetryMs(failure, item.ageS, failures),
       unavailableSince,

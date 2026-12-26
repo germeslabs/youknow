@@ -25,8 +25,8 @@ pnpm dev:worker
 - **Refunds and payouts.** Sends the money to every buyer and seller as soon as the contract allows it.
 - **Marking.** Gives the worst score to an entry that nobody has revealed in time, also when nobody has bought it.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
-  `shared/src/deployments.json` has no contract. Any other market without a contract is logged and not watched. If the node
-  does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
+  `shared/src/deployments.json` has no contract. Any other market without a contract is logged and looked for every
+  30 seconds, in a loop `deployments` that runs only then. If the node does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
   `relayer` addresses than `shared/` and the two keys: this catches keys in each other's place. While the list is empty, it contacts no node.
 - **Settings** are checked at the start. If something is wrong, the worker names every wrong variable and exits.
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
