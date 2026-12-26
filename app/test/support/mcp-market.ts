@@ -81,6 +81,8 @@ export async function startMarket() {
 		balance: 10_000_000n,
 		/** What the contract would pay for any claim now. */
 		claimable: [false, 0n] as [boolean, bigint],
+		/** Whether the contract has already paid every claim. */
+		isPaid: false,
 		price: 1_000_000n,
 		isSilent: false,
 		/** A reorganization took entry 5 away. */
@@ -108,7 +110,7 @@ export async function startMarket() {
 					seller: sold.seller,
 					roundId: 1n,
 					status: args[0] === 5n && !chain.isEntryGone ? 1 : 0,
-					payoutClaimed: false,
+					payoutClaimed: chain.isPaid,
 					commitHash: hashForecast(sold),
 					price: chain.price,
 					collateral: 4_800_000n,
@@ -123,6 +125,7 @@ export async function startMarket() {
 			case "entryIdOf":
 				return encode(chain.entryOf.get(args[1].toLowerCase()) ?? 0n);
 			case "purchaseOf":
+				if (chain.isPaid) return encode(2);
 				return encode(chain.buyers.has(args[1].toLowerCase()) ? 1 : 0);
 			default:
 				throw new Error(`The fake node has no ${functionName}`);

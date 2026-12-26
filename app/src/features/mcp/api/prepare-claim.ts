@@ -33,7 +33,7 @@ const output = z.object({
 			state: z
 				.enum(["waiting", "ready", "paid"])
 				.describe(
-					"waiting: no result yet, or the money was paid a moment ago and the payment is not in our data yet. ready: it will be paid without a request. paid: you have it",
+					"waiting: the result is not known yet. ready: it will be paid without a request. paid: you have it. The amount and the transaction follow a few seconds later",
 				),
 			amount: z
 				.string()
@@ -78,10 +78,13 @@ export function registerPrepareClaim(
 			const waiting = page.items.filter(
 				({ claimed, ready }) => !claimed && !ready,
 			).length;
+			const justPaid = page.items.filter(
+				({ claimed, amount }) => claimed && amount === null,
+			).length;
 			const warning = describeDelay(page);
 			const more = page.nextCursor ? " There is more with nextCursor." : "";
 			return {
-				summary: `Here: ${formatUsdc(sumOf(page.items, true))} paid, ${formatUsdc(sumOf(page.items, false))} ready, ${waiting} waiting for a result or for our data to show a payment just made.${more}${warning ? ` ${warning}` : ""}`,
+				summary: `Here: ${formatUsdc(sumOf(page.items, true))} paid, ${formatUsdc(sumOf(page.items, false))} ready, ${waiting} waiting for a result.${justPaid > 0 ? ` ${justPaid} more just paid, the amount follows in a few seconds.` : ""}${more}${warning ? ` ${warning}` : ""}`,
 				...(warning && { warning }),
 				now: page.now,
 				asOf: page.asOf,

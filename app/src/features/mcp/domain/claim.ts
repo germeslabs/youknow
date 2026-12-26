@@ -11,6 +11,7 @@ export type ClaimData = {
 	ready: boolean;
 	/** USDC base units. Null until the contract knows the amount. */
 	amount: string | null;
+	/** The money was paid. In the first seconds the amount and the transaction are still null. */
 	claimed: boolean;
 	txHash: Hex | null;
 };
