@@ -61,6 +61,7 @@ function createNode() {
   };
   const chain: MarketChain = {
     knows: () => state.knows,
+    until: () => chain,
     latestBlock: async () => ({ number: state.block, timestampMs: state.time * 1000 }),
     relayerBalance: async () => state.balance,
     round: (payment) => ask(payment, state.round),
@@ -73,7 +74,7 @@ function createNode() {
   return { chain, state };
 }
 
-function startWorker() {
+function startWorker(deadlineMs?: number) {
   const store = createSqlitePaymentStore({ db, holdsLease: () => leaseHeld });
   const reporter = {
     report: (code: string, subject: string) => void problems.add(`${code} ${subject}`),
@@ -93,7 +94,11 @@ function startWorker() {
     });
   /** As the queue does it, inside its own database transaction. */
   const inQueue = (work: (own: typeof hooks) => void) => inTransaction(db, () => work(hooks));
-  return { choose, inQueue, check: createPaymentChecker(shared) };
+  return {
+    choose,
+    inQueue,
+    check: createPaymentChecker({ ...shared, ...(deadlineMs ? { deadlineMs } : {}) }),
+  };
 }
 
 function addPayment(id: string, columns: Record<string, string | number | null> = {}) {
@@ -492,6 +497,39 @@ describe("the checker", () => {
     await worker.check();
     expect(node.state.requests).toBe(requests);
     expect(payment("a").reason).toBe("rejected: SoldOut");
+  });
+
+  it("gives every payment a turn when a step has no time for all of them", async () => {
+    const ids = Array.from({ length: 25 }, (_, index) => `p${String(index).padStart(2, "0")}`);
+    for (const [index, id] of ids.entries()) {
+      addPayment(id, { ...buy, nonce: `0x${id}`, state: "failed", valid_before: START - index });
+    }
+    // The first group uses up the time of the step.
+    const seen: string[] = [];
+    node.chain.isAccounted = async ({ id }) => {
+      seen.push(id);
+      node.state.time += 1.1;
+      return false;
+    };
+    node.state.time = 0;
+    for (let i = 0; i < 3; i++) await worker.check();
+
+    expect(seen.slice(0, 25).toSorted()).toEqual(ids);
+    expect(seen.slice(25)).toEqual(ids.slice(0, 5));
+  });
+
+  it("changes nothing with an answer that comes after the deadline", async () => {
+    addPayment("a", { ...buy, state: "failed", reason: "rejected: used" });
+    node.state.used.add("a");
+    node.chain.until = (signal) => ({
+      ...node.chain,
+      isUsed: () =>
+        new Promise((resolve) => {
+          signal.addEventListener("abort", () => resolve(true));
+        }),
+    });
+    await expect(startWorker(20).check()).rejects.toThrow("took too long");
+    expect(payment("a").reason).toBe("rejected: used");
   });
 
   it("checks the others when the node fails for one, and does not hide the failure", async () => {

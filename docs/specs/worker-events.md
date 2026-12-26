@@ -20,7 +20,8 @@ Out of scope: queries of the site, transactions, prices, the table `worker_probl
    rounds finish on the old one, whose events may look different.
 4. An event that is not in the ABI is skipped, and every step that meets it logs an error. It means that the ABI does not
    match the contract. The cursor moves past the event, so after the ABI is corrected, delete the rows of this market in
-   `events` and `cursors`: the worker reads the history again.
+   `events` and `cursors`: the worker reads the history again. Delete from both tables in one transaction. If the cursor
+   goes first, the worker can save a part in between, and the events of that part are then deleted for good.
 
 `shared/src/deployments.json` holds the address of the current market and a list. The contract deployment adds a row:
 
@@ -53,8 +54,9 @@ For each deployment:
    first checks that the cursor is still where this step left it. If not, somebody deleted the rows: nothing is saved, and
    the next step starts over.
 5. Start no new part later than 9 seconds after the start of the step. The next step continues from the cursor. After
-   that come at most a 10-second timeout and 1 second for each write that meets a locked database, so the step ends within
-   25 seconds.
+   that come at most a 10-second timeout and two writes for each deployment, which wait up to 1 second each for a locked
+   database. These waits add up, so the step ends within 25 seconds with up to three deployments. Before a fourth one is
+   added, shorten the 9 seconds or the wait.
 
 Deployments are read at the same time, so a slow one does not use up the time of the others.
 
@@ -62,7 +64,7 @@ Reading the end again corrects a reorganized chain: events that are gone disappe
 block. On 26 December the `safe` block was 27 to 129 seconds behind the latest one, so 5 minutes leave a margin.
 
 An event is unique by chain, transaction hash and log index. Reading the same blocks twice changes nothing, so a crash
-at any moment is safe, and so is deleting all rows of `events` and `cursors`: the worker reads the history again.
+at any moment is safe, and so is deleting all rows of `events` and `cursors` in one transaction: the worker reads the history again.
 
 ## 3. How often
 
