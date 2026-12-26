@@ -7,7 +7,18 @@ it("fills in defaults, also for variables that are set but empty", () => {
     sqlitePath: "app.sqlite",
     logLevel: "info",
     rpcUrl: "https://sepolia.base.org",
+    maxFeePerGas: 1_000_000_000n,
   });
+});
+
+it("reads the gas price limit in gwei, also a fraction", () => {
+  const load = (MAX_FEE_GWEI: string) => loadConfig({ SQLITE_PATH: "app.sqlite", MAX_FEE_GWEI });
+
+  expect(load("2").maxFeePerGas).toBe(2_000_000_000n);
+  expect(load("0.006").maxFeePerGas).toBe(6_000_000n);
+  for (const wrong of ["0", "-1", "1,5", "1e3", "0.0000000001"]) {
+    expect(() => load(wrong)).toThrow(/MAX_FEE_GWEI/);
+  }
 });
 
 it("names every wrong variable at once without showing its value", () => {

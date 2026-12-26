@@ -64,7 +64,8 @@ flowchart LR
 
 1. One SQLite file in a named volume, in WAL mode. Both containers must be on the same host: WAL does not work over a
    network file system.
-2. A write that meets a lock waits up to 5 seconds. Start every write transaction with `BEGIN IMMEDIATE`: one that reads
+2. A write that meets a lock waits up to 5 seconds. The worker's lease renewal and heartbeat wait only 250 ms, because
+   waiting stops its whole process: the renewal is tried again after a second, the heartbeat after the next step. Start every write transaction with `BEGIN IMMEDIATE`: one that reads
    first and writes later can fail at once instead of waiting. Keep transactions short, and never hold one open during
    a network request.
 3. Rebuilding or replacing containers keeps the data. Deleting the volume deletes it.
