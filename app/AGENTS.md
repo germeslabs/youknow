@@ -25,16 +25,26 @@ source of truth. To change a rule, change the table and this file together.
 `@youknow/shared` (`pureLayerPackages` in the same test). That package is the repository's `shared/`
 folder. Do not confuse it with `src/shared`, which holds UI primitives.
 
-## Adding the first slice
+`screens`, `widgets`, `src/shared`, feature `components` and `index.ts`, `app/ui-kit/`, `layout.tsx`, `error.tsx` and
+`not-found.tsx` are interface code. Except in `payments` and `mcp`, it has one more approver in `.github/CODEOWNERS`.
+It contains no Server Actions and imports no Node built-ins, server packages, `composition`, `platform`, `app/api` or
+feature `api`. `public/` has no links except the two to `docs/design/`. The same test catches mistakes here, but it is
+not a security boundary: reviewers still look for server code.
 
-There are no slices yet, so `features/`, `screens/` and the application wiring do not exist either. Create them with
-the first feature:
+## Adding a slice
+
+Follow `features/envelopes/` for a slice that needs application wiring.
+The MCP tool `get_rules` reads constants from `@youknow/shared` and needs no wiring.
 
 1. `features/<slice>/` with the folders from the table that it needs.
-2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. The
-   worker uses it too, so it must not import `server-only`.
-3. `composition/application.ts`: `server-only`, exports `getApplication()`. Keep the instance on `globalThis`,
+2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. It does
+   not import `server-only`, so tests can use it with fakes.
+3. `composition/application.ts`: `server-only`, exports `getApplication()`. The instance is kept on `globalThis`,
    because Next can load a module more than once per process.
+
+Contract reads go through `askChain` from `platform/chain`: a node that does not answer is a 503, never "not found".
+Before saying that a round, entry or purchase does not exist, call `CheckNodeKnows`: a node can be behind the worker.
+A forecast and its salt are secret until the reveal: no message, log line or test output may contain them.
 
 ## Rules
 
@@ -48,6 +58,11 @@ the first feature:
 6. Parse shape at the boundary with Zod in `api/`; keep business rules in `domain/`.
 7. Create a folder when it has a file, and shared code when it has two consumers.
 
+## MCP
+
+Register every tool with `registerTool` from `features/mcp/api/register-tool.ts`, never on the server directly. It hides
+unexpected errors from the agent and keeps arguments and results out of the log.
+
 ## Next.js
 
 - Files in `app/` stay thin: read the request, call one function, return or render.
@@ -57,7 +72,7 @@ the first feature:
   or in the use case once the app has users.
 - Add `"use client"` to the smallest component that needs it.
 - Keep shareable UI state, such as filters, in the URL.
-- `composition/application.ts` is `server-only`, so the worker imports `create-application.ts` instead. A feature's `index.ts` exports UI and types only,
+- A feature's `index.ts` exports UI and types only,
   so importing it from a Client Component never pulls in an adapter.
 - Screens live in `src/screens` because Next reserves `src/pages`.
 
@@ -65,13 +80,14 @@ the first feature:
 
 - A use case that writes more than once needs a transaction port. Announce changes to external
   systems through an outbox.
-- `CREATE TABLE IF NOT EXISTS` is enough until the first schema change. Then add migrations.
+- Tables are defined once for the site and the worker, in the repository's `shared/src/db`. Add them there, never here.
+  `CREATE TABLE IF NOT EXISTS` is enough until the first schema change. Then add migrations.
 - Add TanStack Query only for data the browser must poll or refetch by itself.
 
 ## Before finishing
 
-Run `pnpm validate`. Test domain and use cases with plain fakes, adapters through the contract, and
-screens by role and name.
+Run `pnpm validate`, and `pnpm test:chain` after a change to payments, delivery, claims or a chain adapter.
+Test domain and use cases with plain fakes, adapters through the contract, and screens by role and name.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

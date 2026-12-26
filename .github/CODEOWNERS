@@ -1,2 +1,26 @@
-# Pull requests into main need an approval from one of these code owners.
+# Pull requests into main need an approval from an owner of every changed file.
+# The last matching line wins, so the order matters: everything, then the interface, then the exceptions.
 * @IvanPavlyshyn @abraxas93
+
+# The interface of the site: @KonAnTur can approve these paths too.
+/app/public/ @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/screens/ @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/widgets/ @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/shared/ @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/features/*/components/ @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/features/*/index.ts @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/app/ui-kit/ @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/app/globals.css @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/app/favicon.ico @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/app/apple-icon.png @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/app/layout.tsx @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/app/error.tsx @IvanPavlyshyn @abraxas93 @KonAnTur
+/app/src/app/not-found.tsx @IvanPavlyshyn @abraxas93 @KonAnTur
+
+# Exceptions: payments, MCP and server code stay with the first two owners, also inside the folders above.
+/app/src/features/payments/ @IvanPavlyshyn @abraxas93
+/app/src/features/mcp/ @IvanPavlyshyn @abraxas93
+/app/src/**/api/ @IvanPavlyshyn @abraxas93
+/app/src/**/actions/ @IvanPavlyshyn @abraxas93
+/app/src/**/actions.* @IvanPavlyshyn @abraxas93
+/app/src/**/route.* @IvanPavlyshyn @abraxas93

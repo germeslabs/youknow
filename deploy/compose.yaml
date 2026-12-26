@@ -30,20 +30,23 @@ services:
         required: false
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-      interval: 30s
+      interval: 10s
       timeout: 5s
       start_period: 20s
 
-  # Off until its code exists. Then remove `profiles` and set the real command. Plain Node cannot resolve
-  # the app's `#/` imports, so the worker will need a bundling step in the Dockerfile.
+  # Off until the market contract is deployed: it has nothing to do before. Then remove `profiles`.
   worker:
     <<: *common
+    image: youknow-worker
+    build:
+      context: ..
+      dockerfile: worker/Dockerfile
     profiles: [worker]
-    command: ["node", "worker/main.ts"]
     env_file:
       - ${HOME}/.config/youknow/worker.env
-    # Time to finish the transaction in flight.
-    stop_grace_period: 30s
+    # Time to finish the transaction in flight. The worker itself gives up after 25 seconds; the rest is for
+    # database locks.
+    stop_grace_period: 40s
 
   # A copy of the database every 10 minutes. Separate from web and worker, so updating them does not stop it.
   backup:

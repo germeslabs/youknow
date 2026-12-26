@@ -1,0 +1,215 @@
+import { findTestWallet, SCORE_SCALE } from "@youknow/shared";
+import type { IClock } from "#/core/ports/clock";
+import type { TradeRecord } from "../domain/history";
+import {
+	type MarketEntry,
+	type MarketRound,
+	type MarketSnapshot,
+	refundOf,
+} from "../domain/market";
+import {
+	type EntryRecord,
+	type Round,
+	type RoundRecord,
+	toEntry,
+	toRound,
+} from "../domain/round";
+import type { HistoryStore } from "../ports/history-store";
+import type { RoundStore } from "../ports/round-store";
+import {
+	completeUpTo,
+	isServed,
+	PAGE_SIZE,
+	type ReadRoundsDeps,
+} from "./read-rounds";
+
+export type ReadMarketDeps = Pick<ReadRoundsDeps, "markets" | "hasEnvelope"> & {
+	store: Pick<RoundStore, "listRounds" | "listEntries" | "getCaughtUpTo">;
+	history: Pick<HistoryStore, "readTrades">;
+};
+
+/** More than a day of rounds. The pages say when older ones are left out. */
+export const MAX_ROUNDS = 200;
+/** Of one round. Far above what a round has today: it only bounds the work of one request. */
+const MAX_ENTRIES = 500;
+const MAX_TRADES = 5000;
+/** The worker reads new events every 10 seconds. */
+const LIFETIME_MS = 5_000;
+
+type Snapshot = Omit<MarketSnapshot, "now">;
+
+/**
+ * Everything that the pages of the site show, in one answer. It is counted once for all visitors and kept for a few
+ * seconds. With `endsAfter` it has only the rounds that end later: a browser that already has the older ones asks for
+ * what can still change.
+ */
+export function createMarketReader(
+	deps: ReadMarketDeps,
+	clock: IClock,
+): (endsAfter?: number) => Promise<MarketSnapshot> {
+	let known: { until: number; snapshot: Promise<Snapshot> } | undefined;
+	return async (endsAfter = 0) => {
+		const time = clock.now().getTime();
+		const now = Math.floor(time / 1000);
+		if (!known || time >= known.until) {
+			const snapshot = readMarket(deps, now);
+			const asked = { until: time + LIFETIME_MS, snapshot };
+			known = asked;
+			snapshot.catch(() => {
+				if (known === asked) known = undefined;
+			});
+		}
+		const { rounds, ...rest } = await known.snapshot;
+		return {
+			...rest,
+			now,
+			rounds: rounds.filter(({ end }) => end > endsAfter),
+		};
+	};
+}
+
+async function readMarket(
+	deps: ReadMarketDeps,
+	now: number,
+): Promise<Snapshot> {
+	const { markets, store } = deps;
+	const asOf = await completeUpTo(store, markets);
+	const { records, isCut } = await listNewest(deps);
+	const rounds: MarketRound[] = [];
+	for (const record of records) rounds.push(await describe(deps, record, now));
+	const accounts = rounds.flatMap(({ entries }) =>
+		entries.flatMap(({ seller, purchases }) => [
+			seller,
+			...purchases.map(({ buyer }) => buyer),
+		]),
+	);
+	const testWallets = Object.fromEntries(
+		[...new Set(accounts)].flatMap((account) => {
+			const name = findTestWallet(account);
+			return name ? [[account, name]] : [];
+		}),
+	);
+	return { asOf, isCut, rounds, testWallets };
+}
+
+async function listNewest({ markets, store }: ReadMarketDeps) {
+	const records: RoundRecord[] = [];
+	for (let after: RoundRecord["position"] | undefined; ; ) {
+		const page = await store.listRounds({ after, limit: PAGE_SIZE });
+		records.push(...page.filter((record) => isServed(markets, record)));
+		if (records.length > MAX_ROUNDS)
+			return { records: records.slice(0, MAX_ROUNDS), isCut: true };
+		if (page.length < PAGE_SIZE) return { records, isCut: false };
+		after = page.at(-1)?.position;
+	}
+}
+
+async function describe(
+	{ store, history, hasEnvelope }: ReadMarketDeps,
+	record: RoundRecord,
+	now: number,
+): Promise<MarketRound> {
+	const { chainId, market, roundId } = record;
+	const round = toRound(record, BigInt(now));
+	// Of this market only: another one can be behind it. Before the entries, so that a late write costs nobody a penalty.
+	const marketAsOf = await completeUpTo(store, [record]);
+	// Before the entries: the entry of a stored purchase is then stored too.
+	const stored = await history.readTrades(
+		{ chainId, market, roundId: BigInt(roundId) },
+		{ after: undefined, limit: MAX_TRADES },
+	);
+	const entries = await store.listEntries(record, {
+		after: undefined,
+		limit: MAX_ENTRIES,
+	});
+	const trades = new Map<string, TradeRecord[]>();
+	for (const trade of stored?.trades ?? []) {
+		const known = trades.get(trade.entryId);
+		if (known) known.push(trade);
+		else trades.set(trade.entryId, [trade]);
+	}
+	return {
+		chainId,
+		market,
+		roundId,
+		kind: round.kind,
+		start: round.start,
+		end: round.end,
+		isSettled: record.settled !== null,
+		isVoided: record.isVoided,
+		assets: round.assets.map(
+			({ feedId, symbol, expo, startPrice, endPrice, up }) => ({
+				symbol: symbol ?? feedId.slice(0, 6),
+				startPrice: toDollars(startPrice, expo),
+				endPrice: toDollars(endPrice, expo),
+				up,
+			}),
+		),
+		entries: await Promise.all(
+			entries.map(async (entry) =>
+				describeEntry(
+					entry,
+					round,
+					marketAsOf,
+					trades.get(entry.entryId) ?? [],
+					// Only a round before its start still sells.
+					round.phase === "open" &&
+						(await hasEnvelope({
+							chainId,
+							market,
+							roundId: BigInt(roundId),
+							seller: entry.committed.seller,
+							commitHash: entry.committed.commitHash,
+						})),
+				),
+			),
+		),
+	};
+}
+
+function describeEntry(
+	record: EntryRecord,
+	round: Round,
+	asOf: number | null,
+	trades: readonly TradeRecord[],
+	envelopeReady: boolean,
+): MarketEntry {
+	const { entryId, seller, price, maxCopies, probs, score } = toEntry(
+		record,
+		round,
+		asOf,
+		envelopeReady,
+	);
+	const refunds = new Map(
+		trades
+			.filter(({ kind }) => kind === "refund")
+			.map(({ account, amount }) => [account, Number(amount)]),
+	);
+	const final =
+		round.phase === "voided"
+			? Number(price)
+			: score === null
+				? null
+				: Number(refundOf(price, score));
+	return {
+		entryId,
+		seller,
+		price: Number(price),
+		maxCopies,
+		envelopeReady,
+		probs,
+		score: score === null ? null : Number(score) / Number(SCORE_SCALE),
+		purchases: trades
+			.filter(({ kind }) => kind === "purchase")
+			.map(({ account, time }) => ({
+				buyer: account,
+				time,
+				back: refunds.get(account) ?? final,
+			}))
+			.reverse(),
+	};
+}
+
+function toDollars(price: string | null, expo: number | null): number | null {
+	return price === null || expo === null ? null : Number(price) * 10 ** expo;
+}

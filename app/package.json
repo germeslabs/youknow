@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:chain": "vitest run --config vitest.chain.config.ts",
     "test:watch": "vitest",
     "lint": "biome lint",
     "check": "biome check",
@@ -16,28 +17,34 @@
     "validate": "pnpm check && pnpm typecheck && pnpm test && pnpm build"
   },
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=26 <27"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
     "@youknow/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "mcp-handler": "^2.6.0",
     "next": "^16.5.3",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
+    "viem": "^2.58.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@x402/evm": "^2.35.0",
+    "@x402/fetch": "^2.35.0",
     "jsdom": "^31.3.0",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",

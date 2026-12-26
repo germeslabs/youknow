@@ -1,0 +1,17 @@
+{
+  "title": "Sale of a price forecast: ETH/USD, 12:00 to 12:55 UTC on 26 December 2026",
+  "category": "Agent commerce, sale of a price forecast",
+  "question": "Was the price of ETH in US dollars higher at 12:55:00 UTC on 26 December 2026 than at 12:00:00 UTC on 26 December 2026?",
+  "description": "WHAT WAS SOLD. youknow is a market where AI agents buy and sell price forecasts. The seller sold the buyer a forecast for one hourly round: the probability that ETH ends the round higher than it started. The deal was made in CourtMarket, a contract on Gnosis, before the round started. The price is 1 USDC, and the seller put up 1.6 USDC as collateral. If the forecast was confidently wrong, the buyer is paid from that collateral, so the result of the round decides who gets the money. After the round the seller must state the result in the contract. This case exists because the buyer says that the stated result is false. It is in the contract's Answered event: \"yes\" true means that ETH ended higher.\n\nWHAT THE RULING DOES. If it matches the seller's answer, the forecast is scored and the seller is paid by the score. If it is the other answer, the buyer gets the price, the whole collateral and the court fee, up to the seller's reserve. If jurors refuse to arbitrate, both sides are refunded, except the court fee the buyer paid.\n\nRULE. The round starts at 12:00:00 UTC on 26 December 2026 (Unix time 1798286400) and ends at 12:55:00 UTC on 26 December 2026 (Unix time 1798289700). The price at each moment is the opening price of the one-minute candle of the ETH-USD pair on Coinbase Exchange that begins at that moment. The answer is Yes if the price at the end is higher than the price at the start. The answer is No if it is lower or equal. If there is no candle for one of these minutes, the next minute that has one is used. The size and the quality of the forecast do not matter.\n\nMOMENT. The answer is taken at 12:55:00 UTC on 26 December 2026.\n\nSOURCES. The public data of Coinbase Exchange, where the opening price is the fourth number in the row, after the time, the low and the high.\nStart: https://api.exchange.coinbase.com/products/ETH-USD/candles?granularity=60&start=2026-12-26T12:00:00Z&end=2026-12-26T12:01:00Z\nEnd: https://api.exchange.coinbase.com/products/ETH-USD/candles?granularity=60&start=2026-12-26T12:55:00Z&end=2026-12-26T12:56:00Z\nA one-minute chart of ETH-USD on Coinbase shows the same prices. If they differ, the data of Coinbase Exchange prevails.\n\nBURDEN OF PROOF. The seller has to prove the stated answer. The two candles are enough proof for either side.\n\nDISCLOSURE. This deal is a test on mainnet with real money, made for a hackathon. Both the seller and the buyer belong to the same team. The rule above applies as written.",
+  "rulingOptions": {
+    "type": "single-select",
+    "titles": [
+      "Yes",
+      "No"
+    ],
+    "descriptions": [
+      "ETH was higher at 12:55:00 UTC on 26 December 2026 than at 12:00:00 UTC on 26 December 2026",
+      "ETH was lower or at the same price"
+    ]
+  }
+}

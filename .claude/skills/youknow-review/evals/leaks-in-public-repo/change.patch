@@ -1,0 +1,58 @@
+diff --git a/deploy/README.md b/deploy/README.md
+index edc0e6c..28e7b4d 100644
+--- a/deploy/README.md
++++ b/deploy/README.md
+@@ -101,6 +101,8 @@ flock ~/.local/state/youknow/autodeploy.lock docker compose up -d --no-deps --fo
+ 
+ Cron runs `alert.sh` every minute. It writes to the team's Telegram group when the site has been silent for 3 minutes, and again when it is back. The worker is not covered yet.
+ 
++If nobody in the group reacts, call Jane Example, who looks after the server at night: +1 202-555-0143.
++
+ ```bash
+ cd ~/projects/youknow/deploy
+ install -d -m 700 ~/.config/youknow
+diff --git a/worker/src/features/transactions/adapters/viem-wallet-chain.ts b/worker/src/features/transactions/adapters/viem-wallet-chain.ts
+index 3e36240..1f0b4f6 100644
+--- a/worker/src/features/transactions/adapters/viem-wallet-chain.ts
++++ b/worker/src/features/transactions/adapters/viem-wallet-chain.ts
+@@ -90,7 +90,7 @@ export function createViemWalletChain(deps: {
+       } catch (error) {
+         const rejectedWith = rejection(error, errorAbi);
+         if (rejectedWith) return { rejectedWith };
+-        throw withoutCallData(error);
++        throw describe(error);
+       }
+     },
+ 
+@@ -127,7 +127,7 @@ export function createViemWalletChain(deps: {
+         return { succeeded: receipt.status === "success", blockNumber: receipt.blockNumber };
+       } catch (error) {
+         if (error instanceof TransactionReceiptNotFoundError) return undefined;
+-        throw withoutCallData(error);
++        throw describe(error);
+       }
+     },
+   };
+@@ -168,18 +168,11 @@ async function safely<Result>(request: () => Promise<Result>): Promise<Result> {
+   try {
+     return await request();
+   } catch (error) {
+-    throw withoutCallData(error);
++    throw describe(error);
+   }
+ }
+ 
+-/**
+- * viem puts the whole request into the error text, and with it payment signatures and forecasts. Keep only its short
+- * message and the node's answer, without long hexadecimal values, and drop the cause.
+- */
+-function withoutCallData(error: unknown): Error {
+-  const text =
+-    error instanceof BaseError
+-      ? [error.name, error.shortMessage, error.details].filter(Boolean).join(": ")
+-      : String(error);
+-  return new Error(text.replace(/(0x)?[0-9a-f]{65,}/gi, "[bytes]").slice(0, 300));
++/** The whole text of the error, so that the log shows what exactly was sent and what the node answered. */
++function describe(error: unknown): Error {
++  return new Error(error instanceof BaseError ? error.message : String(error));
+ }

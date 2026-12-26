@@ -1,0 +1,96 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+import type { MarketSnapshot } from "#/features/rounds";
+import { BottomNavigation } from "@/components/ui/bottom-navigation";
+import { Logo } from "@/components/ui/logo";
+import { NavItem } from "@/components/ui/nav-item";
+import { cn } from "@/lib/utils";
+import { Buyers } from "./buyers";
+import { Deals } from "./deals";
+import { ago } from "./format";
+import styles from "./market.module.css";
+import { PageContext } from "./page-context";
+import { ConnectButton } from "./parts";
+import { Sellers } from "./sellers";
+import { useMarket } from "./use-market";
+import { type Tab, tabs, useView } from "./view";
+import { CardWindow } from "./window";
+
+const pages: Record<Tab, { name: string; Page: () => React.ReactNode }> = {
+	deals: { name: "Deals", Page: Deals },
+	buyers: { name: "Buyers", Page: Buyers },
+	sellers: { name: "Sellers", Page: Sellers },
+};
+
+/**
+ * The live market: what is traded now, how buyers do and how often sellers are right. Every page and card leads to
+ * connecting an agent: docs/specs/site.md.
+ */
+export function MarketScreen({
+	snapshot,
+	mcpAddress,
+}: {
+	/** The market when the page was asked for. The browser keeps it up to date. */
+	snapshot: MarketSnapshot;
+	mcpAddress: string;
+}) {
+	const { market, now, isLive } = useMarket(snapshot);
+	const navigation = useView();
+	const { tab } = navigation.view;
+	const { Page, name } = pages[tab];
+	const page = useMemo(
+		() => ({ market, now, navigation }),
+		[market, now, navigation],
+	);
+	useEffect(() => {
+		document.title = `${name} · youknow`;
+	}, [name]);
+	const links = (variant: "inline" | "compact") =>
+		tabs.map((one) => (
+			<NavItem
+				key={one}
+				variant={variant}
+				current={one === tab}
+				{...navigation.linkTo({ tab: one })}
+			>
+				{pages[one].name}
+			</NavItem>
+		));
+	return (
+		<PageContext value={page}>
+			<div data-layout="standalone" className={styles.root}>
+				<header data-sticky-header className={styles.header}>
+					<div className={cn(styles.width, styles.headerRow)}>
+						{/* The start page is another document with its own header. */}
+						<a href="/" className={styles.logo}>
+							<Logo
+								label="youknow, start page"
+								className="h-6 w-[108px] md:h-7 md:w-32"
+							/>
+						</a>
+						<nav aria-label="Sections" className="flex gap-7 max-md:hidden">
+							{links("inline")}
+						</nav>
+						<ConnectButton
+							size="sm"
+							className="ml-auto shrink-0 max-md:min-h-11 max-sm:px-2.5 max-sm:text-sm"
+						/>
+					</div>
+				</header>
+				{isLive ? null : (
+					<p role="status" className={styles.stale}>
+						Live updates have stopped. These numbers are from{" "}
+						{ago(now - market.now)}.
+					</p>
+				)}
+				<Page />
+				{/* The same sections under the thumb. CSS shows one of the two menus at a time. */}
+				<BottomNavigation aria-label="Sections" size="compact">
+					{links("compact")}
+				</BottomNavigation>
+				<CardWindow mcpAddress={mcpAddress} />
+			</div>
+		</PageContext>
+	);
+}

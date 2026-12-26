@@ -1,0 +1,13 @@
+{
+	"current": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+	"deployments": [
+		{
+			"chainId": 84532,
+			"market": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+			"abi": 1,
+			"deployBlock": 76808478,
+			"usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+			"priceSource": "0x38fa9b68be6db766016916eacccd166bc8861736"
+		}
+	]
+}
