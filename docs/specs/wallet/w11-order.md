@@ -25,6 +25,32 @@ Use `wallet/src/security/` and `src/market/`, a pinned deployment registry, trus
 
 Test block-time boundaries independently. With 100 seconds until start and the longest allowed authorization, initial submission ends in 70 seconds while authorization ends in 95. Reject initial submission at second 80 and leave any earlier uncertain payment reserved.
 
+## Implementation notes
+
+The reference is TypeScript: [`order-validator.ts`](../../../wallet/src/security/order-validator.ts) decides and
+[`chain-reader.ts`](../../../wallet/src/security/chain-reader.ts) reads the chain. The trusted desktop service is native,
+so nothing may be signed until its own check gives the same answers for
+[`orders.json`](../../../wallet/tests/vectors/orders.json).
+
+- **Result.** The check is pure and takes its time only from the block. It returns a frozen order or a code without any
+  text of the market. The signer gets data built again from the checked fields, never the object that the market sent.
+- **Codes.** A difference in the order is `order_mismatch`. An honest market can also have a reason to refuse, and the
+  agent has to act differently on it: `order_expired`, `price_too_high` for each of the three limits, `not_for_sale`,
+  `already_bought`, `insufficient_balance`. A market outside the rules of the wallet is `policy_denied`, and a policy of
+  another profile or address is `policy_unverified`.
+- **Reading.** Every value is of one block, whose hash is read again afterwards. A block more than 30 seconds away from
+  the local clock is refused, so a computer with a wrong clock cannot buy. The public node takes 25 requests a second from
+  one address: one snapshot needs about 7, and a refusal for this reason is `chain_unavailable`, which may be repeated.
+- **Fresh node.** `validBefore` is limited by our own block time. When our node is a block behind the market's, a full
+  300 second authorization looks too long and is refused. Read the chain after the quote and repeat with a newer block.
+- **Checking again.** After consent and right before the first submission call `check` with a new snapshot and policy, and
+  compare with `isSameOrder`. It covers the seller, the commit hash and the round, so an entry replaced by a
+  reorganization needs a new consent.
+- **Operations of this computer.** A repeated nonce and a second purchase of an entry are refused by the operation store
+  (W13), which can do it in one transaction. The validator does not see them.
+- **Envelope readiness.** The market makes no order for an entry without the forecast. It is the only one who knows, so
+  this stays its promise, and the chain cannot confirm it.
+
 ## Acceptance tests
 
 - [ ] Validate exact EIP-712 types and field order, `TransferWithAuthorization`, USDC v2 on 84532, pinned token, buyer, market and positive integer price against the contract, `maxPrice`, local cap and CDP cap. Reject mismatches with `order_mismatch`.

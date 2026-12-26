@@ -1,0 +1,190 @@
+import {
+  type Deployment,
+  deployments,
+  EntryStatus,
+  findDeployment,
+  RoundStatus,
+  youKnowMarketAbis,
+} from "@youknow/shared";
+import {
+  createPublicClient,
+  erc20Abi,
+  http,
+  parseAbi,
+  type PublicClient,
+  type Transport,
+} from "viem";
+import { baseSepolia } from "viem/chains";
+import { ok, refuse, type Result } from "#/contracts/public";
+import type {
+  ChainHead,
+  ChainReader,
+  Clock,
+  PurchaseQuestion,
+  PurchaseSnapshot,
+} from "#/contracts/service";
+import { type Hex, toLower } from "./hex";
+
+/** A constant on purpose, like the address of the market: whoever chooses the node decides what the checks see. */
+export const RPC_URL = "https://sepolia.base.org";
+
+const REQUEST_TIMEOUT_MS = 5_000;
+/** How far the time of the latest block may be from this computer's. Base makes a block every two seconds. */
+const MAX_BLOCK_DISTANCE_SECONDS = 30n;
+
+const authorizationAbi = parseAbi([
+  "function authorizationState(address authorizer, bytes32 nonce) view returns (bool)",
+]);
+
+export const createChainClient = (url: string = RPC_URL) =>
+  createPublicClient({
+    chain: baseSepolia,
+    // Without this viem would answer some reads from its own memory.
+    cacheTime: 0,
+    transport: http(url, {
+      timeout: REQUEST_TIMEOUT_MS,
+      retryCount: 1,
+      fetchOptions: { redirect: "error" },
+    }),
+  });
+type ChainClient = PublicClient<Transport, typeof baseSepolia>;
+
+/** Our own reading of Base Sepolia. The market takes no part in it. */
+export function createChainReader({
+  client = createChainClient(),
+  clock,
+}: {
+  client?: ChainClient;
+  clock: Clock;
+}): ChainReader {
+  /**
+   * Every value is read at one block. A node can be behind, on another chain, or drop the block in a reorganization
+   * while we read, so the block is checked before and after. The texts of errors hold the request and stay here.
+   */
+  async function atHead<Value>(
+    read: (head: ChainHead) => Promise<Result<Value>>,
+  ): Promise<Result<Value>> {
+    try {
+      const [chainId, block] = await Promise.all([client.getChainId(), client.getBlock()]);
+      const { number: blockNumber, hash: blockHash, timestamp: time } = block;
+      if (chainId !== baseSepolia.id) return refuse("chain_unavailable");
+      const distance = clock.now() - time;
+      if (distance > MAX_BLOCK_DISTANCE_SECONDS || distance < -MAX_BLOCK_DISTANCE_SECONDS)
+        return refuse("chain_unavailable");
+      const result = await read({ chainId, blockNumber, blockHash, time });
+      const after = await client.getBlock({ blockNumber });
+      return after.hash === blockHash ? result : refuse("chain_unavailable");
+    } catch {
+      return refuse("chain_unavailable");
+    }
+  }
+
+  const readCode = async (address: Hex, { blockNumber }: ChainHead) =>
+    ((await client.getCode({ address, blockNumber })) ?? "0x") !== "0x";
+
+  const readBalance = (usdc: Hex, address: Hex, { blockNumber }: ChainHead) =>
+    client.readContract({
+      address: usdc,
+      abi: erc20Abi,
+      functionName: "balanceOf",
+      args: [address],
+      blockNumber,
+    });
+
+  const readNonce = (usdc: Hex, owner: Hex, nonce: Hex, { blockNumber }: ChainHead) =>
+    client.readContract({
+      address: usdc,
+      abi: authorizationAbi,
+      functionName: "authorizationState",
+      args: [owner, nonce],
+      blockNumber,
+    });
+
+  async function readPurchase(
+    deployment: Deployment,
+    { entry: wanted, buyer, nonce }: PurchaseQuestion,
+    head: ChainHead,
+  ): Promise<Result<PurchaseSnapshot>> {
+    const contract = {
+      address: deployment.market,
+      abi: youKnowMarketAbis[deployment.abi],
+    } as const;
+    const entry = await client.readContract({
+      ...contract,
+      functionName: "getEntry",
+      args: [wanted.id],
+      blockNumber: head.blockNumber,
+    });
+    if (entry.status === EntryStatus.None) return refuse("not_found");
+
+    // One request for five answers: the public node takes only 25 requests a second from one address.
+    const [[round, maxCopies, purchase, usdc, buyerBalance], buyerHasCode, isNonceUsed] =
+      await Promise.all([
+        client.multicall({
+          allowFailure: false,
+          blockNumber: head.blockNumber,
+          contracts: [
+            { ...contract, functionName: "getRound", args: [entry.roundId] },
+            { ...contract, functionName: "maxCopies", args: [wanted.id] },
+            { ...contract, functionName: "purchaseOf", args: [wanted.id, buyer] },
+            { ...contract, functionName: "usdc" },
+            {
+              address: deployment.usdc,
+              abi: erc20Abi,
+              functionName: "balanceOf",
+              args: [buyer],
+            },
+          ],
+        }),
+        readCode(buyer, head),
+        nonce === undefined ? undefined : readNonce(deployment.usdc, buyer, nonce, head),
+      ]);
+    if (round.status === RoundStatus.None) return refuse("chain_unavailable");
+    return ok({
+      head,
+      market: deployment.market,
+      usdc: toLower(usdc),
+      round: {
+        roundId: entry.roundId,
+        start: round.start,
+        end: round.end,
+        assets: round.assets,
+        isVoided: round.status === RoundStatus.Voided,
+      },
+      entry: {
+        entryId: wanted.id,
+        roundId: entry.roundId,
+        seller: toLower(entry.seller),
+        commitHash: toLower(entry.commitHash),
+        price: entry.price,
+        copiesLeft: maxCopies - entry.sold,
+      },
+      buyer: toLower(buyer),
+      nonce: nonce && toLower(nonce),
+      hasBought: purchase !== 0,
+      buyerBalance,
+      buyerHasCode,
+      isNonceUsed,
+    });
+  }
+
+  const { current } = deployments;
+  /** Balances and nonces belong to USDC, which is the same for every market of the chain. */
+  const withUsdc = <Value>(read: (usdc: Hex, head: ChainHead) => Promise<Value>) =>
+    atHead(async (head) =>
+      current ? ok(await read(current.usdc, head)) : refuse("chain_unavailable"),
+    );
+
+  return {
+    head: () => atHead(async (head) => ok(head)),
+    purchaseSnapshot: async (question) => {
+      const { chainId, market } = question.entry;
+      const deployment = findDeployment(deployments, chainId, market);
+      if (!deployment || chainId !== baseSepolia.id) return refuse("not_found");
+      return atHead((head) => readPurchase(deployment, question, head));
+    },
+    hasCode: (address) => atHead(async (head) => ok(await readCode(address, head))),
+    usdcBalance: (address) => withUsdc((usdc, head) => readBalance(usdc, address, head)),
+    isNonceUsed: (owner, nonce) => withUsdc((usdc, head) => readNonce(usdc, owner, nonce, head)),
+  };
+}
