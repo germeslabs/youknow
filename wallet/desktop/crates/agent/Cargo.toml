@@ -1,0 +1,16 @@
+[package]
+name = "youknow-wallet-agent"
+description = "The one program that an agent client starts: runs the installed local server with the installed Node"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+win32job = "2"
+
+[dev-dependencies]
+tempfile.workspace = true
