@@ -14,8 +14,13 @@ export type AgentClient = {
   add: (launch: readonly string[]) => Promise<string>;
   list: () => Promise<string>;
   remove: () => Promise<string>;
-  /** With `asUsual` the client begins without a server that starts slowly, as it does for its users. */
-  session: (model: string, asUsual?: boolean) => Promise<string>;
+  session: (model: string, how?: How) => Promise<string>;
+};
+type How = {
+  /** The client begins without a server that starts slowly, as it does for its users. */
+  asUsual?: boolean;
+  /** The user has allowed a purchase before, so the client passes it on without a question. */
+  purchaseAllowed?: boolean;
 };
 
 const prompt = "Use the youknow tools.";
@@ -69,11 +74,14 @@ export function agentClients(
       add: (launch) => runCodex(["mcp", "add", "youknow", "--", ...launch]),
       list: () => runCodex(["mcp", "list"]),
       remove: () => runCodex(["mcp", "remove", "youknow"]),
-      session: (model, asUsual = false) =>
+      session: (model, { asUsual = false, purchaseAllowed = false } = {}) =>
         runCodex([
           "exec",
           // The stand-in for the model cannot wait for tools that come later, a person can.
           ...(asUsual ? [] : ["--config", "mcp_optional_startup_grace_ms=30000"]),
+          ...(purchaseAllowed
+            ? ["--config", 'mcp_servers.youknow.tools.buy_forecast.approval_mode="approve"']
+            : []),
           "--skip-git-repo-check",
           "--json",
           "--config",
