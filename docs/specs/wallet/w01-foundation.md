@@ -10,25 +10,38 @@ Implementation specification. What is built is in [local-contract.md](local-cont
 
 Make the package reserved in #143 independently testable. Specify what the local agent, desktop service and market may exchange before adding any signing capability.
 
-**Primary paths** `wallet/package.json`, `wallet/README.md`, `wallet/src/ipc/`, `wallet/tests/`, `package.json`, `.github/`, `deploy/Dockerfile.dockerignore`
+**Primary paths** `wallet/package.json`, `wallet/README.md`, `wallet/src/ipc/`, `wallet/src/wallet/service/`, `wallet/desktop/src-tauri/`, `wallet/tests/`, `package.json`, `.github/`, `deploy/Dockerfile.dockerignore`
 
 ## Scope
 
-Keep the private pnpm package, Node 26 and ESM. Document the eight local tools, strict request and result schemas, error codes, state transitions and which process owns each directory. Keep privileged operations in the desktop service even when their source lives under `wallet/src/`. Prevent imports from the agent or React into privileged modules. Use `@youknow/shared` for public market definitions or generate compatibility fixtures from it.
+Keep the private pnpm package, Node 26 and ESM. Document the eight local tools, strict request and result schemas, error codes, state transitions and which process owns each directory. Enforce separate TypeScript and native responsibilities as specified below. Prevent imports from the agent or React into privileged modules. Use `@youknow/shared` for public market definitions or generate compatibility fixtures from it.
 
-## Process ownership
+## Architecture decision · TypeScript wallet service and a small Tauri host
 
-Use a single package with separate build targets. The proposed split keeps the TypeScript stdio server in Node 26, the React view in Tauri 2 and the trusted service under `wallet/desktop/src-tauri/`. Keep provider types, policy models and test vectors in the layout of [PR 143](https://github.com/germeslabs/youknow/pull/143). Native code owns sensitive execution. If a privileged helper is needed, add it to the W02 isolation assessment before enabling it.
+This split is agreed for the first release. Keep the private [workspace package](https://github.com/germeslabs/youknow/pull/143) with separate entry points and process lifetimes. Reuse the market's TypeScript definitions and tests. Limit Rust to native operations and enforcement at the OS boundary. Coinbase performs the actual signing.
 
-| Component | Owns | Must never receive |
+| Runtime and path under `wallet/` | Responsibility | Excluded |
 | --- | --- | --- |
-| Agent stdio process | MCP lifecycle, strict tool arguments, three public reads, typed IPC client | Credential files, secrets, payment signatures, arbitrary CDP calls |
-| Local webview | Display state, start setup and request a native prompt | File contents, approval capability, shell or unrestricted file access |
-| Native service | Profile binding, OS store, authorization, journal, private market calls, trusted chain reads and CDP child lifecycle | Model-selected endpoints, signing payloads or commands |
-| CDP child | A bounded account read or one approved signature | Agent requests, parent environment, unrelated profiles |
-| Existing HTTP market | Public reads, order preparation, signed submission and forecast delivery | CDP credentials or local authorization tokens |
+| Agent-launched TypeScript stdio MCP · `src/server/`, `src/tools/` | Three public market reads, strict local tool schemas and a client of the wallet service | Private CDP transport, credential files, payment signatures and journal access |
+| React and TypeScript webview · `desktop/src/` | Setup, public status and settings, request native dialogs | Credential bytes, direct CDP calls, shell, database and owner approval |
+| Separate TypeScript Wallet Service · `src/wallet/service/` | One service instance per installation, shared by both clients. Owns profile state, order validation, policy decisions, signing coordination, market submission, proof checks and recovery | Raw CDP credentials, command execution on behalf of the agent and direct OS secret reads |
+| Tauri 2 Rust host · `desktop/src-tauri/` | Native picker and import, system store, peer and owner verification, one-use approval, trusted process startup, private transport and cleanup | Trading rules, RPC, market protocol, policy evaluation and SQLite business state |
+| Pinned Coinbase CDP MCP · private child of Rust | Read-only account or policy queries, or one approved signature | Direct agent access, inherited user profiles or a long-lived signing process |
 
-Use explicit entry points and dependency rules for each target. Check transitive imports, re-exports, generated bindings and built bundles. Include a negative fixture that incorrectly pulls a privileged module into each untrusted target and prove the check catches it. No direct imports from `app/` or `worker/`. Prefer stable exports of `@youknow/shared` for deployment data, ABI, nonce tags, opening messages and forecast hashes. Where the service uses Rust, compare against deterministic vectors generated from the same public inputs.
+### Process and data flow
+
+1. Codex or Claude Code launches only the stdio executable. It can serve public reads without the desktop. Tauri starts and supervises the packaged Node 26 Wallet Service independently. The two TypeScript programs must never share a process or a privileged dependency graph.
+2. Keep two separate private IPC channels for wallet work. The agent-facing one accepts only the five typed wallet actions. The service-to-host channel is bound to the verified service process and carries native requests and the restricted CDP transport. Neither an agent nor a webview may select a provider tool or use the second channel. Before there is a profile, permit setup and safe unconfigured status only.
+3. The TypeScript CDP MCP client owns initialization, allowed tool schemas, request matching and result decoding. Rust starts the pinned CLI, supplies credentials from the OS store directly to that child, owns its pipes and enforces permitted methods for the operation. No generic CDP proxy or secret getter. No YouKnow TypeScript process receives CDP key material, including through inherited environment, diagnostics or IPC.
+4. The service prepares and validates the exact request. Rust presents the native prompt, checks owner presence and binds one decision to the immutable request, caller, profile generation and deadline. After TypeScript rechecks the order and policy, Rust allows only the matching request once. A change or cancellation invalidates the decision. Rust checks the binding without reimplementing market rules.
+5. A signature travels from the CDP child through the private host transport to the Wallet Service in memory. The service verifies it with `viem` and submits it directly to the pinned market. No signature goes to the agent, React, logs or SQLite. Kill the child and discard transient data on every exit. If isolation cannot be demonstrated, keep only public reads.
+
+### Module ownership
+
+- TypeScript uses `@youknow/shared` for deployments, ABI, nonce tags, opening messages and forecast hashing, `viem` for EVM reads and verification, and `zod` for schemas. No direct imports from `app/` or `worker/`. Keep public and service-only market operations in separate modules under `src/market/`.
+- W04 owns service startup and IPC integration. W05–W08 implement native secret storage and platform controls. W09 owns the TypeScript provider in `src/wallet/providers/coinbase/` and its Rust process adapter. W10 owns TypeScript policy evaluation in `src/wallet/policies/`.
+- W11 owns the working `ChainReader` in `src/wallet/blockchain/` and order verification in `src/security/`. W09 uses an injected reader until W11 lands. W12 checks their integration and owns the TypeScript coordinator in `src/wallet/signing/` and the native one-use gate. W13 owns SQLite, migrations and recovery in `src/wallet/storage/`.
+- W01 defines shared versioned wire contracts under `src/ipc/` and public fixtures. Test both language bindings against the same examples. Check direct and transitive imports, re-exports and final bundles. Include negative fixtures that pull a service-only module into the agent or webview. Do not create a parallel Rust implementation of the TypeScript service.
 
 ## Version 1 contracts to freeze
 
@@ -38,14 +51,14 @@ Define these as testable interfaces with deterministic fakes. Leave network, cre
 | --- | --- | --- |
 | MarketClient | Public rules and rounds, separate service-only prepare/submit and challenge/open methods. Fix endpoint and refuse redirects | W03, W14, W15 |
 | WalletService | Setup, public status, buy, poll, open. Resolve the profile from a bound connection | W04 |
-| SecretStore | Stage, verify, commit, reopen, read for one purpose and erase. No general export | W05–W08 |
+| SecretStore (Rust only) | Stage, verify, commit, reopen, supply a child for one purpose and erase. Return state to TypeScript without credentials | W05–W08 |
 | PlatformGuard | Verify peer, supported execution mode and one-time user presence. Unproven means reads only | W02, W06–W08 |
 | WalletProvider | List/get EVM accounts, read balances and policies, accept only checked payment or opening requests | W09, W10, W12 |
 | PolicyVerifier | Resolve active project and account rules to a checked scope and revision or a typed refusal | W10 |
-| ChainReader | Read chain, deployment, block identity/time, EOA code, USDC balance and nonce state, round, entry and purchase | W11, W13–W15 |
+| ChainReader | Read chain, deployment, block identity/time, EOA code, USDC balance and nonce state, round, entry and purchase | W09 with a fake, W11 implementation, W12–W15 integration |
 | OrderValidator | Map request, quote, policy and chain snapshot to immutable checked order or mismatch | W11 |
 | ApprovalService | Bind current profile generation, operation kind, exact fields, deadline and policy revision to one owner decision | W12 |
-| OperationStore | Reserve atomically, mark uncertain before sending, reconcile and fetch status scoped to the profile | W13 |
+| OperationStore (TypeScript and SQLite) | Reserve atomically, mark uncertain before sending, reconcile and fetch status scoped to the profile | W13 |
 
 ### Agent API and IPC
 
@@ -67,7 +80,7 @@ Use the existing [market formats](../mcp.md). References are chain/market/id. US
 ### State and failure semantics
 
 - Keep profile state separate from purchase state. A profile starts unconfigured, passes import, address selection and policy verification, and becomes eligible only if all isolation checks pass. Invalidate approvals and recheck on lock, change of user, policy or profile, or disconnect. Persist disabled and deletion-pending states across restarts.
-- A purchase advances from reserved through checked and awaiting consent to submitted, queued, sent and verified. A refusal before submission is safe to terminate. Persist uncertainty before handing off any signature. A lost response, crash or upstream failure after handoff keeps the reservation until reconciliation. Never generate a replacement authorization to poll.
+- A purchase advances from reserved through checked and awaiting consent to submitted, queued, sent and verified. A refusal before submission is safe to terminate. Persist uncertainty before the first network submission of a signature. A lost response, crash or upstream failure after handoff keeps the reservation until reconciliation. Never generate a replacement authorization to poll.
 - Model-visible errors use stable codes such as `wallet_locked`, `storage_unavailable`, `policy_unverified`, `policy_denied`, `order_mismatch` and `forecast_mismatch`. Distinguish `pending_verification` and `delete_pending` from terminal success. Return only safe, actionable text. Diagnostics allow operation name, random ID, result code and elapsed time.
 - Keep separate test clocks for submission expiry and USDC authorization validity. With 100 seconds to start and a maximum-lived quote, the deadlines are 70 and 95 seconds away. At second 80 reject initial submission and retain any earlier uncertain payment.
 - Test a clean setup, two addresses, conflicting direct CDP access, cancelled consent, concurrent clients, offline recovery, changed order, invalid proof and partial deletion. Provide injected clocks, fake market, chain, IPC peer, native store and provider. Share only public fixtures and synthetic markers.
@@ -100,9 +113,9 @@ These are completion dependencies. Start independent work with fakes once contra
 ## Acceptance tests
 
 - [ ] A frozen install and root `pnpm validate` run wallet checks. Cover the new paths in `.github/scripts/check-paths.sh` and `.github/scripts/test-check-paths.sh`, including shared inputs, CI changes and a wallet-only diff.
-- [ ] An import boundary test rejects a privileged dependency in the agent or webview. A synthetic fixture can run without Coinbase, credentials or a funded wallet.
+- [ ] Build separate TypeScript stdio and Wallet Service entry points. Test prohibited imports in the agent and React. With fake transports, prove that credential markers never reach YouKnow TypeScript and that a synthetic signature reaches only the service-side verifier and mock market.
 - [ ] Document the local contract in `docs/specs/` and `wallet/README.md`. Keep the existing HTTP MCP, app, worker and contract behavior unchanged.
-- [ ] Prove the service contract rejects unsupported IPC versions, unbound requests and secret-bearing responses. Exercise the example with two deadlines using an injected clock.
+- [ ] Prove both channels reject unsupported IPC versions and unbound requests. Reject credentials on both channels and signatures on the agent channel. Exercise the example with two deadlines using an injected clock.
 - [ ] Verify neither server image contains desktop files. Record target platforms, CI commands, supported client versions and a test entry point for each contract.
 
 ## Implementation handoff
