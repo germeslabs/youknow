@@ -5,9 +5,9 @@ How youknow runs on the server and which rules the code must follow to run there
 
 Alex made the main choices on 26 December 2026: Docker Compose with separate containers and one shared SQLite file,
 automatic updates of `web` and manual updates of `worker`, backups, alerts, and who has server access. This is the target state.
-"Not built" marks behaviour that has no code yet. The worker is a skeleton: it
-starts, stops, holds its lease and records its heartbeat, but does no work on the chain yet. Storage, payments and MCP
-in `web` are not built either.
+"Not built" marks behaviour that has no code yet. The worker
+only copies contract events into the database so far: it opens and settles no rounds and sends nothing. Storage and
+payments in `web` are not built either, and its MCP server is built in part, see [mcp.md](mcp.md).
 
 Out of scope: contract deployment, round logic, API design.
 
@@ -64,7 +64,8 @@ flowchart LR
 
 1. One SQLite file in a named volume, in WAL mode. Both containers must be on the same host: WAL does not work over a
    network file system.
-2. A write that meets a lock waits up to 5 seconds. Start every write transaction with `BEGIN IMMEDIATE`: one that reads
+2. A write that meets a lock waits up to 5 seconds. The worker's lease renewal and heartbeat wait only 250 ms, because
+   waiting stops its whole process: the renewal is tried again after a second, the heartbeat after the next step. Start every write transaction with `BEGIN IMMEDIATE`: one that reads
    first and writes later can fail at once instead of waiting. Keep transactions short, and never hold one open during
    a network request.
 3. Rebuilding or replacing containers keeps the data. Deleting the volume deletes it.
@@ -134,12 +135,17 @@ the approval to deploy.
 1. `GET /api/health` returns 200 when `web` answers. Compose uses it to decide whether the container is healthy.
    It must also read from the database, otherwise a version that cannot use it counts as healthy and is not rolled back.
 2. The worker writes the time of its last completed step to the database. `/api/health` reports it as a separate field.
-   A stale worker does not turn the response into an error, otherwise it would block a site update. Not built.
+   A stale worker does not turn the response into an error, otherwise it would block a site update.
 3. Docker restarts a process that exits, but not one that hangs. A check on the host sends a message to the
    team's Telegram group when `web` or the worker has been silent for 3 minutes. The bot token
-   is kept only on the server. Not built for the worker.
-4. A worker can be alive and still fail. It also reports: Pyth rejects the key, a round is not settled 10 minutes after
-   its end, ETH for gas is running out, or event reading is more than a minute behind. Not built.
+   is kept only on the server. A worker that has never run on this database is not reported.
+4. A worker can be alive and still fail. It writes its problems to the database, for example: Pyth rejects the key, a round
+   is not settled 10 minutes after its end, ETH for gas is running out, or event reading is more than a minute behind.
+   `/api/health` shows the codes of the open ones, and the check on the host sends one message when a code appears and one
+   when it has been gone for 5 minutes, counted from the first answer without it. An answer without a valid list says
+   nothing about the problems, so they stay open. A second problem with the same code gives no new message: the log has
+   every one.
+   The codes are in [worker.md](worker.md#10-health-and-problems).
 
 ### Environments
 

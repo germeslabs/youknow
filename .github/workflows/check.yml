@@ -6,29 +6,73 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: check-${{ github.ref }}
+  # Every push to main has a group of its own. The ABI check compares it with the commit before, so none may be skipped.
+  group: check-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
+  # Pull requests run only the jobs that their files can affect. A push to main runs everything: the site is deployed
+  # from there once `quality` and `image` are green, and a skipped job is not green (deploy/autodeploy.sh).
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      contracts: ${{ steps.paths.outputs.contracts }}
+      worker-chain: ${{ steps.paths.outputs.worker-chain }}
+      site-image: ${{ steps.paths.outputs.site-image }}
+      worker-image: ${{ steps.paths.outputs.worker-image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit of the pull request and its parents
+      - id: paths
+        run: bash .github/scripts/check-paths.sh
+  # The ruleset for main requires this job, so it always runs and depends on no other job: GitHub counts a skipped
+  # required job as passed.
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Look for changes outside the documentation
+        id: code
+        # Only against main. A pull request stacked on another branch can be moved to main without a new run, and then
+        # its green check would also cover code of that branch that was never validated.
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: bash .github/scripts/check-paths.sh
+      - name: Test the pull request path rules
+        if: steps.code.outputs.changed != 'false'
+        run: bash .github/scripts/test-check-paths.sh
       - uses: pnpm/action-setup@v4
+        if: steps.code.outputs.changed != 'false'
       - uses: actions/setup-node@v4
+        if: steps.code.outputs.changed != 'false'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        if: steps.code.outputs.changed != 'false'
       - run: pnpm validate
+        if: steps.code.outputs.changed != 'false'
+      - name: The alerts of the server
+        if: steps.code.outputs.changed != 'false'
+        run: node --test deploy/alert.test.mjs
+  # The jobs below also run when `changes` was skipped or has failed: only a clear "false" skips them.
   image:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.site-image != 'false' || needs.changes.outputs.worker-image != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f deploy/Dockerfile .
+        if: needs.changes.outputs.site-image != 'false'
       - run: docker build -f worker/Dockerfile -t worker .
+        if: needs.changes.outputs.worker-image != 'false'
       - name: The worker starts in its container and stops cleanly
+        if: needs.changes.outputs.worker-image != 'false'
         run: |
           docker run -d --name worker --init -v data:/data -e SQLITE_PATH=/data/app.sqlite worker
           timeout 30 sh -c 'until docker logs worker | grep "worker started"; do sleep 1; done'
@@ -36,6 +80,8 @@ jobs:
           docker logs worker
           test "$(docker inspect -f '{{.State.ExitCode}}' worker)" = 0
   contracts:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.contracts != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -51,11 +97,17 @@ jobs:
       - run: forge fmt --check
       - run: forge build
       - name: The ABI in shared/ matches the contract
+        env:
+          # On main itself, the commit before this push: an old pull request may have been merged without a new run.
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || 'main' }}
         run: |
-          git fetch --depth=1 origin +main:refs/remotes/origin/main
-          node ../shared/scripts/abi.mjs --check
+          git fetch --depth=1 origin "$BEFORE"
+          node ../shared/scripts/abi.mjs --check FETCH_HEAD
       - run: forge test
+      - run: node --test test/record-deployment.test.mjs
   worker-chain:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.worker-chain != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

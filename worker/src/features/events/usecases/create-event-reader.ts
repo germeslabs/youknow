@@ -14,7 +14,8 @@ const BEHIND_AFTER_S = 60;
 export function createEventReader(deps: {
   source: EventSource;
   store: EventStore;
-  deployments: Deployment[];
+  /** Read in every step, because it can grow. */
+  deployments: readonly Deployment[];
   reportProblem: ReportProblemFn;
   /** Called when one deployment fails and the step goes on with the others. */
   onError: (error: unknown, market: string) => void;
@@ -30,6 +31,12 @@ export function createEventReader(deps: {
     reportProblem("rpc_behind", deployment.market, isBehind(latest.time));
 
     const cursor = store.loadCursor(deployment);
+    // Another node answered before and knows more. This one may show transactions in blocks that no longer count.
+    // Or the chain was reorganized, so the end is read again as soon as a node has reached the cursor.
+    if (cursor && latest.number < cursor.blockNumber) {
+      rereadAt.delete(deployment);
+      return;
+    }
     const isRereadDue = startedAt - (rereadAt.get(deployment) ?? -Infinity) >= REREAD_EVERY_MS;
     const next = cursor ? cursor.blockNumber + 1 : deployment.deployBlock;
     let cursorBlock = cursor?.blockNumber;
@@ -52,9 +59,11 @@ export function createEventReader(deps: {
   const isBehind = (time: number) => now() / 1_000 - time > BEHIND_AFTER_S;
 
   return async () => {
+    // A copy: the list can grow while the step waits, and then not every market in it was tried.
+    const markets = [...deployments];
     const failures: { market: string; error: unknown }[] = [];
     await Promise.all(
-      deployments.map(async (deployment) => {
+      markets.map(async (deployment) => {
         const { market } = deployment;
         try {
           await read(deployment).finally(() => {
@@ -67,7 +76,7 @@ export function createEventReader(deps: {
       }),
     );
     // One broken deployment must not slow down the others. When all fail, the loop has to know.
-    if (failures.length > 0 && failures.length === deployments.length) {
+    if (failures.length > 0 && failures.length === markets.length) {
       throw new AggregateError(
         failures.map(({ error }) => error),
         "No market could be read",

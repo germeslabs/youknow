@@ -1,8 +1,7 @@
 # youknow worker
 
-The background process that runs the market. So far it copies the events of the market contract into the database. The
-other three loops start, do nothing and record that they are alive. The transaction queue is
-written and tested, but not connected: nothing is sent yet.
+The background process that runs the market. So far it copies the events of the market contract into the database,
+collects prices, opens and settles rounds, submits signed payments and reveals forecasts.
 
 Run from the repository root, with Node 24:
 
@@ -14,12 +13,21 @@ pnpm dev:worker
 
 ## What it does
 
-- **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. A failing one is
+- **Six loops**: `events`, `prices`, `payments`, `organizer`, `relayer`, `reveal-watch`, listed in
+  `src/composition/loops.ts`. `organizer` and `relayer` send transactions. They and `reveal-watch` run only with wallet
+  keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
+- **Prices.** Gets the signed Pyth prices for the start and the end of every open round and stores them. See
+  [worker.md](../docs/specs/worker.md), section 3.
+- **Rounds.** Settles every round that has ended, on every market in the list, and opens the hourly series on the
+  `current` one when it is switched on. Also opens the rounds that a person asks for with `request-round`.
+- **Reveal.** Sends the stored forecast of every entry from the relayer wallet as soon as its round is settled.
+  `reveal-watch` reports the sold entries that are at risk, whatever the relayer is busy with.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
-  `shared/src/deployments.json` has no contract. Any other market without a contract is logged and not watched. If the node
-  does not answer, the worker waits. While the list is empty, it contacts no node.
+  `shared/src/deployments.json` has no contract. Any other market without a contract is logged and looked for every
+  30 seconds, in a loop `deployments` that runs only then. If the node does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
+  `relayer` addresses than `shared/` and the two keys: this catches keys in each other's place. While the list is empty, it contacts no node.
 - **Settings** are checked at the start. If something is wrong, the worker names every wrong variable and exits.
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
@@ -28,6 +36,9 @@ pnpm dev:worker
 - **Transaction queue**, `src/features/transactions/`: the only way to send from a wallet. It saves the signed bytes
   before it broadcasts them, sends one transaction at a time and raises the fee of one that is not mined. The rules are
   in [section 4 of the specification](../docs/specs/worker.md#4-transactions).
+- **Signed payments**, `src/features/payments/`: the `relayer` loop submits payments that the site has accepted. The
+  `payments` loop ends the ones that are late and finds the ones that somebody else has submitted to USDC. The rules are
+  in [section 5 of the specification](../docs/specs/worker.md#5-signed-payments).
 - **Stopping.** On `SIGTERM` or `SIGINT` it starts no new steps, waits up to 25 seconds for those in flight, releases the
   lease and exits.
 - **Log**: one JSON object per line on stdout. Keys from the secret variables are cut out, also the key inside a node address.
@@ -40,6 +51,23 @@ pnpm dev:worker
 | `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` | The node. A paid address has a key inside |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | none | Two different wallets. Set both, or neither: then the worker sends no transactions |
+| `PYTH_API_KEY` | none | The key of Hermes, the Pyth price server. Without it the worker gets no prices |
+| `ROUND_SERIES` | `off` | `hour` opens a round every hour. First pass a trial round on a new market |
+| `ROUND_SERIES_LAST_START` | none | The last start of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required with `hour` |
+| `MAX_FEE_GWEI` | `1` | The highest gas price the worker may offer. Above it the worker waits |
+
+## Asking for a round
+
+Only the worker may use the organizer wallet while it runs, so a person asks it for a round. Used for the round that the
+jury watches and for a trial round on a new market. In `deploy/` on the server:
+
+```sh
+docker compose exec worker node dist/commands.js request-round demo --delay 120
+```
+
+`demo` lasts 8 minutes, `hour` 55. `--market <address>` chooses another market from `shared/src/deployments.json`. The
+command waits and prints the number of the round, or the reason why it was not opened. If it says that there is no answer
+yet, look at the market before asking again: the round may exist.
 
 ## Commands
 

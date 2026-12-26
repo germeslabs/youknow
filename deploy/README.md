@@ -2,7 +2,7 @@
 
 Docker Compose runs the project on one server. `web` (Next.js) and `worker` (rounds) are separate containers with their own images. They share one SQLite file in the `youknow_data` volume. Only the worker gets keys. nginx and certbot run on the host and pass requests to `web` on `127.0.0.1:3100`.
 
-The worker is off while it is a skeleton that does no work, see `compose.yaml`.
+The worker is off until the market contract is deployed: without it there are no events to read, and the rest of its work is not built yet. See `compose.yaml`.
 
 Never commit the server address, user names, the domain or filled-in env files.
 
@@ -99,7 +99,9 @@ flock ~/.local/state/youknow/autodeploy.lock docker compose up -d --no-deps --fo
 
 ## Alerts
 
-Cron runs `alert.sh` every minute. It writes to the team's Telegram group when the site has been silent for 3 minutes, and again when it is back. The worker is not covered yet.
+Cron runs `alert.sh` every minute. It writes to the team's Telegram group when the site or the worker has been silent for 3 minutes, or when the worker reports a problem, and again when that is over. What each code means and what to do is in [worker.md](../docs/specs/worker.md#10-health-and-problems), section 10. The check covers the worker once it has run on this database, so updating the worker for more than 3 minutes gives a message too.
+
+To see the open problems with their details, look for `"problem"` in the log of the worker. Test the script with `node --test deploy/alert.test.mjs`.
 
 ```bash
 cd ~/projects/youknow/deploy

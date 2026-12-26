@@ -12,7 +12,8 @@
 			"maxPrice": "2000000",
 			"revealWindow": 900,
 			"disputeWindow": 900,
-			"courtTimeout": 259200
+			"courtTimeout": 259200,
+			"sourceCommit": "4b462d23a6fca67eca3ddf19c74dd19c96b9fea0"
 		}
 	]
 }

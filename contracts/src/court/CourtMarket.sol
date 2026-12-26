@@ -29,8 +29,10 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
         address seller;
         address buyer;
         DealStatus status;
-        bool sellerClaimed;
-        bool buyerClaimed;
+        bool sellerUsdcClaimed;
+        bool sellerNativeClaimed;
+        bool buyerUsdcClaimed;
+        bool buyerNativeClaimed;
         bool answerYes;
         uint16 probability;
         uint64 salesClose;
@@ -85,6 +87,7 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
     event Offered(
         uint256 indexed dealId,
         address indexed seller,
+        address indexed buyer,
         string questionURI,
         bytes32 commitHash,
         uint256 price,
@@ -96,12 +99,15 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
     event Bought(uint256 indexed dealId, address indexed buyer);
     event Answered(uint256 indexed dealId, uint16 probability, bytes32 salt, bool yes, string evidenceURI);
     event Disputed(uint256 indexed dealId, uint256 indexed disputeId, uint256 courtFee);
-    event SellerPaid(uint256 indexed dealId, address indexed seller, uint256 usdcAmount, uint256 nativeAmount);
-    event BuyerPaid(uint256 indexed dealId, address indexed buyer, uint256 usdcAmount, uint256 nativeAmount);
+    event SellerUsdcPaid(uint256 indexed dealId, address indexed seller, uint256 amount);
+    event SellerNativePaid(uint256 indexed dealId, address indexed seller, uint256 amount);
+    event BuyerUsdcPaid(uint256 indexed dealId, address indexed buyer, uint256 amount);
+    event BuyerNativePaid(uint256 indexed dealId, address indexed buyer, uint256 amount);
 
     error ZeroAddress();
     error BadDuration();
     error BadPrice();
+    error BadBuyer();
     error EmptyQuestion();
     error ZeroHash();
     error BadSchedule();
@@ -111,7 +117,6 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
     error NotBuyer();
     error NotForSale();
     error SalesClosed();
-    error SellerCannotBuy();
     error NotSold();
     error TooEarly();
     error WindowClosed();
@@ -145,16 +150,20 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
 
     // ---------------------------------------------------------------- Deal
 
-    /// @notice Offers one copy of a hidden forecast. Takes 1.6 of the price in USDC as collateral and the
-    /// current court fee in the native coin as a reserve.
+    /// @notice Offers one copy of a hidden forecast to one buyer. Takes 1.6 of the price in USDC as
+    /// collateral and the current court fee in the native coin as a reserve.
+    /// @param buyer The only address that can buy. Not zero and not the seller. It cannot be changed.
     /// @param questionURI `/ipfs/<CID>` of the question file, which is also the file the jurors get.
     /// @param commitHash See `commitHashOf`.
-    function offer(string calldata questionURI, bytes32 commitHash, uint256 price, uint64 salesClose, uint64 answerTime)
-        external
-        payable
-        nonReentrant
-        returns (uint256 dealId)
-    {
+    function offer(
+        address buyer,
+        string calldata questionURI,
+        bytes32 commitHash,
+        uint256 price,
+        uint64 salesClose,
+        uint64 answerTime
+    ) external payable nonReentrant returns (uint256 dealId) {
+        if (buyer == address(0) || buyer == msg.sender) revert BadBuyer();
         if (bytes(questionURI).length == 0) revert EmptyQuestion();
         if (commitHash == bytes32(0)) revert ZeroHash();
         if (price == 0 || price % PRICE_STEP != 0 || price > maxPrice) revert BadPrice();
@@ -167,6 +176,7 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
         dealId = ++dealCount;
         Deal storage deal = _deals[dealId];
         deal.seller = msg.sender;
+        deal.buyer = buyer;
         deal.status = DealStatus.Offered;
         deal.salesClose = salesClose;
         deal.answerTime = answerTime;
@@ -177,11 +187,11 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
         deal.commitHash = commitHash;
         deal.questionURI = questionURI;
 
-        emit Offered(dealId, msg.sender, questionURI, commitHash, price, reserve, salesClose, answerTime);
+        emit Offered(dealId, msg.sender, buyer, questionURI, commitHash, price, reserve, salesClose, answerTime);
         usdc.safeTransferFrom(msg.sender, address(this), _collateral(price));
     }
 
-    /// @notice Withdraws an unsold offer, also after sales close. The deposits are then paid by `claimSeller`.
+    /// @notice Withdraws an unsold offer, also after sales close. The deposits are then paid by the seller's claims.
     function cancel(uint256 dealId) external nonReentrant {
         Deal storage deal = _existing(dealId);
         if (msg.sender != deal.seller) revert NotSeller();
@@ -190,13 +200,13 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
         emit Cancelled(dealId);
     }
 
+    /// @notice Pays the price. Only the buyer named in the offer can call it.
     function buy(uint256 dealId) external nonReentrant {
         Deal storage deal = _existing(dealId);
         if (deal.status != DealStatus.Offered) revert NotForSale();
         if (block.timestamp >= deal.salesClose) revert SalesClosed();
-        if (msg.sender == deal.seller) revert SellerCannotBuy();
+        if (msg.sender != deal.buyer) revert NotBuyer();
         deal.status = DealStatus.Sold;
-        deal.buyer = msg.sender;
         emit Bought(dealId, msg.sender);
         usdc.safeTransferFrom(msg.sender, address(this), deal.price);
     }
@@ -243,28 +253,44 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
 
     // -------------------------------------------------------------- Payout
 
-    /// @notice Pays the seller of a final deal. Anyone may call it.
-    function claimSeller(uint256 dealId) external nonReentrant {
-        Deal storage deal = _existing(dealId);
-        (bool ready, uint256 usdcAmount,, uint256 nativeAmount,) = payouts(dealId);
-        if (!ready) revert NotFinal();
-        if (deal.sellerClaimed) revert AlreadyClaimed();
-        deal.sellerClaimed = true;
+    /// @notice Pays the seller's USDC of a final deal. Anyone may call it.
+    function claimSellerUsdc(uint256 dealId) external nonReentrant {
+        (Deal storage deal, uint256 amount,,,) = _finalDeal(dealId);
+        _checkClaim(deal.sellerUsdcClaimed, amount);
+        deal.sellerUsdcClaimed = true;
         address seller = deal.seller;
-        emit SellerPaid(dealId, seller, usdcAmount, nativeAmount);
-        _pay(seller, usdcAmount, nativeAmount);
+        emit SellerUsdcPaid(dealId, seller, amount);
+        usdc.safeTransfer(seller, amount);
     }
 
-    /// @notice Pays the buyer of a final deal. Anyone may call it.
-    function claimBuyer(uint256 dealId) external nonReentrant {
-        Deal storage deal = _existing(dealId);
-        (bool ready,, uint256 usdcAmount,, uint256 nativeAmount) = payouts(dealId);
-        if (!ready) revert NotFinal();
-        if (deal.buyerClaimed) revert AlreadyClaimed();
-        deal.buyerClaimed = true;
+    /// @notice Pays the seller's native coin of a final deal. Anyone may call it.
+    function claimSellerNative(uint256 dealId) external nonReentrant {
+        (Deal storage deal,,, uint256 amount,) = _finalDeal(dealId);
+        _checkClaim(deal.sellerNativeClaimed, amount);
+        deal.sellerNativeClaimed = true;
+        address seller = deal.seller;
+        emit SellerNativePaid(dealId, seller, amount);
+        _sendNative(seller, amount);
+    }
+
+    /// @notice Pays the buyer's USDC of a final deal. Anyone may call it.
+    function claimBuyerUsdc(uint256 dealId) external nonReentrant {
+        (Deal storage deal,, uint256 amount,,) = _finalDeal(dealId);
+        _checkClaim(deal.buyerUsdcClaimed, amount);
+        deal.buyerUsdcClaimed = true;
         address buyer = deal.buyer;
-        emit BuyerPaid(dealId, buyer, usdcAmount, nativeAmount);
-        _pay(buyer, usdcAmount, nativeAmount);
+        emit BuyerUsdcPaid(dealId, buyer, amount);
+        usdc.safeTransfer(buyer, amount);
+    }
+
+    /// @notice Pays the buyer's native coin of a final deal. Anyone may call it.
+    function claimBuyerNative(uint256 dealId) external nonReentrant {
+        (Deal storage deal,,,, uint256 amount) = _finalDeal(dealId);
+        _checkClaim(deal.buyerNativeClaimed, amount);
+        deal.buyerNativeClaimed = true;
+        address buyer = deal.buyer;
+        emit BuyerNativePaid(dealId, buyer, amount);
+        _sendNative(buyer, amount);
     }
 
     // ---------------------------------------------------------------- Read
@@ -364,13 +390,26 @@ contract CourtMarket is CourtCases, ReentrancyGuard {
         return ForecastScore.sellerShare(deal.price, int64(ForecastScore.score(probabilities, deal.answerYes ? 1 : 0)));
     }
 
-    /// @dev Both amounts go in one transaction. Only the receiver's own payout fails if it rejects one.
-    function _pay(address to, uint256 usdcAmount, uint256 nativeAmount) private {
-        if (usdcAmount == 0 && nativeAmount == 0) revert NothingToClaim();
-        if (usdcAmount != 0) usdc.safeTransfer(to, usdcAmount);
-        if (nativeAmount != 0) {
-            (bool sent,) = to.call{value: nativeAmount}("");
-            if (!sent) revert NativeTransferFailed();
-        }
+    /// @dev The deal and its four amounts, for a claim. Reverts unless the deal exists and is final.
+    function _finalDeal(uint256 dealId)
+        private
+        view
+        returns (Deal storage deal, uint256 sellerUsdc, uint256 buyerUsdc, uint256 sellerNative, uint256 buyerNative)
+    {
+        deal = _existing(dealId);
+        bool ready;
+        (ready, sellerUsdc, buyerUsdc, sellerNative, buyerNative) = payouts(dealId);
+        if (!ready) revert NotFinal();
+    }
+
+    /// @dev Each claim pays one coin to one side, once, and never a zero amount.
+    function _checkClaim(bool claimed, uint256 amount) private pure {
+        if (claimed) revert AlreadyClaimed();
+        if (amount == 0) revert NothingToClaim();
+    }
+
+    function _sendNative(address to, uint256 amount) private {
+        (bool sent,) = to.call{value: amount}("");
+        if (!sent) revert NativeTransferFailed();
     }
 }

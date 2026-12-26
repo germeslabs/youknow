@@ -142,6 +142,32 @@ it("stores an event once when it moved to a later block between two re-reads", a
   expect(stored()).toEqual(["moves@1120"]);
 });
 
+it("stores a moved event once when its place among the logs of the block changes too", async () => {
+  const [first, second] = [bought(1_090, "moves"), { ...bought(1_090, "moves"), logIndex: 1 }];
+  chain.events = [first, second, bought(1_091, "stays")];
+  const step = createStep();
+  await step();
+
+  chain.events = [
+    bought(1_091, "stays"),
+    { ...first, blockNumber: 1_120, logIndex: 4 },
+    { ...second, blockNumber: 1_120, logIndex: 5 },
+  ];
+  pass(10);
+  await step();
+
+  expect(stored()).toEqual(["stays@1091", "moves@1120", "moves@1120"]);
+});
+
+it("keeps the events of another market from the same transaction", async () => {
+  const other = deployment("b");
+  source.getEvents.mockImplementation(async (from) => [
+    { ...bought(1_050, "both"), logIndex: from === market ? 0 : 1 },
+  ]);
+  await createStep([market, other])();
+  expect(stored()).toEqual(["both@1050", "both@1050"]);
+});
+
 it("changes nothing when a part fails, keeps the parts before it, and continues from there", async () => {
   chain.latest = 4_500;
   chain.events = [bought(1_200, "a"), bought(3_000, "b"), bought(4_400, "c")];
@@ -177,17 +203,28 @@ it("stops taking parts after 9 seconds, and moves on in the next step although t
 it("deletes nothing when the node is behind the cursor", async () => {
   chain.latest = 3_000;
   chain.events = [bought(2_990, "new")];
-  await createStep()();
+  const step = createStep();
+  await step();
   const caughtUpTo = () => db.prepare("SELECT caught_up_to FROM cursors").get()?.caught_up_to;
   const before = caughtUpTo();
 
+  // This node still has the transaction in an older block, or in one that was dropped.
   chain.latest = 2_900;
   chain.time -= 20;
-  await createStep()();
+  chain.events = [{ ...bought(2_890, "new"), logIndex: 4 }];
+  clockAhead = 10_000;
+  await step();
 
   expect(stored()).toEqual(["new@2990"]);
   expect(cursor()).toBe(3_000);
   expect(caughtUpTo()).toBe(before);
+
+  // The end is read again as soon as a node has it, not only after a minute.
+  clockAhead = 20_000;
+  chain.latest = 3_000;
+  chain.events = [bought(2_990, "other")];
+  await step();
+  expect(stored()).toEqual(["other@2990"]);
 });
 
 it("builds the same rows again after they are deleted", async () => {
@@ -253,6 +290,20 @@ it("reads the other deployments when one fails, and reports the failure without 
 
   source.getEvents.mockRejectedValue(new Error("the node is down"));
   await expect(createStep([broken, market])()).rejects.toThrow("No market could be read");
+});
+
+it("fails when the only market it tried fails, although another one was added meanwhile", async () => {
+  const added = deployment("c");
+  const deployments = [market];
+  const step = createStep(deployments);
+  source.getLatestBlock.mockImplementationOnce(async () => {
+    deployments.push(added);
+    throw new Error("timeout");
+  });
+  await expect(step()).rejects.toThrow("No market could be read");
+
+  await step();
+  expect(source.getEvents.mock.calls.map(([item]) => item)).toEqual([market, added]);
 });
 
 it("reports when the node or the reader is more than a minute behind", async () => {

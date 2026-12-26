@@ -7,7 +7,36 @@ it("fills in defaults, also for variables that are set but empty", () => {
     sqlitePath: "app.sqlite",
     logLevel: "info",
     rpcUrl: "https://sepolia.base.org",
+    maxFeePerGas: 1_000_000_000n,
   });
+});
+
+it("reads the gas price limit in gwei, also a fraction", () => {
+  const load = (MAX_FEE_GWEI: string) => loadConfig({ SQLITE_PATH: "app.sqlite", MAX_FEE_GWEI });
+
+  expect(load("2").maxFeePerGas).toBe(2_000_000_000n);
+  expect(load("0.006").maxFeePerGas).toBe(6_000_000n);
+  for (const wrong of ["0", "-1", "1,5", "1e3", "0.0000000001"]) {
+    expect(() => load(wrong)).toThrow(/MAX_FEE_GWEI/);
+  }
+});
+
+it("reads the Pyth key and refuses one that cannot be sent in a header", () => {
+  const load = (PYTH_API_KEY: string) => loadConfig({ SQLITE_PATH: "app.sqlite", PYTH_API_KEY });
+
+  expect(load(" key ").pythApiKey).toBe("key");
+  expect(() => load("two words")).toThrow("PYTH_API_KEY: is not a key");
+});
+
+it("runs the series only with a last start that has a time zone", () => {
+  const load = (ROUND_SERIES?: string, ROUND_SERIES_LAST_START?: string) =>
+    loadConfig({ SQLITE_PATH: "app.sqlite", ROUND_SERIES, ROUND_SERIES_LAST_START }).series;
+
+  expect(load("hour", "2026-12-27T10:00:00+07:00")).toEqual({ lastStart: 1_798_340_400n });
+  expect(load(undefined, "2026-12-27T10:00:00+07:00")).toBeUndefined();
+  expect(() => load("hour")).toThrow("ROUND_SERIES_LAST_START is not set");
+  expect(() => load("hour", "2026-12-27T10:00:00")).toThrow("is not a time with a time zone");
+  expect(() => load("day")).toThrow("ROUND_SERIES");
 });
 
 it("names every wrong variable at once without showing its value", () => {

@@ -11,12 +11,33 @@ const privateKeySchema = z
 
 const CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
+const WEI_IN_GWEI = 10 ** 9;
+
+/** Gwei with up to 9 digits after the point, as wei. */
+const feeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,6}(\.\d{1,9})?$/, "is not a number of gwei")
+  .transform((value) => BigInt(Math.round(Number(value) * WEI_IN_GWEI)))
+  .refine((fee) => fee > 0n, "must be above zero");
+
 const configSchema = z.object({
   SQLITE_PATH: z.string(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   BASE_SEPOLIA_RPC_URL: z.url({ protocol: /^https?$/ }).default("https://sepolia.base.org"),
   ORGANIZER_PRIVATE_KEY: privateKeySchema.optional(),
   RELAYER_PRIVATE_KEY: privateKeySchema.optional(),
+  PYTH_API_KEY: z
+    .string()
+    .trim()
+    .regex(/^[\x21-\x7e]+$/, "is not a key")
+    .optional(),
+  ROUND_SERIES: z.enum(["off", "hour"]).default("off"),
+  ROUND_SERIES_LAST_START: z.iso
+    .datetime({ offset: true, error: "is not a time with a time zone" })
+    .transform((value) => BigInt(Math.floor(Date.parse(value) / 1000)))
+    .optional(),
+  MAX_FEE_GWEI: feeSchema.default(1_000_000_000n),
 });
 
 /** Every variable with such a name is a secret, so a new key cannot be forgotten here. */
@@ -32,6 +53,12 @@ export type WorkerConfig = {
   logLevel: "debug" | "info" | "warn" | "error";
   /** May have a key inside, so never log it. */
   rpcUrl: string;
+  /** The highest price of gas that the worker may offer, in wei. */
+  maxFeePerGas: bigint;
+  /** Not set: the worker gets no prices, and rounds cannot be settled. */
+  pythApiKey?: string;
+  /** Not set: the worker opens no rounds by itself. `lastStart` is in seconds since 1970. */
+  series?: { lastStart: bigint };
   /** Not set: the worker sends no transactions. */
   walletKeys?: { organizer: PrivateKey; relayer: PrivateKey };
 };
@@ -58,10 +85,19 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
   if (organizer && organizer === relayer) {
     throw new Error("Wrong configuration. The organizer and the relayer must be different wallets");
   }
+  const { ROUND_SERIES: series, ROUND_SERIES_LAST_START: lastStart } = parsed.data;
+  if (series === "hour" && lastStart === undefined) {
+    throw new Error(
+      "Wrong configuration. ROUND_SERIES_LAST_START is not set, and the series is on",
+    );
+  }
   return {
     sqlitePath: parsed.data.SQLITE_PATH,
     logLevel: parsed.data.LOG_LEVEL,
     rpcUrl: parsed.data.BASE_SEPOLIA_RPC_URL,
+    maxFeePerGas: parsed.data.MAX_FEE_GWEI,
+    ...(parsed.data.PYTH_API_KEY ? { pythApiKey: parsed.data.PYTH_API_KEY } : {}),
+    ...(series === "hour" && lastStart !== undefined ? { series: { lastStart } } : {}),
     ...(organizer && relayer ? { walletKeys: { organizer, relayer } } : {}),
   };
 }

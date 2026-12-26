@@ -482,6 +482,18 @@ contract YouKnowMarketTest is Test, IYouKnowMarketTypes {
         assertEq(hash, 0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275);
     }
 
+    /// The test vector from the specification, for a market at a fixed address on Base Sepolia.
+    function test_Read_CommitNonceMatchesTheSpecification() public {
+        address fixedAddress = 0x2222222222222222222222222222222222222222;
+        vm.etch(fixedAddress, address(market).code);
+        vm.chainId(84532);
+        bytes32 nonce = YouKnowMarket(fixedAddress)
+            .commitNonceOf(
+                1, 0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275, 10_000_000, 16_000_000
+            );
+        assertEq(nonce, 0xcd71e99d1542f2320f79aa2b9d9c26e039c9754d530d85a7fdb6cdea5c3d6ccf);
+    }
+
     function test_Read_CommitHashDependsOnTheSeller() public view {
         uint16[] memory probs = new uint16[](1);
         probs[0] = 6_000;
@@ -502,28 +514,9 @@ contract YouKnowMarketTest is Test, IYouKnowMarketTypes {
         market.sellerShare(PRICE, int256(type(int64).min) - 1);
     }
 
-    /// The app takes its ABI from the interface, so the contract must expose the same functions.
-    function test_Interface_SelectorsMatch() public view {
-        assertEq(YouKnowMarket.openRound.selector, IYouKnowMarket.openRound.selector);
-        assertEq(YouKnowMarket.commitForecast.selector, IYouKnowMarket.commitForecast.selector);
-        assertEq(YouKnowMarket.buyForecast.selector, IYouKnowMarket.buyForecast.selector);
-        assertEq(YouKnowMarket.getRound.selector, IYouKnowMarket.getRound.selector);
-        assertEq(YouKnowMarket.getEntry.selector, IYouKnowMarket.getEntry.selector);
-        assertEq(YouKnowMarket.maxCopies.selector, IYouKnowMarket.maxCopies.selector);
-        assertEq(YouKnowMarket.commitHashOf.selector, IYouKnowMarket.commitHashOf.selector);
-        assertEq(YouKnowMarket.sellerShare.selector, IYouKnowMarket.sellerShare.selector);
-        assertEq(YouKnowMarket.settleRound.selector, IYouKnowMarket.settleRound.selector);
-        assertEq(YouKnowMarket.voidRound.selector, IYouKnowMarket.voidRound.selector);
-        assertEq(YouKnowMarket.revealForecast.selector, IYouKnowMarket.revealForecast.selector);
-        assertEq(YouKnowMarket.markUnrevealed.selector, IYouKnowMarket.markUnrevealed.selector);
-        assertEq(YouKnowMarket.claimRefund.selector, IYouKnowMarket.claimRefund.selector);
-        assertEq(YouKnowMarket.claimRefundFor.selector, IYouKnowMarket.claimRefundFor.selector);
-        assertEq(YouKnowMarket.claimPayout.selector, IYouKnowMarket.claimPayout.selector);
-        assertEq(YouKnowMarket.claimPayoutFor.selector, IYouKnowMarket.claimPayoutFor.selector);
-        assertEq(YouKnowMarket.revealDeadline.selector, IYouKnowMarket.revealDeadline.selector);
-        assertEq(YouKnowMarket.claimableRefund.selector, IYouKnowMarket.claimableRefund.selector);
-        assertEq(YouKnowMarket.claimablePayout.selector, IYouKnowMarket.claimablePayout.selector);
-
+    /// The contract inherits the interface, so the compiler checks the functions. It does not check
+    /// the values of constants and of what the constructor stored, so they are checked here.
+    function test_Interface_ConstantsAndImmutables() public view {
         // Getters of public state are reached through the interface type.
         IYouKnowMarket viaInterface = IYouKnowMarket(address(market));
         assertEq(viaInterface.entryIdOf(1, seller), 0);

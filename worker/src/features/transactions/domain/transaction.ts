@@ -8,14 +8,21 @@ export type Call = {
 
 /** One thing to do on the contract. The code of rounds, payments and payouts decides which. */
 export type Action = {
-  /** Says what is done, not how: `open:<market>:<start>:<duration>`. The same work always has the same key. */
+  /**
+   * Says what is done, not how: `open:<market>:<start>:<duration>`. The same work always has the same key, and work that
+   * can be done more than once needs a different key each time: a key that has succeeded is never sent again.
+   */
   key: string;
   call: Call;
   /** Contract errors that mean that the work is already done, such as `RoundNotOpen`. */
   doneErrors: readonly string[];
   /** Work with a deadline is tried again sooner. */
   urgent: boolean;
+  /** A contract refused the call at this block, and nothing was sent. Not called when the node is at fault. */
+  onRejected?: (rejection: { reason: string; blockNumber: bigint }) => void;
 };
+
+export type EventLog = { address: Hex; topics: readonly Hex[]; data: Hex };
 
 /** `replaced`: another attempt with the same nonce was mined. `superseded`: somebody else's transaction was. */
 export type AttemptState = "open" | "succeeded" | "reverted" | "replaced" | "superseded";
@@ -41,4 +48,6 @@ export type ClosedTransaction = {
   outcome: Outcome;
   hash?: Hex;
   blockNumber: bigint;
+  /** What the contracts have logged in the mined attempt. */
+  logs?: readonly EventLog[];
 };

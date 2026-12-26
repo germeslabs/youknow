@@ -1,5 +1,12 @@
 export type AppErrorKind =
-	"validation" | "forbidden" | "not_found" | "conflict";
+	| "validation"
+	| "unauthorized"
+	| "payment_required"
+	| "forbidden"
+	| "not_found"
+	| "conflict"
+	| "too_many"
+	| "unavailable";
 
 const appErrorBrand = Symbol.for("youknow.AppError");
 
@@ -34,6 +41,16 @@ export function validation(message: string, code?: string): AppError {
 	return createAppError("validation", message, code);
 }
 
+/** The caller has not proved who they are. */
+export function unauthorized(message: string, code?: string): AppError {
+	return createAppError("unauthorized", message, code);
+}
+
+/** A payment is missing or cannot be used. Nothing was taken. */
+export function paymentRequired(message: string, code?: string): AppError {
+	return createAppError("payment_required", message, code);
+}
+
 export function forbidden(message: string, code?: string): AppError {
 	return createAppError("forbidden", message, code);
 }
@@ -44,4 +61,13 @@ export function notFound(message: string, code?: string): AppError {
 
 export function conflict(message: string, code?: string): AppError {
 	return createAppError("conflict", message, code);
+}
+
+export function tooMany(message: string, code?: string): AppError {
+	return createAppError("too_many", message, code);
+}
+
+/** Something we depend on does not answer. The caller may repeat the same request later. */
+export function unavailable(message: string, code?: string): AppError {
+	return createAppError("unavailable", message, code);
 }

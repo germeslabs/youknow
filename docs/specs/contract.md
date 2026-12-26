@@ -110,7 +110,7 @@ The contract tracks the total of unpaid deposits in `escrowed`. USDC above that 
 
 There is no proxy, no owner transfer and no address change. A fix is a new deployment: new rounds are created there, and old rounds finish on the old contract.
 
-Until payments are bound to orders (section 9), participants trust the relayer to submit the entry or the purchase they asked for.
+A seller's signed payment is bound to the commit it was signed for (section 9), so the relayer is trusted only to submit it. A buyer's signed payment is not bound to its entry yet, and buyers trust the relayer to buy the entry they asked for.
 
 ## 6. Functions
 
@@ -120,7 +120,7 @@ Until payments are bound to orders (section 9), participants trust the relayer t
 
 `constructor(address usdc, address priceSource, address relayer)`. The deployer becomes the organizer.
 
-The organizer is `msg.sender` of the constructor and can never be changed, so the organizer wallet must deploy the market directly, with a plain `new YouKnowMarket(...)`. A deployment through a factory makes the factory the organizer, and then nobody can open a round. In a Foundry broadcast, `new YouKnowMarket{salt: ...}(...)` does exactly that: it goes through the CREATE2 factory `0x4e59b44847b379578588920cA78FbF26c0B4956C`. The deployment script checks that `organizer()` is the organizer wallet before it writes any address to `shared/`.
+The organizer is `msg.sender` of the constructor and can never be changed, so the organizer wallet must deploy the market directly, with a plain `new YouKnowMarket(...)`. A deployment through a factory makes the factory the organizer, and then nobody can open a round. In a Foundry broadcast, `new YouKnowMarket{salt: ...}(...)` does exactly that: it goes through the CREATE2 factory `0x4e59b44847b379578588920cA78FbF26c0B4956C`. The deployment script takes the organizer's address separately from the key and sends nothing if they do not match. `organizer()` is read back from the network before any address is written to `shared/`.
 
 ### Write
 
@@ -167,6 +167,8 @@ An entry without a score:
 - `revealDeadline(uint256 roundId)` returns `settledAt + revealWindow` as `uint64` for a settled round and 0 otherwise.
 - `maxCopies(uint256 entryId)`, `roundCount()`, `entryCount()`.
 - `commitHashOf(uint256 roundId, address seller, uint16[] probs, bytes32 salt)`.
+- `commitNonceOf(uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral)`: the nonce a signed commit must carry (section 9).
+- `COMMIT_NONCE_TAG`: the first 8 bytes of every commit nonce, `bytes8(keccak256("YouKnowMarket.commit"))` = `0xcd71e99d1542f232`.
 - `sellerShare(uint256 price, int256 score)` returns the seller's share of one copy as `int256`. It reverts with `BadPrice` for a price above `uint128` and with `BadScore` for a score outside `int64`.
 - `usdc()`, `priceSource()`, `organizer()`, `relayer()`, `escrowed()`.
 - `accounted(address authorizer, bytes32 nonce)`: whether a signed payment is already accounted for.
@@ -218,10 +220,10 @@ The market reads prices through the interface `IPriceSource`, so tests can repla
 The Pyth adapter calls `parsePriceFeedUpdatesUnique`, which accepts only the first price at or after the requested second, and no later than 60 seconds after it. Whoever settles the round therefore cannot choose a convenient price.
 
 - The caller pays the Pyth fee in ETH: `updateFee(startData) + updateFee(endData)`. The market returns the excess. The adapter requires the exact fee, because Pyth keeps any excess.
-- The market rejects a wrong number of prices with `BadOracleData`, a price that is not positive or is older than the requested second with `BadOraclePrice(index)`, and a different exponent for the same feed at the start and the end with `ExpoMismatch(index)`.
+- The market rejects a wrong number of prices with `BadOracleData`, a price that is not positive or is older than the requested second, or a start price published at or after the round's end, with `BadOraclePrice(index)`, and a different exponent for the same feed at the start and the end with `ExpoMismatch(index)`.
 - If Pyth has no price within those 60 seconds, the round cannot be settled and is voided after the void delay. The deposits stay locked until then.
 - The adapter is deployed with `constructor(address pyth, uint64 maxDelay)` and `maxDelay` = 60. Both are permanent and readable through `pyth()` and `maxDelay()`. A price published exactly at `timestamp + maxDelay` is accepted.
-- `BadOraclePrice(index)` and `ExpoMismatch(index)` carry the position in the feed list: basket first, benchmark last. For each feed the checks run in this order: positive price, publish time, exponent.
+- `BadOraclePrice(index)` and `ExpoMismatch(index)` carry the position in the feed list: basket first, benchmark last. For each feed the checks run in this order: positive price, publish time, exponent. A start price published at or after the end means that the feed was silent for the whole round: the same price would count for both moments, so the round cannot be settled with it and is left to be voided.
 
 ## 9. Signed payments (x402)
 
@@ -231,6 +233,10 @@ An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it 
 - It uses the USDC variant with `bytes signature`, which also accepts smart wallets through EIP-1271.
 - Both payment paths share the same rules, copy limit and one-per-participant checks.
 - After a successful commit or purchase, the pair `(from, nonce)` is marked as accounted.
+- A signed commit is bound to its order. The nonce of the authorization must be the one `commitNonceOf` returns: `COMMIT_NONCE_TAG` followed by the first 24 bytes of `keccak256(abi.encode(block.chainid, market, roundId, commitHash, price, collateral))`, with all six values encoded as 32-byte words. Any other nonce is rejected with `NonceNotForThisCommit`. The market therefore takes the seller's payment for this commit only. Test vector: chain `84532`, market `0x2222222222222222222222222222222222222222`, round `1`, the commit hash of the test vector in section 3, price `10000000` and collateral `16000000` give `0xcd71e99d1542f2320f79aa2b9d9c26e039c9754d530d85a7fdb6cdea5c3d6ccf`.
+- A signed purchase keeps a nonce of the client's choice, so that standard x402 clients can pay without knowing the market. The one exception: a nonce that starts with `COMMIT_NONCE_TAG` is rejected with `NonceReservedForCommits`, so a payment signed for a commit does not pay for a purchase. A random nonce starts with the tag once in 2^64 times; the client then signs again.
+- For a commit, the client computes the commit hash and the nonce itself, or checks them before signing. For a purchase, it chooses a random nonce itself, or refuses to sign one that starts with `COMMIT_NONCE_TAG`: such a payment is for a commit, whatever the server calls it. In both cases it also checks that the payee is the market and the amount is the expected one. A nonce taken unchecked from a server protects nothing.
+- A seller whose authorization expired unused can sign the same order again. One whose authorization was used outside the market commits again with a new salt, which gives a new hash and a new nonce.
 - The signed paths reject an authorization whose `validBefore` is later than the round start, with `AuthorizationTooLong`. An authorization that outlives a rejected commit or purchase could still be submitted to USDC by anyone.
 
 **Intercepted payments.** Anyone who sees a signed authorization can submit it to USDC directly. The money then arrives with no entry or purchase. `returnIntercepted` returns it to the signer when all of these hold:
@@ -240,13 +246,13 @@ An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it 
 - the signature is valid for this signer, this contract, this amount, these times and this nonce. The digest is the EIP-712 hash of USDC's `TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)` with `to` set to this contract, under USDC's own `DOMAIN_SEPARATOR()`. A signer without code is checked with ECDSA, a signer with code through EIP-1271;
 - the balance above `escrowed` covers the amount.
 
-It marks the pair as accounted before the transfer. USDC does not distinguish a used authorization from a cancelled one, and it does not store the amount: the same nonce could have been signed for a different one. So only the organizer can call this function, after finding the transaction and checking that it holds a USDC `Transfer` from the signer to the market for exactly this amount. Otherwise the caller would pay out someone else's surplus. Deposits of entries and purchases are never at risk.
+It marks the pair as accounted before the transfer. USDC does not distinguish a used authorization from a cancelled one, and it does not store the amount: the same nonce could have been signed for a different one. So only the organizer can call this function, after finding the transaction and checking that it holds the USDC `AuthorizationUsed` event of this signer and nonce, followed directly by a `Transfer` from the signer to the market for exactly this amount. One such transfer justifies one return. Otherwise the caller would pay out someone else's surplus. Deposits of entries and purchases are never at risk.
 
-**Next version.** The nonce will carry a hash of the order, so that the relayer cannot replace the forecast or the entry a participant signed for.
+**Next version.** The nonce of a purchase will carry a hash of the order too, so that the relayer cannot replace the entry a buyer signed for.
 
 ## 10. Errors
 
-Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardReentrantCall()` and `SafeERC20FailedOperation(address token)`, which are not part of the market interface. Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `ZeroAddress` applies to each of the three constructor arguments. `NotBuyer` means the address has no purchase of this entry. In `openRound`, a zero feed in the basket gives `BadBasket`, checked before `BenchmarkInBasket`. On the signed paths the order is `NotRelayer`, then the row for the commit or the purchase, then `AuthorizationTooLong`, then the USDC transfer.
+Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardReentrantCall()` and `SafeERC20FailedOperation(address token)`, which are not part of the market interface. Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `ZeroAddress` applies to each of the three constructor arguments. `NotBuyer` means the address has no purchase of this entry. In `openRound`, a zero feed in the basket gives `BadBasket`, checked before `BenchmarkInBasket`. On the signed paths the order is `NotRelayer`, then the row for the commit or the purchase, then `NonceNotForThisCommit` for a commit or `NonceReservedForCommits` for a purchase, then `AuthorizationTooLong`, then the USDC transfer.
 
 | Where | Errors |
 | --- | --- |
@@ -254,7 +260,7 @@ Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardRe
 | `openRound` | `NotOrganizer`, `BadSchedule`, `BadBasket`, `BenchmarkInBasket` |
 | Commit, both paths | `UnknownRound`, `RoundStarted`, `AlreadyCommitted`, `ZeroHash`, `BadPrice`, `BadCollateral` |
 | Purchase, both paths | `UnknownEntry`, `RoundStarted`, `AlreadyBought`, `SoldOut` |
-| Signed paths | `NotRelayer`, `AuthorizationTooLong`; USDC's own errors pass through |
+| Signed paths | `NotRelayer`, `NonceNotForThisCommit` (commit only), `NonceReservedForCommits` (purchase only), `AuthorizationTooLong`; USDC's own errors pass through |
 | `settleRound` | `UnknownRound`, `RoundNotOpen`, `RoundNotEnded`, `InsufficientFee`, `BadOracleData`, `BadOraclePrice(uint256 index)`, `ExpoMismatch(uint256 index)`, `EthRefundFailed` |
 | `voidRound` | `UnknownRound`, `RoundNotOpen`, `VoidTooEarly` |
 | `revealForecast` | `UnknownEntry`, `RoundNotSettled`, `AlreadyScored`, `RevealWindowClosed`, `WrongForecastLength`, `HashMismatch` |
@@ -269,7 +275,7 @@ Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardRe
 
 ## 11. Security requirements
 
-- Every state-changing function is protected against reentrancy and updates state before a transfer. Token transfers are checked: a failed transfer reverts the call. `settleRound` calls the oracle and returns excess ETH, so it is covered too.
+- Every state-changing function is protected against reentrancy and updates state before a transfer of tokens or a return of ETH. The one exception is the oracle fee: `settleRound` pays the price source before it marks the round as settled, because it needs the prices first; a price source that looks at the round during that call still sees it open. Token transfers are checked: a failed transfer reverts the call. `settleRound` calls the oracle and returns excess ETH, so it is covered too.
 - `sum of payouts == sum of deposits` for every entry, whatever the score, the payment path or the order of claims.
 - One participant's claim never depends on another participant claiming first.
 - USDC can block an address. A blocked participant must not stop payouts to the others.
@@ -278,9 +284,11 @@ Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardRe
 
 - After `end + voidDelay`, whoever is losing can void a round that nobody settled and avoid the loss. Settlement stays possible after that moment until someone voids. The protection is operational: the void delay is much longer than the time needed to settle.
 - The delivery server sees forecasts before the round starts and may fail to deliver one. The contract does not compensate for that.
-- Until payments are bound to orders, the relayer is trusted with every signed payment: a dishonest relayer could use an authorization for a different entry or purchase of the same amount, including a commit in the signer's name.
+- A signed purchase does not name its entry yet, so buyers trust the relayer to buy the entry they asked for. Through the market's functions a commit authorization cannot pay for a purchase or for a different commit, and a purchase authorization cannot pay for a commit. The contract knows the two apart only by the nonce, so this holds only for a client that follows the rule of section 9: it chooses or checks the nonce before it signs. Whoever holds an authorization can still submit it to USDC directly; the organizer can then return that money, within the limits below.
 - There is one relayer, forever. If its key is lost or it runs out of ETH, only the direct path works. Anyone who sees the relayer's pending transaction can also submit the authorization to USDC first and make the signed call fail; the money is then returned by hand.
 - Returning intercepted money is manual and relies on the organizer's check described in section 9. The organizer is trusted with money above `escrowed`, and with nothing else.
+- An intercepted payment is returned only while the signer's signature is still valid at the moment of the return. A smart wallet that changed its owner, a wallet that got code which rejects the old signature, or a wallet whose answer depends on who asks, cannot get the money back, so the organizer should return intercepted payments promptly.
+- Wallets whose signatures expire are not supported for signed payments. A smart wallet with a session key that ends at `validBefore` is the plain case: after that moment the wallet rejects its own signature, `returnIntercepted` fails with `BadSignature`, and an intercepted payment stays on the contract above `escrowed` for good. Only that signer's intercepted payment is affected, and whoever intercepted it gains nothing. Plain keys and smart wallets with a permanent owner key are not affected. The app must say so before it accepts a signed payment, and the worker should look for an interception as soon as a payment fails, not only after `validBefore`, so that a return is still possible while the session lasts.
 - A seller who misses the reveal window loses the collateral of all sold copies, even if the forecast was right. Buyers have no reason to reveal, so in practice only the seller or the server does.
 - The whole collateral is locked until settlement or void, including the part above the sold copies.
 - An unsold entry whose payout was claimed before the reveal deadline, or never claimed, gets its −160% score only when someone calls `markUnrevealed`. The operator must call it for every unscored entry after each reveal window, or a bad unsold forecast stays out of the rating.
@@ -290,7 +298,7 @@ Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardRe
 - The penalty scales with the price. A seller who sets a tiny price has almost nothing at stake, so a buyer should not risk much more on a forecast than its price.
 - The organizer chooses the reveal window and the void delay of each round, down to 60 seconds. A window too short to reveal in would make sold entries score −160%. Participants should check a round's parameters before they commit or buy.
 - The price source is trusted. One feed without a price blocks the settlement of the whole round.
-- If nobody settles, deposits can stay locked for up to 90 days: lead time, duration and void delay of 30 days each.
+- If nobody settles, deposits stay locked until someone voids the round, which is possible up to 90 days after it was opened: lead time, duration and void delay of 30 days each. A round settled just before it could be voided adds the reveal window, so an unrevealed entry can stay locked for almost 120 days. Neither a void nor a settlement happens by itself: while nobody calls, the deposits stay locked.
 - The token must have no transfer fee and no rebasing. USDC has neither.
 - The code has not been audited.
 
@@ -329,9 +337,13 @@ Also:
 - A smart wallet (EIP-1271) buys a copy and gets an intercepted payment returned.
 - An authorization already used by a commit or a purchase cannot be returned.
 - A wrong signature, amount or payee, an expired or not yet valid authorization, and a repeated one are rejected.
+- A signed commit whose nonce does not name this chain, market, round, forecast, price and collateral is rejected, and so is one with a free nonce. A commit nonce does not pay for a purchase. The commit nonce matches the test vector.
+- A start price published at or after the round's end is rejected, also for the benchmark.
 - Both payment paths in one round balance to zero after reveal, after the deadline and after a void.
 - A returned payment never touches market money. The same authorization cannot be returned twice, even when another intercepted payment of the same amount is on the contract.
-- The signed paths also pass on a Base Sepolia fork with the real USDC.
+- The Pyth adapter accepts a price published exactly 60 seconds after the requested one and rejects one published a second later. It rejects a price that is not the first, a missing feed, and any fee but the exact one.
+- The signed paths also pass on a Base Sepolia fork with the real USDC, and a whole round passes there with the real Pyth contract and real signed prices.
+- The deployment script refuses another chain, a key that is not the organizer's, and one wallet for both roles.
 
 ## 13. Delivery stages
 
@@ -342,4 +354,4 @@ Each stage is a separate pull request.
 3. Rounds, commits and purchases with `approve`.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
 5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path. With every function in place, the market is declared as `contract YouKnowMarket is IYouKnowMarket`, so the compiler checks the complete interface, including return types.
-6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
+6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. After the deployment, the addresses of the market, USDC and the price source, the ABI version and the deployment block are recorded in `shared/src/deployments.json`. The organizer and the relayer are read from the contract.
