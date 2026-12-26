@@ -9,8 +9,11 @@ does, where its data comes from and in which order to build it. How it looks is 
   top moves time. `prototype.html?s=<step>` opens one step, the step ids are in brackets below.
 - [`docs/design/journey.html`](../design/journey.html): the map of all steps, with the reason for each one.
 
-Download both files into one folder and open them in a browser: GitHub shows only their source. All data in them is
-invented.
+Until the React pages are ready, the site serves the prototype at `/` and `/prototype.html`. Choose **Journey map**
+in the prototype controls to open `/journey.html`. The map links back to individual steps, for example
+`/prototype.html?s=b1`. All data is invented. Wallets, payments and agent actions are simulated.
+
+For offline review, download both files into one folder and open them in a browser.
 
 The code follows [`app/AGENTS.md`](../../app/AGENTS.md): pages read through the use cases of [backend.md](backend.md), and
 submitting an envelope, a payment or an open request is a Server Action over the same use cases. The API routes named
