@@ -296,6 +296,48 @@ fn a_pending_deletion_blocks_the_profile_and_survives_a_restart() {
 }
 
 #[test]
+fn a_set_that_cannot_be_deleted_is_not_forgotten() {
+    type Prepare = fn(&MemoryStore) -> u64;
+    let staged: Prepare = |store| vault(store).stage(&marker(1).1).unwrap();
+    let active: Prepare = |store| import(store, 1, address('a'));
+    for prepare in [staged, active] {
+        let store = MemoryStore::default();
+        let generation = prepare(&store);
+        store.refuse_deletions(true);
+        for _ in 0..2 {
+            assert_eq!(
+                vault(&store).erase_generation(generation),
+                Err(VaultError::DeletePending)
+            );
+            // Also after a restart.
+            assert_eq!(vault(&store).reopen(), Err(VaultError::DeletePending));
+        }
+        store.refuse_deletions(false);
+        // The service no longer knows the number and names the first one.
+        vault(&store).erase_generation(1).unwrap();
+        assert_eq!(vault(&store).reopen(), Ok(Status::default()));
+        assert_only(&store, &[], "deleted");
+    }
+}
+
+#[test]
+fn a_failed_first_import_that_cannot_be_deleted_is_not_forgotten() {
+    let store = MemoryStore::default();
+    store.refuse_deletions(true);
+    // Calls: probe, read both manifests, twice write and read them, then the first part.
+    store.fail_at(8, Fault::Fails(StoreError::Unavailable));
+    assert_eq!(
+        vault(&store).stage(&marker(1).1),
+        Err(VaultError::StorageUnavailable)
+    );
+    assert!(store.heal());
+    assert_eq!(vault(&store).reopen(), Err(VaultError::DeletePending));
+    store.refuse_deletions(false);
+    assert_eq!(vault(&store).reopen(), Ok(Status::default()));
+    assert_only(&store, &[], "deleted");
+}
+
+#[test]
 fn a_closed_store_stops_everything_without_a_fallback() {
     for (closed, expected) in ERRORS {
         let store = MemoryStore::default();
@@ -539,7 +581,7 @@ fn nothing_that_can_be_shown_contains_a_credential() {
     for value in [&marker.key_id, &marker.key_secret, &marker.wallet_secret] {
         assert!(!shown.contains(&value[..8]), "{shown}");
         assert!(
-            !shown.contains(&format!("{:?}", &value.as_bytes()[..4])),
+            !shown.contains(format!("{:?}", &value.as_bytes()[..4]).trim_end_matches(']')),
             "{shown}"
         );
     }
