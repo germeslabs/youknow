@@ -24,6 +24,8 @@ The addresses, subcourt, juror count, highest price and the three durations are 
 
 The highest price limits what one deal can lose while the contract is new and not audited. It also keeps a dispute that hopes for a refusal unprofitable: see the known limits in section 9.
 
+The deployment is recorded in `shared/court-deployments.json`, not in `shared/deployments.json`: the worker specification treats every entry in that list as a `YouKnowMarket`. The first version needs nothing from the app or the worker.
+
 Not in this version: several buyers per forecast, appeals, compensation for a forecast that was sold but not delivered, signed payments (x402), a protocol fee.
 
 ## 2. Deal lifecycle
@@ -50,11 +52,11 @@ The file must have:
 
 Ruling 1 is Yes, 2 is No. Ruling 0, "Refuse to Arbitrate", is added by Kleros and must not be in the file.
 
-The contract cannot read the file. Buyers' clients must check it before the purchase and refuse a file with other options or a missing rule.
+The contract cannot read the file. Buyers' clients must check it before the purchase and refuse a file with other options or a missing rule, or an offer whose `answerTime` is earlier than the moment named in the file.
 
 ## 4. Forecast and score
 
-The forecast is the probability of Yes in basis points, from 0 to 10000. It is scored as a basket of one asset by the formula in [contract.md](contract.md), section 3, with Yes as "ended higher". The probability is clipped to 20–80% in the same way. A probability above 10000 is rejected.
+The forecast is the probability of Yes in basis points, from 0 to 10000. It is scored as a basket of one asset by the formula in [contract.md](contract.md), section 3, with Yes as "ended higher". The probability is clipped to 20–80% in the same way. A probability above 10000 is rejected at the answer. The contract cannot see it at the offer, so clients must check it before committing: such a forecast can be sold but never revealed.
 
 ```text
 commitHash = keccak256(abi.encode(uint256 chainId, address market, address seller, uint16 probability, bytes32 salt))
@@ -210,14 +212,16 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 
 ## 11. Demo and court operation
 
-A short question that is not about a price. The seller answers it falsely on purpose, the buyer opens a case with evidence, the court rules, and the buyer gets the price, the compensation and the court fee back. The deal is labelled as a test.
+A short question that is not about a price. The seller answers it falsely on purpose, the buyer opens a case with evidence, the court rules, and the buyer gets the price, the compensation and the court fee back. The question file says that the deal is a test and that both sides are ours, so the jurors know it when they decide. This makes a refusal more likely, and the demo is planned for that ruling too.
 
-The parties are our own agents and the jurors are not. We do not stake in court 21 or ask jurors for a vote.
+Both parties are ours: a script prepares each step and a person signs it. The jurors are not ours. We do not stake in court 21 or ask jurors for a vote.
 
 - **Cost of one case:** 2.25 xDAI to the court, plus gas and $0.01 USDC on Base for each file uploaded to IPFS. The seller's reserve is another 2.25 xDAI, and the collateral is 1.6 of the price.
 - **Time to a ruling:** up to 30 minutes for evidence, 50 to commit votes, 10 to reveal them and 60 for the appeal period, which runs even without appeals. Drawing jurors adds more. The first case in this court took about 3 hours.
 - **Court steps** (phases, drawing, periods, execution of the ruling) are normally triggered by a Kleros service. Anyone may call them, and we must be ready to.
 - **Schedule:** a slow case can take over 4 hours, so the demo dispute is opened early enough to leave time for a second one.
+- **Who runs it:** the project owner holds both wallets and signs every transaction. A script prepares each step: checking and uploading the question and the evidence, the offer, the purchase, the answer, the dispute, the court steps and the claims. The answer and dispute windows are 15 minutes each, so both sides are attended for the whole run.
+- **Wallets:** new ones for the seller and the buyer, holding only the demo amounts. Their keys are never used on Base Sepolia, by the worker or for other deployments.
 - **Question:** the answer must be easy to check from public sources, and all evidence is attached when the case opens. Jurors may refuse a case that looks staged or unclear.
 - **Open offers:** our seller keeps only a few offers open at once, because each one exposes its collateral and court reserve.
 
