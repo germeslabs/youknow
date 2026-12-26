@@ -11,8 +11,12 @@ export type WorkerResult = "stopped" | "lease lost" | "stop timed out";
 
 const defaultTiming = {
   leaseRetryMs: 1_000,
+  /** Also the pause after a failed renewal. */
   leaseRenewMs: 5_000,
-  /** No step starts on an older lease. Shorter than LEASE_MS, so this worker stops before another one starts. */
+  /**
+   * No step starts on an older lease. A step that is already running can still outlive it: another worker may take the
+   * lease after LEASE_MS, and a step may take 25 seconds.
+   */
   leaseUsableMs: 25_000,
   /** Compose kills the container after 40 seconds. The rest is for waiting on database locks. */
   stopTimeoutMs: 25_000,

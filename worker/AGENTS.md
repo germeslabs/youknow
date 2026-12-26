@@ -20,7 +20,8 @@ Product code goes into `src/features/<slice>/` with the first slice, with the sa
 2. Only `platform/config` reads `process.env` (lint).
 3. Tables are defined in `shared/src/db`, never here. Queries live here.
 4. A step finishes within 25 seconds and does not swallow errors: throwing is how a loop learns that it failed. Give
-   every network request a timeout.
+   every network request a timeout. A step can outlive the lease: whatever a second worker must not repeat checks the
+   lease in the same database transaction that saves it.
 5. A new variable with a key or token goes into `secretVariables` in `platform/config/config.ts`, which keeps its value
    out of the log. Still never log signed bytes, signatures, salts or unrevealed forecasts.
 6. Every package is bundled into `dist/main.js`, so all of them are `devDependencies`.
