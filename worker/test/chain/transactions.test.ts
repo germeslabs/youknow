@@ -1,6 +1,6 @@
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { createClient, custom, encodeFunctionData, type Hex, http } from "viem";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSqliteTransactionStore } from "#/features/transactions/adapters/sqlite-transaction-store";
 import { createViemWalletChain } from "#/features/transactions/adapters/viem-wallet-chain";
 import type { Action } from "#/features/transactions/domain/transaction";
@@ -152,8 +152,8 @@ it.each<[string, (chain: WalletChain) => Partial<WalletChain>, boolean]>([
   await expect(startWorker(openMissingRound, { ...chain, ...broken(chain) })()).rejects.toThrow(
     "the process was killed",
   );
-  // Anvil answers the broadcast before the block is there.
-  await expect.poll(() => roundCount()).toBe(isMined ? 1n : 0n);
+  // Anvil answers a broadcast before the block is there.
+  await vi.waitFor(async () => expect(await roundCount()).toBe(isMined ? 1n : 0n));
 
   const restarted = startWorker(openMissingRound);
   for (let i = 0; i < 4; i++) await restarted();
