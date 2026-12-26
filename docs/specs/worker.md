@@ -5,8 +5,7 @@ Status: draft. Nothing here is built yet.
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
 survives failures. How it is hosted is in [deployment.md](deployment.md). Contract functions, events and errors are in
-[contract.md](contract.md); this file uses its names. Agent balances depend on
-[PR 18](https://github.com/germeslabs/youknow/pull/18), which is not approved yet.
+[contract.md](contract.md); this file uses its names.
 
 Decided:
 
