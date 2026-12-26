@@ -4,7 +4,13 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["dist", "tests/boundaries/fixtures"],
+  "ignorePatterns": [
+    "dist",
+    "desktop/dist",
+    "desktop/target",
+    "desktop/src-tauri/gen",
+    "tests/boundaries/fixtures"
+  ],
   "rules": {
     "eqeqeq": "error",
     "no-console": "error",

@@ -1,0 +1,293 @@
+//! The desktop app: one window for the owner, and the native host of the wallet service.
+//!
+//! The rules of the wallet are in the service, `wallet/src/wallet/service/`. The page in the window is not trusted. It
+//! gets a `View` and may press a few buttons, see `capabilities/main.json`.
+
+mod clients;
+mod screen;
+mod settings;
+mod view;
+
+pub use clients::{Offers, ShownClient, Written};
+pub use screen::{Screen, Window};
+pub use settings::Settings;
+pub use view::{Account, Asker, Outcome, PendingRequest, View};
+
+use std::{path::Path, sync::Arc};
+use tauri::{
+    AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent, webview::NewWindowResponse,
+};
+use youknow_wallet_host::{
+    Launch, Native, NoApprovals, NoCdp, NoCredentials, NoRegistration, Service, ServiceRequest,
+    Unproven, WindowAction, WindowView,
+};
+use youknow_wallet_ipc::{BindError, Endpoint, ErrorCode, RequestId};
+
+const WINDOW: &str = "main";
+const VIEW_EVENT: &str = "view";
+
+#[derive(Debug, thiserror::Error)]
+pub enum StartError {
+    #[error("this user has no home folder")]
+    NoHome,
+    #[error(transparent)]
+    Settings(#[from] std::io::Error),
+    #[error(transparent)]
+    Window(#[from] tauri::Error),
+}
+
+/// What the commands of the page work on.
+pub struct Desk {
+    pub settings: Settings,
+    pub screen: Arc<Screen>,
+    pub service: Arc<Service>,
+    pub offers: Offers,
+}
+impl Desk {
+    pub fn new(settings: Settings, window: Box<dyn Window>) -> Self {
+        let screen = Arc::new(Screen::new(window));
+        // Real parts take the place of these: W05, W09, W12, W17 and the checks of each system, W06, W07 and W08.
+        let native = Native {
+            window: Box::new(Arc::clone(&screen)),
+            platform: Box::new(Unproven),
+            credentials: Box::new(NoCredentials),
+            registration: Box::new(NoRegistration),
+            approvals: Box::new(NoApprovals),
+            cdp: Box::new(NoCdp),
+        };
+        let service = Arc::new(Service::new(settings.installation_id.clone(), native));
+        Self {
+            settings,
+            screen,
+            service,
+            offers: Offers::default(),
+        }
+    }
+}
+
+#[tauri::command]
+fn get_view(desk: State<'_, Desk>) -> Option<View> {
+    desk.screen.view()
+}
+/// A button for which the service has something to do. It checks whether the page showed something current.
+#[tauri::command]
+async fn act(
+    desk: State<'_, Desk>,
+    generation: u32,
+    action: WindowAction,
+) -> Result<Outcome, ErrorCode> {
+    let action = ServiceRequest::WindowAction {
+        profile_id: desk.settings.profile_id.clone(),
+        generation,
+        action,
+    };
+    match desk.service.ask(action).await {
+        Ok(_) => Ok(Outcome::Started),
+        Err(error) if error.code == ErrorCode::Unbound => Ok(Outcome::Stale),
+        Err(error) if error.code == ErrorCode::Internal => Err(error.code),
+        Err(_) => Ok(Outcome::Unavailable),
+    }
+}
+/// The page asks to open the prompt for a waiting request. This is not a consent.
+#[tauri::command]
+fn request_review(desk: State<'_, Desk>, generation: u32, request_id: RequestId) -> Outcome {
+    let is_shown = desk.screen.view().is_some_and(|view| {
+        view.generation == generation && view.request.is_some_and(|one| *one.id() == request_id)
+    });
+    // W12 opens its window here.
+    if is_shown {
+        Outcome::Unavailable
+    } else {
+        Outcome::Stale
+    }
+}
+/// The agent clients on this computer, each with the change that would connect it. Nothing is written here.
+#[tauri::command]
+async fn find_clients(desk: State<'_, Desk>) -> Result<Vec<ShownClient>, ErrorCode> {
+    let registration = &*desk.service.native().registration;
+    let settings = &desk.settings;
+    desk.offers
+        .renew(
+            registration,
+            &settings.profile_id,
+            &settings.launch_profile(),
+        )
+        .await
+}
+/// Writes one of the changes that `find_clients` answered last, after the owner agreed to it on the page.
+#[tauri::command]
+async fn connect_client(desk: State<'_, Desk>, id: RequestId) -> Result<Written, ErrorCode> {
+    desk.offers.write(&id).await
+}
+#[tauri::command]
+fn quit<R: Runtime>(app: AppHandle<R>) {
+    app.exit(0);
+}
+
+/// The commands, for the app and for the tests of its permissions.
+pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![
+        get_view,
+        act,
+        request_review,
+        find_clients,
+        connect_client,
+        quit
+    ])
+}
+
+pub fn context<R: Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
+}
+
+struct TauriWindow<R: Runtime>(AppHandle<R>);
+impl<R: Runtime> Window for TauriWindow<R> {
+    fn show(&self) {
+        if let Some(window) = self.0.get_webview_window(WINDOW) {
+            // A window that cannot be shown is no reason to fail the agent's call.
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }
+    fn update(&self, view: Option<&View>) {
+        let _ = self.0.emit_to(WINDOW, VIEW_EVENT, view);
+    }
+}
+
+pub fn run() -> Result<(), StartError> {
+    let home = std::env::home_dir().ok_or(StartError::NoHome)?;
+    let settings = Settings::load(&home)?;
+    let endpoint = Endpoint::new(&home, &settings.installation_id);
+
+    let builder = tauri::Builder::default()
+        // Has to be the first plugin. A second start only brings the window to the front.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .setup(move |app| {
+            let handle = app.handle();
+            let bound = tauri::async_runtime::block_on(async { endpoint.bind() });
+            let listener = match bound {
+                Ok(listener) => listener,
+                // Without a session bus the plugin above cannot find the first one.
+                Err(BindError::AlreadyRunning) => {
+                    eprintln!("YouKnow Wallet is already running.");
+                    std::process::exit(0);
+                }
+                Err(error) => return Err(error.into()),
+            };
+            let desk = Desk::new(settings, Box::new(TauriWindow(handle.clone())));
+            let service = Arc::clone(&desk.service);
+            #[cfg(feature = "simulation")]
+            let is_simulated = simulate(&desk.screen)?;
+            app.manage(desk);
+            #[cfg(feature = "simulation")]
+            if is_simulated {
+                open_window(handle)?;
+                return Ok(());
+            }
+            // Before the window: Windows needs seconds to create one, and lets a single agent wait until `accept`.
+            let launch = launch(&app.path().resource_dir()?, home);
+            tauri::async_runtime::spawn(youknow_wallet_host::run(launch, listener, service));
+            open_window(handle)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // The service goes on for the agents. "Quit" in the settings ends it.
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == WINDOW
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        });
+    with_commands(builder)
+        .build(context())?
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show(_app);
+            }
+        });
+    Ok(())
+}
+
+fn show<R: Runtime>(app: &AppHandle<R>) {
+    // Not there yet while the first one is starting.
+    if let Some(desk) = app.try_state::<Desk>() {
+        youknow_wallet_host::Window::show(&*desk.screen, WindowView::Setup);
+    }
+}
+
+/// `tooling/copy-runtime.ts` fills this folder, and Tauri puts it into the app.
+fn launch(resources: &Path, home: std::path::PathBuf) -> Launch {
+    let runtime = resources.join("runtime");
+    Launch {
+        node: runtime.join(if cfg!(windows) { "node.exe" } else { "node" }),
+        script: runtime.join("service.js"),
+        home,
+    }
+}
+
+fn open_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
+    WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::default())
+        .title("YouKnow Wallet")
+        .inner_size(460.0, 680.0)
+        .min_inner_size(380.0, 520.0)
+        // Nothing of the page is kept on the disk.
+        .incognito(true)
+        .data_directory(app.path().app_local_data_dir()?.join("webview"))
+        .devtools(cfg!(debug_assertions))
+        .on_navigation(is_own_page)
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .on_download(|_, _| false)
+        .build()
+}
+
+/// Tauri also refuses commands from other pages. This keeps such a page from being shown at all.
+fn is_own_page(url: &tauri::Url) -> bool {
+    match (url.scheme(), url.host_str()) {
+        ("tauri", Some("localhost")) => true,
+        ("http" | "https", Some("tauri.localhost")) => cfg!(windows),
+        ("http", Some("localhost")) => cfg!(debug_assertions) && url.port() == Some(5183),
+        _ => false,
+    }
+}
+
+/// `YOUKNOW_WALLET_VIEW` names a state of `desktop/fixtures/views.json`. It is shown without a service.
+#[cfg(feature = "simulation")]
+fn simulate(screen: &Screen) -> Result<bool, Box<dyn std::error::Error>> {
+    let Ok(name) = std::env::var("YOUKNOW_WALLET_VIEW") else {
+        return Ok(false);
+    };
+    let mut views: serde_json::Value =
+        serde_json::from_str(include_str!("../../fixtures/views.json"))?;
+    let serde_json::Value::Object(view) = views[&name].take() else {
+        return Err(format!("there is no view {name}").into());
+    };
+    let request = serde_json::from_value(view["request"].clone())?;
+    youknow_wallet_host::Window::publish(screen, view).map_err(|_| "the view is not valid")?;
+    screen.announce(request);
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_own_page;
+
+    #[test]
+    fn shows_only_its_own_page() {
+        let is_own = |url: &str| is_own_page(&url.parse().unwrap());
+        assert!(is_own("tauri://localhost/index.html"));
+        for foreign in [
+            "https://app.youknow.markets/",
+            "file:///etc/passwd",
+            "http://localhost:3000/",
+            "tauri://evil/",
+            "data:text/html,x",
+            "javascript:1",
+        ] {
+            assert!(!is_own(foreign), "{foreign}");
+        }
+    }
+}

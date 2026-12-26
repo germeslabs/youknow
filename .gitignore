@@ -26,6 +26,7 @@ yarn-error.log*
 # Rust and the generated files of Tauri
 target/
 /wallet/desktop/src-tauri/gen/
+/wallet/desktop/src-tauri/runtime/
 
 # Foundry (out/ is covered above; real deployment records in broadcast/ stay tracked)
 /contracts/cache/
