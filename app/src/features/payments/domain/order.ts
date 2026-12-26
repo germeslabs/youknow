@@ -1,3 +1,5 @@
+import { COMMIT_NONCE_TAG, commitNonce } from "@youknow/shared";
+
 type Hex = `0x${string}`;
 
 /** What a participant pays for. */
@@ -32,6 +34,19 @@ export type Authorization = {
 	nonce: Hex;
 	signature: Hex;
 };
+
+/**
+ * The rule of the contract. A seller signs one certain nonce, so the payment is good for this entry only. A buyer
+ * chooses the nonce, but not one that looks like a seller's.
+ */
+export function hasValidNonce(
+	order: Order,
+	{ nonce }: Pick<Authorization, "nonce">,
+): boolean {
+	return order.kind === "commit"
+		? nonce === commitNonce(order)
+		: !nonce.startsWith(COMMIT_NONCE_TAG);
+}
 
 /**
  * An id of an entry is not enough: after a chain reorganization the same id can belong to another forecast. The
