@@ -55,7 +55,7 @@ Every import has a new generation number, which is never used twice in a profile
 5. `reopen` finishes what was interrupted and checks the active set. It runs after a start and after an unlock.
 6. `erase` turns the profile off, deletes every part and checks that they are gone. Until then the answer is `delete_pending`, also after a restart. The manifest with the last number stays, and W16 decides when it goes.
 
-These are the methods of `SecretStore`, with `verify` as a part of `stage`. The generation number comes from the store, not from the caller. Every use reads the store again. A locked store is `wallet_locked`. Refused access, a store that does not work and a missing or damaged part are `storage_unavailable`, and a new import repairs a damaged part. A damaged manifest is never replaced, because it may name credentials that still exist. How the owner gets out of that is open.
+The service sees this as `SecretStore`, see `wallet/src/contracts/service/secret-store.ts`. Every use reads the store again. A locked store is `wallet_locked`. Refused access, a store that does not work and a missing or damaged part are `storage_unavailable`, and a new import repairs a damaged part. A damaged manifest is never replaced, because it may name credentials that still exist. How the owner gets out of that is open.
 
 ### For W06, W07 and W08
 
