@@ -66,19 +66,22 @@ async function send(command: "settle" | "reveal", subject: string, market: strin
 
 async function request(template: string, market: string | undefined, delayS: number) {
   const deployment = findMarket(market);
-  const db = openDatabase(loadConfig().sqlitePath);
+  const { sqlitePath, rpcUrl } = loadConfig();
+  const client = createChainClient(rpcUrl);
+  const db = openDatabase(sqlitePath);
   const result = await requestRound({
     requests: createSqliteRoundRequests(db),
     deployment,
     template: parseTemplate(template),
     delayS,
+    blockTime: async () => (await client.getBlock()).timestamp,
     now: Date.now,
     sleep: async (ms) => {
       await sleep(ms);
     },
     onQueued: (start) =>
       print(
-        `Asked for a round at ${new Date(start * 1_000).toISOString()}. Waiting for the worker`,
+        `Asked for a round at ${new Date(Number(start) * 1_000).toISOString()}. Waiting for the worker`,
       ),
   });
   db.close();
