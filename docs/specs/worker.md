@@ -312,11 +312,12 @@ not closed, the worker opens nothing else.
    `accounted` must also be false at a block after that moment. No answer from the node never means `failed`.
 6. The row in `transactions` and the state of its payment change in one database transaction, when the bytes are stored
    and when the result is known.
-<<<<<<< HEAD
-7. A rejected payment takes no money. But once it was broadcast, its signature is public, and until `validBefore` anyone
-   can submit it to USDC directly. So the worker checks a failed payment that was broadcast once more after
-   `validBefore`. If USDC has used the authorization and the contract has not accounted it, the reason becomes
-   `intercepted` and a person is called: the money is on the contract and is returned with `returnIntercepted`.
+7. A rejected payment takes no money. But until `validBefore` anyone who has the authorization can submit it to USDC
+   directly, even if the worker never broadcast it. So the worker checks every failed payment once more, at a block
+   after `validBefore`. If `accounted` is true, rule 3 applies. If USDC has used the authorization and the contract has
+   not accounted it, the reason becomes `intercepted` and a person is called. USDC does not tell a used authorization
+   from a cancelled one, so the person first checks the transaction as [contract.md](contract.md) requires, and only
+   then returns the money with `returnIntercepted`.
 8. *Proposed:* `web` accepts no new payments and no purchases from balances while the worker has been silent for a
    minute or `payments_paused` is open. With `payments_paused` it also accepts no limits above 0 and no partial
    withdrawals. A pause, a limit of 0 and a withdrawal of the whole balance are accepted in both cases.
@@ -344,8 +345,9 @@ these differences:
   reading has passed the block in which it read `accounted`.
 
 **Everything else** that an owner or an agent asks for is a row in `balance_requests`. `web` adds it as `queued`. The
-states have the same names as for payments, and rules 4 and 6 above apply. Where rule 4 reads `accounted`, a request
-repeats its own check from the table below. A `sent` request is closed only by a receipt or as `superseded`, never by
+states have the same names as for payments, and rules 4 and 6 above apply, with two differences. Where rule 4 reads
+`accounted`, a request repeats its own check from the table below. A `sent` request that reverted or was `superseded`
+follows rules 4 and 5 below, not rule 4 above. A `sent` request is closed only by a receipt or as `superseded`, never by
 time. `web` accepts a limit, a withdrawal, a pause and a disconnection only from the signed-in owner, never from the
 agent. An owner has one agent at a time. Another one is connected after the first is disconnected and its withdrawal is
 closed, and the owner signs a new limit for it. `web` accepts no purchases of the new agent until that limit is `done`.
@@ -385,7 +387,8 @@ closed, and the owner signs a new limit for it. `web` accepts no purchases of th
 7. **Disconnecting an agent** is a pause and one `withdraw` with an empty `amount`, which means the whole balance. Every
    withdrawal of the whole balance, with or without a disconnection, also stops the owner's deposits: `web` changes the
    `queued` ones to `failed`, reason `withdrawn`, in the same database transaction, and the withdrawal waits until none
-   is `sent`. The worker reads `agentBalanceOf(owner)` right before signing. Refunds of copies that the agent had
+   is `sent`. A `sent` deposit that would go back to `queued` while such a withdrawal is open becomes `failed` with the
+   same reason. The worker reads `agentBalanceOf(owner)` right before signing. Refunds of copies that the agent had
    already bought come to the balance later. The owner takes them back with another `withdraw` or leaves them to the
    next agent.
 8. **A row that `web` has closed is never sent.** The worker changes a request or a deposit from `queued` to `sent` in
@@ -419,15 +422,6 @@ may keep an owner from stopping the agent or taking the money back.
   somebody with many wallets can fill the queue with stop requests, but each one costs them a transaction of their own
   or a counted request. `gas_low` shows it early.
 - There is at most one open `buy` per owner and entry, and none for a copy the owner already has.
-=======
-7. A rejected payment takes no money. But until `validBefore` anyone who has the authorization can submit it to USDC
-   directly, even if the worker never broadcast it. So the worker checks every failed payment once more, at a block
-   after `validBefore`. If `accounted` is true, rule 3 applies. If USDC has used the authorization and the contract has
-   not accounted it, the reason becomes `intercepted` and a person is called. USDC does not tell a used authorization
-   from a cancelled one, so the person first checks the transaction as [contract.md](contract.md) requires, and only
-   then returns the money with `returnIntercepted`.
-8. *Proposed:* `web` accepts no new payments while the worker has been silent for a minute or `payments_paused` is open.
->>>>>>> origin/claude/project-thread-ya4khr
 
 ## 6. Reading events
 
