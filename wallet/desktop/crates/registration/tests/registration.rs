@@ -174,7 +174,8 @@ fn writes_what_the_clients_write_themselves() {
     assert_eq!(
         claude,
         json!({ "mcpServers": { "youknow": {
-            "type": "stdio", "command": launch.command(), "args": ["--profile", "main"], "env": {}
+            "type": "stdio", "command": launch.command(), "args": ["--profile", "main"], "env": {},
+            "alwaysLoad": true
         } } })
     );
     let codex: Value = toml_edit::de::from_str(&home.read(Client::Codex)).unwrap();

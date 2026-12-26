@@ -125,6 +125,8 @@ fn new_table(launch: &Launch) -> Table {
     table
 }
 
+/// Not `required`, although Codex would then wait for a slow server: it would not start at all with a broken one, or after
+/// the app was removed.
 fn fill(entry: &mut dyn TableLike, launch: &Launch) {
     set(entry, "command", launch.command().into());
     set(entry, "args", Array::from_iter(launch.args()).into());

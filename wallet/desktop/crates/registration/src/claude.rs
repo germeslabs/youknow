@@ -128,9 +128,10 @@ pub fn without_entry(text: &str) -> Option<String> {
 }
 
 pub fn new_entry(launch: &Launch) -> String {
-    // The same fields and order as `claude mcp add` writes.
+    // The same fields and order as `claude mcp add` writes, and `alwaysLoad`. Without it a session starts before a slow
+    // server is ready, and `claude -p` can end without our tools. With it Claude Code waits up to 5 seconds.
     format!(
-        "{{\n      \"type\": \"stdio\",\n      \"command\": {},\n      \"args\": {},\n      \"env\": {{}}\n    }}",
+        "{{\n      \"type\": \"stdio\",\n      \"command\": {},\n      \"args\": {},\n      \"env\": {{}},\n      \"alwaysLoad\": true\n    }}",
         json(launch.command()),
         args(launch),
     )

@@ -43,6 +43,18 @@ the service may read. It knows nothing about the market.
 - **Settings are never shown or logged,** because they can hold keys of other servers. Names of servers and paths of
   projects are for the window of the owner, not for the agent.
 
+## A slow start of the server
+
+A session can begin before our server is ready, and then its first request has none of our tools. Measured on Linux with a
+server that starts after 3 seconds:
+
+- **Claude Code** gets `"alwaysLoad": true` in the entry and waits up to 5 seconds. A broken server does not hold it up.
+  2.1.358 needs this, 2.0.0 waits without it and accepts the field. Our tools are then never hidden behind its tool search.
+- **Codex** waits 1 second. In a longer turn the next request already has the tools, but a short `codex exec` can end
+  before. `required = true` would make it wait, and we do not write it: with a broken or removed server Codex 0.180.0 does
+  not start at all. `mcp_optional_startup_grace_ms` is for all servers of the user, so it is not ours to change. A script can
+  set it for one run: `codex exec --config mcp_optional_startup_grace_ms=10000 …`. 0.100.0 and 0.140.0 wait without it.
+
 ## Tests
 
 `cargo test -p youknow-registration` uses temporary homes only. The check with the real programs is started by hand. It

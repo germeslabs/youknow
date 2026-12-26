@@ -37,6 +37,10 @@ where the app gives the value. What stops a registration: an entry with this nam
 connection to YouKnow. Direct access to a Coinbase wallet does not stop it, but only public reads may stay on. The
 wallet service and the other private programs of the app cannot be registered.
 
+In Claude Code the entry also has `alwaysLoad`, so a session waits up to 5 seconds for a slow server. Codex has no safe
+setting for one server, and a short `codex exec` can begin without our tools. The README of the crate has the measurements
+and the option for one run.
+
 The app keeps a list of what it registered. When the wallet is deleted, the service sends `remove_bindings`, and the entries
 of that profile leave both clients. The answer is `delete_pending` until none of them is left.
 
