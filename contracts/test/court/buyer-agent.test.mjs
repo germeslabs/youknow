@@ -77,13 +77,31 @@ test("a source is never cut or dropped silently", () => {
   });
   assert.deepEqual(found("Start: www.example.com, end: api.example.com/end"), { links: [], skipped: ["www.example.com", "api.example.com/end"] });
   assert.deepEqual(found("api.example.com:8443/end or api.example.com?x=1").skipped, ["api.example.com:8443/end", "api.example.com?x=1"]);
+  const [a, b] = ["https://a.example.com/a", "https://a.example.com/b"];
+  for (const text of [`[a](${a})[b](${b})`, `[${a}](${a}) and (${b})`, `| ${a} | ${b} |`, `"${a}", \`${b}\``, `(a: ${a}; b: ${b}).`, `**${a}**, ${b}.`]) {
+    assert.deepEqual(found(text), { links: [a, b], skipped: [] }, text);
+  }
+  const unclear = [
+    ...[`${a},${b}`, `${a},www.example.com/end`, `${a};example.com/end`, `${a}|${b}`, `${a}|ETH`, `${a}?ids[]=1`, `${a}?q={"end":2}`],
+    ...[`${a})tail`, `${a}).json`, `${a}'s`, `${a}?x=1&amp;y=2`, `${a}?x=1&\nend=2`, `${a}...`, `${a}。`, `${a}\u200b`, `${a}/й`],
+    ...[`${a}?ids=BTC,\nETH`, `${a}?ids=BTC, ETH`, `${a}?t=BTC| ETH`, `${a}?ids=BTC\n,ETH`, `${a}?ids=BTC\n|ETH`, `${a}?x=1\n&y=2`, `${a}&gt;`, `${a}!`],
+    ...[`${a},10.0.0.1/y`, `${a},localhost/y`, `${a},/ipfs/Qm1`, `${a},b.xn--p1ai/y`, `${a}&example.com/y`, `${a}+example.com/y`],
+    ...["https://пример.рф:1/a", "пример.рф/end", "example[.]com/end", "myhost:3000/a", "api.exa\u200bmple.com"],
+    ...["2001:db8::1", "2001:db8:0:0:0:0:0:1"],
+  ];
+  for (const text of unclear) {
+    assert.equal(found(text).links.length, 0, text);
+    assert.ok(found(text).skipped.length > 0, text);
+  }
+  const query = `${a}?ids=bitcoin,ethereum&min=1.5&at=2026-12-26T12:00:00Z`;
+  assert.deepEqual(found(`Prices: ${query}\nThe end.`), { links: [query], skipped: [] });
   assert.deepEqual(found("End: api.example.org. Or api.example.com, 10.0.0.1 and localhost:3000/end").skipped, [
     "api.example.org",
     "api.example.com",
     "10.0.0.1",
     "localhost:3000/end",
   ]);
-  assert.deepEqual(found("The seller, e.g. a shop, i.e. one side, sold 1.5 USDC and/or ETH/USD at 12:00 a.m. for $1,572.10."), {
+  assert.deepEqual(found("The seller, e.g. a shop, i.e. one side, sold 1.5 USDC and/or ETH/USD at 12:00 a.m. for $1,572.10, by [12:00:00]."), {
     links: [],
     skipped: [],
   });
@@ -122,7 +140,10 @@ else if (signature.startsWith("getDeal")) {
   Object.assign(deal, { 1: "0x${"22".repeat(20)}", 2: 4, 7: true, 11: ${ANSWERED_AT}, 17: "/ipfs/Qm1" });
   console.log(JSON.stringify([deal]));
 } else if (signature.startsWith("payouts")) console.log(JSON.stringify([state.now >= ${ANSWERED_AT + WINDOW}, "0", "0", "0", "0"]));
-else console.log("[${WINDOW}]");
+else {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, state.windowTakes);
+  console.log("[${WINDOW}]");
+}
 `,
   0o755,
 );
@@ -143,17 +164,20 @@ const preload = file(
   "fetch.mjs",
   `import { readFileSync } from "node:fs";
 const pages = JSON.parse(readFileSync(${JSON.stringify(join(folder, "pages.json"))}));
-globalThis.fetch = async (url) => new Response(pages[url] ?? "", { status: url in pages ? 200 : 404 });
+globalThis.fetch = async (url) => {
+  const page = pages[url.split("#")[0]];
+  return new Response(page ?? "", { status: page === undefined ? 404 : 200 });
+};
 `,
 );
 
-function run({ now, modelTakes = 0, replay = "", end = sources[1].url }, ...args) {
+function run({ now, modelTakes = 0, windowTakes = 0, replay = "", end = sources[1].url, sourcesText = `Start: ${sources[0].url} End: ${end}` }, ...args) {
   rmSync(join(folder, "called"), { force: true });
-  file("state.json", JSON.stringify({ now, modelTakes }));
+  file("state.json", JSON.stringify({ now, modelTakes, windowTakes }));
   const question = {
     title: "Prices",
     question: "Was the price higher at the end?",
-    description: `Yes if the price at the end is higher than the price at the start. Otherwise the answer is No. Start: ${sources[0].url} End: ${end}`,
+    description: `Yes if the price at the end is higher than the price at the start. Otherwise the answer is No. ${sourcesText}`,
     rulingOptions: { type: "single-select", titles: ["Yes", "No"], descriptions: ["Higher", "Not higher"] },
   };
   file(
@@ -182,11 +206,20 @@ test("the window is counted by the chain and is found closed after a slow model"
   assert.equal(slow.code, DISPUTE, slow.text);
   assert.match(slow.text, /Time left to dispute: 0 min 30 s/);
   assert.ok(existsSync(join(folder, "evidence.json")));
-  const late = run({ now: ANSWERED_AT + WINDOW - 30 + 45 }, "window", MARKET, "1", "http://rpc");
+  const late = run({ now: ANSWERED_AT + WINDOW - 30 + 45 }, "pay-before", MARKET, "1", "http://rpc");
   assert.equal(late.code, 1);
   assert.match(late.text, /window is closed/);
-  const open = run({ now: ANSWERED_AT + WINDOW - 1 }, "window", MARKET, "1", "http://rpc");
-  assert.deepEqual([open.code, open.text.trim()], [0, "1"]);
+});
+
+test("a slow network does not move the time after which nothing is paid", () => {
+  const start = Math.floor(Date.now() / 1000);
+  // 122 seconds are left and 120 are reserved, so a payment is allowed for 2 seconds from the start.
+  const { code, text } = run({ now: ANSWERED_AT + WINDOW - 122, windowTakes: 1500 }, "pay-before", MARKET, "1", "http://rpc");
+  assert.equal(code, 0, text);
+  assert.ok(Number(text) >= start + 2 && Number(text) <= start + 3, `${text} for ${start}`);
+  const { stdout, stderr } = confirmUpload({ signerTakes: 2500, payBefore: Number(text) });
+  assert.match(stderr, /nothing was paid/);
+  assert.doesNotMatch(stdout, /PAID/);
 });
 
 test("an upload is not paid when too little time is left", () => {
@@ -199,8 +232,8 @@ test("an upload is not paid when too little time is left", () => {
   assert.match(result.stderr, /nothing was paid/);
 });
 
-/** Confirms an upload with a stub gateway and a stub signer that take the given times. The limit is `seconds` away. */
-function confirmUpload({ gatewayTakes = 0, signerTakes = 0, seconds = 2.5 }) {
+/** Confirms an upload with a stub gateway and a stub signer that take the given times. */
+function confirmUpload({ gatewayTakes = 0, signerTakes = 0, payBefore = Date.now() / 1000 + 2.5 }) {
   const evidence = file("late.json", JSON.stringify({ name: "a", description: "b" }));
   const gateway = file(
     "gateway.mjs",
@@ -221,14 +254,14 @@ function confirmUpload({ gatewayTakes = 0, signerTakes = 0, seconds = 2.5 }) {
     input: "yes\n",
     env: {
       PATH: process.env.PATH,
-      PAY_BEFORE: String(Date.now() / 1000 + seconds),
+      PAY_BEFORE: String(payBefore),
       NODE_OPTIONS: `--import ${pathToFileURL(gateway)}`,
     },
   });
 }
 
 test("an upload is paid in time, but not after a slow confirmation or a slow signature", () => {
-  const inTime = confirmUpload({ seconds: 60 });
+  const inTime = confirmUpload({ payBefore: Date.now() / 1000 + 60 });
   assert.match(inTime.stdout, /PAID\n\/ipfs\/Qm2/, inTime.stderr);
   for (const late of [{ gatewayTakes: 3000 }, { signerTakes: 3000 }]) {
     const { stdout, stderr } = confirmUpload(late);
@@ -239,12 +272,28 @@ test("an upload is paid in time, but not after a slow confirmation or a slow sig
 });
 
 test("a person decides before the model is asked when one of the links is not supported", () => {
-  for (const end of ["https://prices.example.com:8443/end", "api.example.org"]) {
+  for (const end of [
+    "https://prices.example.com:8443/end",
+    "api.example.org",
+    "www.пример.рф",
+    "[2001:db8::1]/end",
+    "/ipfs/QmRHfBmhq86XEqV98qowzdEa4EvZjEiWuv2Lq3UiBH73FQ/end",
+  ]) {
     const result = check({ now: ANSWERED_AT + 1, end });
     assert.equal(result.code, ASK, result.text);
     assert.ok(result.text.includes(`does not open these links: ${end}\n`), result.text);
     assert.equal(result.modelCalled, false);
   }
+});
+
+test("links next to each other are separate sources", () => {
+  const [start, end] = sources.map(({ url }) => url);
+  const both = check({ now: ANSWERED_AT + 1, sourcesText: `Compare [start](${start}#row1),[end](${end})` });
+  assert.equal(both.code, DISPUTE, both.text);
+  assert.match(both.text, /Source 2: https:\/\/prices\.example\.com\/end\n/);
+  const mixed = check({ now: ANSWERED_AT + 1, sourcesText: `Compare [start](${start}),[end](${end.replace("https", "http")})` });
+  assert.equal(mixed.code, ASK, mixed.text);
+  assert.equal(mixed.modelCalled, false);
 });
 
 test("a replay needs a final deal, a real check needs an open window", () => {

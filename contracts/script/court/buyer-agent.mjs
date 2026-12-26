@@ -3,7 +3,7 @@
 // Run through deal.sh, which asks a person before anything is paid. This process has no keys and sends no transactions.
 // Usage: node buyer-agent.mjs <market> <deal id> <rpc url> <evidence file to write>
 // REPLAY=yes|no pretends that the seller stated this answer, for a rehearsal on a deal that is already over.
-//        node buyer-agent.mjs window <market> <deal id> <rpc url>
+//        node buyer-agent.mjs pay-before <market> <deal id> <rpc url>
 // Exit code 0: the seller's answer is right. 10: dispute it. 20: a person has to decide. 1: an error.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -16,6 +16,7 @@ export const DISPUTE = 10;
 export const ASK = 20;
 const MAX_SOURCES = 6;
 const MAX_BYTES = 64 * 1024;
+const RESERVE = 120; // Seconds kept free of payments: the upload itself can take one minute, and the dispute needs the other.
 const MIN_QUOTE = 8; // A shorter quote, such as a part of a number, can be found almost anywhere.
 
 // Texts of the seller, the sources and the model go to a terminal, where control characters could hide or fake lines.
@@ -23,31 +24,68 @@ export const plain = (text) => String(text).replace(/[\u0000-\u0009\u000b-\u001f
 
 // The question is written by the seller, so its links are not trusted: only public https names, no ports or logins.
 // The rest is returned as skipped, because an answer without a source that the rule needs is a guess.
+// In doubt a link is skipped too: then a person decides, which is safer than a missed source.
 export function sourceLinks(text) {
   const links = new Set();
   const skipped = new Set();
-  const full = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi;
-  // An address without https://, such as example.com or example.com/page, is a source too, but not a link to open.
-  // Some file names look the same. Then a person decides, which is safer than a missed source.
-  const bare = /\b(([a-z0-9-]+\.)+[a-z]{2,}|(\d{1,3}\.){3}\d{1,3}|localhost)\b([/:?#][^\s"'<>]+)?/gi;
-  for (const [match] of text.replace(full, " ").matchAll(bare)) skipped.add(match.replace(/[.,;:)]+$/, ""));
-  for (const [match] of text.matchAll(full)) {
-    let link = match.replace(/[.,;:]+$/, "");
-    // The bracket after "(see https://example.com/a)" is not a part of the link, the one in ".../Mercury_(planet)" is.
-    while (link.endsWith(")") && link.split(")").length > link.split("(").length) link = link.slice(0, -1).replace(/[.,;:]+$/, "");
+  let rest = "";
+  let position = 0;
+  for (const { 0: scheme, index } of text.matchAll(/[a-z][a-z0-9+.-]*:\/\//gi)) {
+    if (index < position) continue; // Inside the previous link.
+    const { link, end, isClear } = cutLink(text, index, index + scheme.length);
+    rest += `${text.slice(position, index)} `;
+    position = end;
     let url;
     try {
       url = new URL(link);
-    } catch {
-      skipped.add(link);
-      continue;
-    }
-    const isName = /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(url.hostname) && !/\.(local|localhost|internal|test)$/.test(url.hostname);
-    if (url.protocol === "https:" && isName && !url.port && !url.username && !url.password) links.add(url.href);
+    } catch {}
+    const isName = /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(url?.hostname) && !/\.(local|localhost|internal|test)$/.test(url.hostname);
+    if (isClear && isName && url.protocol === "https:" && !url.port && !url.username && !url.password) links.add(url.href);
     else skipped.add(link);
+  }
+  rest += text.slice(position);
+  for (const pattern of ADDRESSES) {
+    for (const [match] of rest.matchAll(pattern)) skipped.add(match.replace(/[.,;:!?)]+$/, ""));
   }
   return { links: [...links], skipped: [...skipped] };
 }
+
+// Finds the end of a link. In "[start](https://a.com/x),[end](https://a.com/y)" it is the bracket that was opened before
+// the link, and in "https://a.com/Mercury_(planet)" the brackets are a part of it. A link is clear only if nothing but
+// closing marks stands between it and the next space: a cut address could still answer, with other data.
+function cutLink(text, start, from) {
+  let depth = 0;
+  let end = from;
+  for (; end < text.length && /[a-z0-9\-._~:/?#@!$&()+,;=%]/i.test(text[end]); end++) {
+    if (text[end] === "(") depth++;
+    if (text[end] === ")" && --depth < 0) break;
+  }
+  const isClosed = /^([)\]"'`>|*.,;:!?]*(\s|$)|\)[.,;]?\[|\]\()/.test(text.slice(end, end + 20));
+  const raw = text.slice(start, end);
+  const link = raw.replace(/[.,;:?]+$/, "");
+  const isDoubtful =
+    /[&=!]$|\.\.$/.test(raw) || // Continued on the next line, shortened, or with a mark that may belong to it.
+    (link.includes("?") && (/[,;]$/.test(raw) || text[end] === "|")) || // "?ids=BTC, ETH" is a list with a space.
+    (link.includes("?") ? /^\s+[&?=,;|]/ : /^\s+[&?=]/).test(text.slice(end, end + 200)) || // Continued after a space.
+    /&(#\d+|#x[0-9a-f]+|[a-z]+);/i.test(raw) || // An HTML entity.
+    /[,;&+](localhost|[^,;&+=]*[./])/i.test(link) || // Another address after a comma or a similar sign.
+    link.includes("://", from - start);
+  if (isClosed && !isDoubtful) return { link, end, isClear: true };
+  // An unclear link is taken up to the next space, so that nothing after it is lost.
+  while (end < text.length && !/\s/.test(text[end])) end++;
+  return { link: text.slice(start, end), end, isClear: false };
+}
+
+// Addresses that are written without https://. Some file names look the same.
+const ADDRESSES = [
+  /www\.[^\s"'<>]+/gi,
+  /(?<![\p{L}\p{M}\p{N}])([\p{L}\p{M}\p{N}_-]+[.。．｡])+\p{L}[\p{L}\p{M}\p{N}-]+([/:?#][^\s"'<>]+)?/gu, // Names in any alphabet.
+  /\b((\d{1,3}\.){3}\d{1,3}|localhost)\b([/:?#][^\s"'<>]+)?|(?<![\w.-])[a-z][a-z0-9-]*:\d{2,5}\/[^\s"'<>]*/gi,
+  /\[(?!\d\d:\d\d:\d\d\])[0-9a-f.]*:[0-9a-f:.]*:[0-9a-f:.%]*\][^\s"'<>]*/gi, // IPv6.
+  /(?<![\p{L}\p{N}:[])([0-9a-f:]*::[0-9a-f:]*|([0-9a-f]{1,4}:){7}[0-9a-f]{1,4})/giu,
+  /\/ip[fn]s\/[^\s"']*|\b(Qm[1-9A-HJ-NP-Za-km-z]{44}|baf[a-z2-7]{50,})\b/g,
+  /\S*(\[\.\]|[\u00ad\u200b-\u200f\u2060-\u2064\ufeff])\S*/g, // Written so that programs do not see it.
+];
 
 export async function readSource(url) {
   try {
@@ -191,9 +229,10 @@ function reader(market, deal, rpc) {
 }
 
 async function main() {
-  // "window" prints how many seconds are left to dispute, for a new check right before a payment.
-  if (process.argv[2] === "window") {
-    console.log(reader(...process.argv.slice(3)).secondsLeft());
+  // "pay-before" checks the window again and prints the time, by the clock of this computer, after which nothing is paid.
+  if (process.argv[2] === "pay-before") {
+    const now = Math.floor(Date.now() / 1000); // Before the slow requests to the chain, so that they use up the time.
+    console.log(now + reader(...process.argv.slice(3)).secondsLeft() - RESERVE);
     return 0;
   }
   const [market, deal, rpc, output] = process.argv.slice(2);
