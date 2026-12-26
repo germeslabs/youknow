@@ -10,9 +10,11 @@ Draft implementation specification. No feature or release evidence is included i
 
 Let an owner stop signing immediately or remove a single profile without losing sight of an outstanding authorization.
 
-**Primary paths** `wallet/desktop/`, `wallet/src/config/`, `wallet/tests/profiles/`
+**Primary paths** `wallet/src/wallet/service/`, `wallet/src/wallet/storage/`, `wallet/desktop/`, `wallet/src/config/`, `wallet/tests/profiles/`
 
 ## Scope
+
+The TypeScript Wallet Service owns the profile state machine and SQLite recovery records. Disable the profile durably before requesting native cleanup. The Rust host invalidates pending authorizations, stops the CDP child and erases the OS store entries when deletion is requested. Coordinate retries by generation. Neither process may re-enable a partially deleted profile on restart.
 
 Add native settings actions with separate explanations for disconnect, local deletion and Coinbase revocation. Show any unresolved purchase first. Explain why the same address is needed to open a forecast and why local deletion cannot cancel an issued authorization or remove downloaded originals.
 
