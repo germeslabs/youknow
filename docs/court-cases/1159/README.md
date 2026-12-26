@@ -1,8 +1,8 @@
 # Kleros case 1159: a false answer on purpose
 
-The first deal of `CourtMarket` on Gnosis mainnet, with real money, on 2026-12-26. It shows that a seller who lies about the outcome is judged by a court that we do not control. The rules are in [`docs/specs/court-market.md`](../../specs/court-market.md).
+The first deal of `CourtMarket` on Gnosis mainnet, with real money, on 2026-12-26. It shows that a seller who lies about the outcome is judged by a court that we do not control. It ran on the first version of the contract, so the rules are in the [specification of that time](https://github.com/germeslabs/youknow/blob/4b462d2/docs/specs/court-market.md).
 
-**Status:** the case is open, there is no ruling yet.
+**Result:** the jurors ruled No, three votes to none. The seller lost the whole collateral, and the buyer got back the price and the court fee and received the collateral.
 
 **This is a test.** Both the seller and the buyer are ours, and the seller gave a false answer on purpose. The question file tells the jurors that it is a test and that both sides are one team. It does not say that the false answer was deliberate. The jurors are not ours: we have no stake in this court and do not vote.
 
@@ -23,7 +23,7 @@ The first deal of `CourtMarket` on Gnosis mainnet, with real money, on 2026-12-2
 - **Forecast:** 80% for Yes, sold for 1 USDC with 1.6 USDC of collateral.
 - **What happened:** the block came at 08:05:11 UTC, 11 seconds late. The correct answer is **No**. Check it on [Etherscan](https://etherscan.io/block/26713217).
 - **What the seller stated:** **Yes**, without evidence.
-- **What the buyer did:** paid 2.25 xDAI to the court and attached the block header.
+- **What the buyer did:** paid 2.25 xDAI to the court and submitted the block hash, its timestamp and instructions for checking them.
 
 ## Transactions
 
@@ -36,22 +36,33 @@ Times are in UTC. The seller is `0xB780e2A339291B8AA2Cbeb52252facE2793905a7`, th
 | 07:58:55 | Purchase | Buyer | 1 USDC to the contract | [`0x161e66bc…`](https://gnosisscan.io/tx/0x161e66bc7b94c6f86280894a3654a9394aecf0c4029111caa2b33875428da318) |
 | 08:08:40 | False answer | Seller | Nothing | [`0x2725183f…`](https://gnosisscan.io/tx/0x2725183f8ea48c75bae0f981922a617ea1f423e0a956ba915de8f6c086277b4f) |
 | 08:10:10 | Dispute | Buyer | 2.25 xDAI to the court | [`0x8cf3d0c4…`](https://gnosisscan.io/tx/0x8cf3d0c46b7aa486e0ce051ad11cd164f9640fa069db666d926b3cce2f380a65) |
+| 11:20:15 | Ruling delivered | Not us | Nothing | [`0xc6e810db…`](https://gnosisscan.io/tx/0xc6e810db2af96a51af2c8eab4bc0a7bfdf431806ca18129461521b30cefa3494) |
+| 11:26:40 | Payout | Sent by the buyer | 2.6 USDC and 2.25 xDAI to the buyer | [`0x7b4e0884…`](https://gnosisscan.io/tx/0x7b4e08847ac3e1809058ae1cd67b8f7e770ef7627ae07a34b56bee620383e2ac) |
 
-The offer and the purchase each had an `approve` transaction for USDC before them. Foundry's records of all seven transactions are in [`contracts/broadcast/CourtDeal.s.sol/100/`](../../../contracts/broadcast/CourtDeal.s.sol/100/). USDC here is USDC.e, `0x2a22f9c3b484c3629090FeED35F17Ff8F88f76F0`. The two uploads to IPFS cost 0.01 USDC each on Base.
+The offer and the purchase each had an `approve` transaction for USDC before them. Foundry's records of our eight transactions are in [`contracts/broadcast/CourtDeal.s.sol/100/`](../../../contracts/broadcast/CourtDeal.s.sol/100/). USDC here is USDC.e, `0x2a22f9c3b484c3629090FeED35F17Ff8F88f76F0`. The two uploads to IPFS cost 0.01 USDC each on Base.
 
 ## Money
 
-The contract holds 2.6 USDC and 2.25 xDAI until the deal is final and the payouts are claimed. It pays by section 5 of the specification:
+The contract held 2.6 USDC and 2.25 xDAI until the payout. It pays by section 5 of the specification, and the first row is what happened:
 
 | Ruling | Seller | Buyer |
 | --- | --- | --- |
 | No, the seller lied | Nothing | 2.6 USDC and 2.25 xDAI |
 | Yes, as the seller said | 2.456 USDC and 2.25 xDAI | 0.144 USDC |
-| Refused, or none by 2026-12-29 08:10:10 UTC | 1.6 USDC and 2.25 xDAI | 1 USDC |
+| Refused, or no `rule` call from the court before 2026-12-29 08:10:10 UTC | 1.6 USDC and 2.25 xDAI | 1 USDC |
 
 ## Result
 
-To be added after the ruling: the votes, the ruling, the payout transactions and the final balances.
+- **Votes:** three seats, all for No. One juror, `0x606D2DD4Ca178349b327Ed7ACacf68058bd748Bc`, was drawn for two of them, and `0xc1EB631Fe58aa94399bf99A7987325a23eCe91df` for the third.
+- **Time:** 3 hours 10 minutes from the dispute to the ruling. Nobody appealed: the contract has no function for it.
+- **Court steps:** a Kleros service made all of them, we did not have to step in.
+
+| | Seller | Buyer | Contract |
+| --- | --- | --- | --- |
+| USDC | −1.6 | +1.6 | 0 left |
+| xDAI, without gas | −2.25 | 0 | 0 left |
+
+The liar paid for everything: the collateral went to the buyer, and the court fee came out of the seller's reserve.
 
 ## Tests before mainnet
 
