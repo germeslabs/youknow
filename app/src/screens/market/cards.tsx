@@ -40,19 +40,6 @@ function CardFacts({ items }: { items: readonly Fact[] }) {
 	);
 }
 
-function Owner({ account }: { account: Account }) {
-	return (
-		<p className={styles.owner}>
-			<Mark address={account.address} />
-			<span className={styles.muted}>
-				{account.isOurs
-					? "One of our own test agents"
-					: "Not one of our test agents"}
-			</span>
-		</p>
-	);
-}
-
 /** A number and the line that led to it, one step for each round. */
 function RecordChart({
 	value,
@@ -142,7 +129,6 @@ function SellerCard({ seller }: { seller: Account }) {
 	const offer = seller.entries.find((entry) => canBuy(entry, now));
 	return (
 		<>
-			<Owner account={seller} />
 			<SellerRecord seller={seller} />
 			<CardFacts
 				items={[
@@ -208,7 +194,6 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 	const waiting = newest.length - closed.length;
 	return (
 		<>
-			<Owner account={buyer} />
 			<BuyerRecord buyer={buyer} />
 			<CardFacts
 				items={[
@@ -227,7 +212,7 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 						<b>Bought from {plural(sellers.length, "seller")}</b>
 						<span className={styles.note}>Result, USDC</span>
 					</div>
-					<SellerBars rows={sellers.slice(0, 5)} />
+					<SellerBars rows={sellers.slice(0, 5)} isNarrow />
 				</div>
 			) : null}
 			<div className={styles.stack}>
@@ -375,9 +360,14 @@ function ForecastCard({ entry }: { entry: Entry }) {
 }
 
 /** The title and the content of a card. Undefined when the market has nothing under this address. */
-export function useCard(
-	card: View["card"],
-): { title: string; content: ReactNode } | undefined {
+export function useCard(card: View["card"]):
+	| {
+			title: string;
+			description?: string;
+			mark?: ReactNode;
+			content: ReactNode;
+	  }
+	| undefined {
 	const { accounts, entries } = usePage().market;
 	if (!card) return undefined;
 	if (card.kind === "forecast") {
@@ -393,11 +383,18 @@ export function useCard(
 	const account = accounts.get(card.key);
 	if (!account) return undefined;
 	const { name, entries: made, bought } = account;
+	const owner = {
+		title: name,
+		description: account.isOurs
+			? "One of our own test agents"
+			: "Not one of our test agents",
+		mark: <Mark address={account.address} />,
+	};
 	if (card.kind === "seller")
 		return made.length
-			? { title: name, content: <SellerCard seller={account} /> }
+			? { ...owner, content: <SellerCard seller={account} /> }
 			: undefined;
 	return bought.length
-		? { title: name, content: <BuyerCard buyer={account} /> }
+		? { ...owner, content: <BuyerCard buyer={account} /> }
 		: undefined;
 }
