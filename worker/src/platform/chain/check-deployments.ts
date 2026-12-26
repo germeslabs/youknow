@@ -18,50 +18,46 @@ export async function checkDeployments(
   signal: AbortSignal,
 ): Promise<Deployment[]> {
   const { client, logger, deployments } = deps;
-  if (deployments.all.length === 0) {
+  const { current, all } = deployments;
+  if (all.length === 0) {
     logger.warn("no deployments in shared/, nothing to watch");
     return [];
   }
 
+  const isUsable = (deployment: Deployment, existing: Set<Deployment>) => {
+    if (existing.has(deployment)) return true;
+    const problem = `There is no contract at the market address ${deployment.market}`;
+    if (deployment === current) throw new Error(problem);
+    logger.error(`${problem}. This old deployment is not watched`);
+    return false;
+  };
+
   let pause = deps.pauseMs ?? 1_000;
   while (!signal.aborted) {
-    const found = await askNode(client, deployments.all).catch((error: unknown) => {
+    const answer = await askNode(client, all).catch((error: unknown) => {
       logger.warn({ err: error }, "the node does not answer, trying again");
     });
-    if (found) return chooseUsable(found, deployments, logger);
+    if (answer?.wrongChain) throw new Error(answer.wrongChain);
+    if (answer) return all.filter((deployment) => isUsable(deployment, answer.existing));
     await sleep(pause, undefined, { signal }).catch(() => {});
     pause = Math.min(pause * 2, MAX_PAUSE_MS);
   }
   return [];
 }
 
-type NodeAnswer = { chainId: number; existing: Set<Deployment> };
+type NodeAnswer = { wrongChain?: string; existing: Set<Deployment> };
 
 async function askNode(client: Node, deployments: Deployment[]): Promise<NodeAnswer> {
-  const chainId = await client.getChainId();
   const existing = new Set<Deployment>();
+  // First, because a node of another chain may refuse the other questions, and then the worker would wait forever.
+  const chainId = await client.getChainId();
+  const foreign = deployments.find((deployment) => deployment.chainId !== chainId);
+  if (foreign) {
+    const wrongChain = `The node serves chain ${chainId}, but the market ${foreign.market} is on chain ${foreign.chainId}`;
+    return { wrongChain, existing };
+  }
   for (const deployment of deployments) {
     if (await client.getCode({ address: deployment.market })) existing.add(deployment);
   }
-  return { chainId, existing };
-}
-
-function chooseUsable(
-  { chainId, existing }: NodeAnswer,
-  { current, all }: Deployments,
-  logger: Logger,
-): Deployment[] {
-  return all.filter((deployment) => {
-    const { market, chainId: expected } = deployment;
-    if (chainId !== expected) {
-      throw new Error(
-        `The node serves chain ${chainId}, but the market ${market} is on chain ${expected}`,
-      );
-    }
-    if (existing.has(deployment)) return true;
-    const problem = `There is no contract at the market address ${market}`;
-    if (deployment === current) throw new Error(problem);
-    logger.error(`${problem}. This old deployment is not watched`);
-    return false;
-  });
+  return { existing };
 }

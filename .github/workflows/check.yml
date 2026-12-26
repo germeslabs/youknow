@@ -52,6 +52,6 @@ jobs:
       - run: forge build
       - name: The ABI in shared/ matches the contract
         run: |
-          node ../shared/scripts/export-abi.mjs
-          git diff --exit-code -- ../shared/src/abi || { echo "Run: pnpm --filter @youknow/shared abi"; exit 1; }
+          git fetch --depth=1 origin +main:refs/remotes/origin/main
+          node ../shared/scripts/abi.mjs --check
       - run: forge test

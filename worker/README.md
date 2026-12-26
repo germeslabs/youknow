@@ -15,10 +15,10 @@ pnpm dev:worker
 
 - **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. A failing one is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
-- **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. While that list is empty, it
-  contacts no node. See [worker-events.md](../docs/specs/worker-events.md).
-- **Check at the start.** It exits if the node serves another chain or a market address has no contract, and waits if the
-  node does not answer.
+- **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
+- **Check at the start.** It exits if the node serves another chain or the `current` market in
+  `shared/src/deployments.json` has no contract. An older market without a contract is logged and not watched. If the node
+  does not answer, the worker waits. While the list is empty, it contacts no node.
 - **Settings** are checked at the start. If something is wrong, the worker names every wrong variable and exits.
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses

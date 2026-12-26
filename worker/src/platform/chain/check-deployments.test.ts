@@ -31,6 +31,7 @@ it("asks the node nothing while there are no deployments", async () => {
 it("refuses a node of another chain", async () => {
   const client = node();
   client.getChainId.mockResolvedValue(8453);
+  client.getCode.mockRejectedValue(new Error("refused"));
   await expect(check(client)).rejects.toThrow("serves chain 8453");
 });
 
@@ -40,15 +41,24 @@ it("refuses a current deployment without a contract", async () => {
   await expect(check(client)).rejects.toThrow("no contract at the market address");
 });
 
+it("refuses a current deployment without a contract also when it is not the first in the list", async () => {
+  const client = node();
+  client.getCode.mockResolvedValueOnce("0x60").mockResolvedValueOnce(undefined);
+  const deployments = { current: deployment, all: [old, deployment] };
+  await expect(
+    checkDeployments({ client, logger, deployments }, new AbortController().signal),
+  ).rejects.toThrow(deployment.market);
+});
+
 it("leaves out an old deployment without a contract, and says so", async () => {
   const lines: string[] = [];
   const client = node();
-  client.getCode.mockResolvedValueOnce("0x60").mockResolvedValueOnce(undefined);
+  client.getCode.mockResolvedValueOnce(undefined).mockResolvedValueOnce("0x60");
   const usable = await checkDeployments(
     {
       client,
       logger: createLogger({ stream: { write: (line: string) => void lines.push(line) } }),
-      deployments: { current: deployment, all: [deployment, old] },
+      deployments: { current: deployment, all: [old, deployment] },
     },
     new AbortController().signal,
   );
