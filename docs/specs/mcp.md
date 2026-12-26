@@ -289,7 +289,8 @@ Codex stops a tool call after 60 seconds by default, so no call may take longer 
 [official MCP Registry](https://modelcontextprotocol.io/registry/remote-servers), where catalogs and agents look for
 servers. It has only the address, because there is no package to install.
 
-- The name `io.github.germeslabs/youknow` can be published only by an owner of the `germeslabs` organization on GitHub.
+- With `mcp-publisher login github`, only an owner of the `germeslabs` organization on GitHub can publish the name
+  `io.github.germeslabs/youknow`. A GitHub Actions workflow in the organization could publish it too, but there is none.
 - Publishing is a manual step: `mcp-publisher login github`, then `mcp-publisher publish` from the repository root.
   Nothing publishes the file automatically.
 - `version` is the one in `serverInfo` (`app/src/features/mcp/api/endpoint.ts`). Change both together. A published version
