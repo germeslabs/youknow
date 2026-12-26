@@ -42,9 +42,16 @@ done
 
 site=/etc/nginx/sites-available/youknow.conf
 [[ -e "$site" ]] || render "$HERE/nginx/youknow.conf" >"$site" # keep certbot's changes on later runs
-ln -sfn "$site" /etc/nginx/sites-enabled/youknow.conf
-# A broken file left enabled would also take down the other sites on the next nginx restart.
-nginx -t || { rm -f /etc/nginx/sites-enabled/youknow.conf; die "nginx rejected $site"; }
+link=/etc/nginx/sites-enabled/youknow.conf
+new_link=
+[[ -L "$link" ]] || new_link=1
+ln -sfn "$site" "$link"
+# nginx -t checks every site. A broken file left enabled would take the others down on the next restart,
+# so undo a link made by this run, but keep one that was already in use: the error may be in another site.
+if ! nginx -t; then
+  [[ -z "$new_link" ]] || rm -f "$link"
+  die "nginx rejected the configuration, see the error above"
+fi
 
 systemctl daemon-reload
 echo "Installed: ${services[*]}. Nothing was started. Next: fill in /etc/youknow/*.env, see deploy/README.md"
