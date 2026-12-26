@@ -107,6 +107,30 @@ impl Keychain {
             .map_err(|error| refusal(error.code()))
     }
 
+    /// A locked file answers "not authorized", the same as for a wrong program. The keychain of a release has a status
+    /// of its own for it.
+    fn refusal(&self, status: i32) -> StoreError {
+        #[cfg(feature = "testing")]
+        if let (AUTH_FAILED, Backend::File(keychain)) = (status, &self.0) {
+            const UNLOCKED: u32 = 1;
+            let mut state = 0;
+            // SAFETY: the keychain is a valid object, and `state` is a place for one number.
+            let asked = unsafe { SecKeychainGetStatus(keychain.as_concrete_TypeRef(), &mut state) };
+            if asked == SUCCESS && state & UNLOCKED == 0 {
+                return StoreError::Locked;
+            }
+        }
+        refusal(status)
+    }
+
+    fn done(&self, status: i32) -> Result<(), StoreError> {
+        if status == SUCCESS {
+            Ok(())
+        } else {
+            Err(self.refusal(status))
+        }
+    }
+
     /// What identifies one item in the chosen keychain.
     fn query(&self, name: &str) -> Attributes {
         // SAFETY: reads constants of the linked framework.
@@ -184,11 +208,11 @@ impl Keychain {
                 let query = CFDictionary::from_CFType_pairs(&self.query(name));
                 let content = CFDictionary::from_CFType_pairs(&self.content(value));
                 // SAFETY: both dictionaries outlive the call.
-                done(unsafe {
+                self.done(unsafe {
                     SecItemUpdate(query.as_concrete_TypeRef(), content.as_concrete_TypeRef())
                 })
             }
-            status => done(status),
+            status => self.done(status),
         }
     }
 
@@ -213,7 +237,7 @@ impl Keychain {
             }
             SUCCESS => Err(StoreError::Unavailable),
             ITEM_NOT_FOUND => Ok(None),
-            status => Err(refusal(status)),
+            status => Err(self.refusal(status)),
         }
     }
 }
@@ -224,7 +248,7 @@ impl SecretItems for Keychain {
             match self.add(READY_NAME, READY_VALUE) {
                 // Another process was faster.
                 DUPLICATE_ITEM => {}
-                status => done(status)?,
+                status => self.done(status)?,
             }
         }
         match self.read(READY_NAME)? {
@@ -252,15 +276,20 @@ impl SecretItems for Keychain {
         // SAFETY: the dictionary outlives the call.
         match unsafe { SecItemDelete(query.as_concrete_TypeRef()) } {
             ITEM_NOT_FOUND => Ok(()),
-            status => done(status),
+            status => self.done(status),
         }
     }
 }
 
-// The bindings do not have it.
+// The bindings do not have them.
 #[link(name = "Security", kind = "framework")]
 unsafe extern "C" {
     static kSecAttrAccessible: CFStringRef;
+    #[cfg(feature = "testing")]
+    fn SecKeychainGetStatus(
+        keychain: security_framework_sys::base::SecKeychainRef,
+        status: *mut u32,
+    ) -> i32;
 }
 
 /// # Safety
@@ -268,14 +297,6 @@ unsafe extern "C" {
 unsafe fn key(constant: CFStringRef) -> CFString {
     // SAFETY: a constant lives as long as the process, and the caller promises that it is one.
     unsafe { CFString::wrap_under_get_rule(constant) }
-}
-
-fn done(status: i32) -> Result<(), StoreError> {
-    if status == SUCCESS {
-        Ok(())
-    } else {
-        Err(refusal(status))
-    }
 }
 
 /// The number itself goes nowhere: the vault and the agent need only these three answers.
@@ -314,6 +335,5 @@ mod tests {
         assert_eq!(refusal(MISSING_ENTITLEMENT), StoreError::Denied);
         assert_eq!(refusal(USER_CANCELED), StoreError::Denied);
         assert_eq!(refusal(-25291), StoreError::Unavailable);
-        assert_eq!(done(SUCCESS), Ok(()));
     }
 }

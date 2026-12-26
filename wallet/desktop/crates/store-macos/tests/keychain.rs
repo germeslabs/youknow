@@ -6,6 +6,7 @@
 
 mod support;
 
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 
 use support::{child, folder_for_child, run, signed_copy};
@@ -123,13 +124,11 @@ fn a_lock_after_the_consent_window_opened_stops_the_signature() {
 }
 
 #[test]
-fn a_keychain_that_is_gone_is_never_an_empty_one() {
-    let keychain = KeychainFile::new();
-    let opened = keychain.open();
-    opened.probe().unwrap();
-    std::fs::remove_file(path_in(keychain.folder())).unwrap();
-    check_blocked_adapter(&opened, StoreError::Unavailable);
-    assert!(!path_in(keychain.folder()).exists());
+fn a_missing_keychain_is_not_an_empty_one() {
+    let folder = TempDir::new().unwrap();
+    let missing = Keychain::file(&path_in(folder.path())).unwrap();
+    check_blocked_adapter(&missing, StoreError::Unavailable);
+    assert!(!path_in(folder.path()).exists(), "nothing creates it");
 }
 
 #[test]
@@ -164,13 +163,10 @@ fn child_is_refused() {
         return;
     };
     let vault = vault(Keychain::file(&path_in(&folder)).unwrap());
-    let result = has(&vault, 1, &Marker::new(1));
-    assert!(
-        matches!(
-            result,
-            Err(VaultError::StorageUnavailable | VaultError::WalletLocked)
-        ),
-        "{result:?}"
+    // Not `WalletLocked`: the keychain is open, and unlocking it would not help.
+    assert_eq!(
+        has(&vault, 1, &Marker::new(1)),
+        Err(VaultError::StorageUnavailable)
     );
 }
 
@@ -201,8 +197,11 @@ fn a_program_that_only_claims_the_entitlement_gets_nothing() {
         &["--entitlements", entitlements.to_str().unwrap()],
     );
     let output = child(&claiming, "child_uses_the_release_keychain", folder.path());
-    // macOS does not even start such a program, so its test cannot succeed.
-    assert!(!output.status.success(), "{output:?}");
+    assert_eq!(
+        output.status.signal(),
+        Some(9),
+        "macOS stops such a program at its start: {output:?}"
+    );
 }
 
 #[test]
