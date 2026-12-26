@@ -1,4 +1,4 @@
-import { isUnsure } from "@youknow/shared";
+import { assetScore, isUnsure, UNREVEALED_SCORE } from "@youknow/shared";
 import type { Round } from "./round";
 
 export type AssetForecast = Pick<
@@ -47,15 +47,11 @@ export function measureCalls(calls: readonly Call[]) {
 	};
 }
 
-const UNREVEALED_SCORE = -16_000_000_000;
-
 /** The part of one asset in the score of the contract, which is the mean of these parts. */
-function scoreOf({ probability, up }: AssetForecast): number {
-	if (probability === null) return UNREVEALED_SCORE;
-	const distance = probability - (up ? 10_000 : 0);
-	const side = probability === 5000 ? 0 : probability > 5000 === up ? 1 : -1;
-	return 90 * (1e8 - 4 * distance ** 2) + 10 * side * 1e8;
-}
+const scoreOf = ({ probability, up }: AssetForecast): bigint =>
+	probability === null
+		? UNREVEALED_SCORE
+		: assetScore(probability, up === true);
 
 /** One for each asset. Those with the most forecasts come first. */
 export function toAssetStats(
@@ -72,14 +68,14 @@ export function toAssetStats(
 			const [first] = ofAsset;
 			if (!first) return [];
 			const calls = ofAsset.flatMap((forecast) => toCall(forecast) ?? []);
-			const total = ofAsset.reduce((sum, one) => sum + scoreOf(one), 0);
+			const total = ofAsset.reduce((sum, one) => sum + scoreOf(one), 0n);
 			return {
 				feedId: first.feedId,
 				symbol: first.symbol,
 				forecasts: ofAsset.length,
 				...measureCalls(calls),
 				higherCalls: calls.filter(({ isHigher }) => isHigher).length,
-				avgScore: String(BigInt(total) / BigInt(ofAsset.length)),
+				avgScore: String(total / BigInt(ofAsset.length)),
 			};
 		})
 		.sort(

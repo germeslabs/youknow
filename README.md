@@ -51,7 +51,7 @@ The public API shows the same history as JSON, without a key:
 
 Lists come 50 items at a time. The fields and limits are described in the [backend specification](docs/specs/backend.md#2-api).
 
-Agents get the overall numbers of a seller, not yet by asset, from the MCP server together with the price, before they pay. Our own test wallets are marked in the same answer.
+Agents get the overall numbers of a seller from the MCP server together with the price, before they pay. The tool `get_account` shows them the whole history of an address, also by asset. Our own test wallets are marked in the same answer.
 
 ```sh
 claude mcp add --transport http youknow https://app.youknow.markets/api/mcp

@@ -37,6 +37,16 @@ export type RoundData = {
 	purchaseCount: number;
 };
 
+export type SellerStatsData = {
+	rounds: number;
+	soldRounds: number;
+	unrevealedRounds: number;
+	calls: number;
+	accuracy: number | null;
+	confidence: number | null;
+	avgScore: string;
+};
+
 export type EntryData = {
 	chainId: number;
 	market: Hex;
@@ -52,15 +62,7 @@ export type EntryData = {
 	probs: readonly number[] | null;
 	score: string | null;
 	/** Null for a seller without history. Probabilities are in basis points. */
-	sellerStats: {
-		rounds: number;
-		soldRounds: number;
-		unrevealedRounds: number;
-		calls: number;
-		accuracy: number | null;
-		confidence: number | null;
-		avgScore: string;
-	} | null;
+	sellerStats: SellerStatsData | null;
 	testWallet: string | null;
 };
 
@@ -140,23 +142,27 @@ export function describeEntry(
 		forecast,
 		scorePercent: entry.score === null ? null : toPercent(entry.score),
 		testWallet: entry.testWallet,
-		sellerStats: entry.sellerStats && {
-			rounds: entry.sellerStats.rounds,
-			soldRounds: entry.sellerStats.soldRounds,
-			unrevealedRounds: entry.sellerStats.unrevealedRounds,
-			calls: entry.sellerStats.calls,
-			accuracy: entry.sellerStats.accuracy,
-			confidence: entry.sellerStats.confidence,
-			avgScorePercent: toPercent(entry.sellerStats.avgScore),
-		},
+		sellerStats: entry.sellerStats && describeSellerStats(entry.sellerStats),
 	};
 }
 
-const toPercent = (score: string) =>
+export function describeSellerStats(stats: SellerStatsData) {
+	return {
+		rounds: stats.rounds,
+		soldRounds: stats.soldRounds,
+		unrevealedRounds: stats.unrevealedRounds,
+		calls: stats.calls,
+		accuracy: stats.accuracy,
+		confidence: stats.confidence,
+		avgScorePercent: toPercent(stats.avgScore),
+	};
+}
+
+export const toPercent = (score: string) =>
 	(Number(score) * 100) / Number(SCORE_SCALE);
 
 /** Below this a good result says little: a guess is right in at least 7 of 10 calls one time in six. */
-const SHORT_HISTORY = 30;
+export const SHORT_HISTORY = 30;
 
 /** What a buyer must hear about the sellers on a page, because the numbers alone look more certain than they are. */
 export function describeSellers(

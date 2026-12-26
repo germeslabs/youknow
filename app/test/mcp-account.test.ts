@@ -1,0 +1,188 @@
+import { feeds, hashForecast } from "@youknow/shared";
+import { beforeEach, expect, it, vi } from "vitest";
+import {
+	agent,
+	entry,
+	round,
+	START,
+	sold,
+	startMarket,
+} from "./support/mcp-market";
+
+const buyer = agent.address.toLowerCase();
+
+beforeEach(() => {
+	vi.spyOn(console, "info").mockImplementation(() => {});
+	vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+/** The agent bought one copy of entry 5, and the server has its forecast. */
+async function startWithPurchase() {
+	const market = await startMarket();
+	const { addEvent } = market;
+	addEvent("RoundOpened", null, {
+		start: String(START),
+		end: String(START + 3300n),
+		revealWindow: "3600",
+		voidDelay: "21600",
+		benchmark: `0x${"0".repeat(64)}`,
+		assets: feeds.map(({ id }) => id),
+	});
+	addEvent(
+		"ForecastCommitted",
+		"5",
+		{
+			seller: sold.seller,
+			commitHash: hashForecast(sold),
+			price: "1000000",
+			collateral: "4800000",
+			maxCopies: "3",
+		},
+		sold.seller,
+	);
+	addEvent("ForecastBought", "5", { price: "1000000" }, buyer);
+	market.catchUp(market.chain.now);
+	await market.application.submitEnvelope(sold);
+	return market;
+}
+
+it("shows a seller by asset and a buyer with the results of their deals", async () => {
+	const { call, chain, addEvent, catchUp } = await startWithPurchase();
+	addEvent("RoundSettled", null, {
+		outcomes: "1",
+		settledAt: String(START + 3400n),
+		revealDeadline: String(START + 7000n),
+		startPrices: ["345012000000", "12000000000", "4935700000000"],
+		endPrices: ["346000000000", "11950000000", "4900000000000"],
+	});
+	addEvent("ForecastRevealed", "5", {
+		probs: ["6200", "4900", "3800"],
+		score: "3653200000",
+	});
+	addEvent("RefundClaimed", "5", { amount: "634680" }, buyer);
+	chain.now = START + 3500n;
+	catchUp(chain.now);
+
+	const seller = await call("get_account", { address: sold.seller });
+	expect(seller).toMatchObject({
+		summary:
+			"Sold: entries 1, copies 1, result 0 USDC in 0 closed entries. As a seller it has fewer than 30 rounds or calls in some kind of rounds, which proves little.",
+		testWallet: null,
+		nextCursor: null,
+		sellerStats: [
+			{
+				kind: "hour",
+				rounds: 1,
+				calls: 2,
+				accuracy: 10_000,
+				avgScorePercent: 36.532,
+				assets: [
+					{ asset: "BTC", calls: 1, higherCalls: 0, accuracy: 10_000 },
+					{ asset: "SOL", calls: 0, higherCalls: 0, accuracy: null },
+					{ asset: "ETH", calls: 1, higherCalls: 1, accuracy: 10_000 },
+				],
+			},
+		],
+		boughtStats: [],
+		boughtFrom: [],
+		deals: [{ side: "sold", entry, result: null }],
+	});
+
+	// The address as a wallet shows it, with capital letters.
+	expect(await call("get_account", { address: agent.address })).toMatchObject({
+		summary:
+			"Bought: 1 for 1 USDC. Of 1 closed purchases 0 paid back more than their price, result −0.36532 USDC.",
+		address: buyer,
+		bought: {
+			purchases: 1,
+			closedPurchases: 1,
+			averageCost: "365320",
+			result: "-365320",
+			sellers: 1,
+		},
+		sellerStats: [],
+		boughtStats: [{ kind: "hour", assets: [{}, {}, {}] }],
+		boughtFrom: [{ seller: sold.seller, purchases: 1, result: "-365320" }],
+		deals: [
+			{
+				side: "bought",
+				round,
+				entry,
+				seller: sold.seller,
+				phase: "reveal",
+				state: "revealed",
+				forecast: [
+					{ asset: "ETH", probability: 6200, endedHigher: true },
+					{ asset: "SOL", probability: 4900, endedHigher: false },
+					{ asset: "BTC", probability: 3800, endedHigher: false },
+				],
+				scorePercent: 36.532,
+				result: "-365320",
+			},
+		],
+	});
+});
+
+it("never shows a forecast before its reveal, also not to its buyer", async () => {
+	const { call, chain } = await startWithPurchase();
+	for (const now of [START - 100n, START + 100n, START + 3400n]) {
+		chain.now = now;
+		for (const address of [sold.seller, buyer]) {
+			const account = await call("get_account", { address });
+			expect(account.deals).toMatchObject([
+				{ state: "sealed", forecast: null, scorePercent: null, result: null },
+			]);
+			expect(JSON.stringify(account)).not.toContain("6200");
+			expect(JSON.stringify(account)).not.toContain(sold.salt.slice(2));
+		}
+	}
+});
+
+it("says when an address never traded, and when that may not be true", async () => {
+	const { call, chain, catchUp } = await startWithPurchase();
+	const address = `0x${"9".repeat(40)}`;
+	expect(await call("get_account", { address })).toMatchObject({
+		summary: "This address has not traded here.",
+		deals: [],
+		sellerStats: [],
+	});
+	catchUp(chain.now - 1000n);
+	const old = await call("get_account", { address });
+	expect(old.warning).toContain("old");
+	expect(old.summary).toContain(old.warning);
+	expect(
+		(await call("get_account", { address: "0x12" })).error.message,
+	).toContain("40 hexadecimal digits");
+});
+
+it("gives every deal once over several pages, and the totals on each", async () => {
+	const { call, addEvent } = await startWithPurchase();
+	for (let id = 6; id < 66; id++) {
+		const seller = `0x${String(id).padStart(40, "0")}`;
+		addEvent(
+			"ForecastCommitted",
+			String(id),
+			{
+				seller,
+				commitHash: hashForecast(sold),
+				price: "2000000",
+				collateral: "9600000",
+				maxCopies: "3",
+			},
+			seller,
+		);
+		addEvent("ForecastBought", String(id), { price: "2000000" }, buyer);
+	}
+	const first = await call("get_account", { address: buyer });
+	const second = await call("get_account", {
+		address: buyer,
+		cursor: first.nextCursor,
+	});
+	expect(second.nextCursor).toBeNull();
+	expect(second.bought).toEqual(first.bought);
+	expect(first.bought.purchases).toBe(61);
+	const seen = [...first.deals, ...second.deals].map(
+		(deal: { entry: string }) => deal.entry,
+	);
+	expect([seen.length, new Set(seen).size]).toEqual([61, 61]);
+});
