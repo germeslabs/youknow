@@ -10,3 +10,19 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+getrandom = "0.4"
+interprocess = { version = "2.4", features = ["tokio"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util = "0.7"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
+[target.'cfg(windows)'.dependencies]
+widestring = "1"
+
+[dev-dependencies]
+tempfile.workspace = true
