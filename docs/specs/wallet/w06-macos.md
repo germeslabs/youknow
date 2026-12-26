@@ -94,14 +94,14 @@ Three rules follow:
 
 The build of nodejs.org does not protect a credential. We read the signature of v26.15.1 for x64 and arm64: it has the hardened runtime, and also entitlements that open it again. What they allow follows from [Apple's description](https://developer.apple.com/documentation/xcode/configuring-the-hardened-runtime) and was not tried on a Mac.
 
-| Entitlement in the build of nodejs.org | What it opens | In our copy |
+| Entitlement in the build of nodejs.org | What it opens | In the copy of W18 |
 | --- | --- | --- |
-| `get-task-allow` | A debugger of the same user can attach | Remove |
-| `cs.allow-dyld-environment-variables` with `cs.disable-library-validation` | Another program can start it with its own library inside | Remove both |
-| `cs.disable-executable-page-protection` | Code of the program can be changed in memory | Remove |
-| `cs.allow-jit`, `cs.allow-unsigned-executable-memory` | Node may create executable memory for itself. Neither lets another program in | Keep one, `cs.allow-jit` if Node runs with it |
+| `get-task-allow` | A debugger of the same user can attach | Removed |
+| `cs.allow-dyld-environment-variables` with `cs.disable-library-validation` | Another program can start it with its own library inside | Both removed |
+| `cs.disable-executable-page-protection` | Code of the program can be changed in memory | Removed |
+| `cs.allow-jit`, `cs.allow-unsigned-executable-memory` | Node may create executable memory for itself. Neither lets another program in | Only `cs.allow-jit` |
 
-So W18 has to sign its own copy of Node with one entitlement for JIT, and the Rust host has to start it with `--disable-sigusr1`. Step 5 of the checks by hand tries exactly this copy. Until it has passed, the pipe is not a proven protection.
+The installer of [W18](w18-packaging.md) signs its copy of Node again with the hardened runtime and only `cs.allow-jit`. The Rust host has to start it with `--disable-sigusr1`. Step 5 of the checks by hand tries the same signature against a debugger and an injected library. Until it has passed, the pipe is not a proven protection.
 
 Even then some gaps stay:
 
