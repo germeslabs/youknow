@@ -100,9 +100,10 @@ export async function startMarket() {
 					benchmark: zeroHash,
 					assets: feeds.map((feed) => feed.id),
 				});
-			case "getEntry":
+			case "getEntry": {
+				const owner = [...chain.entryOf].find(([, id]) => id === args[0]);
 				return encode({
-					seller: sold.seller,
+					seller: (owner?.[0] as Hex | undefined) ?? sold.seller,
 					roundId: 1n,
 					status: args[0] === 5n && !chain.isEntryGone ? 1 : 0,
 					payoutClaimed: false,
@@ -112,6 +113,7 @@ export async function startMarket() {
 					sold: 0n,
 					score: 0n,
 				});
+			}
 			case "maxCopies":
 				return encode(3n);
 			case "entryIdOf":
