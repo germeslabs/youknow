@@ -2,6 +2,9 @@ import {
   type Abi,
   BaseError,
   type Client,
+  InsufficientFundsError,
+  RpcRequestError,
+  serializeTransaction,
   decodeErrorResult,
   type Hex,
   keccak256,
@@ -25,6 +28,8 @@ import type { WalletChain } from "../ports/chain";
 
 /** The same contract on every network built like Base. It knows the price of publishing data on Ethereum. */
 const GAS_PRICE_ORACLE = "0x420000000000000000000000000000000000000F";
+/** Too many requests: this is about the node, not about the call. */
+const LIMIT_CODES = new Set([-32005, -32016, 429]);
 const gasPriceOracleAbi = parseAbi(["function getL1Fee(bytes) view returns (uint256)"]);
 
 export function createViemWalletChain(deps: {
@@ -88,8 +93,16 @@ export function createViemWalletChain(deps: {
           gas: await estimateGas(client, { account: account.address, ...call, blockNumber }),
         };
       } catch (error) {
+        if (!(error instanceof BaseError)) throw withoutCallData(error);
+        if (error.walk((cause) => cause instanceof InsufficientFundsError))
+          return { unfunded: true };
         const rejectedWith = rejection(error, errorAbi);
         if (rejectedWith) return { rejectedWith };
+        // The node has answered: something is wrong with this call, and others may still work.
+        const answer = error.walk((cause) => cause instanceof RpcRequestError);
+        if (answer instanceof RpcRequestError && !LIMIT_CODES.has(answer.code)) {
+          return { rejectedWith: withoutCallData(answer).message };
+        }
         throw withoutCallData(error);
       }
     },
@@ -107,13 +120,13 @@ export function createViemWalletChain(deps: {
       return fees && sign({ to, data, value, nonce, gas, fees });
     },
 
-    dataFee: (signedBytes) =>
+    dataFee: ({ fees, ...transaction }) =>
       safely(() =>
         readContract(client, {
           address: GAS_PRICE_ORACLE,
           abi: gasPriceOracleAbi,
           functionName: "getL1Fee",
-          args: [signedBytes],
+          args: [serializeTransaction({ type: "eip1559", chainId, ...transaction, ...fees })],
         }),
       ),
 
@@ -134,8 +147,7 @@ export function createViemWalletChain(deps: {
 }
 
 /** The name of the contract error, or nothing when a contract did not reject the call. */
-function rejection(error: unknown, abi: Abi): string | undefined {
-  if (!(error instanceof BaseError)) return undefined;
+function rejection(error: BaseError, abi: Abi): string | undefined {
   let name: string | undefined;
   let isRevert = false;
   error.walk((cause) => {
