@@ -1,0 +1,75 @@
+type Hex = `0x${string}`;
+
+/** What a participant pays for. */
+export type Order = CommitOrder | BuyOrder;
+
+export type CommitOrder = {
+	kind: "commit";
+	chainId: number;
+	market: Hex;
+	roundId: bigint;
+	commitHash: Hex;
+	/** USDC base units. */
+	price: bigint;
+	collateral: bigint;
+};
+
+export type BuyOrder = {
+	kind: "buy";
+	chainId: number;
+	market: Hex;
+	entryId: bigint;
+};
+
+/** The fields of USDC's `TransferWithAuthorization`, signed by the participant. The signature is a secret. */
+export type Authorization = {
+	from: Hex;
+	to: Hex;
+	value: bigint;
+	/** Seconds since 1970. */
+	validAfter: bigint;
+	validBefore: bigint;
+	nonce: Hex;
+	signature: Hex;
+};
+
+/** An order together with what the contract says about it. */
+export type Quote = {
+	order: Order;
+	roundId: bigint;
+	/** Price of one copy. */
+	price: bigint;
+	/** What the participant pays: the collateral for an entry, the price for a copy. */
+	amount: bigint;
+	payTo: Hex;
+	usdc: Hex;
+	/** The latest moment a signature may be valid until, in seconds since 1970. */
+	validUntil: bigint;
+	/** Time of the latest block, in seconds since 1970. */
+	now: bigint;
+};
+
+/** The worker needs time to send a payment. The contract refuses everything from the first second of the round. */
+export const SECONDS_BEFORE_START = { commit: 60n, buy: 30n } as const;
+/** A signature lives this long at most, */
+export const MAX_SIGNATURE_SECONDS = 300n;
+/** and ends this long before the round starts: the contract refuses one that ends later than the start. */
+const MARGIN_SECONDS = 5n;
+
+export function latestValidBefore(now: bigint, start: bigint): bigint {
+	const byAge = now + MAX_SIGNATURE_SECONDS;
+	const byStart = start - MARGIN_SECONDS;
+	return byAge < byStart ? byAge : byStart;
+}
+
+const MAX_UINT128 = 2n ** 128n - 1n;
+
+/** The same rules as in the contract, so that nobody signs an order that it would refuse. */
+export function hasValidPrice({ price }: CommitOrder): boolean {
+	return price > 0n && price % 5n === 0n && price <= MAX_UINT128;
+}
+
+/** The collateral is 1.6 of the price for every copy and must cover at least one. */
+export function hasValidCollateral({ price, collateral }: CommitOrder) {
+	return collateral * 10n >= price * 16n && collateral <= MAX_UINT128;
+}

@@ -5,6 +5,10 @@ export function createSqliteEnvelopeStore(db: SqliteDatabase): EnvelopeStore {
 	const find = db.prepare(
 		"SELECT 1 FROM envelopes WHERE chain_id = ? AND market = ? AND commit_hash = ?",
 	);
+	const findForEntry = db.prepare(
+		`SELECT 1 FROM envelopes WHERE chain_id = ? AND market = ? AND commit_hash = ? AND round_id = ?
+		AND seller = coalesce(?, seller)`,
+	);
 	const count = db.prepare(
 		"SELECT count(*) AS total FROM envelopes WHERE chain_id = ? AND market = ? AND round_id = ?",
 	);
@@ -15,6 +19,14 @@ export function createSqliteEnvelopeStore(db: SqliteDatabase): EnvelopeStore {
 	return {
 		has: async ({ chainId, market, commitHash }) =>
 			find.get(chainId, market, commitHash) !== undefined,
+		hasForEntry: async ({ chainId, market, commitHash, roundId, seller }) =>
+			findForEntry.get(
+				chainId,
+				market,
+				commitHash,
+				String(roundId),
+				seller ?? null,
+			) !== undefined,
 		save: async (envelope, { createdAt, limit }) => {
 			const { chainId, market, commitHash, seller, probs, salt } = envelope;
 			const roundId = String(envelope.roundId);
