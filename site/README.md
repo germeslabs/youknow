@@ -11,6 +11,7 @@ If a publish fails, the previous version stays online.
 | `old/` | The previous main page, hidden from search engines |
 | `app/` | Preview of the market, https://youknow.markets/app/ |
 | `402.html`, `forecast-402.js` | The answer of `/forecast`: HTTP 402 Payment Required |
+| `favicon.ico`, `apple-icon.png` | Icons, the same files as in `app/src/app/`. The older icons and `site.webmanifest` are used by `old/` |
 | `404.html` | The page for an unknown address |
 | `_redirects`, `_headers` | Redirects and headers for Cloudflare. `/new` was the test address of the main page |
 | `earnings.json` | The number shown on the page and in the phone widgets. While `note` contains "test", it is labeled as a test value |
