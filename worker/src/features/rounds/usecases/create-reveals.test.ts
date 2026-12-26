@@ -42,6 +42,7 @@ let delayed: Set<string>;
 let problems: Set<string>;
 let skipped: string[];
 let errors: unknown[];
+let isReadable: boolean;
 
 beforeEach(() => {
   db = openDatabase();
@@ -52,6 +53,7 @@ beforeEach(() => {
   problems = new Set();
   skipped = [];
   errors = [];
+  isReadable = true;
 });
 
 /** An entry, and the forecast that its seller gave to the site. */
@@ -93,28 +95,29 @@ function commit(
 function reveals() {
   const reader = {
     latestBlock: async () => ({ number: BigInt(time), time: BigInt(time) }),
-    roundCount: async () => BigInt(rounds.length),
+    roundCount: async () => {
+      if (!isReadable) throw new Error("the node does not answer");
+      return BigInt(rounds.length);
+    },
     rounds: async (_: Deployment, ids: bigint[]) => rounds.filter(({ id }) => ids.includes(id)),
     entryCount: async () => BigInt(entries.length),
     entries: async (_: Deployment, ids: bigint[]) => entries.filter(({ id }) => ids.includes(id)),
   };
-  const createLook = () =>
-    createEntryLook({
-      reader,
-      deployments: [deployment],
-      onError: (error) => errors.push(error),
-      now: () => time * 1_000,
-    });
+  const common = {
+    reader,
+    deployments: [deployment],
+    onError: (error: unknown) => void errors.push(error),
+    now: () => time * 1_000,
+  };
   const forecasts = createSqliteForecasts(db);
   const { urgent, all } = createReveals({
-    entries: createLook(),
+    entries: createEntryLook(common),
     forecasts,
     onSkipped: (_, reason) => skipped.push(reason),
     onError: (error) => errors.push(error),
   });
   const watch = createRevealWatch({
-    reader,
-    entries: createLook(),
+    ...common,
     forecasts,
     reportProblem: (code, subject, isOpen) => {
       const problem = `${code} ${subject.split(" ").slice(1).join(" ")}`;
@@ -258,6 +261,41 @@ it("reports the risk and a missing forecast although nobody asks for the next ac
   time = SETTLED + WINDOW;
   await watch();
   expect(problems.size).toBe(0);
+});
+
+it("chooses nothing from a replaced block with the same number", async () => {
+  commit(1);
+  const { all } = reveals();
+  delayed.add(key(1));
+  expect(await all()).toBeUndefined();
+  time += 4;
+  const at = time;
+  expect(await all()).toBeUndefined();
+  rounds = [round({ status: 1, settledAt: 0n })];
+  delayed.clear();
+  time = at;
+  expect(await all()).toBeUndefined();
+});
+
+it("closes an alert when the round is open again, but not when the market cannot be read", async () => {
+  commit(1, { sold: 1n, stored: false });
+  const { watch } = reveals();
+  const missing = ["forecast_missing entry 1"];
+  await watch();
+  expect([...problems]).toEqual(missing);
+
+  isReadable = false;
+  await expect(watch()).rejects.toThrow("no market");
+  expect([...problems]).toEqual(missing);
+
+  isReadable = true;
+  rounds = [round({ status: 1, settledAt: 0n })];
+  await watch();
+  expect(problems.size).toBe(0);
+
+  rounds = [round()];
+  await watch();
+  expect([...problems]).toEqual(missing);
 });
 
 it("is urgent in the last quarter of the window, and at risk for a sold entry from the half", async () => {

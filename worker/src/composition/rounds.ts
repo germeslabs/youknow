@@ -66,10 +66,9 @@ export function createRounds(deps: {
     onError,
     now: Date.now,
   });
-  const createLook = () => createEntryLook({ reader, deployments, onError, now: Date.now });
   const forecasts = createSqliteForecasts(db);
   // The relayer reads the entries once for reveals and claims.
-  const entries = createLook();
+  const entries = createEntryLook({ reader, deployments, onError, now: Date.now });
   const reveals = createReveals({
     entries,
     forecasts,
@@ -84,12 +83,16 @@ export function createRounds(deps: {
   });
   const watchReveals = createRevealWatch({
     reader,
-    entries: createLook(),
+    deployments,
     forecasts,
     reportProblem: problems.set,
+    onError,
+    now: Date.now,
   });
   // Not the look of the relayer: the two loops run at the same time and pause at different moments.
-  const marks = createMarks({ entries: createLook() });
+  const marks = createMarks({
+    entries: createEntryLook({ reader, deployments, onError, now: Date.now }),
+  });
   return {
     organizer,
     marks,
