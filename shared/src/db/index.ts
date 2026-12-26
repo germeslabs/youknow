@@ -59,6 +59,9 @@ const schema = `
 	-- The nonce of a commit depends only on the order. A seller whose payment failed signs the same nonce again with a later
 	-- valid_before, and that is a new row. The newest row of a nonce has the highest rowid.
 	CREATE UNIQUE INDEX IF NOT EXISTS payments_by_nonce ON payments (chain_id, from_address, nonce) WHERE state <> 'failed';
+	-- The index above leaves out failed rows. Without this one, the worker's search for a newer row of the same nonce would
+	-- read the whole table for each failed payment.
+	CREATE INDEX IF NOT EXISTS payments_by_nonce_all ON payments (chain_id, from_address, nonce);
 
 	-- The row 'lease' says which worker may work. Every other row is a worker loop and the time of its last
 	-- completed step. Times are milliseconds since 1970.
@@ -192,4 +195,17 @@ export function openDatabase(path = ":memory:"): SqliteDatabase {
 		throw error;
 	}
 	return db;
+}
+
+/** Runs `work` in one write transaction: everything is saved, or nothing when it throws. */
+export function inTransaction<Result>(db: SqliteDatabase, work: () => Result): Result {
+	db.exec("BEGIN IMMEDIATE");
+	try {
+		const result = work();
+		db.exec("COMMIT");
+		return result;
+	} catch (error) {
+		if (db.isTransaction) db.exec("ROLLBACK");
+		throw error;
+	}
 }
