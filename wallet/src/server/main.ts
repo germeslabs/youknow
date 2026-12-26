@@ -1,6 +1,6 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { readLaunch, serviceAddress } from "#/config/launch";
-import { connectLocal, createServiceLink } from "#/ipc";
+import { connectLocal, createServiceLink } from "#/ipc/transport";
 import { createMarketClient } from "#/market/public/market-client";
 import { createServer } from "./create-server";
 
