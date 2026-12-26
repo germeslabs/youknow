@@ -9,6 +9,7 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "tsdown && vitest run",
+    "test:chain": "vitest run --config vitest.chain.config.ts",
     "test:watch": "vitest",
     "lint": "oxlint --type-aware",
     "format": "oxfmt --write",
