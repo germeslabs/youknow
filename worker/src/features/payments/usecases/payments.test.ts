@@ -300,6 +300,15 @@ describe("a rejected payment", () => {
     expect(payment("a")).toMatchObject({ state: "failed", reason: "rejected: SoldOut" });
   });
 
+  it.each(["NonceNotForThisCommit", "NonceReservedForCommits"])(
+    "fails at once with %s, which no other block can change",
+    async (reason) => {
+      addPayment("a", buy);
+      await reject(reason);
+      expect(payment("a")).toMatchObject({ state: "failed", reason: `rejected: ${reason}` });
+    },
+  );
+
   it("starts counting again after it was sent", async () => {
     addPayment("a", buy);
     await reject("UnknownEntry");
