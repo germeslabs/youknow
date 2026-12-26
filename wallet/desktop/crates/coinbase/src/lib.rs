@@ -133,7 +133,8 @@ impl Cli {
         let mut command = Command::new(&self.node);
         command
             // Node lets the CLI read its own files and use the network. It cannot write a file or start a program.
-            .args(["--permission", "--allow-net"])
+            // Without the signal another program cannot open the debugger of Node.
+            .args(["--permission", "--allow-net", "--disable-sigusr1"])
             .arg(allowed)
             .arg(package.join("dist").join("index.js"))
             .arg("mcp")

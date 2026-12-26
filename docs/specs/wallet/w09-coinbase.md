@@ -50,6 +50,7 @@ seconds at the latest, an answer after 15.
 | Another CLI profile, a changed address, history | The environment is built from nothing. The settings folder is one that must not exist, `CDP_URL` is fixed, and history and update checks are off |
 | A Wallet Secret of another login | The CLI looks for it in the OS keychain under the name of its environment, also with a separate settings folder. The name is random for every start, and Node's permission model forbids the CLI to start the keychain program |
 | Files and programs of the owner | `node --permission` with the network and reads of the package folder only |
+| The debugger of Node, which another program can open with a signal | `--disable-sigusr1` |
 | Another tool, address of a service or argument | The host parses every message and writes it again. It knows five read tools and their exact arguments, and for a signature one exact call: `request.rs` |
 | A key in an answer | The host drops an answer that repeats one and ends the CLI. Standard error is not connected to anything |
 | Text of Coinbase reaching the model or a log | The client uses only the HTTP status. A report has the operation, a code and the time |
