@@ -16,7 +16,11 @@ export function createSqliteEventStore(db: SqliteDatabase): EventStore {
   const deleteEvents = db.prepare(
     "DELETE FROM events WHERE chain_id = ? AND market = ? AND block_number BETWEEN ? AND ?",
   );
-  // A reorganized chain can move a transaction to a block of another range. Then its row is still here.
+  // A reorganized chain can move a transaction to a block of another range. Then its rows are still here, maybe under
+  // other log indexes: those count the logs of the whole block. A transaction is in one block, so all of them are old.
+  const deleteMoved = db.prepare(
+    "DELETE FROM events WHERE chain_id = ? AND market = ? AND tx_hash = ?",
+  );
   const insertEvent = db.prepare(
     `INSERT OR REPLACE INTO events
        (chain_id, market, block_number, block_time, tx_hash, log_index, name, round_id, entry_id, account, data)
@@ -51,6 +55,9 @@ export function createSqliteEventStore(db: SqliteDatabase): EventStore {
             );
           }
           deleteEvents.run(chainId, market, from, to);
+          for (const txHash of new Set(events.map((event) => event.txHash))) {
+            deleteMoved.run(chainId, market, txHash);
+          }
           for (const event of events) {
             insertEvent.run(
               chainId,

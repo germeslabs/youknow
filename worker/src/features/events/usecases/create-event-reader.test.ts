@@ -142,6 +142,32 @@ it("stores an event once when it moved to a later block between two re-reads", a
   expect(stored()).toEqual(["moves@1120"]);
 });
 
+it("stores a moved event once when its place among the logs of the block changes too", async () => {
+  const [first, second] = [bought(1_090, "moves"), { ...bought(1_090, "moves"), logIndex: 1 }];
+  chain.events = [first, second, bought(1_091, "stays")];
+  const step = createStep();
+  await step();
+
+  chain.events = [
+    bought(1_091, "stays"),
+    { ...first, blockNumber: 1_120, logIndex: 4 },
+    { ...second, blockNumber: 1_120, logIndex: 5 },
+  ];
+  pass(10);
+  await step();
+
+  expect(stored()).toEqual(["stays@1091", "moves@1120", "moves@1120"]);
+});
+
+it("keeps the events of another market from the same transaction", async () => {
+  const other = deployment("b");
+  source.getEvents.mockImplementation(async (from) => [
+    { ...bought(1_050, "both"), logIndex: from === market ? 0 : 1 },
+  ]);
+  await createStep([market, other])();
+  expect(stored()).toEqual(["both@1050", "both@1050"]);
+});
+
 it("changes nothing when a part fails, keeps the parts before it, and continues from there", async () => {
   chain.latest = 4_500;
   chain.events = [bought(1_200, "a"), bought(3_000, "b"), bought(4_400, "c")];

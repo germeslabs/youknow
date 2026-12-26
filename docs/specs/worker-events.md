@@ -48,8 +48,9 @@ For each deployment:
 3. Read up to the latest block in parts of 1,500 blocks. One part is 8 requests of at most 200 blocks, sent together.
    The end of a request is always a number: the node then answers with an error if it has not seen that block.
 4. Save each part in one database transaction, only after all its requests succeeded: delete the events of this
-   deployment stored for these blocks, insert the ones just read, move the cursor. An insert replaces a row with the same
-   key: a reorganization can move a transaction to a later block. The cursor never moves back. The transaction
+   deployment stored for these blocks and every other event of the transactions just read, insert the ones just read, move
+   the cursor. A reorganization can move a transaction to a later block and change its log indexes. Its old rows would
+   otherwise stay next to the new ones until the end is read again. The cursor never moves back. The transaction
    first checks that the cursor is still where this step left it. If not, somebody deleted the rows: nothing is saved, and
    the next step starts over.
 5. Start no new part later than 9 seconds after the start of the step. The next step continues from the cursor. After
@@ -152,7 +153,8 @@ An address with a key inside must not be set before the change that keeps every 
 - [ ] When the rows are deleted in the middle of a step, the whole history still comes back.
 - [ ] An error in one of the requests of a part changes neither the events nor the cursor.
 - [ ] After a failed re-read the next step starts 1,500 blocks back again.
-- [ ] An event that a reorganization moved to a later block is stored once, with the new block.
+- [ ] An event that a reorganization moved to a later block is stored once, with the new block, also when its log index
+  changed.
 - [ ] With one failing deployment among several, the others are read, the failure is in the log and the heartbeat is written.
 - [ ] A node that is behind the cursor removes nothing above its latest block.
 - [ ] With an empty list of deployments the worker starts and contacts no node.
