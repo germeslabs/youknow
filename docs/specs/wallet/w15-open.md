@@ -26,6 +26,29 @@ Verify a matching purchased entry and started round before requesting approval. 
 
 Use an already purchased fixture so this work can proceed independently of W14. Cover a historical deployment that may no longer accept new payments. Assert no transfer signature or payment submission occurs.
 
+## Checks in code
+
+The checks are pure functions in [`wallet/src/security/opening.ts`](../../../wallet/src/security/opening.ts). Their cases are
+in [`openings.json`](../../../wallet/tests/vectors/openings.json). Nothing calls them yet: the consent, the signature, the
+two market calls and the tool are still to be built.
+
+1. `checkPurchase` answers `wait` or `ready` from our own reading of the chain. The waiting time never comes from the market.
+2. `checkOpening` builds the message itself and accepts only an equal one that ends 1 to 240 seconds after our block.
+3. `canSendOpening` is asked with a new block after the consent and again before the signature is sent: the message has not
+   ended and ends in at most 300 seconds.
+4. `verifyForecast` compares round, seller and hash with the chain, hashes the raw values, and only then clips them.
+
+- **Codes.** A changed message is `order_mismatch`. A message with a wrong time is `market_unavailable`, because the next one
+  can be good. Any difference in the forecast is `forecast_mismatch`. A snapshot about something else, or a round that has not
+  started in the snapshot of step 4, is `chain_unavailable`.
+- **Fresh node.** Read the chain after each answer of the market. When our block is older than the market's, an honest
+  message seems to be good for more than 240 seconds and is refused. Repeat with a newer block.
+- **Older markets.** A market has to be in the deployments of `@youknow/shared` and in `openings` of the policy. It does not
+  have to be in `payments`.
+- **Assets.** The proof has no names of assets. The hash covers the order of the values, and the round on the chain says which
+  asset each value is for. The list that the market has prepared is not used.
+- **Extra fields.** An unknown field in the proof refuses the whole answer.
+
 ## Acceptance tests
 
 - [ ] `wait` returns retry timing without approval or signing. Reject a changed line, address, whitespace, trailing newline or expiry outside the 240-second issuance and 300-second server windows. Test rejection and expired consent.
