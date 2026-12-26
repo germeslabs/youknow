@@ -13,6 +13,10 @@ Until the React pages are ready, the site serves the prototype at `/` and `/prot
 in the prototype controls to open `/journey.html`. The map links back to individual steps, for example
 `/prototype.html?s=b1`. All data is invented. Wallets, payments and agent actions are simulated.
 
+The React pages under `/ui-kit/` show the shared components group by group, for example `/ui-kit/buttons` and
+`/ui-kit/typography`. They use invented data and send nothing. Their market and forecast links open the prototype. Only
+the copy actions write to the clipboard.
+
 For offline review, download both files into one folder and open them in a browser.
 
 The code follows [`app/AGENTS.md`](../../app/AGENTS.md): pages read through the use cases of [backend.md](backend.md), and
@@ -183,7 +187,8 @@ The idea is a banknote. The full rules are visible in the prototype, its CSS var
 | Good, bad | `#0B6A55`, `#B5331A` | Plus and minus |
 
 - Headlines and amounts are Besley, everything else Schibsted Grotesk, addresses and messages to copy DM Mono. All three
-  are on Google Fonts; load them with `next/font`.
+  are on Google Fonts; the root layout loads them with `next/font`.
+- Components take the colours from the names in `app/src/app/globals.css`, such as `text-ink` or `bg-mint`.
 - One light theme. The dark variant of the starter goes away.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
 - Two calls are two notes. The rosette is drawn from the seller's address, so a seller is recognisable without a name.

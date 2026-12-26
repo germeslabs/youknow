@@ -10,7 +10,7 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
 			>
 				Skip to content
 			</a>
-			<header className="border-b bg-card">
+			<header className="border-b bg-card has-[+main_[data-layout=standalone]]:hidden">
 				<div className="mx-auto max-w-3xl px-6 py-5">
 					<Link href="/" className="font-semibold tracking-tight">
 						youknow
@@ -20,7 +20,7 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
 			<main
 				id="main-content"
 				tabIndex={-1}
-				className="mx-auto max-w-3xl px-6 py-12"
+				className="mx-auto max-w-3xl px-6 py-12 has-[[data-layout=standalone]]:max-w-none has-[[data-layout=standalone]]:p-0"
 			>
 				{children}
 			</main>
