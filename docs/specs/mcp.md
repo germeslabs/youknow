@@ -181,10 +181,10 @@ refused as well.
 Numbers in `message` are strings. The type is USDC's `TransferWithAuthorization`, the payee is the market.
 
 The tools `cdp_evm_accounts_sign_typed_data` and `cdp_evm_accounts_sign_message` of the Coinbase CDP MCP, version
-2.0.182, take exactly these parts and an address. This was read from their input schemas on 26 December. The same
-day our server recognised a `personal_sign` signature that a CDP wallet made through the CDP SDK. A purchase with that
-wallet and the two tools themselves are not tested yet. Nothing here depends on that wallet: any wallet works that signs
-EIP-712 data and, to open a forecast, `personal_sign` texts.
+2.0.182, take exactly these parts and an address. On 26 December a CDP wallet on
+Base Sepolia bought a forecast with the first tool and opened it with the second one. A sale with that wallet is not
+tested yet. Nothing here depends on that wallet: any wallet works that signs EIP-712 data and, to open a forecast,
+`personal_sign` texts.
 
 **A wallet with signing rules** must allow two things, and may refuse the rest:
 
