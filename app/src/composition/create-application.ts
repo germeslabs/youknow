@@ -19,6 +19,7 @@ import {
 } from "#/features/payments/usecases/get-payment";
 import { quoteOrder } from "#/features/payments/usecases/quote-order";
 import type { ChainClient } from "#/platform/chain/client";
+import { createNodeCheck } from "#/platform/chain/node-check";
 import { createRateLimit } from "#/platform/http/rate-limit";
 import type { SqliteDatabase } from "#/platform/sqlite/client";
 
@@ -41,6 +42,7 @@ export function createApplication(deps: ApplicationDeps) {
 	const envelopes = {
 		findMarket,
 		reader: createViemMarketReader(chain),
+		checkNodeKnows: createNodeCheck(db),
 		store: createSqliteEnvelopeStore(db),
 		generateSalt,
 		clock,
