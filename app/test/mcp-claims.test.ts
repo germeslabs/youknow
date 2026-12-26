@@ -44,6 +44,26 @@ it("shows money that waits, then is ready, then is paid", async () => {
 	expect(ready.claims[1].transaction).toBeUndefined();
 });
 
+it("does not say that a result is unknown right after the money was paid", async () => {
+	const { call, chain, addEvent } = await startMarket();
+	addEvent("ForecastBought", "5", {}, account);
+	chain.claimable = [true, 1_000_000n];
+	const stateNow = async () => {
+		const { claims, summary } = await call("prepare_claim", { address });
+		return { state: claims[0].state, summary };
+	};
+	expect((await stateNow()).state).toBe("ready");
+
+	// The contract has paid, and the worker has not read the event yet.
+	chain.claimable = [false, 0n];
+	const between = await stateNow();
+	expect(between.state).toBe("waiting");
+	expect(between.summary).toContain("a payment just made");
+
+	addEvent("RefundClaimed", "5", { amount: "1000000" }, account);
+	expect((await stateNow()).state).toBe("paid");
+});
+
 it.each([
 	["ForecastBought", "claimRefund"],
 	["ForecastCommitted", "claimPayout"],
