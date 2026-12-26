@@ -56,7 +56,7 @@ function run(command: string, args: string[], cwd = wallet, env: Record<string, 
 const tool = (script: string, args: string[], env?: Record<string, string>) =>
   run(process.execPath, [join(wallet, "node_modules", script), ...args], wallet, env);
 
-/** Node as nodejs.org published it. Its program keeps the signature of the OpenJS Foundation on macOS and Windows. */
+/** Node as nodejs.org published it. On Windows it keeps the signature of its makers. */
 async function addNode() {
   const { file, sha256: expected } = nodeRelease.archives[system];
   const archive = join(build, "downloads", file);
@@ -80,7 +80,19 @@ async function addNode() {
   const tar = isWindows ? "C:\\Windows\\System32\\tar.exe" : "tar";
   run(tar, ["-xf", archive, "-C", unpacked, `${folder}/${program}`, `${folder}/LICENSE`]);
   copyFileSync(join(unpacked, folder, program), join(runtime, `node${suffix}`));
+  if (process.platform === "darwin") signNode(join(runtime, "node"));
   copyFileSync(join(unpacked, folder, "LICENSE"), join(runtime, "NODE-LICENSE.txt"));
+}
+
+/**
+ * The makers of Node let a debugger read its memory and let variables load other libraries into it. Our copy handles a
+ * credential, so it gets a new signature with nothing but the compiler of JavaScript. `-` is no identity: a release needs
+ * our Developer ID here.
+ */
+function signNode(program: string) {
+  const allowed = join(desktop, "packaging/node-entitlements.plist");
+  const options = ["--force", "--options", "runtime", "--entitlements", allowed];
+  run("codesign", ["--sign", "-", ...options, program]);
 }
 
 /** The two programs, without the source maps that name the files of the developer. */

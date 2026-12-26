@@ -58,6 +58,8 @@ fn server(runtime: &Path) -> Command {
             "--permission",
             "--allow-net",
             "--disable-warning=ExperimentalWarning",
+            // Otherwise another program can open the debugger of Node with a signal.
+            "--disable-sigusr1",
         ])
         .arg({
             let mut allowed = std::ffi::OsString::from("--allow-fs-read=");

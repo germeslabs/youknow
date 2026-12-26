@@ -50,8 +50,10 @@ the clean machine, puts the second over it, tries it and removes it. The tests a
   gives them only `HOME`, `USERPROFILE` and `SystemRoot`. So `NODE_OPTIONS`, a proxy, extra certificates or another Node on the
   `PATH` have no effect. Node also gets `--permission`: the server can use the network and read `runtime/`, and it cannot
   write a file or start a program. The installed server has no switch for another market or a test.
-- **Node is not changed.** It keeps the signature of its makers on macOS and Windows. Update `node.json` from
-  `SHASUMS256.txt` of the new version. The signature of that list was not checked.
+- **Node comes from nodejs.org** and is compared with the hash in `node.json`. Update it from `SHASUMS256.txt` of the new
+  version. The signature of that list was not checked. Windows keeps the signature of its makers. On macOS theirs allows a
+  debugger and foreign libraries, so our copy is signed again with the hardened runtime and only `allow-jit`. A test fails
+  when any program of the bundle has more. Until there is a Developer ID this signature is ad-hoc and proves no origin.
 - **The folders belong to the system** on Linux and Windows, so installing needs an administrator and a program of the user
   cannot exchange files. On macOS the owner of the app can change it, until it is signed.
 - **No download while installing or running.** Windows 11 has WebView2. On Linux apt brings the libraries that Ubuntu may not
@@ -76,8 +78,8 @@ uninstaller says so before it goes on. Debian packages and macOS cannot ask.
 | Windows | A code signing certificate | The publisher in SmartScreen and in the prompt for the administrator, the signature check of a peer |
 | Linux | A signing key of a package source | Origin of the file. Compare the SHA-256 |
 
-Only `youknow-wallet` may get the entitlement `keychain-access-groups`. Tauri signs every program in `Contents/MacOS` with the
-same entitlements, so a signed build has to sign `youknow-wallet-agent` separately, without them.
+Only `youknow-wallet` may get the entitlement `keychain-access-groups`: another program can start our Node with its own script. Tauri signs every program in `Contents/MacOS` with the
+same entitlements, so a signed build has to sign `youknow-wallet-agent` separately, without them. The Node in `Resources` is signed by our own script.
 
 The signed builds need their own workflow that never runs for a pull request. This one has no secret.
 

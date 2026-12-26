@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -319,20 +319,21 @@ it("the installed Node keeps the journal of SQLite inside its folder and nowhere
 });
 
 it.runIf(process.platform === "darwin")(
-  "macOS accepts the bundle, and Node has the signature of its makers",
+  "macOS accepts the bundle, and no program in it allows a debugger or foreign libraries",
   () => {
     const bundle = "/Applications/YouKnow Wallet.app";
     execFileSync("codesign", ["--verify", "--deep", "--strict", bundle], { stdio: "pipe" });
-    execFileSync(
-      "codesign",
-      [
-        "--verify",
-        "--strict",
-        "-R=anchor apple generic and certificate leaf[subject.OU] = HX7739G8FX",
-        node,
-      ],
-      { stdio: "pipe" },
-    );
+    const signature = (program: string) => {
+      const shown = spawnSync("codesign", ["-d", "-v", "--entitlements", "-", "--xml", program], {
+        encoding: "utf8",
+      });
+      expect(shown.status, shown.stderr).toBe(0);
+      expect(shown.stderr).toMatch(/flags=\S*\(\S*runtime\S*\)/);
+      return [...shown.stdout.matchAll(/<key>([^<]+)<\/key>/g)].map(([, key]) => key);
+    };
+    expect(signature(node)).toEqual(["com.apple.security.cs.allow-jit"]);
+    expect(signature(computer.app)).toEqual([]);
+    expect(signature(computer.agent)).toEqual([]);
   },
 );
 

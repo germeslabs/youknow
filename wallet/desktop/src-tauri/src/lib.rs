@@ -210,6 +210,9 @@ fn open_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
         .min_inner_size(380.0, 520.0)
         // Nothing of the page is kept on the disk.
         .incognito(true)
+        // Windows keeps files of the web view also then, by default next to the program, where only administrators may
+        // write. Other systems do not use the folder.
+        .data_directory(app.path().app_local_data_dir()?.join("webview"))
         .devtools(cfg!(debug_assertions))
         .on_navigation(is_own_page)
         .on_new_window(|_, _| NewWindowResponse::Deny)
