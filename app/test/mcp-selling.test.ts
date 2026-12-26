@@ -177,7 +177,7 @@ it("does not tell whether the same forecast was prepared before", async () => {
 	expect(again.envelope.commitHash).not.toBe(first.envelope.commitHash);
 });
 
-it("shares the 20 unused forecasts with the API for the same client network", async () => {
+it("shares the 100 unused forecasts with the API for the same client network", async () => {
 	const { application, call, caller, envelopes } = await startMarket();
 	caller.address = "2001:db8::1";
 	const post = (index: number) =>
@@ -196,19 +196,20 @@ it("shares the 20 unused forecasts with the API for the same client network", as
 				}),
 			}),
 		);
-	for (let i = 0; i < 19; i++) expect((await post(i)).status).toBe(200);
-	const order = await call("prepare_commit", forecast);
-	expect(order.state).toBe("sign");
-	const refused = await post(19);
+	// Each first call gets a fresh salt, even for the same forecast.
+	for (let i = 0; i < 22; i++)
+		expect((await call("prepare_commit", forecast)).state).toBe("sign");
+	for (let i = 0; i < 78; i++) expect((await post(i)).status).toBe(200);
+	const refused = await post(78);
 	expect(refused.status).toBe(429);
 	const error = { code: "envelopes.too_many_unused" };
 	expect(await refused.json()).toMatchObject({ error });
 	expect(await call("prepare_commit", forecast)).toMatchObject({ error });
 	expect((await post(0)).status).toBe(200);
-	expect(envelopes()).toHaveLength(20);
+	expect(envelopes()).toHaveLength(100);
 	caller.address = "2001:db8:0:1::1";
 	expect((await call("prepare_commit", forecast)).state).toBe("sign");
-	expect(envelopes()).toHaveLength(21);
+	expect(envelopes()).toHaveLength(101);
 	expect(log.join()).not.toContain("2001:db8");
 });
 

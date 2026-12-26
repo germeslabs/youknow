@@ -126,10 +126,10 @@ An entry is `sealed`, `revealed`, `unrevealed` or `voided`. In a `closed` round 
    is not a `uint16`. A probability outside 2000-8000 is accepted, because the contract clips it.
 3. The same envelope again gives the same answer and changes nothing. A stored envelope is never changed or deleted.
 4. After the round start, only an envelope whose hash, round and seller match an entry in the contract is accepted.
-5. A round accepts up to 1,000 stored envelopes in total. Once full, it accepts only forecasts of existing entries.
-   Other new submissions get 429 `envelopes.round_full`. Committing a forecast does not reduce this total.
-6. One client IP may have up to 20 envelopes without a matching entry per chain, market and round, across
-   `POST /api/envelopes` and MCP `prepare_commit`. Further new envelopes without an entry get 429
+5. The round limit is 1,000 stored envelopes (*proposed*). Once full, the round accepts only forecasts of existing
+   entries. Other new submissions get 429 `envelopes.round_full`. Committing a forecast does not reduce this total.
+6. Each client network can have up to 100 envelopes without a matching entry per chain, market and round (*proposed*).
+   `POST /api/envelopes` and MCP `prepare_commit` share this limit. Further new envelopes without an entry get 429
    `envelopes.too_many_unused`. A repeat with the same salt uses no extra place, even from another address.
 7. For an agent that sends no salt through MCP, the server creates 32 random bytes and returns them. Every such call
    makes a new envelope with a new salt. It never returns or mentions an earlier one: otherwise a stranger could find
@@ -145,7 +145,7 @@ a matching entry. Requests from that network share this check for the same round
 check can be retried. A signed order or a queued payment alone frees nothing.
 
 The IP limit uses the same client network as the minute limit in [section 6](#6-repeats-and-limits). People behind one
-router can share all 20 places. Only the single `web` process keeps the network, seller and hash together in memory.
+router can share all 100 places. Only the single `web` process keeps the network, seller and hash together in memory.
 It drops counts for started rounds when it next checks a submission on that chain. A restart loses the counts, and
 a chain reorganization does not restore places already released. Neither limit deletes stored forecasts. The database
 never receives the client IP.

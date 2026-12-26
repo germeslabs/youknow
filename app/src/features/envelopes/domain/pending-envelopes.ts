@@ -1,6 +1,6 @@
 import type { RoundFacts, StoredEnvelope } from "./envelope";
 
-export const MAX_UNUSED = 20;
+export const MAX_UNUSED = 100;
 
 type Hex = `0x${string}`;
 type Pending = {

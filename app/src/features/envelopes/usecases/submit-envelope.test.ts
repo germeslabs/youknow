@@ -4,7 +4,10 @@ import { expect, it } from "vitest";
 import { createNodeCheck } from "#/platform/chain/node-check";
 import { createSqliteEnvelopeStore } from "../adapters/sqlite-envelope-store";
 import { MAX_ENVELOPES_PER_ROUND } from "../domain/envelope";
-import { createPendingEnvelopes } from "../domain/pending-envelopes";
+import {
+	createPendingEnvelopes,
+	MAX_UNUSED,
+} from "../domain/pending-envelopes";
 import { type SubmitEnvelopeInput, submitEnvelope } from "./submit-envelope";
 
 const address = (digit: string) => `0x${digit.repeat(40)}` as const;
@@ -196,19 +199,21 @@ it("in a full round accepts only the forecast of an existing entry", async () =>
 const distinct = (index: number) => ({ probs: [6200, 4500 + index] });
 const atLimit = { kind: "too_many", code: "envelopes.too_many_unused" };
 
-it("counts concurrent inserts once and keeps repeats free at 20", async () => {
+it("counts concurrent inserts once and keeps repeats free at the network limit", async () => {
 	const { submit, rows } = setup();
 	await Promise.all(Array.from({ length: 25 }, () => submit()));
 	const results = await Promise.allSettled(
-		Array.from({ length: 25 }, (_, i) => submit(distinct(i + 1))),
+		Array.from({ length: MAX_UNUSED + 1 }, (_, i) => submit(distinct(i + 1))),
 	);
-	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(19);
+	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(
+		MAX_UNUSED - 1,
+	);
 	for (const result of results)
 		if (result.status === "rejected")
 			expect(result.reason).toMatchObject(atLimit);
 	expect((await submit()).commitHash).toBe(hashForecast(input));
 	await expect(submit({ seller: address("2") })).rejects.toMatchObject(atLimit);
-	expect(rows()).toHaveLength(20);
+	expect(rows()).toHaveLength(MAX_UNUSED);
 });
 
 it("isolates networks, chains, markets and rounds, including a repeat from another network", async () => {
@@ -220,22 +225,23 @@ it("isolates networks, chains, markets and rounds, including a repeat from anoth
 	});
 	const loadRound = deps.reader.loadRound;
 	deps.reader.loadRound = (market) => loadRound(market, 1n);
-	for (let i = 0; i < 20; i++) await submit(distinct(i));
+	for (let i = 0; i < MAX_UNUSED; i++) await submit(distinct(i));
 	await expect(
-		submit({ ...distinct(20), market: address("A") }),
+		submit({ ...distinct(MAX_UNUSED), market: address("A") }),
 	).rejects.toMatchObject(atLimit);
 	await submit({}, "another");
-	for (let i = 20; i < 40; i++) await submit(distinct(i), "another");
+	for (let i = MAX_UNUSED; i < 2 * MAX_UNUSED; i++)
+		await submit(distinct(i), "another");
 	await submit({ chainId: 1 });
 	await submit({ market: address("b") });
 	await submit({ roundId: 2n });
-	expect(rows()).toHaveLength(43);
+	expect(rows()).toHaveLength(2 * MAX_UNUSED + 3);
 });
 
 it("releases only the matching seller's hash and only one concurrent request takes its place", async () => {
 	const options = { now: 50n };
 	const { deps, submit, rows } = setup(options);
-	for (let i = 0; i < 19; i++) await submit(distinct(i));
+	for (let i = 0; i < MAX_UNUSED - 1; i++) await submit(distinct(i));
 	const other = address("2");
 	await submit({ seller: other });
 	const commits = new Map([[other, hashForecast(input)]]);
@@ -244,7 +250,7 @@ it("releases only the matching seller's hash and only one concurrent request tak
 		if (seller === other) checks++;
 		return commits.get(seller);
 	};
-	await expect(submit(distinct(20))).rejects.toMatchObject(atLimit);
+	await expect(submit(distinct(MAX_UNUSED))).rejects.toMatchObject(atLimit);
 	commits.set(input.seller, hashForecast(input));
 	options.now++;
 	const results = await Promise.allSettled([
@@ -252,35 +258,35 @@ it("releases only the matching seller's hash and only one concurrent request tak
 		submit({ seller: address("4") }),
 	]);
 	expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-	await expect(submit(distinct(21))).rejects.toMatchObject(atLimit);
+	await expect(submit(distinct(MAX_UNUSED + 1))).rejects.toMatchObject(atLimit);
 	expect(checks).toBe(2);
-	expect(rows()).toHaveLength(21);
+	expect(rows()).toHaveLength(MAX_UNUSED + 1);
 });
 
 it("admits an existing entry above the network limit without freeing an unrelated place", async () => {
 	const { submit, rows } = setup({ committed: hashForecast(input) });
-	for (let i = 1; i <= 20; i++) await submit(distinct(i));
+	for (let i = 1; i <= MAX_UNUSED; i++) await submit(distinct(i));
 	await submit();
-	await expect(submit(distinct(21))).rejects.toMatchObject(atLimit);
-	expect(rows()).toHaveLength(21);
+	await expect(submit(distinct(MAX_UNUSED + 1))).rejects.toMatchObject(atLimit);
+	expect(rows()).toHaveLength(MAX_UNUSED + 1);
 });
 
 it("retries a failed check of a pending entry without losing quota information", async () => {
 	const { deps, submit, seen, rows } = setup();
-	for (let i = 0; i < 20; i++) await submit(distinct(i));
+	for (let i = 0; i < MAX_UNUSED; i++) await submit(distinct(i));
 	seen("ForecastCommitted", "1", input.seller);
 	const next = { seller: address("3") };
 	await expect(submit(next)).rejects.toMatchObject({ code: "chain.behind" });
-	expect(rows()).toHaveLength(20);
+	expect(rows()).toHaveLength(MAX_UNUSED);
 	deps.reader.loadCommitHash = async (_, __, seller) =>
 		seller === input.seller ? hashForecast(input) : undefined;
 	await submit(next);
-	expect(rows()).toHaveLength(21);
+	expect(rows()).toHaveLength(MAX_UNUSED + 1);
 });
 
 it("forgets counts at the round start on that chain without deleting envelopes", async () => {
 	const { deps, submit, rows } = setup();
-	for (let i = 0; i < 20; i++) await submit(distinct(i));
+	for (let i = 0; i < MAX_UNUSED; i++) await submit(distinct(i));
 	const envelope = await submit();
 	const round = { now: 50n, start: 100n, assets: [] };
 	const quota = deps.pending(envelope, round, "direct");
@@ -288,5 +294,5 @@ it("forgets counts at the round start on that chain without deleting envelopes",
 	expect(quota.full()).toBe(true);
 	deps.pending(envelope, { ...round, now: 100n }, "direct");
 	expect(quota.full()).toBe(false);
-	expect(rows()).toHaveLength(20);
+	expect(rows()).toHaveLength(MAX_UNUSED);
 });

@@ -146,10 +146,11 @@ refused as well.
 5. The server checks the time, the pause and the balance first, so that a refused sale takes no place among the
    forecasts of the round. Then it creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
    server loses its copy, only the seller can reveal the forecast.
-   Every successful first call uses a new place among the 20 envelopes without an entry per client IP and round,
-   shared with `POST /api/envelopes` ([backend.md, section 3](backend.md#3-accepting-a-forecast)). At the limit the tool
-   returns `isError: true` with `envelopes.too_many_unused`. Use the existing order to finish a sale. Waiting for the
-   minute limit to reset does not free a place. The second call creates no envelope.
+   Each successful first call uses a new place, even for the same forecast. The limit is 100 envelopes without an
+   entry per client network, chain, market and round (*proposed*), shared with `POST /api/envelopes`
+   ([backend.md, section 3](backend.md#3-accepting-a-forecast)). At the limit the tool returns `isError: true` with
+   `envelopes.too_many_unused`. To finish a sale, submit the signed order before `expiresAt`, at most 5 minutes after
+   preparation. The second call creates no envelope. Order expiry and the minute limit reset do not free a place.
 6. The answer states the most the seller can lose with every copy sold, with the same rounding for each copy.
    `largestLossAfterMiss` is for this very forecast, if every asset goes against it, not the limit of the model: ETH 62%,
    SOL 49% and BTC 38% with three copies at 1 USDC can lose 1.30404 USDC. At 80% on every asset it is 1.504 of the price per copy
