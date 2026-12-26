@@ -43,7 +43,8 @@ it("leads an agent from the list of rounds to an order", async () => {
 
 	const list = await call("list_rounds", {});
 	expect(list).toMatchObject({
-		summary: "1 open or live round here.",
+		summary:
+			"1 open or live round here. The nearest start here is 1970-01-01 02:46:40 UTC.",
 		now: 5000,
 		asOf: 5000,
 		nextCursor: null,
@@ -66,6 +67,8 @@ it("leads an agent from the list of rounds to an order", async () => {
 
 	const details = await call("get_round", { round: list.rounds[0].round });
 	expect(details).toMatchObject({
+		summary:
+			"This round is open. It starts at 1970-01-01 02:46:40 UTC and ends at 1970-01-01 03:41:40 UTC. 1 entry here, 1 for sale at 1 USDC.",
 		round,
 		entries: [
 			{
@@ -166,4 +169,48 @@ it("names what it does not know", async () => {
 	expect((await call("list_rounds", { cursor: "12" })).error.message).toContain(
 		"Copy nextCursor",
 	);
+});
+
+it("does not call a round missing when the data is old", async () => {
+	const { call, chain, catchUp } = await startWithRound();
+	const unknown = { round: round.replace(/1$/, "9") };
+	expect((await call("get_round", unknown)).error.message).toContain(
+		"There is no such round",
+	);
+
+	catchUp(chain.now - 1000n);
+	const { error } = await call("get_round", unknown);
+	expect(error.code).toBe("rounds.unknown_round");
+	expect(error.message).toContain("it can exist. The data is old");
+	expect((await call("get_round", { round })).warning).toContain("old");
+});
+
+it("offers nothing for sale while payments are paused", async () => {
+	const { call, pausePayments } = await startWithRound();
+	pausePayments();
+	const { entries } = await call("get_round", { round });
+	expect(entries[0].isForSale).toBe(false);
+});
+
+it("gives every entry once over several pages", async () => {
+	const { call, addEvent } = await startWithRound();
+	for (let id = 6; id < 66; id++)
+		addEvent("ForecastCommitted", String(id), {
+			seller: `0x${String(id).padStart(40, "0")}`,
+			commitHash: hashForecast(sold),
+			price: "2000000",
+			collateral: "9600000",
+			maxCopies: "3",
+		});
+
+	const first = await call("get_round", { round });
+	expect(first.entries).toHaveLength(50);
+	expect(first.nextCursor).not.toBeNull();
+	const second = await call("get_round", { round, cursor: first.nextCursor });
+	expect(second.nextCursor).toBeNull();
+	const seen = [...first.entries, ...second.entries].map(
+		(item: { entry: string }) => item.entry,
+	);
+	expect(new Set(seen).size).toBe(61);
+	expect(seen).toHaveLength(61);
 });

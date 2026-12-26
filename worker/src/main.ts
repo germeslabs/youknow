@@ -1,8 +1,10 @@
 import { deployments } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
+import { privateKeyToAccount } from "viem/accounts";
 import { createLoops } from "#/composition/loops";
 import { runWorker } from "#/composition/run-worker";
 import { checkDeployments } from "#/platform/chain/check-deployments";
+import { checkMarket } from "#/platform/chain/check-market";
 import { createChainClient } from "#/platform/chain/client";
 import { loadConfig, loadSecrets } from "#/platform/config/config";
 import { createLogger } from "#/platform/logging/logger";
@@ -21,7 +23,17 @@ try {
   const config = loadConfig();
   logger = createLogger({ level: config.logLevel, secrets });
 
-  if (!config.walletKeys) logger.warn("no wallet keys, sending no transactions");
+  const { walletKeys, maxFeePerGas } = config;
+  const accounts = walletKeys && {
+    organizer: privateKeyToAccount(walletKeys.organizer),
+    relayer: privateKeyToAccount(walletKeys.relayer),
+  };
+  const market = deployments.current;
+  if (!accounts) {
+    // Normal before the first deployment. After it nobody settles rounds or sends payments.
+    if (market) logger.error({ problem: "no_wallet_keys" }, "no wallet keys, sending nothing");
+    else logger.warn("no wallet keys, sending no transactions");
+  }
 
   const stop = new AbortController();
   process.once("SIGTERM", () => stop.abort());
@@ -29,9 +41,23 @@ try {
 
   const client = createChainClient(config.rpcUrl);
   const usable = await checkDeployments({ client, logger, deployments }, stop.signal);
+  if (market) {
+    const wallets = accounts && {
+      organizer: accounts.organizer.address,
+      relayer: accounts.relayer.address,
+    };
+    await checkMarket({ client, logger, market, ...(wallets ? { wallets } : {}) }, stop.signal);
+  }
 
   const db = openDatabase(config.sqlitePath);
-  const loops = createLoops({ db, client, logger, deployments: usable });
+  const sending = accounts && market && { accounts, market, maxFeePerGas };
+  const loops = createLoops({
+    db,
+    client,
+    logger,
+    deployments: usable,
+    ...(sending ? { sending } : {}),
+  });
   const result = await runWorker({ db, logger, loops }, stop.signal);
   db.close();
 

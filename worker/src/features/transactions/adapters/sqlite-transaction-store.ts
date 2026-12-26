@@ -9,7 +9,11 @@ export type TransactionHooks = {
   /** Called again when a transaction was reopened after a chain reorganization and mined once more. */
   onClosed?: (transaction: ClosedTransaction) => void;
   /** The result reported by `onClosed` is no longer true: the transaction is on its way again. */
-  onReopened?: (transaction: { nonce: number; actionKey: string }) => void;
+  onReopened?: (transaction: {
+    nonce: number;
+    actionKey: string;
+    previousOutcome: "succeeded" | "reverted";
+  }) => void;
 };
 
 export function createSqliteTransactionStore(deps: {
@@ -42,6 +46,23 @@ export function createSqliteTransactionStore(deps: {
     openAttempts: () => {
       const open = allOpen();
       return open.filter(({ nonce }) => nonce === open[0]?.nonce);
+    },
+
+    otherAttempts: (actionKey, nonce) =>
+      db
+        .prepare(
+          "SELECT hash FROM transactions WHERE chain_id = ? AND wallet = ? AND action_key = ? AND nonce <> ?",
+        )
+        .all(chainId, wallet, actionKey, nonce)
+        .map((row) => row.hash as Hex),
+
+    actionOf: (nonce) => {
+      const row = db
+        .prepare(
+          "SELECT action_key FROM transactions WHERE chain_id = ? AND wallet = ? AND nonce = ?",
+        )
+        .get(chainId, wallet, nonce);
+      return row && String(row.action_key);
     },
 
     lastUsed: () => {
@@ -111,7 +132,7 @@ export function createSqliteTransactionStore(deps: {
         if (!holdsLease()) return "lease lost";
         const rows = db
           .prepare(
-            `SELECT hash, action_key FROM transactions
+            `SELECT state, action_key FROM transactions
              WHERE chain_id = ? AND wallet = ? AND nonce = ? AND state IN ('succeeded', 'reverted')`,
           )
           .all(chainId, wallet, nonce);
@@ -128,7 +149,11 @@ export function createSqliteTransactionStore(deps: {
           `UPDATE transactions SET state = 'open', block_number = NULL, closed_at = NULL
            WHERE chain_id = ? AND wallet = ? AND nonce = ?`,
         ).run(chainId, wallet, nonce);
-        hooks.onReopened?.({ nonce, actionKey });
+        hooks.onReopened?.({
+          nonce,
+          actionKey,
+          previousOutcome: mined.state === "succeeded" ? "succeeded" : "reverted",
+        });
         return "reopened";
       }),
   };

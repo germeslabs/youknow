@@ -31,6 +31,8 @@ export type ReadRoundsDeps = {
 
 /** `asOf` is the time in the chain up to which the data is complete. Null when nothing was read yet. */
 type AsOf = { asOf: number | null };
+/** The block time that the phases were computed with. Null when there is no market to ask about. */
+type Now = { now: number | null };
 type Paged = { nextCursor: Position | null };
 
 export const PAGE_SIZE = 50;
@@ -48,13 +50,15 @@ export async function listRounds(
 		symbol?: string | undefined;
 		cursor?: Position | undefined;
 	},
-): Promise<{ items: Round[] } & Paged & AsOf> {
-	if (markets.length === 0) return { items: [], nextCursor: null, asOf: null };
+): Promise<{ items: Round[] } & Paged & AsOf & Now> {
+	if (markets.length === 0)
+		return { items: [], nextCursor: null, asOf: null, now: null };
 	const asOf = await completeUpTo(store, markets);
 	const now = await loadNow();
 	const endsAfter = filter.phases?.every((phase) => RUNNING.includes(phase))
 		? now
 		: undefined;
+	const times = { asOf, now: Number(now) };
 	const items: Round[] = [];
 	let after = filter.cursor;
 	for (let read = 0; read < MAX_READ; read += PAGE_SIZE) {
@@ -72,21 +76,22 @@ export async function listRounds(
 			if (!isWanted) continue;
 			// One more than a page exists, so there is a next page.
 			if (items.length === PAGE_SIZE)
-				return { items, nextCursor: after ?? null, asOf };
+				return { items, nextCursor: after ?? null, ...times };
 			items.push(round);
 			after = record.position;
 		}
-		if (records.length < PAGE_SIZE) return { items, nextCursor: null, asOf };
+		if (records.length < PAGE_SIZE)
+			return { items, nextCursor: null, ...times };
 		after = records.at(-1)?.position;
 	}
-	return { items, nextCursor: after ?? null, asOf };
+	return { items, nextCursor: after ?? null, ...times };
 }
 
 export async function readRound(
 	deps: ReadRoundsDeps,
 	id: { chainId: number; market: Hex; roundId: bigint },
 	cursor?: Position,
-): Promise<Round & { entries: Entry[] } & Paged & AsOf> {
+): Promise<Round & { entries: Entry[] } & Paged & AsOf & { now: number }> {
 	const { store, loadNow } = deps;
 	const asOf = await completeUpTo(store, [servedMarket(deps, id)]);
 	const record = await store.getRound(id.chainId, id.market, id.roundId);
@@ -95,7 +100,8 @@ export async function readRound(
 			"There is no such round. A new one appears about 10 seconds after it was opened",
 			"rounds.unknown_round",
 		);
-	const round = toRound(record, await loadNow());
+	const now = await loadNow();
+	const round = toRound(record, now);
 	const records = await store.listEntries(record, {
 		after: cursor,
 		limit: PAGE_SIZE + 1,
@@ -109,6 +115,7 @@ export async function readRound(
 		nextCursor:
 			records.length > PAGE_SIZE ? (page.at(-1)?.position ?? null) : null,
 		asOf,
+		now: Number(now),
 	};
 }
 

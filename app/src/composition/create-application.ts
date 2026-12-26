@@ -38,6 +38,7 @@ import { createClaimableReader } from "#/features/rounds/adapters/viem-claimable
 import type { Position } from "#/features/rounds/domain/round";
 import { listClaims } from "#/features/rounds/usecases/list-claims";
 import {
+	completeUpTo,
 	listRounds,
 	readEntry,
 	readRound,
@@ -101,6 +102,10 @@ export function createApplication(deps: ApplicationDeps) {
 		findMarket,
 		/** Time of the latest block, in seconds since 1970. */
 		loadNow: rounds.loadNow,
+		/** Up to which time the data of a market is complete. */
+		loadAsOf: (market: Parameters<typeof completeUpTo>[1][number]) =>
+			completeUpTo(rounds.store, [market]),
+		canSendPayments: payments.canSendPayments,
 		listRounds: (filter: Parameters<typeof listRounds>[1]) =>
 			listRounds(rounds, filter),
 		readRound: (id: Parameters<typeof readRound>[1], cursor?: Position) =>

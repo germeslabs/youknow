@@ -1,14 +1,15 @@
-import { isAppError, validation } from "#/core/errors/app-error";
+import { isAppError, notFound, validation } from "#/core/errors/app-error";
 import { toClaimCall } from "#/features/mcp/adapters/claim-call";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
-import { isTooLate } from "#/features/payments/domain/order";
+import { describeDelay } from "#/features/mcp/domain/round";
+import { isSameForecast, isTooLate } from "#/features/payments/domain/order";
 import type { Application } from "./create-application";
 
 type Prepared = Awaited<ReturnType<Application["prepareOrder"]>>;
 
 function toOrderToSign(prepared: Prepared): OrderToSign {
-	const { orderId, price, authorization, typedData } = prepared;
-	return { orderId, price, expiresAt: authorization.validBefore, typedData };
+	const { orderId, price, acceptedUntil, typedData } = prepared;
+	return { orderId, price, expiresAt: acceptedUntil, typedData };
 }
 
 /** Gives the MCP tools the functions of the other slices. The application is asked for at the first call, not at the build. */
@@ -18,18 +19,32 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 		listRounds: async (filter) => {
 			const application = getApplication();
 			const page = await application.listRounds(filter);
-			return { ...page, now: Number(await application.loadNow()) };
+			return { ...page, now: page.now ?? Number(await application.loadNow()) };
 		},
 		readRound: async ({ chainId, market, id }, cursor) => {
 			const application = getApplication();
-			const page = await application.readRound(
-				{ chainId, market, roundId: id },
-				cursor,
-			);
-			const now = await application.loadNow();
+			const page = await application
+				.readRound({ chainId, market, roundId: id }, cursor)
+				.catch(async (error: unknown) => {
+					if (!isAppError(error) || error.code !== "rounds.unknown_round")
+						throw error;
+					// With old data a new round is missing here, although it exists.
+					const delay = describeDelay({
+						asOf: await application.loadAsOf({ chainId, market }),
+						now: Number(await application.loadNow()),
+					});
+					throw delay
+						? notFound(
+								`We do not know this round, but it can exist. ${delay}`,
+								error.code,
+							)
+						: error;
+				});
 			const isBuyable =
-				page.phase === "open" && !isTooLate("buy", now, BigInt(page.start));
-			return { ...page, isBuyable, now: Number(now) };
+				page.phase === "open" &&
+				!isTooLate("buy", BigInt(page.now), BigInt(page.start)) &&
+				application.canSendPayments();
+			return { ...page, isBuyable };
 		},
 		listClaims: async (account, cursor) => {
 			const application = getApplication();
@@ -103,9 +118,12 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 							buyer: authorization.from,
 						})
 						.catch((error: unknown) => {
-							// After a reorganization the entry can be gone. The payment is still the answer.
-							if (isAppError(error) && error.kind === "not_found") return null;
-							throw error;
+							// The payment is the answer, also when the entry is gone or the node is silent.
+							if (!isAppError(error))
+								console.error("The start of a bought entry was not read", {
+									type: error instanceof Error ? error.name : typeof error,
+								});
+							return null;
 						})
 				: null;
 			const { state, entryId, txHash, reason } = payment;
@@ -113,7 +131,12 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				kind,
 				state,
 				entry: entryId ? { chainId, market, id: BigInt(entryId) } : null,
-				opensAt: purchase?.start ?? null,
+				// After a reorganization the id can belong to another forecast.
+				opensAt:
+					purchase && isSameForecast(purchase, prepared.forecast)
+						? purchase.start
+						: null,
+				signatureEndsAt: authorization.validBefore,
 				txHash,
 				reason,
 			};

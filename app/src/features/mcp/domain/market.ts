@@ -29,7 +29,7 @@ export type OrderToSign = {
 	orderId: string;
 	/** Price of one copy in USDC base units. */
 	price: bigint;
-	/** Seconds since 1970. */
+	/** The last second when the server takes the signature, since 1970. The signature itself is valid for longer. */
 	expiresAt: bigint;
 	typedData: TypedData;
 };
@@ -41,6 +41,8 @@ export type PaymentResult = {
 	entry: Reference | null;
 	/** When a bought forecast opens. Null for a sale, until the purchase is done, and if the entry is gone. */
 	opensAt: bigint | null;
+	/** Until then others could still use the signature, also after the payment has failed. */
+	signatureEndsAt: bigint;
 	txHash: string | null;
 	reason: string | null;
 };
@@ -62,6 +64,8 @@ export type RoundForSeller = {
 	/** Feed ids in the order of the probabilities. */
 	assets: readonly Hex[];
 	start: bigint;
+	/** Time of the latest block. */
+	now: bigint;
 	hasEntry: boolean;
 };
 

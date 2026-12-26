@@ -55,7 +55,7 @@ export type EntryData = {
 
 export type RoundEntries = {
 	entries: EntryData[];
-	/** Whether a payment for a copy would still arrive in time. It ends some seconds before the start. */
+	/** Whether a payment for a copy is accepted now: not in the last seconds before the start, nor while payments are paused. */
 	isBuyable: boolean;
 };
 
