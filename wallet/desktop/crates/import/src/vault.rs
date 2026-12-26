@@ -111,6 +111,8 @@ impl<S: SecretItems> Vault<S> {
         if manifest.staged.is_some_and(|staged| !staged.is_complete) {
             manifest.abandon_staged();
         }
+        // Without a set nobody would hear of what is left, and it would look as if there were no wallet.
+        manifest.is_erasing |= manifest.is_empty() && !manifest.leftovers.is_empty();
         // Leftovers do not make a complete active set unusable, and the status reports them.
         let cleaned = self.clean(&mut manifest);
         if manifest.is_erasing {
@@ -254,11 +256,11 @@ impl<S: SecretItems> Vault<S> {
     /// are gone, also for a generation that was deleted before.
     pub fn erase_generation(&mut self, generation: u64) -> Outcome<()> {
         let mut manifest = self.load()?;
-        let is_active = manifest
+        if manifest
             .active
             .as_ref()
-            .is_some_and(|active| active.generation == generation);
-        if is_active || manifest.is_erasing {
+            .is_some_and(|active| active.generation == generation)
+        {
             return self.erase();
         }
         if manifest
@@ -267,7 +269,12 @@ impl<S: SecretItems> Vault<S> {
         {
             manifest.abandon_staged();
         }
-        self.clean(&mut manifest)
+        // The last set is gone: only a deletion of the whole profile is remembered until it has succeeded.
+        if manifest.is_empty() || manifest.is_erasing {
+            self.erase()
+        } else {
+            self.clean(&mut manifest)
+        }
     }
 
     /// Deletes the leftovers and saves the manifest before and after. In an erased profile a failure is `DeletePending`.
@@ -471,6 +478,11 @@ struct Manifest {
 const MANIFEST_VERSION: &str = "youknow-wallet-manifest 1";
 
 impl Manifest {
+    /// Has no set that could be used now or after another step of the owner.
+    fn is_empty(&self) -> bool {
+        self.active.is_none() && self.staged.is_none()
+    }
+
     fn abandon_staged(&mut self) {
         if let Some(staged) = self.staged.take() {
             self.leftovers.push(staged.generation);
