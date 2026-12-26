@@ -120,6 +120,8 @@ Until payments are bound to orders (section 9), participants trust the relayer t
 
 `constructor(address usdc, address priceSource, address relayer)`. The deployer becomes the organizer.
 
+The organizer is `msg.sender` of the constructor and can never be changed, so the organizer wallet must deploy the market directly, with a plain `new YouKnowMarket(...)`. A deployment through a factory makes the factory the organizer, and then nobody can open a round. In a Foundry broadcast, `new YouKnowMarket{salt: ...}(...)` does exactly that: it goes through the CREATE2 factory `0x4e59b44847b379578588920cA78FbF26c0B4956C`. The deployment script checks that `organizer()` is the organizer wallet before it writes any address to `shared/`.
+
 ### Write
 
 | Function | Caller | When |
