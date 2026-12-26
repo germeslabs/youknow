@@ -37,6 +37,27 @@ it("keeps navigation semantic and merges classes on the slotted anchor", () => {
 	expect(screen.queryByRole("button")).toBeNull();
 });
 
+it("turns a disabled link into an inert button with the same content", () => {
+	const click = vi.fn();
+	render(
+		<>
+			<Button asChild disabled onClick={click}>
+				<a href="/market">Market</a>
+			</Button>
+			<IconButton asChild disabled aria-label="Next" onClick={click}>
+				<a href="/next">→</a>
+			</IconButton>
+		</>,
+	);
+	expect(screen.queryByRole("link")).toBeNull();
+	for (const name of ["Market", "Next"]) {
+		const button = screen.getByRole("button", { name });
+		expect(button.matches(":disabled")).toBe(true);
+		fireEvent.click(button);
+	}
+	expect(click).not.toHaveBeenCalled();
+});
+
 it("only submits a form when explicitly requested", () => {
 	const submit = vi.fn((event) => event.preventDefault());
 	render(
@@ -112,4 +133,53 @@ it("reports missing clipboard support and allows a retry after denial", async ()
 	expect(button.textContent).toBe("Copy failed");
 	await act(async () => button.click());
 	expect(button.textContent).toBe("Copied");
+});
+
+it("never says that a text is copied when another one was", async () => {
+	const finish: Array<() => void> = [];
+	const writeText = vi.fn(
+		() => new Promise<void>((resolve) => finish.push(resolve)),
+	);
+	const { rerender } = render(<CopyButton text="A" writeText={writeText} />);
+	const button = screen.getByRole("button");
+	fireEvent.click(button);
+	rerender(<CopyButton text="B" writeText={writeText} />);
+	await act(async () => finish[0]?.());
+	expect(button.textContent).toBe("Copy");
+
+	fireEvent.click(button);
+	await act(async () => finish[1]?.());
+	expect(button.textContent).toBe("Copied");
+	expect(writeText.mock.calls).toEqual([["A"], ["B"]]);
+	rerender(<CopyButton text="C" writeText={writeText} />);
+	expect(button.textContent).toBe("Copy");
+	expect(screen.getByRole("status").textContent).toBe("");
+});
+
+it("ignores an older write that ends after a newer one has started", async () => {
+	const finish: Array<() => void> = [];
+	const writeText = () => new Promise<void>((resolve) => finish.push(resolve));
+	const { rerender } = render(<CopyButton text="A" writeText={writeText} />);
+	const button = screen.getByRole("button");
+	fireEvent.click(button);
+	rerender(<CopyButton text="B" writeText={writeText} />);
+	fireEvent.click(button);
+	await act(async () => finish[0]?.());
+	expect(button.textContent).toBe("Copying…");
+	await act(async () => finish[1]?.());
+	expect(button.textContent).toBe("Copied");
+});
+
+it("shows a second failure for its full time", async () => {
+	vi.useFakeTimers();
+	const writeText = () => Promise.reject(new Error("Denied"));
+	render(<CopyButton text="A" writeText={writeText} />);
+	const button = screen.getByRole("button");
+	await act(async () => button.click());
+	act(() => vi.advanceTimersByTime(2000));
+	await act(async () => button.click());
+	act(() => vi.advanceTimersByTime(2000));
+	expect(button.textContent).toBe("Copy failed");
+	act(() => vi.advanceTimersByTime(500));
+	expect(button.textContent).toBe("Copy");
 });

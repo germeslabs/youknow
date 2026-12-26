@@ -23,25 +23,39 @@ function CopyButton({
 	text: string;
 	writeText?: (value: string) => Promise<void>;
 }) {
-	const [state, setState] = React.useState<keyof typeof feedback>("idle");
+	const [last, setLast] = React.useState<{
+		text: string;
+		state: keyof typeof feedback;
+	}>({ text, state: "idle" });
+	// The feedback belongs to the text that was copied. A new text starts without any.
+	const state = last.text === text ? last.state : "idle";
 
 	React.useEffect(() => {
-		if (state !== "success" && state !== "error") return;
-		const timer = window.setTimeout(() => setState("idle"), 2500);
+		if (last.state !== "success" && last.state !== "error") return;
+		const timer = window.setTimeout(
+			() => setLast({ text: last.text, state: "idle" }),
+			2500,
+		);
 		return () => window.clearTimeout(timer);
-	}, [state]);
+	}, [last]);
 
 	async function handleClick(event: React.MouseEvent<HTMLButtonElement>) {
 		if (state === "pending") return;
 		onClick?.(event);
 		if (event.defaultPrevented) return;
 
-		setState("pending");
+		const attempt = { text, state: "pending" } as const;
+		// A write that ends after a newer one has started says nothing.
+		const finish = (result: "success" | "error") =>
+			setLast((current) =>
+				current === attempt ? { text, state: result } : current,
+			);
+		setLast(attempt);
 		try {
 			await writeText(text);
-			setState("success");
+			finish("success");
 		} catch {
-			setState("error");
+			finish("error");
 		}
 	}
 
