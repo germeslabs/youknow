@@ -211,7 +211,7 @@ impl SecretItems for MemoryStore {
 }
 
 /// Checks an adapter against a working, unlocked store. `open` opens the same store again, as after a restart. Leaves two
-/// manifests without credentials behind. Panics on the first difference.
+/// profiles behind that have a manifest and no credentials. Panics on the first difference.
 pub fn check_adapter<S: SecretItems>(open: impl Fn() -> S) {
     let (one, other) = (ItemName::for_check("one"), ItemName::for_check("other"));
     let store = open();

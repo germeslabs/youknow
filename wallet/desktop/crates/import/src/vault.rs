@@ -3,7 +3,8 @@
 //! Every import gets a new generation with its own names in the store. A small manifest says which generation is active,
 //! which one is staged and which ones are being deleted. The manifest is written before the first credential of a
 //! generation and after the last one is deleted, so an interruption cannot leave a credential that nobody knows about.
-//! Changing the active generation is a single write of the manifest.
+//! Changing the active generation is a single write of the manifest. A copy of it is written before each change, for the
+//! case that the manifest is damaged later.
 //!
 //! Nothing is cached: every use reads the store again, so a store that was locked meanwhile stops the use.
 //! One process owns a profile. The vault does not coordinate several writers.
@@ -80,6 +81,9 @@ pub struct Status {
     pub staged: Option<u64>,
     /// Parts of an old or a failed import are still in the store. The next call tries again.
     pub has_leftovers: bool,
+    /// The store works, but a part of the active set is missing or damaged. A new import replaces the set, and
+    /// [`Vault::erase`] deletes it. Only [`Vault::reopen`] checks this.
+    pub is_damaged: bool,
 }
 
 pub struct Vault<S> {
@@ -98,11 +102,12 @@ impl<S: SecretItems> Vault<S> {
         Ok(self.store.probe()?)
     }
 
-    /// Call it when the service starts and after an unlock. Finishes what was interrupted and checks that the active set
-    /// is complete.
+    /// Call it when the service starts and after an unlock. Finishes what was interrupted and checks whether the active
+    /// set is complete.
     pub fn reopen(&mut self) -> Outcome<Status> {
         self.store.probe()?;
         let mut manifest = self.load()?;
+        self.repair(&manifest)?;
         if manifest.staged.is_some_and(|staged| !staged.is_complete) {
             manifest.abandon_staged();
         }
@@ -111,10 +116,14 @@ impl<S: SecretItems> Vault<S> {
         if manifest.is_erasing {
             cleaned?;
         }
-        if let Some(active) = &manifest.active {
-            self.read_all(active.generation)?;
-        }
-        Ok(manifest.status())
+        let is_damaged = match &manifest.active {
+            Some(active) => !self.is_whole(active.generation)?,
+            None => false,
+        };
+        Ok(Status {
+            is_damaged,
+            ..manifest.status()
+        })
     }
 
     /// Saves a complete set next to the active one and reads it back. An earlier staged set is dropped. The returned
@@ -321,6 +330,17 @@ impl<S: SecretItems> Vault<S> {
         })
     }
 
+    /// An error means that the store does not work, which says nothing about the set.
+    fn is_whole(&self, generation: u64) -> Outcome<bool> {
+        let mut is_whole = true;
+        for part in Part::ALL {
+            let name = self.scope.part(generation, part);
+            let stored = self.store.get(&name)?;
+            is_whole &= stored.is_some_and(|sealed| open(&name, &sealed).is_some());
+        }
+        Ok(is_whole)
+    }
+
     fn read_api_key(&self, generation: u64) -> Outcome<ApiKeySecret> {
         Ok(ApiKeySecret {
             key_id: self.read_part(generation, Part::KeyId)?,
@@ -342,26 +362,69 @@ impl<S: SecretItems> Vault<S> {
         }
     }
 
-    /// A damaged manifest is an error and is never replaced: it may name credentials that are still in the store.
+    /// The copy counts only when the manifest is missing or damaged. When neither can be read, that is an error and
+    /// nothing is replaced: they may name credentials that are still in the store.
     fn load(&self) -> Outcome<Manifest> {
-        match self.read(&self.scope.manifest())? {
-            Some(bytes) => Manifest::decode(bytes.expose()).ok_or(VaultError::StorageUnavailable),
-            None => Ok(Manifest::default()),
+        let manifest = self.read_manifest(&self.scope.manifest())?;
+        if let Stored::Whole(manifest) = manifest {
+            return Ok(manifest);
+        }
+        match (manifest, self.read_manifest(&self.scope.manifest_copy())?) {
+            (_, Stored::Whole(copy)) => Ok(copy),
+            (Stored::Missing, Stored::Missing) => Ok(Manifest::default()),
+            _ => Err(VaultError::StorageUnavailable),
         }
     }
 
-    /// Believes the store, not its answer: a write can succeed and still report an error, and the other way round.
+    /// Writes both again when one of them is missing, damaged or older.
+    fn repair(&self, manifest: &Manifest) -> Outcome<()> {
+        for name in [self.scope.manifest(), self.scope.manifest_copy()] {
+            let is_same = match self.read_manifest(&name)? {
+                Stored::Whole(stored) => stored == *manifest,
+                Stored::Missing => *manifest == Manifest::default(),
+                Stored::Damaged => false,
+            };
+            if !is_same {
+                // The one that is left is enough to go on.
+                let _ = self.save(manifest);
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn read_manifest(&self, name: &ItemName) -> Outcome<Stored> {
+        Ok(match self.store.get(name)? {
+            Some(sealed) => open(name, &sealed)
+                .and_then(|bytes| Manifest::decode(bytes.expose()))
+                .map_or(Stored::Damaged, Stored::Whole),
+            None => Stored::Missing,
+        })
+    }
+
+    /// The copy goes first, so it is never older than the manifest. It can be one step ahead after an interruption, and
+    /// every step is safe to go on from: parts are named before they are written and until they are deleted.
     fn save(&self, manifest: &Manifest) -> Outcome<()> {
-        let name = self.scope.manifest();
+        self.save_as(&self.scope.manifest_copy(), manifest)?;
+        self.save_as(&self.scope.manifest(), manifest)
+    }
+
+    /// Believes the store, not its answer: a write can succeed and still report an error, and the other way round.
+    fn save_as(&self, name: &ItemName, manifest: &Manifest) -> Outcome<()> {
         let written = self
             .store
-            .put(&name, &seal(&name, manifest.encode().as_bytes()));
-        if self.load()? == *manifest {
-            Ok(())
-        } else {
-            Err(written.map_or_else(VaultError::from, |()| VaultError::StorageUnavailable))
+            .put(name, &seal(name, manifest.encode().as_bytes()));
+        match self.read_manifest(name)? {
+            Stored::Whole(stored) if stored == *manifest => Ok(()),
+            _ => Err(written.map_or_else(VaultError::from, |()| VaultError::StorageUnavailable)),
         }
     }
+}
+
+enum Stored {
+    Whole(Manifest),
+    Missing,
+    Damaged,
 }
 
 const SEAL_BYTES: usize = 32;
@@ -431,6 +494,7 @@ impl Manifest {
                 .filter(|staged| staged.is_complete)
                 .map(|staged| staged.generation),
             has_leftovers: !self.leftovers.is_empty(),
+            is_damaged: false,
         }
     }
 
