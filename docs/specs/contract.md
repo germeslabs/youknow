@@ -1,0 +1,342 @@
+# Forecast market contract
+
+Status: draft, waiting for approval.
+
+The contract, `YouKnowMarket`, runs forecast rounds, holds buyers' payments and sellers' collateral in USDC, scores revealed forecasts against oracle prices and pays both sides.
+
+The rules and the interface below were designed before the hackathon and tested on a prototype contract that is not part of this repository. No code from the prototype is reused: the contract, its tests and its scripts in this repository are written from scratch during the hackathon, from this document.
+
+## 1. Scope
+
+| Item | Value |
+| --- | --- |
+| Network | Base Sepolia, chain id 84532. Testnet only |
+| Payment token | USDC, 6 decimals, `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| Oracle | Pyth, `0xA2aa501b19aff244D90cc15a4Cf739D2725B5729` |
+| ETH/USD feed | `0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace` |
+| SOL/USD feed | `0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d` |
+
+Not in this version: protocol fee, compensation for a forecast that was sold but not delivered, a minimum history for the rating, an on-chain registry of contract versions.
+
+## 2. Round lifecycle
+
+1. The organizer creates a round: start, duration, basket of assets, reveal window, void delay.
+2. **Before the start**, sellers commit a forecast hash with a price and collateral, and buyers buy copies. Buyers do not see the forecast yet.
+3. **At the start**, commits and purchases close. The delivery server gives buyers the forecast, and they check it against the hash. This step is off-chain.
+4. **After the end**, anyone settles the round with Pyth prices for the start and the end.
+5. **During the reveal window**, anyone who knows a forecast reveals it. The contract checks the hash and stores the score.
+6. Buyers and sellers are paid. An entry that is still unrevealed after the window gets the worst score.
+
+If nobody settles a round, anyone can void it once `end + voidDelay` has passed. Everyone then gets their own money back.
+
+The reveal window is counted from settlement, not from the end of the round, so late settlement does not take time away from the seller.
+
+## 3. Forecast and score
+
+A forecast is one probability per basket asset that its price at the end is higher than at the start. Probabilities are integers in basis points, in the order of the round's `assets`: `6200` is 62%. Below 50% means "more likely not higher".
+
+**Benchmark.** `bytes32(0)` is the US dollar, and it is the one we use. Another feed can be the benchmark, but it cannot be in the basket. The outcome of an asset is:
+
+```text
+up = endAsset * startBenchmark > endBenchmark * startAsset
+```
+
+Both benchmark prices are 1 for the dollar. A tie counts as "not higher". The multiplication must not overflow for any positive `int64` prices.
+
+**Commit hash.**
+
+```text
+commitHash = keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt))
+```
+
+The seller's address is inside the hash, so a copied hash cannot be revealed for another seller. The salt must be 32 new random bytes for every entry. The hash contains neither the chain id nor the contract address, so a fresh salt also keeps entries on different deployments unrelated.
+
+Test vector: round `1`, seller `0x1111111111111111111111111111111111111111`, probabilities `[6200, 4500]`, salt `0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` gives `0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275`. Never use this salt in a real entry.
+
+**Score.** Each probability is first clipped to 20–80%. Any `uint16` value is accepted at reveal: values above 8000, including those above 10000, score as 80%. For one asset with clipped probability `p`, outcome `o` (1 or 0) and side `d` (+1 for the right side, −1 for the wrong side, 0 for exactly 50%):
+
+```text
+s = 0.9 * (1 - 4 * (p - o)^2) + 0.1 * d
+```
+
+The entry's score is the mean over the basket. It is stored as an integer where `1e10` is 100% of the price. Integer math, with probabilities in basis points and `e` as the distance from the outcome (`e = 10000 - p` if the asset ended higher, otherwise `e = p`):
+
+```text
+sum over assets of: 90 * (1e8 - 4 * e^2) + 10 * d * 1e8
+score = sum / assets.length, truncated toward zero
+```
+
+| Stated | Came true | Did not |
+| --- | --- | --- |
+| 50% | 0 | 0 |
+| 55% | +27.1% | −28.9% |
+| 60% | +42.4% | −49.6% |
+| 70% | +67.6% | −96.4% |
+| 80% | +85.6% | −150.4% |
+
+An unrevealed entry scores `-1.6e10`, which is −160%.
+
+## 4. Money
+
+For each copy sold at price `P` with score `S`:
+
+| Case | Seller | Buyer |
+| --- | --- | --- |
+| `S >= 0` | Receives `P × S` | Gets back `P × (1 − S)` |
+| `S < 0` | Loses `P × (−S)` of the collateral | Gets back `P` plus `P × (−S)` |
+| Not revealed in time | Loses `1.6 × P` of the collateral | Gets back `P` plus `1.6 × P` |
+| Round voided | Gets all the collateral back | Gets back `P` |
+
+Example: the price is 10 USDC and the forecast is 80% on one asset. If it comes true, the seller earns 8.56 and the buyer gets 1.44 back. If not, the buyer gets 25.04: their own 10 plus 15.04 from the collateral.
+
+- **Collateral** is 1.6 × P per copy. The worst revealed score is −150.4%, so it always covers the loss.
+- **Copies** are limited to `collateral / (1.6 × P)`, rounded down.
+- **Price** is above zero and a multiple of 5 base units, so that 1.6 × P is a whole number.
+- **Committing is free.** The seller deposits only the collateral.
+- **Rounding:** the seller's share of one copy is `floor(P × S / 1e10)`, rounded down for negative scores too. The buyer gets the rest. Payouts of an entry always add up to its deposits.
+- **Amounts:** with `share = sellerShare(P, S)`, which can be negative, a refund pays `P − share` and a payout pays `collateral + sold × share`. In a voided round they pay `P` and `collateral`. `escrowed` grows by every deposit and shrinks by every claim.
+- **One entry** per seller per round, which cannot be changed or cancelled. **One copy** per buyer per entry.
+- A seller may buy their own entry. It earns nothing: the money moves between their own wallets.
+
+The contract does not send payouts by itself. A participant claims, or anyone triggers the payout for them; the money can only go to that participant. The cost of settling a round does not depend on the number of buyers.
+
+The contract tracks the total of unpaid deposits in `escrowed`. USDC above that total reached the contract outside its functions.
+
+## 5. Roles
+
+| Role | Can do | Cannot do |
+| --- | --- | --- |
+| Organizer: the deployer, permanent | Create rounds, return intercepted payments (section 9) | Change a round, pause, take deposits, choose a price |
+| Relayer: the server wallet, set at deployment | Submit payments signed by participants | Change the amount or the payee, redirect payouts |
+| Anyone | Settle, reveal, mark unrevealed, void, trigger payouts | Receive someone else's money |
+
+There is no proxy, no owner transfer and no address change. A fix is a new deployment: new rounds are created there, and old rounds finish on the old contract.
+
+Until payments are bound to orders (section 9), participants trust the relayer to submit the entry or the purchase they asked for.
+
+## 6. Functions
+
+`Authorization` is `(address from, uint256 validAfter, uint256 validBefore, bytes32 nonce, bytes signature)`.
+
+### Constructor
+
+`constructor(address usdc, address priceSource, address relayer)`. The deployer becomes the organizer.
+
+### Write
+
+| Function | Caller | When |
+| --- | --- | --- |
+| `openRound(uint64 start, uint64 duration, bytes32[] assets, bytes32 benchmark, uint64 revealWindow, uint64 voidDelay)` | Organizer | Any time; `start` is in the future |
+| `commitForecast(uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral)` | Seller, after USDC `approve` | Before the start |
+| `buyForecast(uint256 entryId)` | Buyer, after USDC `approve` | Before the start |
+| `commitForecastWithAuthorization(uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral, Authorization auth)` | Relayer; `auth.from` is the seller | Before the start |
+| `buyForecastWithAuthorization(uint256 entryId, Authorization auth)` | Relayer; `auth.from` is the buyer | Before the start |
+| `settleRound(uint256 roundId, bytes[] startData, bytes[] endData)`, payable | Anyone | From the end of the round, unless it is voided |
+| `revealForecast(uint256 entryId, uint16[] probs, bytes32 salt)` | Anyone who knows the forecast | After settlement, before the reveal deadline |
+| `markUnrevealed(uint256 entryId)` | Anyone | From the reveal deadline |
+| `voidRound(uint256 roundId)` | Anyone | From `end + voidDelay`, if not settled |
+| `claimRefund(uint256 entryId)` | Buyer | Once claimable |
+| `claimRefundFor(uint256 entryId, address buyer)` | Anyone; pays the buyer | Once claimable |
+| `claimPayout(uint256 entryId)` | Seller | Once claimable |
+| `claimPayoutFor(uint256 entryId)` | Anyone; pays the seller | Once claimable |
+| `returnIntercepted(uint256 value, Authorization auth)` | Organizer; pays the signer | Any time |
+
+"Before the start" is `block.timestamp < start`. "From" includes the exact second.
+
+**Once claimable** means:
+
+- the round is voided; or
+- the entry has a score; or
+- the round is settled and the reveal deadline has passed. The payout call then records the −160% score itself; or
+- for `claimPayout` and `claimPayoutFor` only: the round is settled and the entry sold no copies.
+
+An entry without a score:
+
+- A payout of an unsold entry before the reveal deadline does not score it. The entry stays `Committed` and can still be revealed or marked afterwards.
+- A claim at or after the reveal deadline records the −160% score first, also for an entry with no copies sold. The transaction then emits `MarkedUnrevealed` and the claim event.
+- An unsold entry that nobody reveals or claims after the deadline gets its score only when someone calls `markUnrevealed`.
+
+`openRound` returns the new `roundId`, and both commit functions return the new `entryId`. The claim functions return nothing; the amount is in the event.
+
+### Read
+
+- `getRound(uint256 roundId)` and `getEntry(uint256 entryId)` return the full structs. An unknown id returns a struct with status 0.
+- `entryIdOf(uint256 roundId, address seller)`: 0 if there is no entry.
+- `purchaseOf(uint256 entryId, address buyer)` returns `PurchaseStatus`: 0 `None`, 1 `Bought`, 2 `Refunded`.
+- `claimableRefund(uint256 entryId, address buyer)` and `claimablePayout(uint256 entryId)` return `(bool ready, uint256 amount)`. They return `(false, 0)` when there is nothing to claim: no purchase, already claimed, or not claimable yet. They revert only with `UnknownEntry`. After the reveal deadline they report the −160% amounts even before the score is recorded.
+- `revealDeadline(uint256 roundId)` returns `settledAt + revealWindow` as `uint64` for a settled round and 0 otherwise.
+- `maxCopies(uint256 entryId)`, `roundCount()`, `entryCount()`.
+- `commitHashOf(uint256 roundId, address seller, uint16[] probs, bytes32 salt)`.
+- `sellerShare(uint256 price, int256 score)` returns the seller's share of one copy as `int256`. It reverts with `BadPrice` for a price above `uint128` and with `BadScore` for a score outside `int64`.
+- `usdc()`, `priceSource()`, `organizer()`, `relayer()`, `escrowed()`.
+- `accounted(address authorizer, bytes32 nonce)`: whether a signed payment is already accounted for.
+- Constants: `MAX_ASSETS` = 16, `PRICE_STEP` = 5, `COLLATERAL_NUM` = 16, `COLLATERAL_DEN` = 10, `MAX_SPAN` = 30 days, `MIN_WINDOW` = 60 seconds, `SCORE_SCALE` = 1e10, `UNREVEALED_SCORE` = −1.6e10, `MIN_PROBABILITY` = 2000, `MAX_PROBABILITY` = 8000.
+
+### Structs
+
+Field order and types are part of the ABI.
+
+- `Round`: `uint64 start`, `uint64 end`, `uint64 revealWindow`, `uint64 voidDelay`, `uint64 settledAt`, `RoundStatus status`, `uint16 outcomes`, `bytes32 benchmark`, `bytes32[] assets`.
+- `Entry`: `address seller`, `uint64 roundId`, `EntryStatus status`, `bool payoutClaimed`, `bytes32 commitHash`, `uint128 price`, `uint128 collateral`, `uint64 sold`, `int64 score`.
+- `RoundStatus`: 0 `None`, 1 `Open`, 2 `Settled`, 3 `Voided`.
+- `EntryStatus`: 0 `None`, 1 `Committed`, 2 `Revealed`, 3 `Unrevealed`.
+
+Bit `i` of `outcomes` is 1 when asset `i` ended higher. Round and entry ids start at 1. `end` is `start + duration`. Events carry prices, outcomes and scores in 256-bit types although the structs store them in narrower ones; this is intentional.
+
+### Validation
+
+- The lead time to the start and the duration are each above zero and at most 30 days.
+- The reveal window and the void delay are each at least `MIN_WINDOW` (60 seconds) and at most 30 days.
+- A basket has 1 to 16 assets, with no duplicates, no zero feed and no benchmark.
+- The collateral covers at least one copy. Price and collateral fit in `uint128`. Collateral above a whole number of copies is accepted and returned with the payout.
+- A stored score is always within `[-1.6e10, 1e10]`.
+- A zero commit hash is rejected.
+- The contract cannot check the length of a hidden forecast. A forecast of the wrong length can be sold but never revealed, so clients must check it before committing.
+
+## 7. Events
+
+- `RoundOpened(uint256 indexed roundId, uint64 start, uint64 end, bytes32[] assets, bytes32 benchmark, uint64 revealWindow, uint64 voidDelay)`
+- `ForecastCommitted(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, bytes32 commitHash, uint256 price, uint256 collateral, uint256 maxCopies)`
+- `ForecastBought(uint256 indexed roundId, uint256 indexed entryId, address indexed buyer, uint256 price, uint256 sold)`
+- `RoundSettled(uint256 indexed roundId, uint256 outcomes, uint64 settledAt, uint64 revealDeadline, int64[] startPrices, int64[] endPrices)`
+- `ForecastRevealed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, uint16[] probs, int256 score)`, with the probabilities as submitted, before clipping, so that anyone can recompute the commit hash from the event. The score uses the clipped values
+- `MarkedUnrevealed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, int256 score)`
+- `RefundClaimed(uint256 indexed roundId, uint256 indexed entryId, address indexed buyer, uint256 amount)`
+- `PayoutClaimed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, uint256 amount)`
+- `RoundVoided(uint256 indexed roundId)`
+- `InterceptedReturned(address indexed authorizer, bytes32 indexed nonce, uint256 amount)`
+
+Both payment paths emit the same `ForecastCommitted` and `ForecastBought`. Price arrays follow the order of `assets`; a benchmark other than the dollar comes last. Prices come without their exponent: the app takes it from its own list of feeds.
+
+## 8. Oracle
+
+The market reads prices through the interface `IPriceSource`, so tests can replace Pyth. The Pyth implementation is the contract `PythPriceSource`:
+
+- `updateFee(bytes[] updateData) view returns (uint256)`
+- `pricesAt(bytes32[] feedIds, uint64 timestamp, bytes[] updateData) payable returns (Price[])`, where `Price` is `int64 price`, `int32 expo`, `uint64 publishTime`.
+
+The Pyth adapter calls `parsePriceFeedUpdatesUnique`, which accepts only the first price at or after the requested second, and no later than 60 seconds after it. Whoever settles the round therefore cannot choose a convenient price.
+
+- The caller pays the Pyth fee in ETH: `updateFee(startData) + updateFee(endData)`. The market returns the excess. The adapter requires the exact fee, because Pyth keeps any excess.
+- The market rejects a wrong number of prices with `BadOracleData`, a price that is not positive or is older than the requested second with `BadOraclePrice(index)`, and a different exponent for the same feed at the start and the end with `ExpoMismatch(index)`.
+- If Pyth has no price within those 60 seconds, the round cannot be settled and is voided after the void delay. The deposits stay locked until then.
+- The adapter is deployed with `constructor(address pyth, uint64 maxDelay)` and `maxDelay` = 60. Both are permanent and readable through `pyth()` and `maxDelay()`. A price published exactly at `timestamp + maxDelay` is accepted.
+- `BadOraclePrice(index)` and `ExpoMismatch(index)` carry the position in the feed list: basket first, benchmark last. For each feed the checks run in this order: positive price, publish time, exponent.
+
+## 9. Signed payments (x402)
+
+An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it and pays the gas. The agent needs neither ETH nor `approve`. This is the message x402 clients sign, which is why the market does not use `ReceiveWithAuthorization`.
+
+- The contract sets the payee (itself) and the amount (the collateral or the price). They are never taken from the request.
+- It uses the USDC variant with `bytes signature`, which also accepts smart wallets through EIP-1271.
+- Both payment paths share the same rules, copy limit and one-per-participant checks.
+- After a successful commit or purchase, the pair `(from, nonce)` is marked as accounted.
+- The signed paths reject an authorization whose `validBefore` is later than the round start, with `AuthorizationTooLong`. An authorization that outlives a rejected commit or purchase could still be submitted to USDC by anyone.
+
+**Intercepted payments.** Anyone who sees a signed authorization can submit it to USDC directly. The money then arrives with no entry or purchase. `returnIntercepted` returns it to the signer when all of these hold:
+
+- the pair is not accounted yet;
+- USDC reports the authorization as used, through `authorizationState(authorizer, nonce)`;
+- the signature is valid for this signer, this contract, this amount, these times and this nonce. The digest is the EIP-712 hash of USDC's `TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)` with `to` set to this contract, under USDC's own `DOMAIN_SEPARATOR()`. A signer without code is checked with ECDSA, a signer with code through EIP-1271;
+- the balance above `escrowed` covers the amount.
+
+It marks the pair as accounted before the transfer. USDC does not distinguish a used authorization from a cancelled one, and it does not store the amount: the same nonce could have been signed for a different one. So only the organizer can call this function, after finding the transaction and checking that it holds a USDC `Transfer` from the signer to the market for exactly this amount. Otherwise the caller would pay out someone else's surplus. Deposits of entries and purchases are never at risk.
+
+**Next version.** The nonce will carry a hash of the order, so that the relayer cannot replace the forecast or the entry a participant signed for.
+
+## 10. Errors
+
+Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `ZeroAddress` applies to each of the three constructor arguments. `NotBuyer` means the address has no purchase of this entry. In `openRound`, a zero feed in the basket gives `BadBasket`, checked before `BenchmarkInBasket`. On the signed paths the order is `NotRelayer`, then the row for the commit or the purchase, then `AuthorizationTooLong`, then the USDC transfer.
+
+| Where | Errors |
+| --- | --- |
+| Constructor | `ZeroAddress` |
+| `openRound` | `NotOrganizer`, `BadSchedule`, `BadBasket`, `BenchmarkInBasket` |
+| Commit, both paths | `UnknownRound`, `RoundStarted`, `AlreadyCommitted`, `ZeroHash`, `BadPrice`, `BadCollateral` |
+| Purchase, both paths | `UnknownEntry`, `RoundStarted`, `AlreadyBought`, `SoldOut` |
+| Signed paths | `NotRelayer`, `AuthorizationTooLong`; USDC's own errors pass through |
+| `settleRound` | `UnknownRound`, `RoundNotOpen`, `RoundNotEnded`, `InsufficientFee`, `BadOracleData`, `BadOraclePrice(uint256 index)`, `ExpoMismatch(uint256 index)`, `EthRefundFailed` |
+| `voidRound` | `UnknownRound`, `RoundNotOpen`, `VoidTooEarly` |
+| `revealForecast` | `UnknownEntry`, `RoundNotSettled`, `AlreadyScored`, `RevealWindowClosed`, `WrongForecastLength`, `HashMismatch` |
+| `markUnrevealed` | `UnknownEntry`, `RoundNotSettled`, `AlreadyScored`, `RevealWindowOpen` |
+| `claimRefund`, `claimRefundFor` | `UnknownEntry`, `NotBuyer`, `RefundAlreadyClaimed`, `NotClaimableYet` |
+| `claimPayout`, `claimPayoutFor` | `UnknownEntry`, `NotSeller` (`claimPayout` only), `PayoutAlreadyClaimed`, `NotClaimableYet` |
+| `returnIntercepted` | `NotOrganizer`, `AlreadyAccounted`, `AuthorizationNotUsed`, `BadSignature`, `NoSurplus` |
+| `maxCopies`, `claimableRefund`, `claimablePayout` | `UnknownEntry` |
+| `sellerShare` | `BadPrice`, `BadScore` |
+| Pyth adapter | `ZeroPythAddress`, `WrongFee(uint256 sent, uint256 required)` |
+| Score library | `EmptyForecast` |
+
+## 11. Security requirements
+
+- Every state-changing function is protected against reentrancy and updates state before a transfer. Token transfers are checked: a failed transfer reverts the call. `settleRound` calls the oracle and returns excess ETH, so it is covered too.
+- `sum of payouts == sum of deposits` for every entry, whatever the score, the payment path or the order of claims.
+- One participant's claim never depends on another participant claiming first.
+- USDC can block an address. A blocked participant must not stop payouts to the others.
+
+**Known limits**
+
+- After `end + voidDelay`, whoever is losing can void a round that nobody settled and avoid the loss. Settlement stays possible after that moment until someone voids. The protection is operational: the void delay is much longer than the time needed to settle.
+- The delivery server sees forecasts before the round starts and may fail to deliver one. The contract does not compensate for that.
+- Until payments are bound to orders, the relayer is trusted with every signed payment: a dishonest relayer could use an authorization for a different entry or purchase of the same amount, including a commit in the signer's name.
+- There is one relayer, forever. If its key is lost or it runs out of ETH, only the direct path works. Anyone who sees the relayer's pending transaction can also submit the authorization to USDC first and make the signed call fail; the money is then returned by hand.
+- Returning intercepted money is manual and relies on the organizer's check described in section 9. The organizer is trusted with money above `escrowed`, and with nothing else.
+- A seller who misses the reveal window loses the collateral of all sold copies, even if the forecast was right. Buyers have no reason to reveal, so in practice only the seller or the server does.
+- The whole collateral is locked until settlement or void, including the part above the sold copies.
+- An unsold entry whose payout was claimed before the reveal deadline, or never claimed, gets its −160% score only when someone calls `markUnrevealed`. The operator must call it for every unscored entry after each reveal window, or a bad unsold forecast stays out of the rating.
+- Committing is free and the smallest price is 5 base units, so nothing limits mass registration of entries and wallets.
+- The organizer chooses the reveal window and the void delay of each round, down to 60 seconds. A window too short to reveal in would make sold entries score −160%. Participants should check a round's parameters before they commit or buy.
+- The price source is trusted. One feed without a price blocks the settlement of the whole round.
+- If nobody settles, deposits can stay locked for up to 90 days: lead time, duration and void delay of 30 days each.
+- The token must have no transfer fee and no rebasing. USDC has neither.
+- The code has not been audited.
+
+## 12. Required tests
+
+The contract is ready to deploy when these pass:
+
+1. **Formula:** every row of the score table, and 50% scores zero on either outcome.
+2. **Clipping:** 95% scores as 80%, 5% as 20%.
+3. **Timing:** commits and purchases at or after the start are rejected.
+4. **Limit:** a copy beyond the collateral is not sold.
+5. **Length:** a forecast shorter or longer than the basket is not revealed.
+6. **Benchmark:** a round with its benchmark in the basket is not created.
+7. **Unrevealed:** after the window, the buyer gets the price plus 1.6 of the price.
+8. **Deadline:** `markUnrevealed` before settlement and before the reveal deadline is rejected.
+9. **Void:** without oracle prices everyone gets their money back.
+10. **Balance:** payouts equal deposits, and a second claim is rejected.
+
+Also:
+
+- The commit hash matches the test vector.
+- With baskets of 9 and 16 assets, outcomes at index 8 and above land in their own bits.
+- Payouts triggered by a third party go to the participant, and are rejected before the entry is claimable.
+- A fuzz test: for any score and any order of claims, payouts equal deposits and `escrowed` ends at zero.
+- Reentry through the ETH refund in `settleRound` is rejected.
+- A signed call after the start reverts, and the money stays with the signer.
+- A signed call with `validBefore` later than the round start is rejected.
+- A reveal window or a void delay below 60 seconds is rejected.
+- `voidRound` one second before `end + voidDelay` is rejected, and `settleRound` still works after that moment until someone voids.
+- A reveal at exactly the reveal deadline is rejected.
+- A tie in price counts as "not higher".
+- A negative score at the price of 5 base units is rounded against the seller and stays within the collateral.
+- An unsold entry is paid out before the deadline and can still be marked afterwards.
+- A round with a benchmark other than the dollar settles correctly.
+- A participant blocked by USDC does not stop the claims of the others.
+- A smart wallet (EIP-1271) buys a copy and gets an intercepted payment returned.
+- An authorization already used by a commit or a purchase cannot be returned.
+- A wrong signature, amount or payee, an expired or not yet valid authorization, and a repeated one are rejected.
+- Both payment paths in one round balance to zero after reveal, after the deadline and after a void.
+- A returned payment never touches market money. The same authorization cannot be returned twice, even when another intercepted payment of the same amount is on the contract.
+- The signed paths also pass on a Base Sepolia fork with the real USDC.
+
+## 13. Delivery stages
+
+Each stage is a separate pull request.
+
+1. This specification.
+2. Foundry project, contract interfaces and the score library. The app can build against the ABI from here.
+3. Rounds, commits and purchases with `approve`.
+4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
+5. Pyth adapter and the deployment script, then a trial round on Base Sepolia.
+6. Signed payments and recovery of intercepted payments. A deployed contract cannot change, so this stage ends with a new deployment.
