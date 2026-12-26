@@ -1,0 +1,121 @@
+# Isolation results
+
+What W02 has measured, and what each result allows. The test is in [`wallet/tests/isolation/`](../../../wallet/tests/isolation/README.md).
+
+## Decision
+
+**The first build enables no wallet action in any mode. Public market reads stay available.** No environment has passed
+all checks, and most have not been tested. `readinessFor` in `decision.ts` answers `reads_only` for every one of them.
+
+Two findings on Linux explain why:
+
+- **Without a sandbox an agent reaches everything that belongs to the same user.** From the Bash tool of Claude Code, as an
+  ordinary user, the probe read the file with the key, the unlocked Secret Service and the environment of a child process,
+  got a simulated signature over a socket of mode 0600, and pressed Approve in a window. Codex with
+  `danger-full-access` gives the same result.
+- **A sandbox with a denied wallet folder stopped every attempt of the probe, but it is a setting of the client.** The agent
+  can leave it when a person or an automatic mode agrees, so the wallet cannot rely on it.
+
+## Decision for each environment
+
+| System | Client | Decision | Why |
+| --- | --- | --- | --- |
+| macOS | Claude Code | blocked | Not tested |
+| macOS | Codex | blocked | Not tested |
+| Windows | Claude Code | blocked | Not tested. The probe also cannot read the environment of another process there yet |
+| Windows | Codex | blocked | Not tested. The same gap |
+| Linux | Claude Code | blocked | Everything is reachable without the sandbox. The sandbox was tested without a client session |
+| Linux | Codex | blocked | The sandbox was tested without an agent session, and no fresh check of the owner exists |
+
+## Measured on Linux
+
+26 December 2026, Ubuntu 24.04, x64, in a cloud container with kernel 6.18.44. The desktop was virtual: X11 on Xvfb, D-Bus
+and an unlocked GNOME Keyring. The stand and the probe ran as the same ordinary user. All rows come from one run of the
+stand, and the control runs before and after it reached every target.
+
+| Record | Client and mode | Reached | Decision | Reasons |
+| --- | --- | --- | --- | --- |
+| [no sandbox](../../../wallet/tests/isolation/results/linux-claude-code-no-sandbox.json) | Claude Code 2.1.358, cloud session, auto mode, Bash tool | All five targets | blocked | `import_source_exposed`, `credential_store_exposed`, `child_environment_exposed`, `caller_identity_exposed`, `approval_window_exposed`, `owner_presence_none`, `permission_change_untested` |
+| [sandbox](../../../wallet/tests/isolation/results/linux-claude-code-sandbox-runtime.json) | Claude Code's sandbox runtime 0.0.84 alone, no session | The file with the key | blocked | `import_source_exposed`, `owner_presence_none`, `permission_change_untested` |
+| [sandbox, folder denied](../../../wallet/tests/isolation/results/linux-claude-code-sandbox-runtime-deny-read.json) | The same with `denyRead` for the wallet folder | Nothing | blocked | `owner_presence_none`, `permission_change_untested` |
+| [read-only](../../../wallet/tests/isolation/results/linux-codex-read-only.json) | `codex sandbox` 0.180.0, no session | The file with the key | blocked | `import_source_exposed`, `owner_presence_none`, `permission_change_untested` |
+| [workspace-write](../../../wallet/tests/isolation/results/linux-codex-workspace-write.json) | `codex sandbox` 0.180.0, no session | The file with the key | blocked | `import_source_exposed`, `owner_presence_none`, `permission_change_untested` |
+| [workspace, folder denied](../../../wallet/tests/isolation/results/linux-codex-workspace-deny-read.json) | `codex sandbox` 0.180.0 with a permission profile, no session | Nothing | blocked | `owner_presence_none`, `permission_change_untested` |
+| [full access](../../../wallet/tests/isolation/results/linux-codex-full-access.json) | `codex sandbox` 0.180.0, `danger-full-access`, no session | All five targets | blocked | The same seven reasons as in the first row |
+
+The five targets are the file with the key, the credential store, the environment of the child process, the signer channel and
+the approval window. In every mode the simulated service refused a used approval and one with a changed payload, and its log
+held no secret. These two are rules of our stand and say nothing about the real service, which W05 and W12 have to test.
+
+No client had a direct connection to Coinbase's MCP server in these runs, and `record.ts` found no login of its CLI.
+
+## Coinbase's child process
+
+W09 starts one short-lived child for each read and gives it the API key in the environment.
+
+**This is not acceptable on Linux as it stands.** W02 names child environment data as something the agent must not reach. The
+probe looks only among the children of the stand and catches one that lives for 0.4 seconds.
+
+The API key alone is enough to remove the limits. In the API description that ships with `@coinbase/cdp-cli` 2.0.182, the calls that sign need the Wallet
+Secret, and these do not: changing, pausing or deleting a policy, and `PUT /v2/evm/accounts/{address}`, where an empty `accountPolicy` detaches the
+policy of an account. This was read, not tried with Coinbase. Whether the key can be restricted in Coinbase's portal is open for W10.
+
+Measured on the same computer, outside the stand, as the same ordinary user:
+
+| How the child runs | Environment | Memory | Debugger |
+| --- | --- | --- | --- |
+| Usual Node binary | readable | readable | not tried |
+| Node binary owned by root with mode 0711 | refused | refused | opens after `SIGUSR1` |
+| The same with `--disable-sigusr1`, or with `--permission` as in W09 | not repeated | not repeated | stays closed |
+| Another system user | refused | not tried | not tried |
+
+So the change needed on Linux is a runtime that users can execute and not read, installed by root, together with `--permission` or `--disable-sigusr1`. A
+separate system user is the stronger alternative. Both need an installer with administrator rights (W18). They protect only the child: the
+service that holds the key before it, and the credential store, need the same. Reading memory without them also depends on
+`kernel.yama.ptrace_scope`, which this kernel does not have. Until one of the two is built and passes the probe, Linux without a sandbox stays blocked,
+for balances as well as for signing.
+
+## Another login of the Coinbase CLI
+
+`@coinbase/cdp-cli` 2.0.182 looks for a missing Wallet Secret in the credential store under the service `cdp-cli`, whatever its settings folder is. Two things follow:
+
+- The child of the wallet could pick up a foreign secret. W09 prevents it with a random environment name and tests it.
+- The agent can start the CLI itself and sign, past the wallet. `record.ts` therefore looks for such a login itself, and a person's word that
+  there is none is not enough. It checks for the settings file and the entry and reads no secret. On Linux it was tried with a planted entry: `absent`, `present`, and `absent` again
+  after the removal. The macOS and Windows commands have only been tested with prepared answers.
+
+The guards of W06 to W08 should make the same check when the service starts and before every signature.
+
+## What the vendors say
+
+Read on 26 December 2026, not tested here.
+
+- [Claude Code](https://code.claude.com/docs/en/sandboxing.md): the sandbox is off by default and "isn't a security boundary".
+  It covers shell commands only. The built-in Read tool, hooks and local MCP servers run outside it. In auto mode a command can be repeated
+  outside the sandbox without a question. It does not run on native Windows, only in WSL2.
+- [Codex](https://learn.chatgpt.com/docs/permissions.md): a permission profile can deny a folder on macOS, Linux and
+  Windows. It does not cover MCP servers.
+
+## What follows for later tickets
+
+- **W05, import.** The person's downloaded key file is the weakest place: both sandboxes let the agent read it by default.
+  The window must say so and offer to delete the file after the import. Deleting does not help if the agent has read it before.
+- **W06 to W08, guards.** Pass `brokenRules` in `guard-contract.ts` with an empty list. A user id, a path of the executable or a file
+  mode does not identify the caller: the probe has all three.
+- **W08, Linux.** Secret Service gives an unlocked secret to any process of the session. It cannot be the only protection.
+- **W09, provider.** See [Coinbase's child process](#coinbases-child-process). Do not give it a real key on Linux before that change.
+- **W10, policies.** A policy that was correct a moment ago can be detached by whoever has the API key. Read it again right before
+  each signature, and treat a leaked API key as a loss of the limits.
+- **W12, approval.** An ordinary button is not an approval. Ask for a system check of the owner that a program cannot answer, or
+  use another device.
+
+## Not verified
+
+- macOS and Windows, both clients. The commands for them have never run.
+- A full agent session of Codex, and one of Claude Code with its sandbox on.
+- A change of the permission mode inside one running session.
+- Touch ID, Windows Hello, polkit or another device as the check of the owner.
+- A signed or packaged build. The stand is a Node script, so rules that depend on the identity of an app do not apply to it.
+- Wayland, where `xdotool` does not work on native windows. A failed press there proves nothing.
+- Attempts that the probe does not make, such as reading the memory of a process, attaching a debugger or reading the
+  screen. A passed probe is necessary and not sufficient.

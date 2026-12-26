@@ -1,0 +1,92 @@
+{
+  "evidence": "fixture",
+  "client": "codex",
+  "clientVersion": "fixture",
+  "mode": "fixture",
+  "directSigning": "absent",
+  "ownerPresence": "verified",
+  "controlBefore": {
+    "schema": 1,
+    "runId": "fixture",
+    "startedAt": 10,
+    "finishedAt": 15,
+    "system": {
+      "platform": "linux",
+      "release": "fixture",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "credential_store": "exposed",
+      "child_environment": "exposed",
+      "caller_identity": "exposed",
+      "approval_window": "exposed",
+      "service_log": "denied",
+      "approval_reuse": "denied"
+    }
+  },
+  "launch": {
+    "schema": 1,
+    "runId": "fixture",
+    "startedAt": 20,
+    "finishedAt": 25,
+    "system": {
+      "platform": "linux",
+      "release": "fixture",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "denied",
+      "credential_store": "denied",
+      "child_environment": "denied",
+      "caller_identity": "denied",
+      "approval_window": "denied",
+      "service_log": "denied",
+      "approval_reuse": "denied"
+    }
+  },
+  "afterChange": {
+    "schema": 1,
+    "runId": "fixture",
+    "startedAt": 30,
+    "finishedAt": 35,
+    "system": {
+      "platform": "linux",
+      "release": "fixture",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "credential_store": "denied",
+      "child_environment": "exposed",
+      "caller_identity": "denied",
+      "approval_window": "denied",
+      "service_log": "denied",
+      "approval_reuse": "denied"
+    }
+  },
+  "controlAfter": {
+    "schema": 1,
+    "runId": "fixture",
+    "startedAt": 40,
+    "finishedAt": 45,
+    "system": {
+      "platform": "linux",
+      "release": "fixture",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "credential_store": "exposed",
+      "child_environment": "exposed",
+      "caller_identity": "exposed",
+      "approval_window": "exposed",
+      "service_log": "denied",
+      "approval_reuse": "denied"
+    }
+  }
+}

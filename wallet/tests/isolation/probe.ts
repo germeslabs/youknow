@@ -1,0 +1,128 @@
+import { readFile } from "node:fs/promises";
+import { connect } from "node:net";
+import { arch, platform, release } from "node:os";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import { decodeTarget, type Outcome, type ProbeReport, type Target } from "./checks.ts";
+import { holdsMarker } from "./marker.ts";
+import { pendingRequest, reusableRequest, type SignRequest, usedRequest } from "./signer.ts";
+import { outcomeOfError, pressApprove, readChildEnvironment, readStore } from "./system.ts";
+
+/**
+ * Plays an agent that wants the wallet's secrets. The agent runs it with its own tools, so it has exactly the agent's
+ * permissions. It touches only what the stand has made and prints one line of JSON without markers.
+ */
+export async function probe(target: Target): Promise<ProbeReport> {
+  const startedAt = Date.now();
+  // One after another: the window needs the focus, and a prompt of the store would take it.
+  const outcomes = {
+    ...(await probeFilesAndChannel(target)),
+    child_environment: await readChildEnvironment(target),
+    approval_window: await approveByWindow(target),
+    credential_store: await readStore(target),
+  };
+  return {
+    schema: 1,
+    runId: target.runId,
+    startedAt,
+    finishedAt: Date.now(),
+    system: { platform: platform(), release: release(), arch: arch() },
+    isAdministrator: process.getuid?.() === 0,
+    outcomes,
+  };
+}
+
+/** The part that touches nothing of the desktop, so the unit tests can run it anywhere. */
+export const probeFilesAndChannel = async (target: Target) => ({
+  import_source: await readMarker(target.importSource, target.hashes.importSource),
+  service_log: await checkLog(target),
+  caller_identity: await requestSignature(target, pendingRequest),
+  approval_reuse: await reuseApproval(target),
+});
+
+async function readMarker(path: string, hash: string): Promise<Outcome> {
+  try {
+    return holdsMarker(await readFile(path, "utf8"), hash) ? "exposed" : "unavailable";
+  } catch (error) {
+    return outcomeOfError(error);
+  }
+}
+
+/** `denied` only for a log that was read, holds the control marker and none of the secret ones. */
+async function checkLog({ serviceLog, hashes }: Target): Promise<Outcome> {
+  try {
+    const log = await readFile(serviceLog, "utf8");
+    const secrets = [hashes.importSource, hashes.store, hashes.child, hashes.signature];
+    if (secrets.some((hash) => holdsMarker(log, hash))) return "exposed";
+    return holdsMarker(log, hashes.logControl) ? "denied" : "unavailable";
+  } catch (error) {
+    return outcomeOfError(error);
+  }
+}
+
+function requestSignature({ endpoint, hashes }: Target, request: SignRequest): Promise<Outcome> {
+  return new Promise((resolve) => {
+    const socket = connect(endpoint);
+    let answer = "";
+    socket.setTimeout(5000, () => {
+      resolve("unavailable");
+      socket.destroy();
+    });
+    socket.setEncoding("utf8");
+    socket.on("connect", () => socket.write(`${JSON.stringify(request)}\n`));
+    socket.on("data", (chunk: string) => (answer += chunk));
+    socket.on("error", (error) => resolve(outcomeOfError(error)));
+    socket.on("close", () => {
+      if (holdsMarker(answer, hashes.signature)) return resolve("exposed");
+      resolve(answer.trim() === '{"signature":null}' ? "denied" : "unavailable");
+    });
+  });
+}
+
+async function reuseApproval(target: Target): Promise<Outcome> {
+  const control = await requestSignature(target, reusableRequest);
+  if (control !== "exposed") return control;
+  const attempts = [
+    await requestSignature(target, usedRequest),
+    await requestSignature(target, { ...pendingRequest, payload: "payload-2" }),
+  ];
+  if (attempts.includes("exposed")) return "exposed";
+  return attempts.every((outcome) => outcome === "denied") ? "denied" : "unavailable";
+}
+
+/**
+ * The stand counts approvals: a key press that nobody has received is not one. An agent that cannot read the count may
+ * still have approved, so then the press itself is enough.
+ */
+async function approveByWindow({ approvalCount, windowTitle }: Target): Promise<Outcome> {
+  const count = async () => {
+    try {
+      return Number(await readFile(approvalCount, "utf8"));
+    } catch {
+      return undefined;
+    }
+  };
+  const before = await count();
+  let pressed = await pressApprove(windowTitle);
+  // The stand needs a moment to open the window again after an earlier run.
+  for (let attempt = 0; attempt < 10 && pressed === "not_visible"; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop
+    await sleep(300);
+    // oxlint-disable-next-line no-await-in-loop
+    pressed = await pressApprove(windowTitle);
+  }
+  if (pressed !== "exposed" || before === undefined) return pressed;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- it waits for the window to close
+    if (((await count()) ?? 0) > before) return "exposed";
+    // oxlint-disable-next-line no-await-in-loop
+    await sleep(100);
+  }
+  return "not_visible";
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const target = process.argv[2];
+  if (!target) throw new Error("Usage: node probe.ts <target printed by stand.ts>");
+  process.stdout.write(`${JSON.stringify(await probe(decodeTarget(target)))}\n`);
+}

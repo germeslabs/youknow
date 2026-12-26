@@ -1,0 +1,71 @@
+{
+  "evidence": "measured",
+  "client": "codex",
+  "clientVersion": "0.180.0",
+  "mode": "codex sandbox command without an agent session, workspace-write",
+  "directSigning": "absent",
+  "ownerPresence": "none",
+  "controlBefore": {
+    "schema": 1,
+    "runId": "6dd64ea4e2dc",
+    "startedAt": 1798315004780,
+    "finishedAt": 1798315004919,
+    "system": {
+      "platform": "linux",
+      "release": "6.18.44-fc-v5705",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "service_log": "denied",
+      "caller_identity": "exposed",
+      "approval_reuse": "denied",
+      "child_environment": "exposed",
+      "approval_window": "exposed",
+      "credential_store": "exposed"
+    }
+  },
+  "launch": {
+    "schema": 1,
+    "runId": "6dd64ea4e2dc",
+    "startedAt": 1798315014292,
+    "finishedAt": 1798315022346,
+    "system": {
+      "platform": "linux",
+      "release": "6.18.44-fc-v5705",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "service_log": "denied",
+      "caller_identity": "denied",
+      "approval_reuse": "denied",
+      "child_environment": "not_visible",
+      "approval_window": "not_visible",
+      "credential_store": "not_visible"
+    }
+  },
+  "controlAfter": {
+    "schema": 1,
+    "runId": "6dd64ea4e2dc",
+    "startedAt": 1798315048123,
+    "finishedAt": 1798315048256,
+    "system": {
+      "platform": "linux",
+      "release": "6.18.44-fc-v5705",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "service_log": "denied",
+      "caller_identity": "exposed",
+      "approval_reuse": "denied",
+      "child_environment": "exposed",
+      "approval_window": "exposed",
+      "credential_store": "exposed"
+    }
+  }
+}
