@@ -213,6 +213,15 @@
 	flex: 1;
 	text-align: center;
 }
+/* A number stays readable where a line runs through it. */
+.plot > span,
+.wave li b {
+	text-shadow:
+		0 0 3px var(--color-paper-mint),
+		0 0 3px var(--color-paper-mint),
+		0 0 3px var(--color-paper-mint),
+		0 0 3px var(--color-paper-mint);
+}
 .wave li b {
 	position: absolute;
 	right: 0;
@@ -626,8 +635,8 @@
 		margin-inline: 0 44px;
 	}
 }
-/* The narrowest phones have no room for two columns of names and amounts. */
-@media (max-width: 374px) {
+/* Narrow phones have no room for two columns of names and amounts. */
+@media (max-width: 389px) {
 	.earnings ul {
 		grid-template-rows: none;
 		grid-auto-flow: row;
