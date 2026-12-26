@@ -152,7 +152,7 @@ export function LinesChart({
 					</small>
 				))}
 				{/* On a phone the names are below the chart, so the two marked lines have theirs here too. A scale would be under them. */}
-				{drawn.map(({ id, name, ys, end }, i) =>
+				{drawn.map(({ id, name, end }, i) =>
 					marks.length === 0 && (i === 0 || i === lines.length - 1) ? (
 						<span
 							key={id}
@@ -163,7 +163,14 @@ export function LinesChart({
 								i === 0 ? styles.over : styles.under,
 							)}
 							style={{
-								top: `${(besideEnd(ys, i === 0) / HEIGHT) * 100}%`,
+								top: `${
+									(besideEnds(
+										drawn.map(({ ys }) => ys),
+										i === 0,
+									) /
+										HEIGHT) *
+									100
+								}%`,
 							}}
 						>
 							{name}
@@ -226,9 +233,11 @@ export function LinesChart({
 	);
 }
 
-/** Where the name of a line has room at its right end: above all of that end, or below it. */
-const besideEnd = (ys: readonly number[], isAbove: boolean) =>
-	(isAbove ? Math.min : Math.max)(...ys.slice(-Math.ceil(ys.length * 0.4)));
+/** Where a name has room at the right side: above the ends of all lines, or below them. */
+const besideEnds = (lines: readonly (readonly number[])[], isAbove: boolean) =>
+	(isAbove ? Math.min : Math.max)(
+		...lines.flatMap((ys) => ys.slice(-Math.ceil(ys.length * 0.4))),
+	);
 
 /** A line that leaves every point level, so it never goes beyond the points. */
 export function curve(ys: readonly number[], xOf: (i: number) => number) {
