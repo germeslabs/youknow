@@ -2,18 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { type Draw, Engraving } from "#/widgets/banknotes/engraving";
-import { blend, NOTE } from "#/widgets/banknotes/press";
+import { blend, NOTE, paperFor } from "#/widgets/banknotes/press";
+import { DisplayText } from "@/components/ui/display-text";
 import { Heading } from "@/components/ui/heading";
 import { Slider } from "@/components/ui/slider";
-import type { Stake } from "./example";
+import { Stat, StatGroup } from "@/components/ui/stat";
+import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
 
 type Paper = keyof typeof NOTE;
 
 const TAU = Math.PI * 2;
-
-/** The paper of a note by its level: docs/specs/site.md, section 6. */
-const paperFor = (confidence: number): Paper =>
-	confidence < 65 ? 60 : confidence < 75 ? 70 : 80;
 
 const RAYS = 8;
 
@@ -55,7 +54,7 @@ export function StakeSlider({
 }: {
 	price: string;
 	/** From the least to the most confident seller, one for each percent. */
-	stakes: readonly Stake[];
+	stakes: readonly { confidence: number; earns: string; pays: string }[];
 }) {
 	const [index, setIndex] = useState(stakes.length - 1);
 	const stake = stakes[index];
@@ -69,21 +68,18 @@ export function StakeSlider({
 	const { confidence, earns, pays } = stake;
 	return (
 		<div
-			className="grid rounded-lg px-5 pt-8 pb-6 transition-colors duration-300 motion-reduce:transition-none md:px-12 md:py-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-x-10"
-			style={{ background: NOTE[paper].paper }}
+			className={cn(
+				NOTE[paper].paperClass,
+				"grid rounded-lg px-5 pt-8 pb-6 transition-colors duration-300 motion-reduce:transition-none md:px-12 md:py-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-x-10",
+			)}
 		>
 			<div className="min-w-0 lg:self-end">
-				<Heading size="lg" className="lg:text-[46px]">
-					Sellers can’t just say 80%
-				</Heading>
+				<Heading size="section">Sellers can’t just say 80%</Heading>
 				<p className="mt-7 mb-3 font-heading text-[30px] leading-none font-medium tracking-[-.03em] whitespace-nowrap md:mt-9 md:text-[40px]">
 					“I’m{" "}
-					<b
-						className="text-[50px] font-semibold tracking-[-.04em] md:text-[68px]"
-						style={{ color: NOTE[paper].a }}
-					>
+					<DisplayText size="percent" style={{ color: NOTE[paper].a }}>
 						{confidence}%
-					</b>{" "}
+					</DisplayText>{" "}
 					sure”
 				</p>
 				<Slider
@@ -112,28 +108,25 @@ export function StakeSlider({
 				</div>
 			</div>
 			<div className="min-w-0 lg:mt-6 lg:self-start">
-				<dl className="grid max-w-[480px] grid-cols-2 gap-x-6">
+				<StatGroup className="grid max-w-[480px] grid-cols-2 gap-x-6 md:gap-x-6">
 					{[
 						["All three right", "the seller earns", earns],
 						["All three wrong", "the seller pays the buyer", pays],
 					].map(([when, what, amount]) => (
-						<div key={when} className="flex flex-col">
-							<dt className="flex-1 text-[15px] leading-[1.35]">
-								<span className="block font-semibold">{when}</span> {what}
-							</dt>
-							<dd className="mt-1.5 font-heading text-[32px] leading-none font-medium tracking-[-.04em] md:text-[40px]">
-								{amount}{" "}
-								<small className="font-sans text-[15px] font-normal tracking-normal">
-									USDC
-								</small>
-							</dd>
-						</div>
+						<Stat
+							key={when}
+							label={when}
+							description={what}
+							value={amount}
+							unit="USDC"
+							size="amount"
+						/>
 					))}
-				</dl>
-				<p className="mt-5 max-w-[60ch] text-[15px] text-pretty">
+				</StatGroup>
+				<Text size="detail" className="mt-5 max-w-[60ch] text-pretty">
 					The forecast costs {price} USDC. When all three calls are wrong, the
 					buyer also gets this price back.
-				</p>
+				</Text>
 			</div>
 		</div>
 	);

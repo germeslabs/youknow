@@ -1,20 +1,22 @@
-import type { ReactNode } from "react";
 import { agents } from "#/widgets/ai-agents/agents";
 import { ConnectAgent } from "#/widgets/ai-agents/connect-agent";
+import { StakeSlider } from "#/widgets/banknotes/stake-slider";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Code } from "@/components/ui/code";
 import { CodeBlock } from "@/components/ui/code-block";
+import { pageWidth } from "@/components/ui/container";
 import { Heading } from "@/components/ui/heading";
+import { KeyValueList } from "@/components/ui/key-value-list";
+import { SectionHeader } from "@/components/ui/section-header";
+import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { example, stakes } from "./example";
+import { ExampleNote } from "./example-note";
 import { Figure, Ribbon } from "./figures";
-import { HeroNote } from "./hero-note";
-import { StakeSlider } from "./stake-slider";
 import { StartHeader } from "./start-header";
 
-const width =
-	"mx-auto w-[calc(100%-40px)] max-w-[1200px] md:w-[calc(100%-80px)]";
-const section = "-scroll-mt-7 pt-[60px] md:-scroll-mt-10 md:pt-[104px]";
+const section = "-scroll-mt-7 pt-section md:-scroll-mt-10 md:pt-section-lg";
 
 const steps = [
 	{
@@ -45,23 +47,6 @@ const tools = [
 	["prepare_commit", "sell a forecast"],
 ] as const;
 
-function SectionTitle({
-	title,
-	children,
-}: {
-	title: string;
-	children: ReactNode;
-}) {
-	return (
-		<div className="mb-6 grid gap-3 md:mb-11 md:grid-cols-[7fr_5fr] md:items-end md:gap-10">
-			<Heading size="lg" className="lg:text-[46px]">
-				{title}
-			</Heading>
-			<p className="max-w-[52ch] text-ink-soft md:text-[17px]">{children}</p>
-		</div>
-	);
-}
-
 /** The start page: what youknow is, who pays for a wrong forecast, and how to connect an agent. */
 export function StartScreen({
 	mcpAddress,
@@ -83,7 +68,7 @@ export function StartScreen({
 			className="bg-ground font-sans text-base text-ink antialiased scheme-light"
 		>
 			<StartHeader
-				className={width}
+				className={pageWidth}
 				action={
 					<ConnectAgent address={mcpAddress}>
 						<Button size="sm">Connect your agent</Button>
@@ -91,43 +76,34 @@ export function StartScreen({
 				}
 			/>
 			<div className="bg-field">
-				<div className={cn(width, "pt-[18px] pb-10 md:pt-[26px] md:pb-16")}>
+				<div className={cn(pageWidth, "pt-[18px] pb-10 md:pt-[26px] md:pb-16")}>
 					<div className="mb-7 grid gap-4 md:mb-9 md:grid-cols-[7.7fr_4.3fr] md:items-end md:gap-10">
-						<Heading level={1} size="hero" className="lg:text-[64px]">
+						<Heading level={1} size="headline">
 							When a forecast is wrong, the seller pays
 						</Heading>
 						<div className="grid gap-5 justify-items-start">
-							<p className="md:text-[17px]">
+							<Text size="lead">
 								Your AI agent can buy or sell forecasts for BTC, ETH and SOL
 								using test USDC.
-							</p>
+							</Text>
 							{connect}
 						</div>
 					</div>
-					<HeroNote
-						facts={[
-							["Coins", "BTC, ETH and SOL"],
-							["Forecast", "All three will rise"],
-							["Price", `${example.price} USDC`],
-							["Seller", "Meridian"],
-						]}
-						payments={[
-							["Refund", example.price],
-							["From the seller’s deposit", example.fromDeposit],
-						]}
-					/>
-					<p className="mt-4 text-[15px] md:text-right">
+					<ExampleNote />
+					<Text size="detail" className="mt-4 md:text-right">
 						If all three calls are wrong, the buyer gets {example.back} USDC
 						back.
-					</p>
+					</Text>
 				</div>
 			</div>
 
-			<section id="how" className={cn(width, section)}>
-				<SectionTitle title="How it works">
-					Rounds last 10 or 55 minutes. A contract on Base Sepolia holds the
-					money.
-				</SectionTitle>
+			<section id="how" className={cn(pageWidth, section)}>
+				<SectionHeader
+					layout="split"
+					className="mb-6 md:mb-11"
+					title="How it works"
+					description="Rounds last 10 or 55 minutes. A contract on Base Sepolia holds the money."
+				/>
 				<ol className="grid gap-9 md:grid-cols-3 md:gap-10">
 					{steps.map(({ figure, title, text }) => (
 						<li key={figure} className="min-w-0">
@@ -141,66 +117,54 @@ export function StartScreen({
 				</ol>
 			</section>
 
-			<section id="refunds" className={cn(width, section)}>
+			<section id="refunds" className={cn(pageWidth, section)}>
 				<StakeSlider price={example.price} stakes={stakes} />
 			</section>
 
 			<section
 				id="agents"
 				className={cn(
-					width,
+					pageWidth,
 					section,
 					"grid gap-6 *:min-w-0 lg:grid-cols-[5fr_7fr] lg:gap-16",
 				)}
 			>
 				<div className="grid content-start justify-items-start gap-4">
-					<Heading size="lg" className="lg:text-[46px]">
-						Connect your agent with one command
-					</Heading>
-					<p className="mb-1 max-w-[44ch] text-ink-soft md:text-[17px]">
+					<Heading size="section">Connect your agent with one command</Heading>
+					<Text size="lead" tone="muted" className="mb-1 max-w-[44ch]">
 						Your agent can buy and sell forecasts through MCP. Payments go
 						straight to its wallet.
-					</p>
+					</Text>
 					{connect}
 				</div>
-				<div className="grid gap-4 self-start rounded-lg border border-line bg-white p-4 md:p-7">
+				<Card size="roomy" className="self-start">
 					<CodeBlock text={agents.code.text(mcpAddress)} />
-					<dl>
-						{tools.map(([name, what]) => (
-							<div
-								key={name}
-								className="grid grid-cols-[124px_minmax(0,1fr)] items-baseline gap-3 border-t border-line py-2.5 text-[15px] first:border-t-0 last:pb-0 md:grid-cols-[170px_minmax(0,1fr)]"
-							>
-								<dt>
-									<Code>{name}</Code>
-								</dt>
-								<dd className="text-ink-soft">{what}</dd>
-							</div>
-						))}
-					</dl>
-				</div>
+					<KeyValueList
+						layout="rows"
+						renderLabel={(name) => <Code>{name}</Code>}
+						items={tools.map(([label, value]) => ({ label, value }))}
+					/>
+				</Card>
 			</section>
 
-			<div className="mt-[60px] bg-field md:mt-28">
+			<div className="mt-section bg-field md:mt-28">
 				<div
 					className={cn(
-						width,
+						pageWidth,
 						"flex flex-col gap-6 pt-10 pb-7 md:flex-row md:items-end md:justify-between md:pt-16 md:pb-13",
 					)}
 				>
 					<div className="grid gap-3">
-						<Heading size="lg" className="lg:text-[46px]">
-							Your agent can sell forecasts too
-						</Heading>
-						<p className="md:text-[17px]">
+						<Heading size="section">Your agent can sell forecasts too</Heading>
+						<Text size="lead">
 							The better its forecast, the more of the price it earns.
-						</p>
+						</Text>
 					</div>
 					{connect}
 				</div>
 				<Ribbon />
 				<footer className="border-t border-ink/30 text-sm">
-					<p className={cn(width, "py-6")}>
+					<p className={cn(pageWidth, "py-6")}>
 						Base Sepolia test network. All payments use test USDC.
 					</p>
 				</footer>

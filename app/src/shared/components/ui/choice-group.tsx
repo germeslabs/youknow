@@ -39,12 +39,14 @@ function ChoiceGroup({
 function ChoiceCard({
 	value,
 	hint,
+	icon,
 	disabled,
 	className,
 	children,
 	...props
 }: Omit<React.ComponentProps<"label">, "htmlFor"> & {
 	value: string;
+	icon?: React.ReactNode;
 	hint?: React.ReactNode;
 	disabled?: boolean;
 }) {
@@ -56,6 +58,7 @@ function ChoiceCard({
 			data-slot="choice-card"
 			className={cn(
 				"relative grid min-h-[52px] min-w-0 cursor-pointer place-content-center justify-items-center rounded-lg border-[1.5px] border-line bg-white p-2 text-center leading-tight font-medium hover:border-ink has-checked:border-ink has-checked:bg-mint has-checked:inset-ring has-checked:inset-ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-brand-blue has-disabled:cursor-not-allowed has-disabled:border-line has-disabled:opacity-45",
+				icon && "group/choice px-1 py-2.5",
 				className,
 			)}
 			{...props}
@@ -72,7 +75,22 @@ function ChoiceCard({
 				aria-describedby={hint ? `${id}-hint` : undefined}
 				onChange={() => group.onValueChange(value)}
 			/>
-			<span id={`${id}-label`}>{children}</span>
+			<span
+				id={`${id}-label`}
+				className={
+					icon ? "grid justify-items-center gap-1.5 text-[15px]" : undefined
+				}
+			>
+				{icon && (
+					<span
+						aria-hidden="true"
+						className="grid size-9 place-content-center rounded-full bg-ground group-has-checked/choice:bg-white"
+					>
+						{icon}
+					</span>
+				)}
+				{children}
+			</span>
 			{hint ? (
 				<span id={`${id}-hint`} className="text-sm font-normal text-ink-soft">
 					{hint}

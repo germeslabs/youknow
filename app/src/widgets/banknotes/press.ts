@@ -4,12 +4,30 @@ type Radius = (angle: number) => number;
 type Tier = keyof typeof PLATES;
 /** The same id and tier always print the same rosette. */
 type Mark = { id: string; tier: Tier };
-export type Ink = { paper: string; plate: string; a: string; b: string };
+export type Ink = { paperClass: string; plate: string; a: string; b: string };
+
+export const paperFor = (confidence: number) =>
+	confidence < 65 ? 60 : confidence < 75 ? 70 : 80;
 
 export const NOTE = {
-	60: { paper: "#FBE7CB", plate: "#F8D9AE", a: "#00705F", b: "#C2401C" },
-	70: { paper: "#E8E2FA", plate: "#D5CBF5", a: "#4A2BB3", b: "#C81F5F" },
-	80: { paper: "#DDF3EA", plate: "#BFE8D9", a: "#2B34B5", b: "#DB4527" },
+	60: {
+		paperClass: "bg-paper-sand",
+		plate: "#F8D9AE",
+		a: "#00705F",
+		b: "#C2401C",
+	},
+	70: {
+		paperClass: "bg-paper-lilac",
+		plate: "#D5CBF5",
+		a: "#4A2BB3",
+		b: "#C81F5F",
+	},
+	80: {
+		paperClass: "bg-paper-mint",
+		plate: "#BFE8D9",
+		a: "#2B34B5",
+		b: "#DB4527",
+	},
 } satisfies Record<number, Ink>;
 
 const TAU = Math.PI * 2;

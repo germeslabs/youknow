@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { pageWidth } from "@/components/ui/container";
 import { Logo } from "@/components/ui/logo";
+import { cn } from "@/lib/utils";
 
-function Banknote() {
+function HeaderEngraving() {
 	return (
 		<svg
 			aria-hidden="true"
@@ -26,7 +28,7 @@ function Banknote() {
 				{Array.from({ length: 42 }, (_, i) => i * 5 - 15).map((y) => (
 					<path
 						key={y}
-						d={`M0 ${y} q100 ${Math.sin(y / 30) * 36} 200 0 t200 0 t200 0`}
+						d={`M0 ${y} q100 ${(Math.sin(y / 30) * 36).toFixed(2)} 200 0 t200 0 t200 0`}
 					/>
 				))}
 			</g>
@@ -55,15 +57,23 @@ function UiKitPage({
 	children: ReactNode;
 }) {
 	return (
-		<div className="min-h-dvh bg-[#f4f7f6] text-[#17174a] antialiased scheme-light">
-			<header className="border-b border-[#d3dbd9]">
-				<div className="mx-auto flex min-h-16 max-w-[1128px] items-center gap-3 px-4 sm:gap-5 sm:px-6">
+		<div className="min-h-dvh bg-ground text-ink antialiased scheme-light">
+			<header className="border-b border-line">
+				<div
+					className={cn(
+						pageWidth,
+						"flex min-h-[60px] items-center gap-2 sm:gap-5 md:min-h-[72px]",
+					)}
+				>
 					<a href="/" className="focus-visible:outline-offset-4">
-						<Logo label="youknow home" className="h-6 w-28 sm:h-7 sm:w-32" />
+						<Logo
+							label="youknow home"
+							className="h-5 w-[91px] min-[360px]:h-6 min-[360px]:w-28 sm:h-7 sm:w-32"
+						/>
 					</a>
 					<a
 						href="/ui-kit"
-						className="border-l border-[#b0bfbb] pl-3 font-medium underline-offset-4 hover:underline focus-visible:outline-offset-4 sm:pl-5"
+						className="border-l border-[#b0bfbb] pl-2 whitespace-nowrap font-medium underline-offset-4 hover:underline focus-visible:outline-offset-4 sm:pl-5"
 					>
 						UI Kit
 					</a>
@@ -89,11 +99,11 @@ function UiKitPage({
 					</Button>
 				</div>
 			</header>
-			<div className="mx-auto grid max-w-[1128px] gap-5 px-4 py-6 sm:px-6 sm:py-8">
-				<div className="relative isolate overflow-hidden rounded-lg bg-[#bfe8d9] px-5 py-6 sm:px-9 sm:py-8">
-					<Banknote />
+			<div className={cn(pageWidth, "grid gap-5 py-6 sm:py-8 *:min-w-0")}>
+				<div className="relative isolate overflow-hidden rounded-lg bg-mint-strong px-5 py-6 sm:px-9 sm:py-8">
+					<HeaderEngraving />
 					<div className="relative">
-						<h1 className="font-[family-name:var(--besley)] text-[38px] font-medium leading-tight tracking-[-.028em] sm:text-[56px]">
+						<h1 className="font-[family-name:var(--besley)] text-[36px] wrap-break-word font-medium leading-tight tracking-[-.028em] sm:text-[56px]">
 							{title}
 						</h1>
 						<p className="mt-2 max-w-[18ch] sm:max-w-none">{description}</p>

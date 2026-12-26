@@ -16,10 +16,8 @@ export const example = {
 	fromDeposit: usdc(-result(80, false)),
 };
 
-export type Stake = { confidence: number; earns: string; pays: string };
-
 /** The same forecast at every confidence that has a side, from 51% to the limit of the contract, 80%. */
-export const stakes: readonly Stake[] = Array.from({ length: 30 }, (_, i) => {
+export const stakes = Array.from({ length: 30 }, (_, i) => {
 	const confidence = 51 + i;
 	return {
 		confidence,
