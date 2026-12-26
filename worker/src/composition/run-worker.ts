@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import type { Logger } from "#/platform/logging/logger";
 import { startLoop } from "#/platform/runtime/loop";
+import { inTransaction } from "#/platform/sqlite/transaction";
 import {
   forgetOtherLoops,
   holdsLease,
@@ -89,7 +90,10 @@ export async function runWorker(
       step: async () => {
         if (!leaseIsUsable()) return;
         await step(context);
-        saveStep(db, name, now());
+        // A step can outlive the lease. The next worker may not run this loop, and would then never touch the row again.
+        inTransaction(db, () => {
+          if (holdsLease(db, holder)) saveStep(db, name, now());
+        });
       },
       onError: (error) => logger.error({ err: error, loop: name }, "step failed"),
     }),
