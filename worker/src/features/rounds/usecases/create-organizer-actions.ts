@@ -23,6 +23,11 @@ const UNREADABLE_AFTER_MS = 3 * 60_000;
 const PREPARE_RETRY_MS = 15_000;
 
 type Market = { deployment: Deployment; rounds: Round[] };
+type OpenRequest = {
+  request: RoundRequest;
+  deployment: Deployment;
+  template: (typeof roundTemplates)[keyof typeof roundTemplates];
+};
 
 /**
  * Chooses the next transaction of the organizer: first settling, then voiding what can never be settled, then settling
@@ -73,6 +78,8 @@ export function createOrganizerActions(deps: {
     const { block, isDelayed } = state;
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
     const markets = await readMarkets(block.number);
+    // Before any action: a settlement goes first, and the next step may not be able to read the market again.
+    const openRequests = reconcileRequests(markets, time);
 
     const ended = markets
       .flatMap(({ deployment, rounds }) => rounds.map((round) => ({ deployment, round })))
@@ -118,8 +125,8 @@ export function createOrganizerActions(deps: {
     hasJustRetried = retry !== undefined;
     if (retry) return retry;
 
-    for (const request of requests.queued()) {
-      const action = await prepareRequest(request, markets, time, isDelayed);
+    for (const request of openRequests) {
+      const action = await prepareRequest(request, isDelayed);
       if (action) return action;
     }
 
@@ -221,37 +228,55 @@ export function createOrganizerActions(deps: {
     }
   }
 
-  /** Opens a requested round, or records what became of the request when there is nothing to send. */
+  /**
+   * Finishes the requests whose outcome this reading shows: the round is there, or the start has passed. Returns the ones
+   * that can still be opened.
+   */
+  function reconcileRequests(markets: Market[], time: bigint): OpenRequest[] {
+    return requests.queued().flatMap((request): OpenRequest[] => {
+      const { id, chainId, start } = request;
+      const finish = (result: RequestResult) => {
+        requests.finish(id, result);
+        return [];
+      };
+      const deployment = deployments.find(
+        (item) => item.chainId === chainId && item.market === request.market,
+      );
+      if (!deployment) {
+        return finish({ state: "failed", reason: "the worker does not watch this market" });
+      }
+      // Not read in this step. The next one tries again, also after the start: the round may exist, opened by an earlier
+      // process, and only a reading can tell.
+      const rounds = markets.find((market) => market.deployment === deployment)?.rounds;
+      if (!rounds) return [];
+
+      try {
+        const template = roundTemplates[parseTemplate(request.template)];
+        // Before the time: the round may have been opened just before its start.
+        const existing = findRound(rounds, start, template.duration);
+        if (existing) return finish({ state: "done", roundId: existing.id });
+        if (time >= start) return finish({ state: "failed", reason: "the start has passed" });
+        return [{ request, deployment, template }];
+      } catch (error) {
+        onError(error, `request ${id}`);
+        return [];
+      }
+    });
+  }
+
+  /** Opens a requested round, or fails the request when the deployment is wrong. */
   async function prepareRequest(
-    request: RoundRequest,
-    markets: Market[],
-    time: bigint,
+    { request: { id, start }, deployment, template }: OpenRequest,
     isDelayed: (actionKey: string) => boolean,
   ): Promise<RoundAction | undefined> {
-    const { id, chainId, start } = request;
-    const finish = (result: RequestResult): undefined => {
-      requests.finish(id, result);
-    };
-    const fail = (reason: string) => finish({ state: "failed", reason });
-    const deployment = deployments.find(
-      (item) => item.chainId === chainId && item.market === request.market,
-    );
-    if (!deployment) return fail("the worker does not watch this market");
-    // Not read in this step. The next one tries again, also after the start: the round may exist, opened by an earlier
-    // process, and only a reading can tell.
-    const rounds = markets.find((market) => market.deployment === deployment)?.rounds;
-    if (!rounds) return undefined;
-
+    // Its contract was missing when the worker started. The request waits until it is found, or until the start.
+    if (!watched.includes(deployment)) return undefined;
     try {
-      const template = roundTemplates[parseTemplate(request.template)];
-      // Before the time: the round may have been opened just before its start.
-      const existing = findRound(rounds, start, template.duration);
-      if (existing) return finish({ state: "done", roundId: existing.id });
-      if (time >= start) return fail("the start has passed");
-      // Its contract was missing when the worker started. The request waits until it is found, or until the start.
-      if (!watched.includes(deployment)) return undefined;
       const mistakes = await findMistakes(deployment);
-      if (mistakes.length > 0) return fail(mistakes.join(". "));
+      if (mistakes.length > 0) {
+        requests.finish(id, { state: "failed", reason: mistakes.join(". ") });
+        return undefined;
+      }
       if (isDelayed(openKey(deployment, start, template.duration))) return undefined;
       return openRound(deployment, start, template);
     } catch (error) {
