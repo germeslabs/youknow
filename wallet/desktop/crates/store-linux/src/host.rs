@@ -71,7 +71,7 @@ impl Host {
             .connect()
             .await
             .map_err(|_| SessionProblem::NoDesktop)?;
-        check_session(&bus).await
+        checked_desktop(&bus).await.map(|_| ())
     }
 
     pub async fn session_of(&self, process: u32) -> PeerSession {
@@ -96,10 +96,10 @@ impl Host {
     }
 }
 
-pub(crate) async fn check_session(bus: &Connection) -> Result<(), SessionProblem> {
+pub(crate) async fn checked_desktop(bus: &Connection) -> Result<OwnedObjectPath, SessionProblem> {
     let read = async {
-        let session = desktop_session(bus).await?;
-        let session = properties(bus, &session, "org.freedesktop.login1.Session").await?;
+        let desktop = desktop_session(bus).await?;
+        let session = properties(bus, &desktop, "org.freedesktop.login1.Session").await?;
         let text = |name| {
             session
                 .get(name)
@@ -119,7 +119,7 @@ pub(crate) async fn check_session(bus: &Connection) -> Result<(), SessionProblem
         } else if flag("Active") != Some(true) || flag("LockedHint") != Some(false) {
             Err(SessionProblem::NotInFront)
         } else {
-            Ok(())
+            Ok(desktop)
         })
     };
     read.await.unwrap_or(Err(SessionProblem::NoDesktop))

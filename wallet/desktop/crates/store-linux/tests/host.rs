@@ -16,6 +16,7 @@ use youknow_wallet_store_linux::{
 use zbus::{Connection, ObjectPath, OwnedObjectPath, OwnedVariant, connection::Builder, fdo};
 
 const DESKTOP: &str = "/org/freedesktop/login1/session/_32";
+const OTHER_DESKTOP: &str = "/org/freedesktop/login1/session/_33";
 const SSH: &str = "/org/freedesktop/login1/session/_35";
 const SOON: Duration = Duration::from_millis(300);
 
@@ -40,13 +41,20 @@ impl Manager {
     }
 }
 
-struct User;
+#[derive(Clone, Default)]
+struct User {
+    switched: Arc<Mutex<bool>>,
+}
 
 #[zbus::interface(name = "org.freedesktop.login1.User")]
 impl User {
     #[zbus(property)]
     fn display(&self) -> (String, OwnedObjectPath) {
-        ("2".into(), path(DESKTOP))
+        if *self.switched.lock().unwrap() {
+            ("3".into(), path(OTHER_DESKTOP))
+        } else {
+            ("2".into(), path(DESKTOP))
+        }
     }
 }
 
@@ -107,6 +115,7 @@ fn dismissed() -> Reply {
 }
 
 struct Authority {
+    switches: Option<User>,
     without_prompt: Reply,
     /// `None` when the owner does not answer.
     with_prompt: Option<Reply>,
@@ -137,6 +146,9 @@ impl Authority {
             return self.without_prompt.clone();
         }
         *self.prompts.lock().unwrap() += 1;
+        if let Some(user) = &self.switches {
+            *user.switched.lock().unwrap() = true;
+        }
         if let Some(is_locked) = &self.locks {
             *is_locked.lock().unwrap() = true;
         }
@@ -160,8 +172,12 @@ impl Computer {
         let prompts = Arc::clone(&authority.prompts);
         let services = Builder::address(bus.address.as_str())
             .serve_at("/org/freedesktop/login1", Manager)
-            .serve_at("/org/freedesktop/login1/user/_1000", User)
+            .serve_at(
+                "/org/freedesktop/login1/user/_1000",
+                authority.switches.clone().unwrap_or_default(),
+            )
             .serve_at(DESKTOP, session)
+            .serve_at(OTHER_DESKTOP, Session::default())
             .serve_at("/org/freedesktop/PolicyKit1/Authority", authority)
             .name("org.freedesktop.login1")
             .name("org.freedesktop.PolicyKit1")
@@ -188,6 +204,7 @@ impl Computer {
 fn polkit(without_prompt: Reply, with_prompt: Option<Reply>) -> Authority {
     Authority {
         without_prompt,
+        switches: None,
         with_prompt,
         locks: None,
         prompts: Arc::default(),
@@ -327,6 +344,21 @@ async fn a_lock_during_the_prompt_voids_the_answer() {
         PresenceError::Unavailable
     );
     assert_eq!(computer.prompts(), 1);
+}
+
+#[tokio::test]
+async fn a_different_open_desktop_cannot_finish_the_prompt() {
+    let authority = Authority {
+        switches: Some(User::default()),
+        ..confirms()
+    };
+    let computer = Computer::new(Session::default(), authority).await;
+    assert_eq!(
+        computer.verify().await.unwrap_err(),
+        PresenceError::Unavailable
+    );
+    assert_eq!(computer.prompts(), 1);
+    assert_eq!(computer.host.check_session().await, Ok(()));
 }
 
 #[tokio::test]
