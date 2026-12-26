@@ -355,6 +355,52 @@ it("checks every overdue round in turn when the answers are slow", async () => {
   expect(checked).toEqual([...ids, ...ids]);
 });
 
+it("gives checks, voiding and opening their turn while many settlements keep failing", async () => {
+  const ids = [1n, 2n, 3n, 4n, 5n, 6n, 7n];
+  rounds.set(
+    old,
+    ids.map((id) => round(id, TEN + Number(id))),
+  );
+  const choose = actions();
+  time = TEN + 8 * HOUR;
+  const failures = new Map<string, { count: number; until: number }>();
+  const step = async () => {
+    delayed = new Set([...failures].filter(([, { until }]) => time < until).map(([key]) => key));
+    const key = (await choose())?.key ?? "nothing";
+    if (key.startsWith("settle:")) {
+      // The pauses of the queue after an urgent action has failed.
+      const count = (failures.get(key)?.count ?? 0) + 1;
+      failures.set(key, { count, until: time + Math.min(5 * 2 ** (count - 1), 15) });
+    }
+    time += 3;
+    return key;
+  };
+
+  const keys: string[] = [];
+  for (let index = 0; index < 20; index++) keys.push(await step());
+  expect(keys.slice(0, 7)).toEqual(ids.map((id) => settleKey(old, Number(id))));
+  expect(checked).toEqual(ids);
+  expect(keys).toContain(openKey(TEN + 9 * HOUR));
+  // They are still tried again.
+  expect(keys.slice(7).filter((key) => key.startsWith("settle:")).length).toBeGreaterThan(5);
+
+  hopeless.add(6n);
+  time += 60;
+  const later: string[] = [];
+  for (let index = 0; index < 7; index++) later.push(await step());
+  expect(later).toContain(`void:${old.market}:6`);
+});
+
+it("tries a new settlement before the ones that have failed", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  const choose = actions({});
+  time = TEN + 3_300;
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+  rounds.set(old, [round(1n, TEN), round(2n, TEN)]);
+  expect((await choose())?.key).toBe(settleKey(old, 2));
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+});
+
 it("voids a round whose stored prices the contract refuses for good", async () => {
   rounds.set(old, [round(1n, TEN)]);
   hopeless.add(1n);
