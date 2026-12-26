@@ -1,6 +1,9 @@
 import type { Deployment } from "@youknow/shared";
+import { openDatabase } from "@youknow/shared/db";
 import { beforeEach, expect, it } from "vitest";
 import type { Entry, Round } from "#/platform/chain/read-rounds";
+import { createLogger } from "#/platform/logging/logger";
+import { createProblems, type ProblemBook } from "#/platform/problems/create-problems";
 import type { ClaimAnswer, ClaimQuestion, RefundState } from "../ports/claims";
 import { createClaims } from "./create-claims";
 import type { ClosedEntry } from "./create-entry-look";
@@ -75,7 +78,7 @@ function closed(entry: Partial<Entry> = {}, round: Partial<Round> = {}): ClosedE
   };
 }
 
-function claims() {
+function claims(book?: ProblemBook) {
   const { chooseAction, onReverted } = createClaims({
     entries: {
       look: async () => found,
@@ -98,7 +101,10 @@ function claims() {
         }));
       },
     },
-    reportProblem: (code, subject) => problems.push(`${code} ${subject}`),
+    reportProblem: (code, subject, isOpen, details) => {
+      problems.push(`${code} ${subject}`);
+      book?.set(code, subject, isOpen, details);
+    },
     onError: (error) => {
       throw error;
     },
@@ -190,13 +196,21 @@ it("gives up after five failures also when transactions are mined and revert, un
 });
 
 it("gives up on a buyer who cannot be paid after five rejections, and pays the others", async () => {
-  const next = claims();
+  using db = openDatabase();
+  const book = createProblems({
+    db,
+    logger: createLogger({ level: "silent" }),
+    now: () => time * 1_000,
+  });
+  const open = db.prepare("SELECT code, subject FROM worker_problems WHERE resolved_at IS NULL");
+  const next = claims(book);
   for (let i = 0; i < 5; i++) {
     const action = await next();
     expect(action?.key).toBe(refundKey(alice));
     expect(problems).toEqual([]);
     action?.onRejected?.({ reason: "Blocked" });
   }
+  expect(open.all()).toEqual([{ code: "claim_blocked", subject: refundKey(alice) }]);
   const problem = `claim_blocked ${refundKey(alice)}`;
   expect(problems).toEqual([problem]);
   expect((await next())?.key).toBe(refundKey(bob));
