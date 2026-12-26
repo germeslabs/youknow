@@ -6,6 +6,7 @@ import { createViemEventSource } from "#/features/events/adapters/viem-event-sou
 import { createEventReader } from "#/features/events/usecases/create-event-reader";
 import type { ChainClient } from "#/platform/chain/client";
 import type { Logger } from "#/platform/logging/logger";
+import { createSenderStep, type SenderSettings } from "./sender-step";
 
 export type StepContext = {
   /**
@@ -24,15 +25,20 @@ export type LoopDefinition = {
 };
 
 const nothingToDoYet = async () => {};
+const nothingToSendYet = async () => undefined;
 
-/** The four loops of the worker. Each one runs on its own: a slow or failing one does not hold up the others. */
+/**
+ * The loops of the worker. Each one runs on its own: a slow or failing one does not hold up the others. The two senders
+ * are there only when there is something to send from and a market to send to.
+ */
 export function createLoops(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
   deployments: Deployment[];
+  sending?: SenderSettings;
 }): LoopDefinition[] {
-  const { db, client, logger, deployments } = deps;
+  const { db, client, logger, deployments, sending } = deps;
   const readEvents = createEventReader({
     source: createViemEventSource(client, logger),
     store: createSqliteEventStore(db),
@@ -46,9 +52,29 @@ export function createLoops(deps: {
     { name: "events", intervalMs: 10_000, step: readEvents },
     // Gets the missing signed prices of open rounds.
     { name: "prices", intervalMs: 3_000, step: nothingToDoYet },
+    ...(sending ? createSenderLoops({ db, client, logger, sending }) : []),
+  ];
+}
+
+function createSenderLoops(deps: {
+  db: SqliteDatabase;
+  client: ChainClient;
+  logger: Logger;
+  sending: SenderSettings;
+}): LoopDefinition[] {
+  const { organizer, relayer } = deps.sending.accounts;
+  return [
     // Sends from the organizer wallet: opens, settles, voids and marks.
-    { name: "organizer", intervalMs: 3_000, step: nothingToDoYet },
+    {
+      name: "organizer",
+      intervalMs: 3_000,
+      step: createSenderStep({ ...deps, account: organizer, chooseAction: nothingToSendYet }),
+    },
     // Sends from the relayer wallet: payments, reveals, refunds and payouts.
-    { name: "relayer", intervalMs: 1_000, step: nothingToDoYet },
+    {
+      name: "relayer",
+      intervalMs: 1_000,
+      step: createSenderStep({ ...deps, account: relayer, chooseAction: nothingToSendYet }),
+    },
   ];
 }

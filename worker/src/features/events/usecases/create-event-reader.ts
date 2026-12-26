@@ -30,6 +30,12 @@ export function createEventReader(deps: {
     reportProblem("rpc_behind", deployment.market, isBehind(latest.time));
 
     const cursor = store.loadCursor(deployment);
+    // Another node answered before and knows more. This one may show transactions in blocks that no longer count.
+    // Or the chain was reorganized, so the end is read again as soon as a node has reached the cursor.
+    if (cursor && latest.number < cursor.blockNumber) {
+      rereadAt.delete(deployment);
+      return;
+    }
     const isRereadDue = startedAt - (rereadAt.get(deployment) ?? -Infinity) >= REREAD_EVERY_MS;
     const next = cursor ? cursor.blockNumber + 1 : deployment.deployBlock;
     let cursorBlock = cursor?.blockNumber;
