@@ -42,6 +42,9 @@ let results: Map<string, RequestResult>;
 let mistakes: string[];
 let hopeless: Set<bigint>;
 let checked: bigint[];
+let nextCheck: Map<bigint, number>;
+/** Seconds. */
+let checkTakes: number;
 let reads: bigint[][];
 
 beforeEach(() => {
@@ -58,6 +61,8 @@ beforeEach(() => {
   mistakes = [];
   hopeless = new Set();
   checked = [];
+  nextCheck = new Map();
+  checkTakes = 0;
   reads = [];
 });
 
@@ -85,9 +90,11 @@ function actions(
       return 40n;
     },
     voidCheck: {
-      isDue: () => true,
+      nextAt: (_, { id }) => nextCheck.get(id) ?? 0,
       isHopeless: async (_, { id }) => {
         checked.push(id);
+        nextCheck.set(id, (time + 60) * 1_000);
+        time += checkTakes;
         return hopeless.has(id);
       },
       forget: () => {},
@@ -307,4 +314,21 @@ it("settles instead of voiding while it has prices, and opens rounds while it ha
   hopeless.clear();
   expect((await choose())?.key).toBe(openKey(TEN + 9 * HOUR));
   expect(checked).toEqual([1n]);
+});
+
+it("checks every overdue round in turn when the answers are slow", async () => {
+  const ids = [1n, 2n, 3n, 4n, 5n];
+  rounds.set(
+    old,
+    ids.map((id) => round(id, TEN + Number(id))),
+  );
+  withoutPrices = new Set(ids);
+  checkTakes = 12;
+  const choose = actions({});
+  time = TEN + 8 * HOUR;
+  for (let step = 0; step < 10; step++) {
+    await choose();
+    time += 3;
+  }
+  expect(checked).toEqual([...ids, ...ids]);
 });

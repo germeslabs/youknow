@@ -36,7 +36,7 @@ export function createClaims(deps: {
   }): Promise<RoundAction | undefined> {
     const { block, isDelayed } = state;
     // Every time, because a problem that is not reported any more counts as gone.
-    for (const [key, reason] of blocked) reportProblem("claim_blocked", key, true, { reason });
+    for (const [key, reason] of blocked) reportBlocked(key, reason);
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
     const found = (await entries.look(block.number)).filter((item) => mayClaim(item, time));
 
@@ -81,8 +81,15 @@ export function createClaims(deps: {
     return ({ reason }: { reason: string }) => {
       const count = (rejections.get(key) ?? 0) + 1;
       rejections.set(key, count);
-      if (count >= REJECTIONS_TO_BLOCK) blocked.set(key, reason);
+      if (count < REJECTIONS_TO_BLOCK) return;
+      blocked.set(key, reason);
+      // At once: the worker may stop before the next look.
+      reportBlocked(key, reason);
     };
+  }
+
+  function reportBlocked(key: string, reason: string): void {
+    reportProblem("claim_blocked", key, true, { reason });
   }
 
   /** Paid out, scored and refunded to every buyer. A claim that nobody can receive counts as done. */

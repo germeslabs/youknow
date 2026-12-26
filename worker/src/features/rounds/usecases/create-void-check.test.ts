@@ -92,10 +92,8 @@ it("stores new prices that the contract accepts, so that the round is settled", 
 
 it("asks about one round once a minute", async () => {
   const check = create();
-  expect(check.isDue(deployment, round)).toBe(true);
+  expect(check.nextAt(deployment, round)).toBe(0);
+  time = 5_000;
   await check.isHopeless(deployment, round, { number: 1n, time: 30_000n });
-  time = 59_999;
-  expect(check.isDue(deployment, round)).toBe(false);
-  time = 60_000;
-  expect(check.isDue(deployment, round)).toBe(true);
+  expect(check.nextAt(deployment, round)).toBe(65_000);
 });

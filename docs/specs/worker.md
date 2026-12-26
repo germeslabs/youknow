@@ -205,8 +205,9 @@ Only these findings mean that a round cannot be settled:
 Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` or another Pyth error, is reported as
 `settlement_late` and goes to a person.
 
-The worker makes this check once a minute for each round. If the new prices are accepted after all, it stores them and
-settles the round.
+The worker makes this check once a minute for each round, one round in a step. The round that has waited longest goes
+first, so slow answers or many overdue rounds make the checks rarer, but every round gets its turn. If the new prices
+are accepted after all, the worker stores them and settles the round.
 
 The worker never voids because of a rejected key, a limit, an outage or missing gas. Those can be repaired, and voiding
 would take the compensation from buyers and the fee from sellers. A person decides.
