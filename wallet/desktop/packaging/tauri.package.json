@@ -1,0 +1,31 @@
+{
+  "build": { "beforeBuildCommand": "pnpm build:window", "devUrl": null },
+  "app": { "security": { "devCsp": null } },
+  "bundle": {
+    "active": true,
+    "publisher": "YouKnow",
+    "homepage": "https://youknow.markets",
+    "copyright": "Copyright (c) 2026 germeslabs",
+    "license": "MIT",
+    "category": "Finance",
+    "shortDescription": "Setup window and local server of the YouKnow wallet",
+    "externalBin": ["../target/package/youknow-wallet-agent"],
+    "resources": { "../target/package/runtime/": "runtime/" },
+    "linux": {
+      "deb": { "depends": ["libatomic1", "libstdc++6"], "section": "utils" }
+    },
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-",
+      "hardenedRuntime": true
+    },
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": { "type": "skip" },
+      "nsis": {
+        "installMode": "perMachine",
+        "installerHooks": "../packaging/windows-hooks.nsh"
+      }
+    }
+  }
+}
