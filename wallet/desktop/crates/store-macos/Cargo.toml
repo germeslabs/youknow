@@ -1,0 +1,31 @@
+[package]
+name = "youknow-wallet-store-macos"
+description = "Keychain, owner check and program identity on macOS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# A keychain in a file, for tests on a computer without a signed app. Never in a release build.
+testing = []
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+core-foundation = "0.10"
+libc = "0.2"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSString"] }
+objc2-local-authentication = { version = "0.3", default-features = false, features = ["std", "block2", "LAContext", "LAError"] }
+security-framework = { version = "3", features = ["OSX_10_15"] }
+security-framework-sys = { version = "2", features = ["OSX_10_15"] }
+thiserror.workspace = true
+youknow-wallet-import = { path = "../import" }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+tempfile.workspace = true
+youknow-wallet-import = { path = "../import", features = ["testing"] }
+youknow-wallet-store-macos = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true
