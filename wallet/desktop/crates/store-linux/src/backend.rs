@@ -5,15 +5,16 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::fs::{self, File};
+use std::fs::{self, File, Metadata};
 use std::io::Read;
 use std::os::unix::ffi::OsStringExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use nix::unistd::{Uid, User};
 use youknow_wallet_import::store::StoreError;
 use zbus::Connection;
-use zbus::fdo::DBusProxy;
+use zbus::fdo::{ConnectionCredentials, DBusProxy};
 use zbus::names::{BusName, WellKnownName};
 
 const SERVICE: &str = "org.freedesktop.secrets";
@@ -35,9 +36,7 @@ impl Backend {
             _ => return Err(StoreError::Unavailable),
         };
         let process = Path::new("/proc").join(process.to_string());
-        let is_known =
-            fs::read_link(process.join("exe")).is_ok_and(|program| is_gnome_keyring(&program));
-        if !is_known {
+        if !runs_installed_program(&process, GNOME_KEYRING) {
             return Err(StoreError::Unavailable);
         }
         let environment = fs::read(process.join("environ")).map_err(|_| StoreError::Unavailable)?;
@@ -55,8 +54,7 @@ impl Backend {
         let owner = daemon
             .get_connection_credentials(BusName::from(name))
             .await?;
-        let is_ours = owner.unix_user_id() == Some(Uid::effective().as_raw());
-        Ok(owner.process_id().filter(|_| is_ours))
+        Ok(process_of(&owner, Uid::effective()))
     }
 
     /// Whether the file of this collection is encrypted. Also refuses `session`, which has no file and is gone after a
@@ -72,11 +70,39 @@ impl Backend {
     }
 }
 
-/// After an update of the package the old program goes on until the next login, and Linux adds a note to its path. Only root
-/// could make a file with that name.
-fn is_gnome_keyring(program: &Path) -> bool {
-    let path = program.to_str();
-    path.is_some_and(|path| path.strip_suffix(" (deleted)").unwrap_or(path) == GNOME_KEYRING)
+/// `None` for a process of another user.
+fn process_of(owner: &ConnectionCredentials, user: Uid) -> Option<u32> {
+    let is_theirs = owner.unix_user_id() == Some(user.as_raw());
+    owner.process_id().filter(|_| is_theirs)
+}
+
+/// Whether this process runs the installed program. After an update of the package the old one goes on until the next login:
+/// Linux adds a note to its path, and no name leads to the file any more.
+///
+/// The path alone is no proof, because a user can show any file under any path to an own process. So the file has to be the
+/// installed one, or a deleted one that belongs to root.
+fn runs_installed_program(process: &Path, program: &str) -> bool {
+    let link = process.join("exe");
+    let Ok(path) = fs::read_link(&link) else {
+        return false;
+    };
+    // Follows the link to the file that runs, also when it is deleted.
+    let Ok(running) = fs::metadata(&link) else {
+        return false;
+    };
+    if path == Path::new(program) {
+        fs::metadata(program).is_ok_and(|installed| is_same_file(&running, &installed))
+    } else {
+        path == Path::new(&format!("{program} (deleted)")) && is_old_version(&running)
+    }
+}
+
+fn is_same_file(one: &Metadata, other: &Metadata) -> bool {
+    (one.dev(), one.ino()) == (other.dev(), other.ino())
+}
+
+fn is_old_version(running: &Metadata) -> bool {
+    running.uid() == 0 && running.nlink() == 0
 }
 
 /// Found the same way as the service itself finds it.
@@ -124,6 +150,8 @@ fn file_name(collection: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use super::*;
 
     #[test]
@@ -141,12 +169,42 @@ mod tests {
     }
 
     #[test]
-    fn knows_the_service_also_after_an_update() {
-        let is_known = |path: &str| is_gnome_keyring(Path::new(path));
-        assert!(is_known("/usr/bin/gnome-keyring-daemon"));
-        assert!(is_known("/usr/bin/gnome-keyring-daemon (deleted)"));
-        assert!(!is_known("/tmp/gnome-keyring-daemon"));
-        assert!(!is_known("/tmp/usr/bin/gnome-keyring-daemon (deleted)"));
+    fn refuses_a_service_of_another_user() {
+        let user = Uid::from_raw(1000);
+        let owner = |uid| {
+            ConnectionCredentials::default()
+                .set_unix_user_id(uid)
+                .set_process_id(7)
+        };
+        assert_eq!(process_of(&owner(1000), user), Some(7));
+        assert_eq!(process_of(&owner(1001), user), None);
+        assert_eq!(process_of(&owner(0), user), None);
+        let nameless = ConnectionCredentials::default().set_process_id(7);
+        assert_eq!(process_of(&nameless, user), None);
+    }
+
+    /// Files of root need root, so only root sees that the old version of a package is accepted.
+    #[test]
+    fn a_deleted_program_has_to_belong_to_root() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let program = folder.path().join("sleep");
+        fs::copy("/usr/bin/sleep", &program).unwrap();
+        let mut running = Command::new(&program).arg("60").spawn().unwrap();
+        let process = Path::new("/proc").join(running.id().to_string());
+        let is_known = |program: &Path| runs_installed_program(&process, program.to_str().unwrap());
+
+        let before = is_known(&program);
+        // The way of a package manager: a new file takes the name of the old one.
+        let new = folder.path().join("new");
+        fs::copy("/usr/bin/sleep", &new).unwrap();
+        fs::rename(&new, &program).unwrap();
+        let after = is_known(&program);
+        let other = is_known(Path::new("/usr/bin/sleep"));
+        running.kill().unwrap();
+        running.wait().unwrap();
+        assert!(before);
+        assert_eq!(after, Uid::effective().is_root());
+        assert!(!other);
     }
 
     #[test]
