@@ -68,14 +68,15 @@ it("does not show or log an unexpected error with the forecast", async () => {
 
 it("does nothing above the rate limit and says when to come back", async () => {
 	submitEnvelope.mockClear();
-	const checkRate = () => {
+	const checkRate = vi.fn(() => {
 		throw tooMany("Too many requests", "requests.too_many");
-	};
+	});
 	const response = await postEnvelope(
 		{ checkRate, submitEnvelope },
 		post(body),
 	);
 	expect(response.status).toBe(429);
 	expect(response.headers.get("Retry-After")).toBe("60");
+	expect(checkRate).toHaveBeenCalledWith(expect.anything(), "write");
 	expect(submitEnvelope).not.toHaveBeenCalled();
 });

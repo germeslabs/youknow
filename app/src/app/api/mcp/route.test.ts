@@ -56,11 +56,15 @@ it("describes every tool", async () => {
 		tools
 			.filter((tool) => !tool.annotations?.readOnlyHint)
 			.map((tool) => tool.name),
-	).toEqual(["prepare_buy"]);
+	).toEqual(["prepare_buy", "prepare_commit"]);
 	expect(tools.map((tool) => tool.name)).toEqual([
 		"get_rules",
+		"list_rounds",
+		"get_round",
 		"prepare_buy",
 		"get_forecast",
+		"prepare_commit",
+		"prepare_claim",
 	]);
 	for (const tool of tools) {
 		expect(tool.description, tool.name).toBeTruthy();

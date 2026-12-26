@@ -34,7 +34,7 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 				return {
 					start: round.start,
 					now: block.timestamp,
-					assetCount: round.assets.length,
+					assets: round.assets,
 				};
 			}),
 		loadCommitHash: (deployment, roundId, seller) =>

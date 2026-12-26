@@ -39,5 +39,6 @@ export type RoundFacts = {
 	start: bigint;
 	/** Time of the latest block, in seconds since 1970. */
 	now: bigint;
-	assetCount: number;
+	/** Feed ids, in the order of the probabilities. */
+	assets: readonly `0x${string}`[];
 };

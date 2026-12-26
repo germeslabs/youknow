@@ -38,7 +38,8 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
   `shared/src/deployments.json` gives 404.
 - Money (USDC base units), scores, oracle prices and ids are decimal strings. Probabilities (basis points), counts and
   times (Unix seconds) are integers. Addresses and hashes are returned in lowercase.
-- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null }`, the next page with `?cursor=`.
+- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null, "now": null }`. `now` is the block time that the phases were
+  computed with; it is null only when no market is served. A single round has it too. The next page comes with `?cursor=`.
   A page can be shorter, even empty: one request reads at most 1,000 stored rounds. The list ends when `nextCursor` is
   null. Rounds in `open` and `live` are found by their end, without reading the past ones.
 - Errors: `{ "error": { "code": "<slice>.<reason>", "message": "..." } }`.
@@ -229,8 +230,9 @@ Everyone may use the API and MCP, within a rate limit (Alex, 26 December).
 | Sign the same order again | Existing payment or finished result, no charge |
 | Open a forecast, read anything | Safe, nothing changes |
 
-- The limit is counted by IP address, in the memory of the single `web` process, in one place for API and MCP. A restart
-  resets it. *Proposed:* 600 reads and 60 writes a minute, high because many people at the venue share one address.
+- The limit is counted by IP address, for IPv6 by its first 64 bits, in the memory of the single `web` process, in one
+  place for API and MCP. A restart resets it. *Proposed:* 600 reads and 300 writes a minute, high because many people at
+  the venue share one address. An invalid request counts too.
 - Above it the answer is 429 `requests.too_many` with `Retry-After`. `/api/health` has no limit.
 - The address is the one nginx adds last to `X-Forwarded-For`; earlier values can be forged. If the domain goes through
   the Cloudflare proxy, that address belongs to Cloudflare. Check this before turning the limit on.

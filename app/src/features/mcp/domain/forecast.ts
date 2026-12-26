@@ -10,6 +10,21 @@ export function isUnsure(probability: number): boolean {
 	return probability >= 4500 && probability <= 5500;
 }
 
+/**
+ * Puts probabilities by asset into the order of the round. Undefined when an asset is missing or is not in the round:
+ * a forecast of a wrong length could be sold but never revealed.
+ */
+export function orderProbabilities(
+	assets: readonly string[],
+	probabilities: Readonly<Record<string, number>>,
+): number[] | undefined {
+	const given = new Map(Object.entries(probabilities));
+	const ordered = assets.flatMap((asset) => given.get(assetName(asset)) ?? []);
+	return ordered.length === assets.length && given.size === assets.length
+		? ordered
+		: undefined;
+}
+
 export type AssetForecast = {
 	asset: string;
 	/** Basis points for "ends higher", clipped like in the contract. */

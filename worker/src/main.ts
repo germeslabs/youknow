@@ -35,6 +35,10 @@ try {
     else logger.warn("no wallet keys, sending no transactions");
   }
 
+  if (market && !config.pythApiKey) {
+    logger.error({ problem: "pyth_key_rejected" }, "no Pyth key, rounds cannot be settled");
+  }
+
   const stop = new AbortController();
   process.once("SIGTERM", () => stop.abort());
   process.once("SIGINT", () => stop.abort());
@@ -56,6 +60,7 @@ try {
     client,
     logger,
     deployments: usable,
+    pythApiKey: config.pythApiKey,
     ...(sending ? { sending } : {}),
   });
   const result = await runWorker({ db, logger, loops }, stop.signal);

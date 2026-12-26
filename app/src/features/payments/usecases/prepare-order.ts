@@ -1,6 +1,6 @@
 import { commitNonce } from "@youknow/shared";
 import { notFound } from "#/core/errors/app-error";
-import { acceptedUntil, type Order } from "../domain/order";
+import { acceptedUntil, type CommitOrder, type Order } from "../domain/order";
 import type { Payment } from "../domain/payment";
 import {
 	type PreparedOrder,
@@ -58,6 +58,29 @@ export async function prepareOrder(
 			quote.validUntil,
 		),
 	};
+}
+
+/**
+ * Throws when a seller could not pay for an entry now: too late, payments paused, a wrong price or too little USDC. Ask
+ * before the forecast is stored, because every stored one takes a place in its round.
+ */
+export async function checkSale(
+	deps: PrepareOrderDeps,
+	order: Omit<CommitOrder, "kind" | "commitHash">,
+	wallet: Hex,
+): Promise<void> {
+	// There is no forecast yet, and nothing here depends on its hash.
+	const loaded = await loadOrder(deps, {
+		...order,
+		kind: "commit",
+		commitHash: `0x${"0".repeat(64)}`,
+	});
+	const withoutForecast = { ...deps, hasEnvelope: async () => true };
+	await checkOrderIsPossible(withoutForecast, loaded, wallet);
+	await checkWallet(deps, loaded, {
+		from: wallet,
+		nonce: deps.generateNonce(),
+	});
 }
 
 /**

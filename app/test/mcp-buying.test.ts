@@ -1,5 +1,6 @@
 import { hashForecast } from "@youknow/shared";
 import { beforeEach, expect, it, vi } from "vitest";
+import { REQUESTS_PER_MINUTE } from "#/platform/http/rate-limit";
 import {
 	agent,
 	deployment,
@@ -266,7 +267,8 @@ it("refuses an id without its market", async () => {
 it("limits the calls that can spend money more than the others", async () => {
 	const { call, caller } = await startMarket();
 	const prepare = () => call("prepare_buy", {});
-	for (let index = 0; index < 60; index++) await prepare();
+	for (let index = 0; index < REQUESTS_PER_MINUTE.write; index++)
+		await prepare();
 
 	expect(await prepare()).toMatchObject({
 		error: { code: "requests.too_many", retryAfterSeconds: 60 },

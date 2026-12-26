@@ -10,28 +10,76 @@ concurrency:
   group: check-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
+  # Pull requests run only the jobs that their files can affect. A push to main runs everything: the site is deployed
+  # from there once `quality` and `image` are green, and a skipped job is not green (deploy/autodeploy.sh).
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      contracts: ${{ steps.paths.outputs.contracts }}
+      worker-chain: ${{ steps.paths.outputs.worker-chain }}
+      site-image: ${{ steps.paths.outputs.site-image }}
+      worker-image: ${{ steps.paths.outputs.worker-image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit of the pull request and its parents
+      - id: paths
+        shell: bash # stops at the first error, also inside a pipe
+        run: |
+          files=$(git diff -z --name-only --no-renames HEAD^1 HEAD | tr '\0' '\n')
+          echo "$files"
+          affects() { if grep -qE "$2" <<<"$files"; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"; }
+          affects contracts '^(\.github/|\.gitmodules$|contracts/|shared/scripts/|shared/src/abi/|shared/src/deployments\.json$)'
+          affects worker-chain '^(\.github/|\.gitmodules$|\.nvmrc$|package\.json$|pnpm-|contracts/|shared/|worker/)'
+          affects site-image '^(\.github/|deploy/|package\.json$|pnpm-|[^/]+/package\.json$|app/next\.config\.)'
+          affects worker-image '^(\.github/|package\.json$|pnpm-|shared/|worker/)'
+  # The ruleset for main requires this job, so it always runs and depends on no other job: GitHub counts a skipped
+  # required job as passed.
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Look for changes outside the documentation
+        id: code
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          files=$(git diff -z --name-only --no-renames HEAD^1 HEAD | tr '\0' '\n')
+          if grep -qvE '^(docs/|\.claude/|LICENSE$)|\.md$' <<<"$files"; then changed=true; else changed=false; fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
+        if: steps.code.outputs.changed != 'false'
       - uses: actions/setup-node@v4
+        if: steps.code.outputs.changed != 'false'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        if: steps.code.outputs.changed != 'false'
       - run: pnpm validate
+        if: steps.code.outputs.changed != 'false'
       - name: The alerts of the server
+        if: steps.code.outputs.changed != 'false'
         run: node --test deploy/alert.test.mjs
+  # The jobs below also run when `changes` was skipped or has failed: only a clear "false" skips them.
   image:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.site-image != 'false' || needs.changes.outputs.worker-image != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f deploy/Dockerfile .
+        if: needs.changes.outputs.site-image != 'false'
       - run: docker build -f worker/Dockerfile -t worker .
+        if: needs.changes.outputs.worker-image != 'false'
       - name: The worker starts in its container and stops cleanly
+        if: needs.changes.outputs.worker-image != 'false'
         run: |
           docker run -d --name worker --init -v data:/data -e SQLITE_PATH=/data/app.sqlite worker
           timeout 30 sh -c 'until docker logs worker | grep "worker started"; do sleep 1; done'
@@ -39,6 +87,8 @@ jobs:
           docker logs worker
           test "$(docker inspect -f '{{.State.ExitCode}}' worker)" = 0
   contracts:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.contracts != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -62,6 +112,8 @@ jobs:
           node ../shared/scripts/abi.mjs --check FETCH_HEAD
       - run: forge test
   worker-chain:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.worker-chain != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
