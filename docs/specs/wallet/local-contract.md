@@ -26,6 +26,8 @@ Eight tools, defined with strict schemas in `src/contracts/public/tools.ts`. The
 `list_rounds` and `get_round` itself, without the desktop app. The service answers `setup_wallet`, `get_wallet`,
 `buy_forecast`, `get_purchase_status` and `open_forecast`.
 
+- An unknown field in an answer of the market to a public read is dropped, so that a new field on the site does not break
+  installed copies. A known field that is wrong or missing refuses the answer. Orders and proofs stay strict.
 - An unknown argument is refused. No argument takes an address, a path, an approval, a signature, a text to sign or an endpoint.
 - Money is a string of USDC base units, time is in Unix seconds, probabilities are in basis points.
 - `buy_forecast` answers as soon as the operation is reserved. A repeat for the same entry returns the same operation, so an
@@ -111,6 +113,9 @@ In `src/contracts/service/`. Expected refusals are values, never exceptions.
 
 `CheckedOrder`, `CheckedOpening` and `Approval` can be made only by their own service in typed code, and
 `WalletProvider` signs nothing but an `Approval`.
+
+One vault implements `SecretStore` for all systems. An adapter for macOS, Windows or Linux only keeps named values, so all
+three share the staging, the generations and the switch to a new set.
 
 ## 6. Boundaries
 
