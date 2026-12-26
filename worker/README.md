@@ -1,8 +1,7 @@
 # youknow worker
 
 The background process that runs the market. So far it copies the events of the market contract into the database. The
-other three loops start, do nothing and record that they are alive. The transaction queue is
-written and tested, but not connected: nothing is sent yet.
+transaction queue is connected to both wallets, but no action is written yet, so nothing is sent.
 
 Run from the repository root, with Node 24:
 
@@ -14,12 +13,14 @@ pnpm dev:worker
 
 ## What it does
 
-- **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. A failing one is
+- **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. The last two send
+  transactions and run only with wallet keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
   `shared/src/deployments.json` has no contract. Any other market without a contract is logged and not watched. If the node
-  does not answer, the worker waits. While the list is empty, it contacts no node.
+  does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
+  `relayer` addresses than `shared/` and the two keys: this catches keys in each other's place. While the list is empty, it contacts no node.
 - **Settings** are checked at the start. If something is wrong, the worker names every wrong variable and exits.
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
@@ -40,6 +41,7 @@ pnpm dev:worker
 | `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` | The node. A paid address has a key inside |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | none | Two different wallets. Set both, or neither: then the worker sends no transactions |
+| `MAX_FEE_GWEI` | `1` | The highest gas price the worker may offer. Above it the worker waits |
 
 ## Commands
 
