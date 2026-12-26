@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Heading } from "@/components/ui/heading";
-import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 import { example, refunds } from "./example";
 import { Figure, Ribbon } from "./figures";
@@ -204,15 +203,9 @@ export function StartScreen({
 				</div>
 				<Ribbon />
 				<footer className="border-t border-ink/30 text-sm">
-					<div
-						className={cn(
-							width,
-							"flex flex-wrap items-center justify-between gap-x-7 gap-y-2 py-4 md:min-h-[72px]",
-						)}
-					>
-						<Logo />
-						<p>Base Sepolia test network. All payments use test USDC.</p>
-					</div>
+					<p className={cn(width, "py-6")}>
+						Base Sepolia test network. All payments use test USDC.
+					</p>
 				</footer>
 			</div>
 		</div>
