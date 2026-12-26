@@ -7,6 +7,7 @@ import { openDatabase } from "@youknow/shared/db";
 import { privateKeyToAccount } from "viem/accounts";
 import { expect, it } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
+import { createNodeCheck } from "#/platform/chain/node-check";
 import { createSqliteEnvelopeStore } from "../adapters/sqlite-envelope-store";
 import { createViemMarketReader } from "../adapters/viem-market-reader";
 import { postOpen } from "../api/post-open";
@@ -66,11 +67,19 @@ async function setup(change: Partial<PurchaseFacts> = {}) {
 						}
 					: undefined,
 		},
+		checkNodeKnows: createNodeCheck(db),
 		store,
 		logError: (message: string) => log.push(message),
 	};
 	return {
 		log,
+		/** What the worker has read from the contract. */
+		seen: (name: string, entryId: string, account: string | null = null) =>
+			db
+				.prepare(
+					"INSERT INTO events VALUES (84532, ?, 1, 0, ?, 0, ?, '1', ?, ?, '{}')",
+				)
+				.run(deployment.market, name, name, entryId, account),
 		open: (request: OpenRequest) => openForecast(deps, request),
 	};
 }
@@ -96,6 +105,18 @@ async function sign(
 it("gives the buyer the forecast from the first second of the round", async () => {
 	const { open } = await setup();
 	expect(await open(await sign())).toEqual(forecast);
+});
+
+it("asks to repeat when the node is behind and does not know the entry or the purchase", async () => {
+	const { open, seen } = await setup({ hasBought: false });
+	await expect(open(await sign())).rejects.toMatchObject({ kind: "forbidden" });
+	seen("ForecastCommitted", "6");
+	seen("ForecastBought", "5", buyer);
+	for (const entryId of [5n, 6n])
+		await expect(open(await sign({ entryId }))).rejects.toMatchObject({
+			kind: "unavailable",
+			code: "chain.behind",
+		});
 });
 
 it("gives nothing one second earlier", async () => {

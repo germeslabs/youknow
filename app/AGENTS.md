@@ -36,6 +36,7 @@ folder. Do not confuse it with `src/shared`, which holds UI primitives.
    because Next can load a module more than once per process.
 
 Contract reads go through `askChain` from `platform/chain`: a node that does not answer is a 503, never "not found".
+Before saying that a round, entry or purchase does not exist, call `CheckNodeKnows`: a node can be behind the worker.
 A forecast and its salt are secret until the reveal: no message, log line or test output may contain them.
 
 ## Rules
