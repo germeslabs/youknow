@@ -102,7 +102,7 @@ function TypographyExamples() {
 							className="h-[42px] w-full rounded-lg border-[1.5px] border-line px-3"
 						/>
 						<Text>
-							See <Link href="/prototype.html?s=r1">how a round ends</Link> or
+							See <Link href="/prototype.html?s=g8">how a round ends</Link> or
 							open the <Link href="/journey.html">journey map</Link>.
 						</Text>
 					</div>

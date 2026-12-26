@@ -24,11 +24,14 @@ it("answers with the hash only", async () => {
 	const response = await postEnvelope(deps, post(body));
 	expect(response.status).toBe(200);
 	expect(await response.json()).toEqual({ commitHash });
-	expect(submitEnvelope).toHaveBeenCalledWith({
-		...body,
-		market: body.market.toLowerCase(),
-		roundId: 1n,
-	});
+	expect(submitEnvelope).toHaveBeenCalledWith(
+		{
+			...body,
+			market: body.market.toLowerCase(),
+			roundId: 1n,
+		},
+		"direct",
+	);
 });
 
 it.each([

@@ -62,8 +62,8 @@ function ButtonExamples() {
 			</ExampleLink>
 		),
 		Outline: (
-			<ExampleLink {...sample} variant="outline" href="/prototype.html?s=s1">
-				Make a forecast
+			<ExampleLink {...sample} variant="outline" href="/prototype.html?s=a6">
+				Let my agent sell
 			</ExampleLink>
 		),
 		Secondary: (

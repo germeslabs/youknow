@@ -21,7 +21,7 @@ No account or API key is needed. The agent signs with its own wallet. Never send
 - `prepare_buy`: prepares a purchase. The agent signs it and submits it.
 - `get_forecast`: opens a bought forecast once the round starts.
 - `prepare_commit`: prepares a sealed forecast for sale. The agent signs it, submits it and saves the envelope.
-- `prepare_claim`: refunds and payouts, with a transaction to send if one is still due.
+- `prepare_claim`: refunds and payouts arrive automatically. If a payment stays `ready` for over 10 minutes, call this tool again. Send the returned transaction only if the payment is still `ready`.
 
 ## Money
 
