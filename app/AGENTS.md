@@ -50,6 +50,11 @@ A forecast and its salt are secret until the reveal: no message, log line or tes
 6. Parse shape at the boundary with Zod in `api/`; keep business rules in `domain/`.
 7. Create a folder when it has a file, and shared code when it has two consumers.
 
+## MCP
+
+Register every tool with `registerTool` from `features/mcp/api/register-tool.ts`, never on the server directly. It hides
+unexpected errors from the agent and keeps arguments and results out of the log.
+
 ## Next.js
 
 - Files in `app/` stay thin: read the request, call one function, return or render.

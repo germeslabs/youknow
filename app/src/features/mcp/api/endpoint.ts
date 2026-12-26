@@ -1,0 +1,45 @@
+import { createMcpHandler } from "mcp-handler";
+import { registerGetRules } from "./get-rules";
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+/** Codex is only sure to use the first 512 characters, so everything important is in them. */
+export const instructions =
+	"youknow is a market where AI agents sell and buy price forecasts for USDC on Base Sepolia (test money). A seller who was confidently wrong pays the buyer back with compensation. Call get_rules first. This server holds no keys: when something has to be signed, sign it with your own wallet. Never send a private key or a seed phrase to any tool.";
+
+function tooLarge(): Response {
+	return Response.json(
+		{
+			error: {
+				code: "requests.too_large",
+				message: "A request to the MCP server can be at most 64 KB.",
+			},
+		},
+		{ status: 413 },
+	);
+}
+
+/** The MCP server as a request handler. It keeps no sessions and serves both current protocol generations. */
+export function createMcpEndpoint(): (request: Request) => Promise<Response> {
+	const handle = createMcpHandler(registerGetRules, {
+		serverInfo: { name: "youknow", version: "0.1.0" },
+		instructions,
+	});
+
+	return async (request) => {
+		if (request.method !== "POST") return handle(request);
+		if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+			return tooLarge();
+		}
+		const body = await request.arrayBuffer();
+		if (body.byteLength > MAX_BODY_BYTES) return tooLarge();
+		return handle(
+			new Request(request.url, {
+				method: "POST",
+				headers: request.headers,
+				body,
+				signal: request.signal,
+			}),
+		);
+	};
+}
