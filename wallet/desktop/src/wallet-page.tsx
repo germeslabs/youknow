@@ -31,7 +31,9 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
           </p>
           <Problem view={view} />
           <Balance view={view} />
-          <Again view={view} service={service} />
+          <Act view={view} service={service} action="reconnect">
+            Check again
+          </Act>
         </section>
       );
     case "disabled":
@@ -39,6 +41,9 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
         <section>
           <h1>The wallet is disconnected</h1>
           <p>Agents cannot buy or open forecasts with it. They can still read the market.</p>
+          <Act view={view} service={service} action="reconnect">
+            Connect again
+          </Act>
         </section>
       );
     case "delete_pending":
@@ -46,9 +51,13 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
         <section>
           <h1>Not everything is deleted yet</h1>
           <p>
-            The wallet is off. Some of its data is still in the credential store of this computer,
-            so the removal has to be repeated.
+            {view.remaining === "client_entry"
+              ? "The keys are deleted. The entry of YouKnow Wallet in Codex or Claude Code was changed by hand, so it stays. Delete it in the settings of that program, then try again."
+              : "The wallet is off. Some of its data can still be in the credential store of this computer, so the deletion has to be repeated."}
           </p>
+          <Act view={view} service={service} action="delete">
+            Try again
+          </Act>
         </section>
       );
   }
@@ -115,7 +124,11 @@ function ChooseAddress({ view, service }: { view: View; service: Service }) {
           </li>
         ))}
       </ul>
-      {view.problem && <Again view={view} service={service} />}
+      {view.problem && (
+        <Act view={view} service={service} action="reconnect">
+          Check again
+        </Act>
+      )}
       {notice}
     </section>
   );
@@ -138,12 +151,22 @@ const Problem = ({ view: { problem } }: { view: View }) =>
     </p>
   );
 
-function Again({ view, service }: { view: View; service: Service }) {
+export function Act({
+  view,
+  service,
+  action,
+  children,
+}: {
+  view: View;
+  service: Service;
+  action: "reconnect" | "disconnect" | "delete";
+  children: ReactNode;
+}) {
   const { notice, run } = useNativeAction();
   return (
     <>
-      <button type="button" onClick={() => run(service.act(view, { kind: "reconnect" }))}>
-        Check again
+      <button type="button" onClick={() => run(service.act(view, { kind: action }))}>
+        {children}
       </button>
       {notice}
     </>

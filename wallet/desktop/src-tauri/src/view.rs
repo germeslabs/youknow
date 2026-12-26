@@ -22,11 +22,21 @@ pub struct View {
     pub checks: Checks,
     /// Why the last step did not work.
     pub problem: Option<ErrorCode>,
+    /// What the last deletion could not remove.
+    pub remaining: Option<Remaining>,
     /// The agent that has called `setup_wallet`.
     pub setup_asked_by: Option<Asker>,
     /// What waits for the owner. Set by `Screen::announce` and never by the service. The page only shows it: the decision is made in a prompt of the system.
     pub request: Option<PendingRequest>,
     pub is_simulated: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Remaining {
+    Credentials,
+    /// The entry of the wallet in the settings of Codex or Claude Code.
+    ClientEntry,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -113,7 +113,8 @@ describe("the link to the service", () => {
 });
 
 describe("the socket or pipe of this system", () => {
-  const folder = mkdtempSync(join(tmpdir(), "yk-"));
+  // The temporary folder of macOS is so long that the path of a socket in it does not fit.
+  const folder = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "yk-"));
   const address =
     process.platform === "win32" ? `\\\\.\\pipe\\yk-${process.pid}` : join(folder, "a.sock");
   afterAll(() => rmSync(folder, { recursive: true, force: true }));

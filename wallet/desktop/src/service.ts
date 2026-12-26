@@ -8,7 +8,9 @@ const outcomeSchema = z.enum(["started", "unavailable", "stale"]);
 export type Outcome = z.infer<typeof outcomeSchema> | "failed";
 
 /** The buttons for which the wallet service has something to do. */
-export type Action = { kind: "import" | "reconnect" } | { kind: "choose_address"; address: string };
+export type Action =
+  | { kind: "import" | "reconnect" | "disconnect" | "delete" }
+  | { kind: "choose_address"; address: string };
 
 /** All that this page can do. Nothing here takes a file, a text to sign or a consent. */
 export type Service = {
