@@ -16,20 +16,26 @@ Out of scope: queries of the site, transactions, prices, the table `worker_probl
 
 1. All ten events of `YouKnowMarket`, from every deployment in `shared/src/deployments.json`, starting at its `deployBlock`.
 2. While that list is empty, the worker runs, contacts no node and stores nothing.
-3. An event that is not in the ABI is skipped, and every step that meets it logs an error. It means that the ABI does not
-   match the contract.
+3. Events are read with the ABI version named in the row of the deployment. A contract fix is a new deployment, and old
+   rounds finish on the old one, whose events may look different.
+4. An event that is not in the ABI is skipped, and every step that meets it logs an error. It means that the ABI does not
+   match the contract. The cursor moves past the event, so after the ABI is corrected, delete the rows of this market in
+   `events` and `cursors`: the worker reads the history again.
 
 `shared/src/deployments.json` holds the address of the current market and a list. The contract deployment adds a row:
 
 ```json
 {
   "current": "0x…",
-  "deployments": [{ "chainId": 84532, "market": "0x…", "deployBlock": 0, "usdc": "0x…", "priceSource": "0x…" }]
+  "deployments": [
+    { "chainId": 84532, "market": "0x…", "abi": 1, "deployBlock": 1, "usdc": "0x…", "priceSource": "0x…" }
+  ]
 }
 ```
 
-The ABI is `shared/src/abi/you-know-market.ts`. A script generates it from the compiled `IYouKnowMarket`, and CI fails
-when the file differs from the contract code. It is never edited by hand.
+The ABI is `shared/src/abi/you-know-market-1.ts`, where the number is the version. A script generates the newest version
+from the compiled `IYouKnowMarket`, and CI fails when it differs from the contract code. It is never edited by hand. When
+the interface changes after a deployment, the change gets the next number and the old file stays as it is.
 
 ## 2. One step
 
@@ -37,12 +43,15 @@ For each deployment:
 
 1. Read the latest block: its number and time.
 2. Choose the first block to read. Usually it is the one after the cursor. On the first step after a start, and then
-   once a minute, it is 1,500 blocks (5 minutes) earlier, so that the end of the history is read again.
+   once a minute, it is 1,500 blocks (5 minutes) earlier, so that the end of the history is read again. This counts as
+   done, for each deployment, only when that part is saved. Until then every step starts 1,500 blocks back.
 3. Read up to the latest block in parts of 1,500 blocks. One part is 8 requests of at most 200 blocks, sent together.
    The end of a request is always a number: the node then answers with an error if it has not seen that block.
-4. Save each part in one database transaction, only after all its requests succeeded: delete the stored events of these
-   blocks, insert the ones just read, move the cursor. The cursor never moves back.
-5. Start no new part later than 12 seconds after the start of the step. The next step continues from the cursor.
+4. Save each part in one database transaction, only after all its requests succeeded: delete the events of this
+   deployment stored for these blocks, insert the ones just read, move the cursor. An insert replaces a row with the same
+   key: a reorganization can move a transaction to a later block. The cursor never moves back.
+5. Start no new part later than 9 seconds after the start of the step. The next step continues from the cursor. With a
+   10-second timeout and a 5-second wait for a locked database, the step still ends within 25 seconds.
 
 Deployments are read at the same time, so a slow one does not use up the time of the others.
 
@@ -72,19 +81,23 @@ rejected, and 400 requests, 8 at a time, took 7 seconds without an error. A day 
 ## 4. Failures
 
 1. Every request has a timeout of 10 seconds and is not repeated within a step.
-2. After an error or a limit the cursor stays, the loop logs the error and waits longer each time, up to 30 seconds.
-3. A deployment that fails does not stop the others from being read in the same step.
-4. The latest block can be lower than the cursor, because different nodes stand behind one address. Then nothing after
+2. After an error or a limit the cursor stays, and the error is logged.
+3. When some deployments fail and others do not, the step is completed: the pause stays 10 seconds and the heartbeat is
+   written. The failing one is tried in every step, and `events_behind` reports it after a minute.
+4. When all deployments fail, the step fails: the loop waits longer each time, up to 30 seconds, and writes no heartbeat.
+5. The latest block can be lower than the cursor, because different nodes stand behind one address. Then nothing after
    the cursor is read, and nothing above the latest block is deleted.
-5. Before the first step the worker checks that the node reports the chain of the deployments and that every market
-   address has code. If not, it exits with a clear message. If the node does not answer, it keeps trying.
+6. Before the first step the worker checks that the node reports the chain of the deployments and that every market
+   address has code. It exits with a clear message if the chain is wrong or `current` has no code. An older deployment
+   without code is logged as an error and not read, so that it does not stop the work on the current one. If the node does
+   not answer, the worker keeps trying.
 
 Two problems are logged with their code, once when they appear and once when they are gone:
 
 | Code | When |
 | --- | --- |
 | `rpc_behind` | The latest block is more than a minute older than the server clock |
-| `events_behind` | Everything was last read up to a block that is now more than a minute old |
+| `events_behind` | Everything was last read up to a block that is now more than a minute old, or was never read to the end |
 
 ## 5. Tables
 
@@ -107,7 +120,7 @@ Defined in `shared/src/db/events.ts`. Only the worker writes to them.
 | Column | Meaning |
 | --- | --- |
 | `block_number` | The last block whose events are stored |
-| `caught_up_to` | Time of the latest block at the last moment when everything was read, in seconds. Empty until the first time. The delay is the difference from now |
+| `caught_up_to` | Time of the latest block at the last moment when everything was read, in seconds. Empty until the first time, never moves back. The delay is the difference from now |
 
 - Every integer inside `data`, and `round_id` and `entry_id`, is a decimal string. JavaScript loses precision above 2^53.
 - Addresses and hashes are in lowercase.
@@ -134,7 +147,11 @@ An address with a key inside must not be set before the change that keeps every 
 - [ ] A worker killed during a long catch-up continues from the cursor, with no event missing or stored twice.
 - [ ] After all rows of `events` and `cursors` are deleted, the same rows come back.
 - [ ] An error in one of the requests of a part changes neither the events nor the cursor.
+- [ ] After a failed re-read the next step starts 1,500 blocks back again.
+- [ ] An event that a reorganization moved to a later block is stored once, with the new block.
+- [ ] With one failing deployment among several, the others are read, the failure is in the log and the heartbeat is written.
 - [ ] A node that is behind the cursor removes nothing above its latest block.
 - [ ] With an empty list of deployments the worker starts and contacts no node.
-- [ ] A wrong chain or an address without code stops the worker with a clear message.
+- [ ] A wrong chain or a `current` address without code stops the worker with a clear message. An older deployment without
+  code does not.
 - [ ] On Base Sepolia, the events of the first trial round match a block explorer.
