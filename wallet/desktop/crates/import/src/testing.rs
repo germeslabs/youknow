@@ -91,6 +91,7 @@ struct Memory {
     calls: usize,
     fault: Option<(usize, Fault)>,
     blocked: Option<StoreError>,
+    keeps_everything: bool,
 }
 
 /// Clones share the content, as two openings of one real store do.
@@ -112,6 +113,11 @@ impl MemoryStore {
     /// Every call fails until [`Self::heal`].
     pub fn block(&self, error: StoreError) {
         self.memory().blocked = Some(error);
+    }
+
+    /// Whether every deletion fails, while reading and writing work.
+    pub fn refuse_deletions(&self, is_refusing: bool) {
+        self.memory().keeps_everything = is_refusing;
     }
 
     /// Returns whether the planned fault has happened.
@@ -204,6 +210,9 @@ impl SecretItems for MemoryStore {
     }
 
     fn delete(&self, name: &ItemName) -> Result<(), StoreError> {
+        if self.memory().keeps_everything {
+            return Err(StoreError::Unavailable);
+        }
         self.write(|items| {
             items.remove(name);
         })
