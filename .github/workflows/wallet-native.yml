@@ -23,7 +23,7 @@ jobs:
       - id: paths
         run: bash .github/scripts/check-paths.sh
   # The jobs below also run when `changes` was skipped or has failed: only a clear "false" skips them.
-  # Every crate except the app. They need no Node and no web view, so they answer first.
+  # Every crate except the app. They need no packages and no web view, so they answer first.
   crates:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.wallet-native != 'false' }}
@@ -38,6 +38,10 @@ jobs:
         working-directory: wallet/desktop
     steps:
       - uses: actions/checkout@v4
+      # The tests of `crates/coinbase` run a Node program in place of the Coinbase CLI.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: wallet/desktop
