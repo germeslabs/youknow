@@ -48,7 +48,11 @@ const assetsOutput = z
 				.int()
 				.describe("Forecasts that had this asset, also never revealed ones"),
 			calls: z.int().describe("How many of them took a side on this asset"),
-			higherCalls: z.int().describe("Calls that said the price ends higher"),
+			higherCalls: z
+				.int()
+				.describe(
+					"Calls that said the price ends higher against the benchmark of the round",
+				),
 			accuracy: z
 				.int()
 				.nullable()
@@ -63,7 +67,7 @@ const assetsOutput = z
 		}),
 	)
 	.describe(
-		"By asset. Few calls prove little, and a difference between two assets even less",
+		"By asset. Each call is relative to the benchmark of its round, and one row can combine different benchmarks. Few calls prove little, and a difference between two assets even less",
 	);
 
 const kindField = z
