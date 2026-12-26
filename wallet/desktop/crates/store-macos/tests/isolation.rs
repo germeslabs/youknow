@@ -117,7 +117,19 @@ fn by_hand_the_hardened_runtime_keeps_other_programs_out() {
     )
     .unwrap();
     let paths = [&library, &source].map(|path| path.to_str().unwrap());
-    run("cc", &["-dynamiclib", "-o", paths[0], paths[1]]);
+    // Under Rosetta the compiler could build for the other processor.
+    let processor = match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        other => other,
+    };
+    run(
+        "cc",
+        &["-arch", processor, "-dynamiclib", "-o", paths[0], paths[1]],
+    );
+    println!(
+        "{processor}{}",
+        output("sysctl", &["hw.optional.arm64", "sysctl.proc_translated"])
+    );
 
     let reach = |name: &str, options: &[&str]| {
         let program = signed_copy(folder.path(), name, options);
