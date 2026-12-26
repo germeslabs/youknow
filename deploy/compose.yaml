@@ -1,0 +1,63 @@
+name: youknow
+
+x-common: &common
+  image: youknow
+  init: true
+  restart: unless-stopped
+  volumes:
+    - data:/data
+  environment:
+    DATA_STORE: sqlite
+    SQLITE_PATH: /data/app.sqlite
+  mem_limit: 1500m
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  web:
+    <<: *common
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    # Only nginx on this host may reach it. Docker's published ports bypass the firewall, so keep 127.0.0.1.
+    ports: ["127.0.0.1:3100:3000"]
+    # Optional, and never for keys: this container faces the internet.
+    env_file:
+      - path: ${HOME}/.config/youknow/web.env
+        required: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+  # Off until its code exists. Then remove `profiles` and set the real command. Plain Node cannot resolve
+  # the app's `#/` imports, so the worker will need a bundling step in the Dockerfile.
+  worker:
+    <<: *common
+    profiles: [worker]
+    command: ["node", "worker/main.ts"]
+    env_file:
+      - ${HOME}/.config/youknow/worker.env
+    # Time to finish the transaction in flight.
+    stop_grace_period: 30s
+
+  # A copy of the database every 10 minutes. Separate from web and worker, so updating them does not stop it.
+  backup:
+    <<: *common
+    command: ["node", "/backup.mjs"]
+    network_mode: none
+    volumes:
+      - data:/data
+      - backups:/backups
+      - ./backup.mjs:/backup.mjs:ro
+
+volumes:
+  data:
+  # External: `docker compose down -v` deletes the database volume, but not this one.
+  backups:
+    name: youknow_backups
+    external: true

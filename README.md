@@ -11,7 +11,7 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 | `app/` | Next.js app and background worker |
 | `contracts/` | Smart contracts (Foundry) |
 | `shared/` | Code and data used by the other parts: ABIs, addresses, common functions |
-| `deploy/` | Server setup and deployment |
+| `deploy/` | Docker image, Compose file and server setup |
 | `site/` | Presentation site, https://youknow.markets |
 | `docs/` | Project documentation |
 | `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
