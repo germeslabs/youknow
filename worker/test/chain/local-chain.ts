@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createServer } from "node:net";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   type Abi,
   createTestClient,
@@ -11,6 +14,7 @@ import {
   walletActions,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { MULTICALL } from "#/platform/chain/read-rounds";
 
 export const CHAIN_ID = 84532;
 
@@ -73,6 +77,8 @@ export async function startLocalChain() {
   };
   await Promise.race([ready(), failed]);
   await client.setCode(gasPriceOracle);
+  const multicall = await client.call({ data: await multicallBytecode() });
+  await client.setCode({ address: MULTICALL, bytecode: multicall.data ?? "0x" });
 
   async function deploy(name: string, args: unknown[] = []) {
     const { abi, bytecode } = artifact(name);
@@ -106,6 +112,14 @@ function artifact(name: string): { abi: Abi; bytecode: Hex } {
   if (!existsSync(file)) throw new Error("run `forge build` in contracts/ first");
   const { abi, bytecode } = JSON.parse(readFileSync(file, "utf8"));
   return { abi, bytecode: bytecode.object };
+}
+
+/** viem has the code of Multicall3 and does not export it. Running the deployment code returns the code of the contract. */
+async function multicallBytecode(): Promise<Hex> {
+  const entry = createRequire(import.meta.url).resolve("viem");
+  const file = pathToFileURL(join(entry, "../../_esm/constants/contracts.js")).href;
+  const { multicall3Bytecode } = await import(/* @vite-ignore */ file);
+  return multicall3Bytecode;
 }
 
 function freePort(): Promise<number> {
