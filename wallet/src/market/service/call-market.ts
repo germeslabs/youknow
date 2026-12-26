@@ -1,4 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { setTimeout as pause } from "node:timers/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
 import { type ErrorCode, MARKET_URL, ok, refuse, type Result } from "#/contracts/public";
@@ -8,7 +8,11 @@ const CALL_TIMEOUT_MS = 20_000;
 /** A longer wait is reported to the caller instead. */
 const LONGEST_WAIT_SECONDS = 5;
 
-export type MarketOptions = { fetch?: Fetch; timeoutMs?: number };
+export type MarketOptions = {
+  fetch?: Fetch;
+  timeoutMs?: number;
+  sleep?: (milliseconds: number, signal: AbortSignal) => Promise<unknown>;
+};
 type Codes = ReadonlyMap<string, ErrorCode>;
 
 /** Codes that any tool of the market can answer with, from docs/specs/backend.md. */
@@ -74,6 +78,9 @@ export async function callMarket(
 export async function withRepeat<Value>(
   call: () => Promise<Result<Value>>,
   signal: AbortSignal,
+  {
+    sleep = (milliseconds, stop) => pause(milliseconds, undefined, { signal: stop }),
+  }: MarketOptions,
 ): Promise<Result<Value>> {
   const first = await call();
   if (first.ok) return first;
@@ -81,6 +88,6 @@ export async function withRepeat<Value>(
   const isTemporary =
     code === "market_unavailable" || code === "chain_unavailable" || code === "rate_limited";
   if (!isTemporary || retryAfterSeconds > LONGEST_WAIT_SECONDS) return first;
-  const waited = await sleep(retryAfterSeconds * 1000, true, { signal }).catch(() => false);
-  return waited ? call() : refuse("cancelled");
+  await sleep(retryAfterSeconds * 1000, signal).catch(() => {});
+  return signal.aborted ? refuse("cancelled") : call();
 }

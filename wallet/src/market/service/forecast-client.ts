@@ -55,14 +55,18 @@ export function createForecastCalls(options: MarketOptions = {}): ForecastCalls 
     signal: AbortSignal,
   ): Promise<Result<Answer>> {
     const args = { entry: formatReference(entry), ...fields };
-    return withRepeat(async () => {
-      const answer = await callMarket({ name: "get_forecast", args, codes }, signal, options);
-      if (!answer.ok) return answer;
-      const parsed = schema.safeParse(answer.value);
-      return parsed.success && parsed.data.entry.toLowerCase() === args.entry
-        ? ok(parsed.data)
-        : refuse("market_unavailable");
-    }, signal);
+    return withRepeat(
+      async () => {
+        const answer = await callMarket({ name: "get_forecast", args, codes }, signal, options);
+        if (!answer.ok) return answer;
+        const parsed = schema.safeParse(answer.value);
+        return parsed.success && parsed.data.entry.toLowerCase() === args.entry
+          ? ok(parsed.data)
+          : refuse("market_unavailable");
+      },
+      signal,
+      options,
+    );
   }
 
   return {

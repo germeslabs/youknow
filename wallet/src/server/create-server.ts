@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { MarketClient } from "#/contracts/public";
-import type { ServiceLink } from "#/ipc";
+import type { ServiceLink } from "#/ipc/transport";
 import { registerOpenForecast } from "#/tools/open-forecast";
 import { registerPublicReads } from "#/tools/public-reads";
 import { registerSetupWallet } from "#/tools/setup-wallet";

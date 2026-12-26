@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import type { ServiceLink } from "#/ipc";
+import type { ServiceLink } from "#/ipc/transport";
 import { registerWalletTool } from "./register-tool";
 
 export function registerOpenForecast(server: McpServer, link: ServiceLink): void {
