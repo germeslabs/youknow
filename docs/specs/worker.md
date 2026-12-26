@@ -326,10 +326,10 @@ not closed, the worker opens nothing else.
 
 *Proposed.* An owner keeps USDC in the market contract, and their agent spends it within a daily limit. The rules of the
 balance are under "Agent balances" in [contract.md](contract.md). The contract enforces the limit, so the worker never
-has to decide whether a purchase is allowed. The first deployment may come without agent balances: `agentBalances` in
-`shared/deployments.json` says whether a deployment has them. Where it is false or missing, `web` accepts no deposits
-and no requests for balances, and the worker sends none. `web` checks that the agent belongs to the owner. The worker
-cannot check that.
+has to decide whether a purchase is allowed. The first version of the contract does not have agent balances:
+`agentBalances` in `shared/deployments.json` says whether a deployment has them. Where it is false or missing, `web`
+accepts no deposits and no requests for balances, and the worker sends none. `web` checks that the agent belongs to the
+owner. The worker cannot check that.
 
 **Deposits** are signed payments. They are rows in `payments` with the kind `deposit`, and the rules above apply, with
 these differences:
@@ -633,8 +633,9 @@ They are part of the image, so a new deployment or template reaches the worker w
 5. Problems in `/api/health` and messages to the team's Telegram group.
 6. The hourly series. It does not run overnight before a test message from step 5 has arrived.
 7. Signed payments.
-8. Agent balances: deposits, limits, purchases and withdrawals. This step needs a deployment that has them, and so do
-   the points about balances, limits, agents and withdrawals under "Done when".
+8. Agent balances: deposits, limits, purchases and withdrawals. This step needs the second version of the contract and a
+   specification of how `web` recognizes an owner and an agent, and so do the points about balances, limits, agents and
+   withdrawals under "Done when".
 
 Steps 1 and 2 can start as soon as the ABI is in `shared/`, before the contract is deployed. One deployment is planned,
 but the code takes the deployment as a parameter from the start, because a fix is always a new one.
