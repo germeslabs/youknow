@@ -24,7 +24,7 @@ Product code goes into `src/features/<slice>/`, with the same layers inside as i
    every network request a timeout.
 5. Name a variable with a key or token `*_PRIVATE_KEY`, `*_API_KEY` or `*_TOKEN`: `platform/config` then keeps its value
    out of the log. Still never log signed bytes, signatures, salts or unrevealed forecasts.
-6. Every package is bundled into `dist/main.js`, so all of them are `devDependencies`.
+6. Every package is bundled into `dist/`, so all of them are `devDependencies`.
 
 7. Send only through `features/transactions`. A saved row that is still `open` is never deleted or skipped.
 8. No silent failures: throw, or report a problem. An error text from the node goes through `withoutCallData`, because
