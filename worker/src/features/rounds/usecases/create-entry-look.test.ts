@@ -105,6 +105,22 @@ it("counts the 5 minutes in block time, because the chain can be slower than the
   expect(await lookAndFinish(5n, 404, 304)).toEqual([]);
 });
 
+it("starts the 5 minutes of an entry again when its round was open in between", async () => {
+  const look = create();
+  const lookAndFinish = async (number: bigint) => {
+    time = Number(number) * 1_000;
+    const found = await look.look(block(number));
+    for (const item of found) look.finish(item);
+    return ids(found);
+  };
+  await lookAndFinish(3n);
+  rounds = [round(1n, 1), round(2n, 1), round(3n, 3)];
+  expect(await lookAndFinish(9n)).toEqual([3n]);
+  rounds = [round(1n, 2), round(2n, 1), round(3n, 3)];
+  await lookAndFinish(306n);
+  expect(await lookAndFinish(309n)).toEqual([1n]);
+});
+
 it("reads once a block, and pauses for 3 seconds after nothing was found to send", async () => {
   const look = create();
   await look.look(block(1n));
