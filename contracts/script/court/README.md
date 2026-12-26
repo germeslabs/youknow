@@ -89,7 +89,7 @@ A rehearsal on a finished deal costs nothing and sends nothing. `REPLAY` is the 
 DEAL=1 REPLAY=yes ./deal.sh gnosis agent
 ```
 
-The agent reads only text and JSON sources up to 64 KiB, by public https links in the question, at most six. The explorer pages in `question.example.json` are larger, so a question about a block needs a link to an API instead.
+The agent reads only text and JSON sources up to 64 KiB, by public https links in the question, at most six. It cannot notice a source that is only named, without an address. The explorer pages in `question.example.json` are larger, so a question about a block needs a link to an API instead.
 
 ## Local regression checks
 

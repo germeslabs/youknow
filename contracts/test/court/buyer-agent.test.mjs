@@ -76,6 +76,7 @@ test("a source is never cut or dropped silently", () => {
     skipped: [],
   });
   assert.deepEqual(found("Start: www.example.com, end: api.example.com/end"), { links: [], skipped: ["www.example.com,", "api.example.com/end"] });
+  assert.deepEqual(found("api.example.com:8443/end or api.example.com?x=1").skipped, ["api.example.com:8443/end", "api.example.com?x=1"]);
   assert.deepEqual(found("The seller, e.g. a shop, sold 1.5 USDC and/or ETH/USD at 12:00."), { links: [], skipped: [] });
 });
 
