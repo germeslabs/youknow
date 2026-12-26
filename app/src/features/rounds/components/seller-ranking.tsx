@@ -46,7 +46,10 @@ export function SellerRanking({
 	const symbols = [...totals]
 		.sort((one, other) => other[1] - one[1])
 		.map(([symbol]) => symbol);
-	const head = cn(column, "h-[46px] font-normal max-md:text-[13px]");
+	const head = cn(
+		column,
+		"h-[46px] font-normal max-md:text-[13px] max-[22rem]:text-[11px]",
+	);
 	return (
 		<Card
 			tone="paper"
@@ -116,7 +119,7 @@ function Row({ row, symbols }: { row: SellerRow; symbols: string[] }) {
 				{/* The whole row is the link. It starts in the first cell, because older Safari cannot place it in a row. */}
 				<a
 					{...link}
-					className="flex min-h-[60px] items-center rounded-[6px] after:absolute after:inset-0 after:right-[-100vw] focus-visible:outline-2 focus-visible:outline-brand-blue focus-visible:outline-offset-3 max-md:text-[14px]"
+					className="flex min-h-[60px] items-center rounded-[6px] after:absolute after:inset-0 after:right-[-100vw] focus-visible:outline-2 focus-visible:outline-brand-blue focus-visible:outline-offset-3 max-md:text-[14px] max-[22rem]:text-[12px]"
 				>
 					{identity}
 				</a>
@@ -162,7 +165,7 @@ function Row({ row, symbols }: { row: SellerRow; symbols: string[] }) {
 /** So far from a coin flip, in percentage points, the line under a share is as long as it gets. */
 const FAR = 15;
 
-/** The further from a coin flip, the longer the line: blue is better, red is worse. Close to it there is none. */
+/** The further from a coin flip, the longer the line: blue is better, red is worse. Close to it there is none. Its length follows the size of the text, so four coins fit on a phone. */
 function Coin({ count }: { count: CallCount | undefined }) {
 	if (!count?.calls)
 		return (
@@ -174,7 +177,7 @@ function Coin({ count }: { count: CallCount | undefined }) {
 	const distance = (count.rightCalls / count.calls) * 100 - 50;
 	const length = Math.min(1, Math.abs(distance) / FAR);
 	return (
-		<span className="inline-grid justify-items-center gap-1 font-heading font-medium text-[14px] md:text-[18px]">
+		<span className="inline-grid justify-items-center gap-1 font-heading font-medium text-[14px] max-[22rem]:text-[12px] md:text-[18px]">
 			{shareText(count)}
 			<i
 				aria-hidden="true"
@@ -182,7 +185,7 @@ function Coin({ count }: { count: CallCount | undefined }) {
 					"h-0.5 max-w-full",
 					distance > 0 ? "bg-brand-blue" : "bg-brand-red",
 				)}
-				style={{ width: length < 0.1 ? 0 : length * 44 }}
+				style={{ width: length < 0.1 ? 0 : `${length * 2.45}em` }}
 			/>
 		</span>
 	);
