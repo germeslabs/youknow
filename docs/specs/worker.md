@@ -49,7 +49,7 @@ Four loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
-| Event reader | 3 seconds | Copies contract events into the database |
+| Event reader | 10 seconds, decided | Copies contract events into the database |
 | Prices | 3 seconds | Gets the missing signed prices of every open round, however old the boundary is |
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
@@ -81,7 +81,7 @@ prepares a list of transactions in advance, because the state changes after each
 5. Before opening a round of the series, the worker checks every deployment for a round with the same start and
    duration. If there is one, it opens nothing. A requested round (below) is checked the same way on its own deployment,
    and an existing round completes the request.
-6. The series runs only on the deployment marked `current` in `shared/deployments.json`. All other steps run on every
+6. The series runs only on the deployment marked `current` in `shared/src/deployments.json`. All other steps run on every
    deployment in that list until its rounds are finished.
 7. The series is off by default and is switched on with `ROUND_SERIES=hour` in the worker's env file. A new deployment
    must not start opening rounds before a trial round has passed.
@@ -349,25 +349,13 @@ itself has no rules about rounds or money.
 
 ## 6. Reading events
 
-The public node `https://sepolia.base.org` returns events for at most 200 blocks per request, which is 40 seconds.
-Measured on 25 and 26 December.
+The reader has its own specification: [worker-events.md](worker-events.md). The other sections rely on this:
 
-1. Each deployment has its own cursor: the last block whose events are stored. The first read starts at its
-   `deployBlock`.
-2. Each step reads the latest block number, then requests events from the block after the cursor to that block, 200
-   blocks at a time. The end of a range is always a number. The node then answers with an error if it has not seen that
-   block, instead of a shorter list.
-3. Events and the new cursor are saved in one database transaction. An event is unique by chain, transaction hash and
-   log index.
-4. Every minute the worker reads the last 1,500 blocks (5 minutes) again and replaces the stored events of that range,
-   in one transaction and only after all requests succeeded. This corrects a reorganized chain. On 26 December the
-   `safe` block was 27 to 129 seconds behind the latest one. On start, each cursor moves back by the same 1,500 blocks.
-5. After a stop, the worker catches up with up to 5 requests at a time. A day of history is about 2,160 requests. In a
-   test, 1,350 requests took 38 seconds.
-6. On errors and limits it waits longer each time, up to 30 seconds, and keeps the cursor where it was.
-7. The event time is `blockTimestamp`, which comes with each event. Asking for the block separately is not needed.
-8. Several contract reads go into one request through Multicall3.
-9. Deleting the `events` and `cursors` rows is safe: the worker builds them again from the chain.
+1. Each deployment has its own cursor. After a stop the reader continues from it, and the last 5 minutes are read again
+   every minute, which corrects a reorganized chain.
+2. Events and the cursor are saved in one database transaction. Deleting the `events` and `cursors` rows is safe: the
+   worker builds them again from the chain.
+3. Several contract reads go into one request through Multicall3.
 
 If the latest block is more than a minute older than the server clock, the node is stuck. The worker reports
 `rpc_behind` and opens no rounds until it recovers.
@@ -396,7 +384,7 @@ and keeps trying if the node does not answer:
 - the node reports chain 84532;
 - both wallet keys are set and valid, or neither is;
 - on the current deployment `organizer()` and `relayer()` equal the addresses of its two keys, the two differ, and
-  `usdc()` and `priceSource()` match `shared/deployments.json`;
+  `usdc()` and `priceSource()` match `shared/src/deployments.json`;
 - if `ROUND_SERIES=hour`, `ROUND_SERIES_LAST_START` is a valid time with a time zone;
 - the database can be written.
 
