@@ -80,7 +80,7 @@ The code that starts the Coinbase CLI gets a clone of `StoredCredentials` and bo
 
 If a part of the active set is missing or damaged while the store works, `credential_state` still names the set and its address and says `isDamaged`. The service can then offer a new import, which replaces the set, or its deletion. A store that does not work is `storage_unavailable`, because it says nothing about the set. The same goes for a manifest whose copy is damaged too.
 
-If the old set cannot be deleted after a replacement, the new one is active and works, and nothing can use the old one. `credential_state` then says `hasLeftovers`, without a generation or a name. The service asks for the state after every `commit_credentials` and passes it on as `hasOldKeys` in the view. The page says that old keys are still on this computer and has a button that tries again, `reconnect`. No separate request deletes them: every `credential_state` tries, so also every start. The button is there while the state is `ready` or `blocked`. In `disabled` the same action would connect the wallet again.
+If the old set cannot be deleted after a replacement, the new one is active and works, and nothing can use the old one. `credential_state` then says `hasLeftovers`, without a generation or a name. The service asks for the state after every `commit_credentials`, and `profile-lifecycle.ts` passes it on as `hasOldKeys` in the view. The page says that old keys are still on this computer and has a button that tries again, `reconnect`. No separate request deletes them: every `credential_state` tries, so also every start. The button is there while the state is `ready` or `blocked`. In `disabled` the same action would connect the wallet again.
 
 ### For W06, W07 and W08
 

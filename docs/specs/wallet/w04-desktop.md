@@ -49,11 +49,9 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - Keys of another import that could not be deleted are `hasLeftovers` in `credential_state` and `hasOldKeys` in the view. The
   wallet works without them, and the page offers to try again. See [W05](w05-import.md).
 - Agents are accepted before the window is made. Windows needs seconds for a window, and a pipe lets only one program wait.
-- Before a disconnect or a deletion the page lists the payments that are not settled, `unresolved` in the view. The list
-  stays empty until W11 joins the journal.
-- The settings have buttons to disconnect and to delete, and both ask once more. `disconnect` is still refused, because it
-  has to outlive a restart and nothing stores it before `profile-lifecycle.ts` of W16 is joined. A deletion that is not
-  finished says what is left: `remaining` in the view.
+- Before a disconnect or a deletion the page lists the payments that are not settled, `unresolved` in the view.
+- The settings have buttons to disconnect and to delete, and both ask once more. What they do is in
+  [W16](w16-disconnect.md). A deletion that is not finished says what is left: `remaining` in the view.
 - The page "Agents" connects Codex and Claude Code. The host looks for them and prepares the changes, `Registration::find`.
   The page shows each entry as it will be written and sends back only the id of a change, so it cannot make one of its own.
   An id works once, and only until the next look. Writing can wait for a client, so it has a thread of its own. Until W17 is

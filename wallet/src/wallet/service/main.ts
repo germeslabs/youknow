@@ -1,6 +1,15 @@
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import process from "node:process";
+import { setTimeout as pause } from "node:timers/promises";
 import type { Connection } from "#/ipc";
+import { createMarketClient } from "#/market/public/market-client";
+import { createPurchaseClient } from "#/market/service/purchase-client";
+import { BASE_SEPOLIA_RPC } from "#/security/network";
+import { openChainReader } from "#/wallet/blockchain/chain-reader";
 import { absentParts } from "./absent-parts";
+import { createParts } from "./parts";
 import { startService } from "./service";
 
 /**
@@ -18,4 +27,25 @@ const host: Connection = {
   close: () => void process.stdin.destroy(),
 };
 
-startService(host, absentParts, () => process.exit());
+const clock = { now: () => BigInt(Math.floor(Date.now() / 1000)) };
+// The app has already made this folder for this user alone, and its settings are in it.
+const folder = join(homedir(), ".youknow");
+mkdirSync(folder, { recursive: true, mode: 0o700 });
+
+const parts = createParts({
+  folder,
+  chain: openChainReader({ rpcUrl: BASE_SEPOLIA_RPC, clock }),
+  rules: createMarketClient(),
+  market: createPurchaseClient(),
+  ...absentParts,
+  clock,
+  // Resolves early when the signal fires.
+  wait: (seconds, signal) =>
+    pause(seconds * 1000, undefined, { signal }).then(
+      () => {},
+      () => {},
+    ),
+  // Turned on by the result of W02 and nothing else.
+  hasTestSignature: false,
+});
+startService(host, parts, () => process.exit());
