@@ -175,8 +175,8 @@ function toPayment(row: Row): Payment {
             kind: "buy",
             entryId: amount("entry_id"),
             price: amount("price"),
-            commitHash: row.commit_hash as Hex | null,
-            seller: row.seller as Hex | null,
+            commitHash: row.commit_hash as Hex,
+            seller: row.seller as Hex,
           },
   };
 }

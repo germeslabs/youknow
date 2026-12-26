@@ -17,7 +17,7 @@ type Shared = {
 export type Order =
   | { kind: "commit"; commitHash: Hex; price: bigint; collateral: bigint }
   /** The seller, the hash, the price and the round are what the buyer has agreed to. */
-  | { kind: "buy"; entryId: bigint; price: bigint; commitHash: Hex | null; seller: Hex | null };
+  | { kind: "buy"; entryId: bigint; price: bigint; commitHash: Hex; seller: Hex };
 
 export type PaymentState = "queued" | "sent" | "done" | "failed";
 
