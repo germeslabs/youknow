@@ -58,6 +58,7 @@ try {
     logger,
     deployments: usable,
     current: market,
+    configured: deployments.all,
     pythApiKey: config.pythApiKey,
     ...(series ? { series } : {}),
     ...(sending ? { sending } : {}),

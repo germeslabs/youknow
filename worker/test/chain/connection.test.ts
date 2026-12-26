@@ -84,6 +84,7 @@ it("sends nothing from the real loops when the series is off and there are no ro
     logger,
     deployments: [market],
     current: market,
+    configured: [market],
     pythApiKey: undefined,
     sending,
   })) {

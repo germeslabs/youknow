@@ -158,6 +158,8 @@ checked again until the next start of the worker.
    within 60 seconds. Each string in `binary.data`, with `0x` in front, is one element of `startData` or `endData`.
 2. The worker asks for the start prices right after the round starts and stores them. This leaves almost the whole round
    to notice a key that has stopped working.
+   Stored prices are used only for the same second and the same feeds: a chain reorganization can put another round under
+   the same id. For the same reason a settled or voided round is read again until it has been closed for 5 minutes.
 3. Before storing, it checks what the contract will check: every feed is present, the price is positive, and
    `prev_publish_time < second <= publish_time <= second + 60`. The first of these times is in `parsed[].metadata`. An
    answer without one of the feeds, or with a price of another second, says nothing about the price: it is handled like an
@@ -506,6 +508,7 @@ The columns that `web` and the worker must agree on (*proposed*):
   `seller` and `commit_hash` say which forecast the buyer agreed to. `seller` is empty for a commit.
 - `envelopes`: `chain_id`, `market`, `commit_hash`, `round_id`, `seller`, `probs` (JSON), `salt`, `created_at`.
 - `price_updates`: `chain_id`, `market`, `round_id`, `boundary` (`start` or `end`), `second` (the time of the boundary),
+  `feeds` (JSON, the feeds that the round needs),
   `data` (JSON, the elements of `startData` or `endData`), `created_at`. Only the worker and its commands use it.
 - `round_requests`: `id`, `chain_id`, `market`, `template`, `start`, `state` (`queued`, `done`, `failed`), `reason`,
   `round_id`, `created_at`.
@@ -557,6 +560,7 @@ Rules:
 | Code | When | What a person does |
 | --- | --- | --- |
 | Worker silent | No completed step for 3 minutes | Look at the log, restart the worker |
+| `market_unreadable` | The rounds of a market in `shared/src/deployments.json` could not be read for 3 minutes. Until then the series opens nothing, because the next round may exist there already | Check the node and the address. Remove a wrong address and update the worker |
 | `settlement_late` | A round is not settled 10 minutes after its end | Look at the error in the log, run the `settle` command |
 | `reveal_at_risk` | A sold entry is not revealed and half of the window has passed | Run the `reveal` command |
 | `forecast_missing` | A sold entry has no matching forecast on the server | Ask the seller to reveal it |

@@ -7,7 +7,7 @@ import { createPriceCollector } from "#/features/prices/usecases/create-price-co
 import type { FindEvidenceFn } from "#/features/rounds/ports/price-evidence";
 import type { LoadPricesFn } from "#/features/rounds/ports/prices";
 import type { ChainClient } from "#/platform/chain/client";
-import { createRoundReader } from "#/platform/chain/read-rounds";
+import { createRoundReader, feedsOf, type Round } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
 import type { ProblemBook } from "#/platform/problems/create-problems";
 
@@ -24,17 +24,22 @@ export function createPrices(deps: {
   const { db, client, logger, problems, deployments, pythApiKey } = deps;
   const store = createSqlitePriceStore(db);
   const server = createHermes({ apiKey: pythApiKey });
-  const load: LoadPricesFn = (deployment, roundId, boundary) =>
-    store.load({ deployment, roundId, boundary });
+  const load: LoadPricesFn = (deployment, round, boundary) =>
+    store.load({ deployment, roundId: round.id, boundary }, questionOf(round, boundary));
   return {
     load,
     save: (
       deployment: Deployment,
-      roundId: bigint,
+      round: Round,
       boundary: "start" | "end",
-      second: number,
       data: `0x${string}`[],
-    ) => store.save({ deployment, roundId, boundary }, second, data, Date.now()),
+    ) =>
+      store.save(
+        { deployment, roundId: round.id, boundary },
+        questionOf(round, boundary),
+        data,
+        Date.now(),
+      ),
     findEvidence: createEvidenceFinder(server) satisfies FindEvidenceFn,
     collect: createPriceCollector({
       rounds: createRoundReader(client),
@@ -49,3 +54,8 @@ export function createPrices(deps: {
     }),
   };
 }
+
+const questionOf = (round: Round, boundary: "start" | "end") => ({
+  second: Number(round[boundary]),
+  feeds: feedsOf(round),
+});

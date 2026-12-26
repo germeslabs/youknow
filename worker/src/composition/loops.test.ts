@@ -32,6 +32,7 @@ it("runs the two senders only when there is something to send with", () => {
     logger,
     deployments: [market],
     current: market,
+    configured: [market],
     pythApiKey: undefined,
   };
   const names = (loops: ReturnType<typeof createLoops>) => loops.map((loop) => loop.name);
@@ -51,7 +52,13 @@ it("runs the two senders only when there is something to send with", () => {
 
 it("reports missing keys only when there is a market that needs them", async () => {
   const db = openDatabase();
-  const deps = { db, client: createChainClient("http://127.0.0.1:1"), logger, deployments: [] };
+  const deps = {
+    db,
+    client: createChainClient("http://127.0.0.1:1"),
+    logger,
+    deployments: [],
+    configured: [],
+  };
   const runProblems = (more: Partial<Parameters<typeof createLoops>[0]>) =>
     createLoops({ ...deps, current: undefined, pythApiKey: undefined, ...more })
       .find(({ name }) => name === "problems")
