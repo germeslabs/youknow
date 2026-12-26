@@ -3,6 +3,7 @@ import type { IClock } from "#/core/ports/clock";
 import type { GenerateIdFn } from "#/core/ports/id-generator";
 import {
 	type Authorization,
+	type Forecast,
 	isSameForecast,
 	type Order,
 	type Quote,
@@ -33,6 +34,8 @@ export async function acceptPayment(
 	deps: AcceptPaymentDeps,
 	order: Order,
 	authorization: Authorization,
+	/** What a buyer was shown before signing. Without it the current forecast of the entry is taken. */
+	confirmed?: Forecast,
 ): Promise<Payment> {
 	const { reader, store, generateId, clock } = deps;
 	const deployment = servedMarket(deps, order);
@@ -56,7 +59,13 @@ export async function acceptPayment(
 
 	const loaded = await loadOrder(deps, order);
 	const { quote } = loaded;
-	if (authorization.value !== quote.amount) throw wrongPayment();
+	const isSameAmount = authorization.value === quote.amount;
+	if (confirmed && !(isSameAmount && isSameForecast(confirmed, quote.forecast)))
+		throw conflict(
+			"The entry now has another forecast or price. Nothing was taken. Look at it and prepare a new order",
+			"payments.order_changed",
+		);
+	if (!isSameAmount) throw wrongPayment();
 	const active = await store.findActive(quote, from);
 	if (active) return answerToSecond(active, quote);
 	const made = await findMadeOrder(deps, loaded, from);

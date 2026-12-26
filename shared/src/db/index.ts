@@ -57,8 +57,8 @@ const schema = `
 
 	-- Orders that MCP prepared for signing: only the site uses them. An order reserves nothing. With the signature of its
 	-- wallet it becomes a payment with the same nonce, so signing it twice is still one payment. entry_id is empty for a
-	-- commit; commit_hash is empty for a purchase. amount is what is paid: the collateral or the price. Times are as in
-	-- payments.
+	-- commit. commit_hash and seller are as in payments: they say which forecast a buyer has seen. amount is what is paid:
+	-- the collateral or the price. Times are as in payments.
 	CREATE TABLE IF NOT EXISTS orders (
 		id TEXT PRIMARY KEY,
 		chain_id INTEGER NOT NULL,
@@ -69,11 +69,13 @@ const schema = `
 		wallet TEXT NOT NULL,
 		amount TEXT NOT NULL,
 		price TEXT NOT NULL,
-		commit_hash TEXT,
+		commit_hash TEXT NOT NULL,
+		seller TEXT,
 		valid_after INTEGER NOT NULL,
 		valid_before INTEGER NOT NULL,
 		nonce TEXT NOT NULL,
-		created_at INTEGER NOT NULL
+		created_at INTEGER NOT NULL,
+		CHECK ((kind = 'buy') = (seller IS NOT NULL))
 	) STRICT;
 
 	-- The row 'lease' says which worker may work. Every other row is a worker loop and the time of its last
