@@ -192,6 +192,30 @@
   ],
   "refusedToAsk": [
     {
+      "name": "the longest orderId is fine",
+      "request": "pay",
+      "set": {
+        "/action/orderId": "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+      },
+      "code": null
+    },
+    {
+      "name": "an orderId that is too long",
+      "request": "pay",
+      "set": {
+        "/action/orderId": "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"
+      },
+      "code": "invalid_request"
+    },
+    {
+      "name": "an empty orderId",
+      "request": "pay",
+      "set": {
+        "/action/orderId": ""
+      },
+      "code": "invalid_request"
+    },
+    {
       "name": "an unknown field",
       "request": "pay",
       "set": {

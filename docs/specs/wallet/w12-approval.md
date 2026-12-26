@@ -59,6 +59,31 @@ A payment takes two calls, so that the purchase can write to its journal between
 - [ ] Rust supplies the Wallet Secret only to the approved short-lived child. No YouKnow TypeScript process receives CDP credentials. Restrict it to the verified typed data or reconstructed opening message. Close pipes, terminate the child and clear buffers on every exit path.
 - [ ] In the TypeScript Wallet Service, use `viem` to verify the recovered address and required signature format, including 65 bytes, low-s and v of 27 or 28 for EOA payment. Return signatures only to the service in memory. Test both paths with synthetic fixtures.
 
+## Desktop host
+
+The one-use gate is the Rust library [`approval`](../../../wallet/desktop/crates/approval/README.md), the window is in
+`wallet/desktop/src-tauri/src/consent/`. The coordinator asks, withdraws and signs, always with fields and never with a ready
+text. The formats and the refusals are in [`approvals.json`](../../../wallet/tests/vectors/approvals.json).
+
+- A changed order is `order_mismatch`. A changed caller, generation, policy or deadline, a repeat and a withdrawn request
+  are `cancelled`. Too late is `consent_expired`.
+- The page of the main window announces the first waiting request, and its button opens the consent window. Requests wait in
+  a queue, so the owner decides about one at a time. At most 16 wait, 4 of them from one connection of an agent. The next
+  one is `rate_limited`, and the owner is not asked.
+- Rust draws the consent window. It is a web view of its own for the layout only: no script, no React, no permission of
+  Tauri. Rust sees the answer as an attempt to follow one of its two links. A dialog of the system could not show whole
+  addresses in order, and could not be closed at the deadline or after a withdrawal.
+- "Decline" has the focus, so Enter does not pay. A click on "Pay" in the first 0.7 seconds does nothing. Closing the window
+  is no answer: the request goes on waiting until its deadline.
+- After "Pay" the system checks the owner, see `OwnerCheck` in the library. Until W06, W07 and W08 are connected, the only
+  check refuses with `isolation_unverified`, and nothing can be signed.
+- `ConsentDesk` in `src-tauri/src/consent.rs` is the `Approvals` of the host. Its `permit` gives `Cdp::open` the right to the
+  one approved call. Not built yet: the process that signs, and the line in `Desk::new` that puts the desk into the host. Only Linux was tried with a real window.
+
+To see it, in `wallet/`: `pnpm build`, then in `wallet/desktop/`
+`YOUKNOW_WALLET_VIEW=ready YOUKNOW_WALLET_ASK=pay cargo run -p youknow-wallet-desktop --features simulation,tauri/custom-protocol`, or `open` instead
+of `pay`.
+
 ## Implementation handoff
 
 Use the private `@youknow/wallet` layout from [PR 143](https://github.com/germeslabs/youknow/pull/143) and the [market protocol](../mcp.md). Reconcile with W01 and the listed prerequisites before changing code. Use fixtures for dependencies that are still under review. The release targets buyer EOAs on Base Sepolia with test USDC only. Keep credentials and raw signatures outside the model and logs.
