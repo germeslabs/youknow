@@ -41,6 +41,8 @@ if (!older || !newer || more.length > 0) throw new Error("PACKAGES has to hold t
 // The temporary folder of macOS is so long that the address of the service would not fit into a Unix socket.
 const temporary = process.platform === "win32" ? tmpdir() : "/tmp";
 const home = realpathSync(mkdtempSync(join(temporary, "yk-")));
+// Windows does not name a folder of the user that is not there, and the window keeps its files in this one.
+if (process.platform === "win32") mkdirSync(join(home, "AppData/Local"), { recursive: true });
 const data = join(home, ".youknow");
 const env = Object.fromEntries(
   Object.entries({ ...environment, HOME: home, USERPROFILE: home }).filter(
