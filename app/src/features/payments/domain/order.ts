@@ -36,6 +36,17 @@ export type Authorization = {
 /** Name and version in the EIP-712 domain of USDC on Base Sepolia. Wallets sign them. */
 export const usdcDomain = { name: "USDC", version: "2" } as const;
 
+export const transferTypes = {
+	TransferWithAuthorization: [
+		{ name: "from", type: "address" },
+		{ name: "to", type: "address" },
+		{ name: "value", type: "uint256" },
+		{ name: "validAfter", type: "uint256" },
+		{ name: "validBefore", type: "uint256" },
+		{ name: "nonce", type: "bytes32" },
+	],
+} as const;
+
 /** An order together with what the contract says about it. */
 export type Quote = {
 	order: Order;

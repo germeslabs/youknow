@@ -45,7 +45,7 @@ export type MarketReader = {
 	) => Promise<boolean>;
 	loadWallet: (
 		deployment: Deployment,
-		authorization: Authorization,
+		authorization: Pick<Authorization, "from" | "nonce">,
 	) => Promise<{ balance: bigint; isNonceUsed: boolean }>;
 };
 

@@ -6,6 +6,7 @@ import { type Payment, type StoredPayment, toPayment } from "../domain/payment";
 import type { PaymentStore } from "../ports/payment-store";
 import {
 	checkOrderIsPossible,
+	checkWallet,
 	type LoadedOrder,
 	loadOrder,
 	type QuoteDeps,
@@ -53,17 +54,7 @@ export async function acceptPayment(
 
 	await checkOrderIsPossible(deps, loaded, from);
 	checkTimes(authorization, loaded);
-	const wallet = await reader.loadWallet(deployment, authorization);
-	if (wallet.isNonceUsed)
-		throw paymentRequired(
-			"This payment was already used or cancelled",
-			"payments.used",
-		);
-	if (wallet.balance < quote.amount)
-		throw paymentRequired(
-			"The wallet has too little USDC",
-			"payments.too_little_usdc",
-		);
+	await checkWallet(deps, loaded, authorization);
 
 	const paymentId = generateId("pay");
 	const { payment } = await store.add(

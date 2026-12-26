@@ -6,7 +6,7 @@ import {
 } from "@youknow/shared";
 import { erc20Abi, parseAbi, verifyTypedData } from "viem";
 import { askChain, type ChainClient } from "#/platform/chain/client";
-import { type Authorization, usdcDomain } from "../domain/order";
+import { type Authorization, transferTypes, usdcDomain } from "../domain/order";
 import type { MarketReader } from "../ports/market-reader";
 
 const usdcAbi = parseAbi([
@@ -14,16 +14,6 @@ const usdcAbi = parseAbi([
 ]);
 
 /** The message x402 clients sign. Name and version belong to USDC on Base Sepolia. */
-export const transferTypes = {
-	TransferWithAuthorization: [
-		{ name: "from", type: "address" },
-		{ name: "to", type: "address" },
-		{ name: "value", type: "uint256" },
-		{ name: "validAfter", type: "uint256" },
-		{ name: "validBefore", type: "uint256" },
-		{ name: "nonce", type: "bytes32" },
-	],
-} as const;
 
 export function createViemMarketReader(client: ChainClient): MarketReader {
 	const contract = ({ market, abi }: Deployment) => ({

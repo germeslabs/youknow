@@ -9,6 +9,7 @@ import {
 	type SubmitEnvelopeInput,
 	submitEnvelope,
 } from "#/features/envelopes/usecases/submit-envelope";
+import { createSqliteOrderStore } from "#/features/payments/adapters/sqlite-order-store";
 import { createSqlitePaymentStore } from "#/features/payments/adapters/sqlite-payment-store";
 import { createWorkerStatus } from "#/features/payments/adapters/sqlite-worker-status";
 import { createViemMarketReader as createPaymentReader } from "#/features/payments/adapters/viem-market-reader";
@@ -19,6 +20,10 @@ import {
 	getPayment,
 	waitForPayment,
 } from "#/features/payments/usecases/get-payment";
+import {
+	prepareOrder,
+	submitOrder,
+} from "#/features/payments/usecases/prepare-order";
 import { quoteOrder } from "#/features/payments/usecases/quote-order";
 import type { ChainClient } from "#/platform/chain/client";
 import { createRateLimit } from "#/platform/http/rate-limit";
@@ -54,6 +59,9 @@ export function createApplication(deps: ApplicationDeps) {
 		hasEnvelope: envelopes.store.hasForEntry,
 		canSendPayments: createWorkerStatus(db, clock).canSendPayments,
 		store: createSqlitePaymentStore(db),
+		orders: createSqliteOrderStore(db),
+		// 32 random bytes, the same as a salt.
+		generateNonce: generateSalt,
 		generateId,
 		clock,
 		sleep,
@@ -67,6 +75,11 @@ export function createApplication(deps: ApplicationDeps) {
 		quoteOrder: (order: Order) => quoteOrder(payments, order),
 		acceptPayment: (order: Order, authorization: Authorization) =>
 			acceptPayment(payments, order, authorization),
+		/** For MCP: the agent signs the order and sends back only its id and the signature. */
+		prepareOrder: (order: Order, wallet: `0x${string}`) =>
+			prepareOrder(payments, order, wallet),
+		submitOrder: (orderId: string, signature: `0x${string}`) =>
+			submitOrder(payments, orderId, signature),
 		getPayment: (paymentId: string) => getPayment(payments, paymentId),
 		waitForPayment: (payment: Payment) => waitForPayment(payments, payment),
 	};
