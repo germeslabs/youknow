@@ -53,47 +53,52 @@ export function SellerRanking({
 			size="summary"
 			className="overflow-hidden px-3.5 pt-2 pb-[18px] max-[23.4rem]:px-2.5 md:px-7 md:pt-3.5 md:pb-[26px]"
 		>
-			<table className="w-full border-collapse text-left">
-				<caption className="sr-only">
-					The share of right calls of each seller
-				</caption>
-				<thead className="border-ink border-b-[1.5px] text-[14px] text-ink-soft">
-					<tr>
-						<th scope="col" className="h-[46px] font-normal">
-							Seller
-						</th>
-						<th scope="col" className={cn(head, "text-right")}>
-							Right
-						</th>
-						<th scope="col" className={cn(head, wide, "text-right")}>
-							Says
-						</th>
-						<th scope="col" className={cn(head, wide)}>
-							Last {LAST_ROUNDS} rounds
-						</th>
-						{symbols.map((symbol) => (
-							<th
-								key={symbol}
-								scope="col"
-								className={cn(head, "md:w-[11%] min-[68.8rem]:w-[14%]")}
-							>
-								<span className="flex items-center gap-1.5 font-semibold text-ink max-md:flex-col max-md:gap-0.5 max-md:py-1.5 md:text-base">
-									{coinMark(symbol)}
-									{symbol}
-								</span>
-							</th>
-						))}
-						<th scope="col" className={cn(head, wide, "text-right")}>
-							USDC
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{rows.map((row) => (
-						<Row key={row.id} row={row} symbols={symbols} />
-					))}
-				</tbody>
-			</table>
+			{/* With five coins the table is wider than a phone. The inner box cuts off the links of the rows, which are 100vw long. */}
+			<div className="overflow-x-auto">
+				<div className="w-max min-w-full overflow-clip">
+					<table className="w-full border-collapse text-left">
+						<caption className="sr-only">
+							The share of right calls of each seller
+						</caption>
+						<thead className="border-ink border-b-[1.5px] text-[14px] text-ink-soft">
+							<tr>
+								<th scope="col" className="h-[46px] font-normal">
+									Seller
+								</th>
+								<th scope="col" className={cn(head, "text-right")}>
+									Right
+								</th>
+								<th scope="col" className={cn(head, wide, "text-right")}>
+									Says
+								</th>
+								<th scope="col" className={cn(head, wide)}>
+									Last {LAST_ROUNDS} rounds
+								</th>
+								{symbols.map((symbol) => (
+									<th
+										key={symbol}
+										scope="col"
+										className={cn(head, "md:w-[11%] min-[68.8rem]:w-[14%]")}
+									>
+										<span className="flex items-center gap-1.5 font-semibold text-ink max-md:flex-col max-md:gap-0.5 max-md:py-1.5 md:text-base">
+											{coinMark(symbol)}
+											{symbol}
+										</span>
+									</th>
+								))}
+								<th scope="col" className={cn(head, wide, "text-right")}>
+									USDC
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map((row) => (
+								<Row key={row.id} row={row} symbols={symbols} />
+							))}
+						</tbody>
+					</table>
+				</div>
+			</div>
 			<p className="mt-4 flex flex-wrap gap-x-[22px] gap-y-1.5 text-[14px] text-ink/90">
 				{roundResults.map(({ legend, look }) => (
 					<span key={legend} className="flex items-center gap-2">

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
 	title: "Sellers · youknow",
 	description:
-		"How often each seller of BTC, ETH, SOL and HYPE forecasts on youknow was right, compared with a coin flip.",
+		"How often each seller of BTC, ETH, SOL, BNB and HYPE forecasts on youknow was right, compared with a coin flip.",
 	alternates: { canonical: "/sellers" },
 };
 

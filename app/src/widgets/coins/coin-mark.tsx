@@ -1,11 +1,16 @@
 import { cn } from "@/lib/utils";
+import bnb from "./marks/bnb.svg";
 import btc from "./marks/btc.svg";
 import eth from "./marks/eth.svg";
 import hype from "./marks/hype.svg";
 import sol from "./marks/sol.svg";
 
-/** The marks belong to their owners. BTC, ETH and SOL are the ones of docs/design/prototype.html, HYPE is from Hyperliquid. */
+/**
+ * The marks belong to their owners. BTC, ETH and SOL are the ones of docs/design/prototype.html, HYPE is from
+ * Hyperliquid and BNB from the cryptocurrency-icons set.
+ */
 const marks: Record<string, string> = {
+	BNB: bnb.src,
 	BTC: btc.src,
 	ETH: eth.src,
 	HYPE: hype.src,
