@@ -112,7 +112,7 @@ function LineChart({
 				// The wait keeps the text from flashing when the first data is on its way.
 				<span
 					aria-hidden="true"
-					className="absolute inset-0 grid animate-in place-content-center text-center text-sm text-ink-soft fade-in fill-mode-backwards [animation-delay:.6s]"
+					className="absolute inset-0 grid place-content-center text-center text-sm text-ink-soft motion-safe:animate-in motion-safe:fade-in motion-safe:fill-mode-backwards motion-safe:[animation-delay:.6s]"
 				>
 					{emptyText}
 				</span>
