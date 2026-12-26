@@ -86,8 +86,8 @@ unexpected errors from the agent and keeps arguments and results out of the log.
 
 ## Before finishing
 
-Run `pnpm validate`. Test domain and use cases with plain fakes, adapters through the contract, and
-screens by role and name.
+Run `pnpm validate`, and `pnpm test:chain` after a change to payments, delivery, claims or a chain adapter.
+Test domain and use cases with plain fakes, adapters through the contract, and screens by role and name.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

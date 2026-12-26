@@ -72,7 +72,10 @@ pnpm typecheck
 pnpm test        # includes the architecture boundaries test
 pnpm build
 pnpm validate    # all of the above, as in CI
+pnpm test:chain  # a round on a local node, next to the real worker; CI runs it in the job `worker-chain`
 ```
+
+`test:chain` needs Foundry and a compiled contract, as [the worker's](../worker/README.md#commands) does.
 
 ## Not included yet
 
