@@ -72,7 +72,7 @@ unexpected errors from the agent and keeps arguments and results out of the log.
   or in the use case once the app has users.
 - Add `"use client"` to the smallest component that needs it.
 - Keep shareable UI state, such as filters, in the URL.
-- A feature's `index.ts` exports UI and types only,
+- A feature's `index.ts` exports UI, types and pure rules of its `domain` only,
   so importing it from a Client Component never pulls in an adapter.
 - Screens live in `src/screens` because Next reserves `src/pages`.
 
