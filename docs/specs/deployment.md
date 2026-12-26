@@ -5,8 +5,8 @@ How youknow runs on the server and which rules the code must follow to run there
 
 Alex made the main choices on 26 December 2026: Docker Compose with separate containers and one shared SQLite file,
 automatic updates of `web` and manual updates of `worker`, backups, alerts, and who has server access. This is the target state.
-"Not built" marks behaviour that has no code yet. The worker is a skeleton: it
-starts, stops, holds its lease and records its heartbeat, but does no work on the chain yet. Storage, payments and MCP
+"Not built" marks behaviour that has no code yet. The worker
+only copies contract events into the database so far: it opens and settles no rounds and sends nothing. Storage, payments and MCP
 in `web` are not built either.
 
 Out of scope: contract deployment, round logic, API design.
