@@ -1,0 +1,69 @@
+type Hex = `0x${string}`;
+
+/** An entry or a round with its market: every deployment counts from 1, so an id alone says nothing. */
+export type Reference = { chainId: number; market: Hex; id: bigint };
+
+/** What a wallet signs by EIP-712. */
+export type TypedData = {
+	domain: {
+		name: string;
+		version: string;
+		chainId: number;
+		verifyingContract: string;
+	};
+	types: Record<string, readonly { name: string; type: string }[]>;
+	primaryType: string;
+	message: Record<string, string>;
+};
+
+export type OrderToSign = {
+	orderId: string;
+	/** Price of one copy in USDC base units. */
+	price: bigint;
+	/** Seconds since 1970. */
+	expiresAt: bigint;
+	typedData: TypedData;
+};
+
+export type PaymentResult = {
+	kind: "commit" | "buy";
+	state: "queued" | "sent" | "done" | "failed";
+	/** Null while a new entry has no id yet. */
+	entry: Reference | null;
+	txHash: string | null;
+	reason: string | null;
+};
+
+export type Purchase = {
+	hasBought: boolean;
+	roundId: bigint;
+	seller: Hex;
+	/** From the contract, not from our database. */
+	commitHash: Hex;
+	/** Feed ids in the order of the probabilities. */
+	assets: readonly Hex[];
+	start: bigint;
+	/** Time of the latest block. */
+	now: bigint;
+};
+
+export type OpenedForecast = { probs: readonly number[]; salt: Hex };
+
+/** Everything the tools need from the rest of the application. */
+export type McpMarket = {
+	checkRate: (headers: Headers, kind: "read" | "write") => void;
+	describePurchase: (entry: Reference, buyer: Hex) => Promise<Purchase>;
+	prepareBuy: (entry: Reference, buyer: Hex) => Promise<OrderToSign>;
+	/** Waits up to 20 seconds. A repeat is safe and returns the same payment. */
+	submitOrder: (orderId: string, signature: Hex) => Promise<PaymentResult>;
+	openForecast: (request: {
+		entry: Reference;
+		buyer: Hex;
+		expiresAt: number;
+		signature: Hex;
+	}) => Promise<OpenedForecast>;
+};
+
+export function formatReference({ chainId, market, id }: Reference): string {
+	return `${chainId}/${market}/${id}`;
+}

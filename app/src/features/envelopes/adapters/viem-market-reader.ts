@@ -74,6 +74,7 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					commitHash: entry.commitHash,
 					// Bought, or bought and refunded: both have paid.
 					hasBought: purchase !== 0,
+					assets: round.assets,
 					start: round.start,
 					now: block.timestamp,
 				};

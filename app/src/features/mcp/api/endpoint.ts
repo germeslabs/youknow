@@ -1,5 +1,9 @@
+import type { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "mcp-handler";
+import type { McpMarket } from "../domain/market";
+import { registerGetForecast } from "./get-forecast";
 import { registerGetRules } from "./get-rules";
+import { registerPrepareBuy } from "./prepare-buy";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -20,8 +24,15 @@ function tooLarge(): Response {
 }
 
 /** The MCP server as a request handler. It keeps no sessions and serves both current protocol generations. */
-export function createMcpEndpoint(): (request: Request) => Promise<Response> {
-	const handle = createMcpHandler(registerGetRules, {
+export function createMcpEndpoint(
+	market: McpMarket,
+): (request: Request) => Promise<Response> {
+	const registerTools = (server: McpServer) => {
+		registerGetRules(server, market);
+		registerPrepareBuy(server, market);
+		registerGetForecast(server, market);
+	};
+	const handle = createMcpHandler(registerTools, {
 		serverInfo: { name: "youknow", version: "0.1.0" },
 		instructions,
 	});

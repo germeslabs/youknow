@@ -1,0 +1,175 @@
+import { hashForecast } from "@youknow/shared";
+import { beforeEach, expect, it, vi } from "vitest";
+import {
+	agent,
+	entry,
+	START,
+	sold,
+	startMarket,
+	stranger,
+} from "./support/mcp-market";
+
+const buyer = agent.address;
+let log: string[] = [];
+
+beforeEach(() => {
+	log = [];
+	const keep = (...line: unknown[]) => void log.push(line.join(" "));
+	vi.spyOn(console, "info").mockImplementation(keep);
+	vi.spyOn(console, "error").mockImplementation(keep);
+});
+
+async function startWithForecast() {
+	const market = await startMarket();
+	await market.application.submitEnvelope(sold);
+	return market;
+}
+
+it("buys a forecast, waits for the start and opens it", async () => {
+	const { call, chain, payments, finish } = await startWithForecast();
+
+	const order = await call("prepare_buy", { entry, buyer });
+	expect(order).toMatchObject({
+		state: "sign",
+		price: "1000000",
+		largestRefundAfterMiss: "2504000",
+		refundIfNotRevealed: "2600000",
+		opensAt: Number(START),
+		expiresAt: 5300,
+	});
+	const signature = await agent.signTypedData(order.typedData);
+	const second = { orderId: order.orderId, signature };
+	expect(await call("prepare_buy", second)).toMatchObject({
+		state: "queued",
+		entry,
+	});
+	expect(await call("prepare_buy", second)).toMatchObject({ state: "queued" });
+	expect(payments()).toHaveLength(1);
+
+	finish("done", "5");
+	chain.buyers.add(buyer.toLowerCase());
+	expect(await call("prepare_buy", second)).toMatchObject({
+		state: "done",
+		entry,
+		txHash: `0x${"7".repeat(64)}`,
+	});
+
+	expect(await call("get_forecast", { entry, buyer })).toMatchObject({
+		state: "wait",
+		retryAfterSeconds: 5000,
+	});
+	chain.now = START;
+	const { message, expiresAt } = await call("get_forecast", { entry, buyer });
+	const opened = await call("get_forecast", {
+		entry,
+		buyer,
+		expiresAt,
+		signature: await agent.signMessage({ message }),
+	});
+	expect(opened).toMatchObject({
+		state: "open",
+		forecast: [
+			{ asset: "ETH", probability: 6200, isUnsure: false },
+			{ asset: "SOL", probability: 4900, isUnsure: true },
+		],
+	});
+	const { roundId, seller, probs, salt, commitHash } = opened.proof;
+	expect(hashForecast({ roundId: BigInt(roundId), seller, probs, salt })).toBe(
+		commitHash,
+	);
+
+	// Neither the forecast nor a signature may be in the log.
+	expect(log.length).toBeGreaterThan(0);
+	expect(log.join("\n")).not.toContain(sold.salt.slice(2));
+	expect(log.join("\n")).not.toContain("6200");
+	expect(log.join("\n")).not.toContain(signature.slice(2, 40));
+});
+
+it("does not ask for money when the wallet already has a copy", async () => {
+	const { call, chain, payments } = await startWithForecast();
+	chain.buyers.add(buyer.toLowerCase());
+
+	const answer = await call("prepare_buy", { entry, buyer });
+	expect(answer.state).toBe("done");
+	expect(answer.typedData).toBeUndefined();
+	expect(payments()).toEqual([]);
+});
+
+it("says why a payment failed", async () => {
+	const { call, finish } = await startWithForecast();
+	const { orderId, typedData } = await call("prepare_buy", { entry, buyer });
+	const second = {
+		orderId,
+		signature: await agent.signTypedData(typedData),
+	};
+	await call("prepare_buy", second);
+	finish("failed", "5", "SoldOut");
+
+	const answer = await call("prepare_buy", second);
+	expect(answer).toMatchObject({ state: "failed", reason: "SoldOut" });
+	expect(answer.summary).toContain("SoldOut");
+});
+
+it("refuses the signature of another wallet and charges nothing", async () => {
+	const { call, payments } = await startWithForecast();
+	const { orderId, typedData } = await call("prepare_buy", { entry, buyer });
+
+	expect(
+		await call("prepare_buy", {
+			orderId,
+			signature: await stranger.signTypedData(typedData),
+		}),
+	).toMatchObject({ error: { code: "payments.bad_signature" } });
+	expect(payments()).toEqual([]);
+});
+
+it("does not open a forecast for somebody who did not buy it", async () => {
+	const { call, chain } = await startWithForecast();
+	chain.now = START;
+	chain.buyers.add(buyer.toLowerCase());
+
+	expect(
+		await call("get_forecast", { entry, buyer: stranger.address }),
+	).toMatchObject({ error: { code: "envelopes.not_bought" } });
+
+	const { message, expiresAt } = await call("get_forecast", { entry, buyer });
+	const stolen = await call("get_forecast", {
+		entry,
+		buyer,
+		expiresAt,
+		signature: await stranger.signMessage({ message }),
+	});
+	expect(stolen).toMatchObject({ error: { code: "envelopes.bad_signature" } });
+	expect(JSON.stringify(stolen)).not.toContain("6200");
+});
+
+it.each([
+	["prepare_buy", {}, "nothing"],
+	["prepare_buy", { entry }, "entry"],
+	["prepare_buy", { entry, buyer, orderId: "order_1" }, "orderId"],
+	["get_forecast", { entry, buyer, expiresAt: 1 }, "expiresAt"],
+])("%s refuses half a step", async (tool, args, named) => {
+	const { call } = await startMarket();
+	const { error } = await call(tool, args);
+
+	expect(error.code).toBe("request.wrong_fields");
+	expect(error.message).toContain(named);
+});
+
+it("refuses an id without its market", async () => {
+	const { call } = await startMarket();
+	const { error } = await call("prepare_buy", { entry: "5", buyer });
+
+	expect(error.message).toContain("Copy the whole entry");
+});
+
+it("limits the calls that can spend money more than the others", async () => {
+	const { call } = await startMarket();
+	const prepare = () => call("prepare_buy", {});
+	for (let index = 0; index < 60; index++) await prepare();
+
+	expect(await prepare()).toMatchObject({
+		error: { code: "requests.too_many" },
+	});
+	expect(await call("get_rules", {})).toHaveProperty("summary");
+});

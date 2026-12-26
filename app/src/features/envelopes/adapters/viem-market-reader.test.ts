@@ -96,6 +96,7 @@ it("reads whether somebody has bought an entry", async () => {
 		roundId: 1n,
 		seller: address("1"),
 		commitHash,
+		assets: [zeroHash, commitHash],
 		start: 100n,
 		now: 50n,
 	};
