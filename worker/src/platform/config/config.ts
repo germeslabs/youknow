@@ -27,6 +27,7 @@ const configSchema = z.object({
   BASE_SEPOLIA_RPC_URL: z.url({ protocol: /^https?$/ }).default("https://sepolia.base.org"),
   ORGANIZER_PRIVATE_KEY: privateKeySchema.optional(),
   RELAYER_PRIVATE_KEY: privateKeySchema.optional(),
+  HELPER_PRIVATE_KEY: privateKeySchema.optional(),
   PYTH_API_KEY: z
     .string()
     .trim()
@@ -59,6 +60,8 @@ export type WorkerConfig = {
   pythApiKey?: string;
   /** Not set: the worker opens no rounds by itself. `lastStart` is in seconds since 1970. */
   series?: { lastStart: bigint };
+  /** The wallet of a person, for the commands `settle` and `reveal`. The worker itself never uses it. */
+  helperKey?: PrivateKey;
   /** Not set: the worker sends no transactions. */
   walletKeys?: { organizer: PrivateKey; relayer: PrivateKey };
 };
@@ -85,6 +88,10 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
   if (organizer && organizer === relayer) {
     throw new Error("Wrong configuration. The organizer and the relayer must be different wallets");
   }
+  const { HELPER_PRIVATE_KEY: helper } = parsed.data;
+  if (helper && (helper === organizer || helper === relayer)) {
+    throw new Error("Wrong configuration. HELPER_PRIVATE_KEY must not be a key of the worker");
+  }
   const { ROUND_SERIES: series, ROUND_SERIES_LAST_START: lastStart } = parsed.data;
   if (series === "hour" && lastStart === undefined) {
     throw new Error(
@@ -98,6 +105,7 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
     maxFeePerGas: parsed.data.MAX_FEE_GWEI,
     ...(parsed.data.PYTH_API_KEY ? { pythApiKey: parsed.data.PYTH_API_KEY } : {}),
     ...(series === "hour" && lastStart !== undefined ? { series: { lastStart } } : {}),
+    ...(helper ? { helperKey: helper } : {}),
     ...(organizer && relayer ? { walletKeys: { organizer, relayer } } : {}),
   };
 }

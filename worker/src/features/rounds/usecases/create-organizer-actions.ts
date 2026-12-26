@@ -1,10 +1,19 @@
 import { type Deployment, RoundStatus, roundTemplates } from "@youknow/shared";
 import { createFinality } from "#/platform/chain/finality";
 import type { Round, RoundReader } from "#/platform/chain/read-rounds";
-import { openKey, openRound, type RoundAction, settleKey, settleRound } from "../domain/action";
+import {
+  openKey,
+  openRound,
+  type RoundAction,
+  settleKey,
+  settleRound,
+  voidKey,
+  voidRound,
+} from "../domain/action";
 import { nextSeriesStart } from "../domain/schedule";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
 import type { RequestResult, RoundRequest, RoundRequests } from "../ports/round-requests";
+import type { VoidCheck } from "./create-void-check";
 import { parseTemplate } from "./request-round";
 
 const SETTLEMENT_LATE_S = 600n;
@@ -21,13 +30,14 @@ type OpenRequest = {
 };
 
 /**
- * Chooses the next transaction of the organizer: first settling, then opening what a person asked for, then the series.
- * It keeps no plan: every time it looks at the contract, at the block it was given, and finds what is missing.
+ * Chooses the next transaction of the organizer: first settling, then voiding what can never be settled, then settling
+ * again what has failed, then opening what a person asked for, then the series. It keeps no plan: every time it looks at the contract, at the block it was given, and finds what is missing.
  */
 export function createOrganizerActions(deps: {
   reader: RoundReader;
   loadPrices: LoadPricesFn;
   settlementFee: SettlementFeeFn;
+  voidCheck: VoidCheck;
   requests: Pick<RoundRequests, "queued" | "finish">;
   /** What is wrong with a deployment, in words. Rejects when the node does not answer. */
   findMistakes: (deployment: Deployment) => Promise<string[]>;
@@ -48,7 +58,7 @@ export function createOrganizerActions(deps: {
   onError: (error: unknown, subject: string) => void;
   now: () => number;
 }) {
-  const { reader, loadPrices, settlementFee, requests, findMistakes } = deps;
+  const { reader, loadPrices, settlementFee, voidCheck, requests, findMistakes } = deps;
   const { deployments, watched, current, series, reportProblem, onError, now } = deps;
   /** Rounds that were settled or voided for good. They are still needed to see which starts are taken. */
   const closed = new Map<string, Map<bigint, Round>>();
@@ -56,6 +66,10 @@ export function createOrganizerActions(deps: {
   /** Since when each market could not be read. */
   const unreadable = new Map<string, number>();
   const notBefore = new Map<string, number>();
+  /** When each settlement was chosen last. If such a round is still open, the settlement has failed. */
+  const triedAt = new Map<string, number>();
+  /** Failing settlements get at most every second step. With enough of them one is always due, and nothing else would run. */
+  let hasJustRetried = false;
 
   return async function chooseAction(state: {
     block: { number: bigint; timestampMs: number };
@@ -71,12 +85,49 @@ export function createOrganizerActions(deps: {
       .flatMap(({ deployment, rounds }) => rounds.map((round) => ({ deployment, round })))
       .filter(({ round }) => round.status === RoundStatus.Open && time >= round.end)
       .toSorted((a, b) => Number(a.round.end - b.round.end));
-    for (const { deployment, round } of ended) {
-      const key = settleKey(deployment, round.id);
-      if (isDelayed(key) || now() < (notBefore.get(key) ?? 0)) continue;
-      const action = await prepareSettlement(deployment, round, block.number);
-      if (action) return action;
+    const settle = async (isRetry: boolean): Promise<RoundAction | undefined> => {
+      // The one that has waited longest since its last attempt goes first. With the oldest round first, a few rounds that
+      // fail for good would take every retry.
+      const candidates = ended
+        .map((item) => ({ ...item, key: settleKey(item.deployment, item.round.id) }))
+        .filter(({ key }) => triedAt.has(key) === isRetry)
+        .toSorted((a, b) => (triedAt.get(a.key) ?? 0) - (triedAt.get(b.key) ?? 0));
+      for (const { deployment, round, key } of candidates) {
+        if (isDelayed(key) || now() < (notBefore.get(key) ?? 0)) continue;
+        const action = await prepareSettlement(deployment, round, block.number);
+        if (!action) continue;
+        triedAt.set(key, now());
+        return action;
+      }
+      return undefined;
+    };
+    const settlement = await settle(false);
+    if (settlement) return settlement;
+
+    // One check in a step, because it waits for the price server. The next step comes in 3 seconds.
+    // The round that has waited longest goes first: with slow answers the oldest rounds are due again too soon.
+    const [doubtful] = ended
+      .filter(
+        ({ deployment, round }) =>
+          time >= round.end + round.voidDelay && !isDelayed(voidKey(deployment, round.id)),
+      )
+      .map((item) => ({ ...item, nextAt: voidCheck.nextAt(item.deployment, item.round) }))
+      .filter(({ nextAt }) => now() >= nextAt)
+      .toSorted((a, b) => a.nextAt - b.nextAt);
+    if (doubtful) {
+      const { deployment, round } = doubtful;
+      try {
+        if (await voidCheck.isHopeless(deployment, round, { number: block.number, time })) {
+          return voidRound(deployment, round.id);
+        }
+      } catch (error) {
+        onError(error, voidKey(deployment, round.id));
+      }
     }
+
+    const retry = hasJustRetried ? undefined : await settle(true);
+    hasJustRetried = retry !== undefined;
+    if (retry) return retry;
 
     for (const request of openRequests) {
       const action = await prepareRequest(request, isDelayed);
@@ -134,6 +185,10 @@ export function createOrganizerActions(deps: {
     for (const round of read) {
       const { status } = round;
       const isClosed = status === RoundStatus.Settled || status === RoundStatus.Voided;
+      if (isClosed) {
+        voidCheck.forget(deployment, round);
+        triedAt.delete(settleKey(deployment, round.id));
+      }
       if (isFinal(`${deployment.market} ${round.id}`, isClosed, time)) known.set(round.id, round);
     }
     return [...known.values(), ...read.filter(({ id }) => !known.has(id))];

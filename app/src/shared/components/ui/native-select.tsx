@@ -1,16 +1,33 @@
+"use client";
+
 import type * as React from "react";
 
+import { fieldClass } from "@/components/ui/input";
+import { useFormReset } from "@/lib/use-form-reset";
 import { cn } from "@/lib/utils";
 
-function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
+function NativeSelect({
+	className,
+	ref,
+	...props
+}: React.ComponentProps<"select">) {
+	const { value } = props;
+	const own = useFormReset(ref, (select) => {
+		if (value === undefined) return;
+		const chosen = [value].flat().map(String);
+		for (const option of select.options) {
+			const isChosen = chosen.includes(option.value);
+			// Changing the default can move the current choice of a select that was just reset.
+			option.defaultSelected = isChosen;
+			option.selected = isChosen;
+		}
+	});
 	return (
 		<select
 			data-slot="native-select"
-			className={cn(
-				"h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 md:text-sm",
-				className,
-			)}
+			className={cn(fieldClass, "cursor-pointer", className)}
 			{...props}
+			ref={own}
 		/>
 	);
 }

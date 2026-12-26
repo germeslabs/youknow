@@ -42,8 +42,9 @@ flowchart LR
 ### Containers
 
 1. `web` and `worker` are separate applications, in `app/` and `worker/`, each with its own Dockerfile and image. Both
-   images are built from the repository root, because both need `shared/`. They may run different commits, see
-   [Updates](#updates).
+   images are built from the repository root, because both need `shared/`. They use Node 26 for builds and at runtime.
+   The backup service uses the web image. CI checks the Node major version in both images against `.nvmrc`.
+   The web and worker images may run different commits, see [Updates](#updates).
 2. Exactly one `worker` runs at any time. Two would compete for transaction numbers. Never scale it, and never run a
    second one elsewhere with the same keys. Nobody sends transactions by hand from these keys while it runs.
 3. The worker is a separate process, never started inside Next.js. A site update must not stop settlement.
@@ -116,7 +117,8 @@ Access to the Docker socket equals root on the host, so everyone in the `docker`
     is a deployment. Submission closes at 08:00.
 
 A merge into `main` can change what runs on the server, next to the keys. The approval by a code owner is therefore also
-the approval to deploy.
+the approval to deploy. For a change of the interface only, this can be the approval of @KonAnTur, see
+[CODEOWNERS](../../.github/CODEOWNERS).
 
 ### Backups
 
@@ -156,7 +158,7 @@ its own test keys, never the server's.
 
 | Option | Why not |
 | --- | --- |
-| systemd services | Needed Node 24 on a host that runs other services. Docker keeps it in the image. |
+| systemd services | Would require Node 26 on a host that runs other services. Docker keeps it in the image. |
 | Vercel | The SQLite file does not persist there, and the worker would need another host. |
 | A database container | SQLite is a file. One server does not need a database server. |
 | nginx in a container | The host's nginx already owns ports 80 and 443 for other sites. |

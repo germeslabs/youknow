@@ -1,0 +1,4 @@
+{
+  "name": "Header of Ethereum block 26713217",
+  "description": "The timestamp in the header of Ethereum mainnet block 26713217 (hash 0xb385113a6a5b747893bf02e94099b5e6ffafb65423cf1f5d8e5ccf8f050f84fb) is 1798272311, which is 08:05:11 UTC on 26 December 2026. The limit in the question is 1798272300, which is 08:05:00 UTC on 26 December 2026. The timestamp is higher than the limit, so the correct answer is No. The seller stated the other answer.\n\nCheck it at https://etherscan.io/block/26713217 or https://eth.blockscout.com/block/26713217, or with the eth_getBlockByNumber method of any Ethereum node."
+}

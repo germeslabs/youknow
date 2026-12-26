@@ -30,22 +30,23 @@ const market: Deployment = {
 };
 const logger = createLogger();
 const db = openDatabase(sqlitePath);
-const deps = {
+const loops = createLoops({
   db,
   client: createChainClient(local.url),
   logger,
   deployments: [market],
+  current: market,
   configured: [market],
-  pythApiKey: undefined,
+  // Without a key the worker reports a problem. It asks no price server here: the loop of the prices is left out below.
+  pythApiKey: "not used",
   sending: { accounts: { organizer, relayer }, market, maxFeePerGas: 100n * 10n ** 9n },
-};
+});
 
 // Anvil makes a block only for a transaction, and the worker waits for the blocks after it.
 const mining = setInterval(() => void local.client.mine({ blocks: 1 }).catch(() => {}), 1_000);
 try {
   process.send?.({ url: local.url, organizer: organizer.address, deployment: market });
-  // Without the prices: there is no price server here, and the worker reports that as a problem once a round has started.
-  const fast = createLoops(deps)
+  const fast = loops
     .filter(({ name }) => name !== "prices")
     .map((loop) => ({ ...loop, intervalMs: 200 }));
   await runWorker({ db, logger, loops: fast }, stop.signal);

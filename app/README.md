@@ -7,10 +7,10 @@ and the building blocks below came from the private `next-starter` repository. T
 in `src/features/` during the event. See the [backend](../docs/specs/backend.md) and [MCP](../docs/specs/mcp.md)
 specifications.
 
-Run from the repository root, with Node 24:
+Run from the repository root, with Node 26:
 
 ```sh
-corepack enable
+npm install --global "$(node -p 'require("./package.json").packageManager')"
 pnpm install
 pnpm dev        # http://localhost:3000, no environment file needed
 ```

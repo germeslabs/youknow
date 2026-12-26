@@ -67,15 +67,29 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f deploy/Dockerfile .
+      - name: Build the site image and check its Node version
         if: needs.changes.outputs.site-image != 'false'
-      - run: docker build -f worker/Dockerfile -t worker .
-        if: needs.changes.outputs.worker-image != 'false'
-      - name: The worker starts in its container and stops cleanly
+        run: |
+          docker build -f deploy/Dockerfile -t site .
+          version=$(docker run --rm --network none site node -p 'process.versions.node')
+          echo "site runs Node $version"
+          test "${version%%.*}" = "$(cat .nvmrc)"
+      - name: Build the worker image and check its Node version
         if: needs.changes.outputs.worker-image != 'false'
         run: |
-          docker run -d --name worker --init -v data:/data -e SQLITE_PATH=/data/app.sqlite worker
-          timeout 30 sh -c 'until docker logs worker | grep "worker started"; do sleep 1; done'
+          docker build -f worker/Dockerfile -t worker .
+          version=$(docker run --rm --network none worker node -p 'process.versions.node')
+          echo "worker runs Node $version"
+          test "${version%%.*}" = "$(cat .nvmrc)"
+      - name: The worker starts in its container and stops cleanly
+        if: needs.changes.outputs.worker-image != 'false'
+        # The network is closed, so a public node that is down cannot fail this check: a failure stops the site's deployment.
+        run: |
+          docker network create --internal closed
+          docker run -d --name node --init --network closed -v "$PWD:/repo:ro" worker node /repo/worker/test/stub-node.ts
+          docker run -d --name worker --init --network closed -v data:/data -e SQLITE_PATH=/data/app.sqlite \
+            -e BASE_SEPOLIA_RPC_URL=http://node:8545 worker
+          timeout 30 sh -c 'until docker logs worker | grep "worker started"; do sleep 1; done' || { docker logs node; docker logs worker; exit 1; }
           docker stop -t 40 worker
           docker logs worker
           test "$(docker inspect -f '{{.State.ExitCode}}' worker)" = 0
@@ -94,6 +108,9 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.11.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
       - run: forge fmt --check
       - run: forge build
       - name: The ABI in shared/ matches the contract
