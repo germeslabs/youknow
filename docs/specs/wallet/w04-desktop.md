@@ -47,6 +47,8 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - Damaged keys are not a broken store: `credential_state` answers with the active set and `isDamaged`. The page then offers
   a new import and a deletion, agents get `storage_unavailable`, and the journal of purchases stays.
 - Agents are accepted before the window is made. Windows needs seconds for a window, and a pipe lets only one program wait.
+- Each user of a computer has an app of their own, and a second start of one user only shows the window. On macOS the usual
+  Tauri plugin keeps one socket in `/tmp` for all users, so the socket is in the private `~/.youknow/run/` there.
 - Before a disconnect or a deletion the page lists the payments that are not settled, `unresolved` in the view. The list
   stays empty until W11 joins the journal.
 - The settings have buttons to disconnect and to delete, and both ask once more. `disconnect` is still refused, because it
@@ -62,5 +64,5 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 
 Checked by tests: `crates/host` against `host-v1.json` and a service played by hand, `tests/service/` against a host played
 by hand, `tests/native/` with the finished app, its service and real agents. Not checked: the page "Agents" with real
-clients, the look of the window on macOS and Windows, a second user of the same computer, several desktop sessions of one
-user.
+clients, the look of the window on macOS and Windows, a real second account of the same computer, several desktop sessions
+of one user.

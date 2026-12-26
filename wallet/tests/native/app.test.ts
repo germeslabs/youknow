@@ -9,6 +9,7 @@ import {
   readlinkSync,
   rmSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,10 +46,10 @@ let launch: { installationId: string; profileId: string };
 const address = () => serviceAddress(launch, { home });
 
 const started: ChildProcess[] = [];
-function startApp(): ChildProcess {
+function startApp(inHome = home): ChildProcess {
   // The app must not pass this on to its service.
   const child = spawn(app, {
-    env: { ...env, NODE_OPTIONS: "--no-warnings" },
+    env: { ...env, HOME: inHome, USERPROFILE: inHome, NODE_OPTIONS: "--no-warnings" },
     stdio: ["ignore", "ignore", "inherit"],
   });
   started.push(child);
@@ -137,6 +138,48 @@ it("two clients and a second start of the app use the same app", async () => {
   expect(second.exitCode).toBe(0);
   expect(first.exitCode).toBeNull();
   expect(await isListening()).toBe(true);
+});
+
+/** A program of another user, as far as one user can play it: a different home, and a file that anybody could make. */
+describe.runIf(process.platform === "darwin")("another user of the same Mac", () => {
+  it("has an app of their own", async () => {
+    const first = startApp();
+    await untilListening();
+    const otherHome = mkdtempSync("/tmp/yk-");
+    const other = startApp(otherHome);
+    try {
+      const settings = join(otherHome, ".youknow", "wallet.json");
+      await vi.waitFor(
+        async () => {
+          const theirs = JSON.parse(readFileSync(settings, "utf8")) as typeof launch;
+          const connection = await connectLocal(serviceAddress(theirs, { home: otherHome }));
+          connection?.close();
+          expect(connection).toBeDefined();
+        },
+        { timeout: 30_000, interval: 250 },
+      );
+      expect([first.exitCode, other.exitCode]).toEqual([null, null]);
+    } finally {
+      await kill(other);
+      rmSync(otherHome, { recursive: true, force: true });
+    }
+  });
+
+  it("cannot end the start with a socket in /tmp", async () => {
+    const shared = "/tmp/markets_youknow_wallet_si.sock";
+    rmSync(shared, { force: true });
+    const visits: unknown[] = [];
+    const server = createServer((socket) => void visits.push(socket.destroy())).listen(shared);
+    await once(server, "listening");
+    try {
+      const child = startApp();
+      await untilListening();
+      expect(child.exitCode).toBeNull();
+      expect(visits).toEqual([]);
+    } finally {
+      server.close();
+    }
+  });
 });
 
 describe("a program that speaks to the app by itself", () => {
