@@ -1,0 +1,100 @@
+import type { SqliteDatabase } from "@youknow/shared/db";
+import type { EntryRecord, Position, RoundRecord } from "../domain/round";
+import type { Page, RoundStore } from "../ports/round-store";
+
+const sameRound =
+	"other.chain_id = event.chain_id AND other.market = event.market AND other.round_id = event.round_id";
+const sameEntry =
+	"other.chain_id = event.chain_id AND other.market = event.market AND other.entry_id = event.entry_id";
+
+const selectRounds = `SELECT event.*,
+	(SELECT data FROM events other WHERE ${sameRound} AND name = 'RoundSettled') AS settled,
+	(SELECT tx_hash FROM events other WHERE ${sameRound} AND name = 'RoundSettled') AS settled_tx,
+	EXISTS (SELECT 1 FROM events other WHERE ${sameRound} AND name = 'RoundVoided') AS is_voided,
+	(SELECT count(*) FROM events other WHERE ${sameRound} AND name = 'ForecastCommitted') AS entry_count,
+	(SELECT count(*) FROM events other WHERE ${sameRound} AND name = 'ForecastBought') AS purchase_count
+	FROM events event WHERE event.name = 'RoundOpened'`;
+const selectEntries = `SELECT event.*,
+	(SELECT count(*) FROM events other WHERE ${sameEntry} AND name = 'ForecastBought') AS sold,
+	(SELECT data FROM events other WHERE ${sameEntry} AND name = 'ForecastRevealed') AS revealed,
+	EXISTS (SELECT 1 FROM events other WHERE ${sameEntry} AND name = 'MarkedUnrevealed') AS is_marked
+	FROM events event WHERE event.name = 'ForecastCommitted'`;
+const page = `AND (event.block_number, event.log_index) < (?, ?)
+	ORDER BY event.block_number DESC, event.log_index DESC LIMIT ?`;
+
+export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
+	const listRounds = db.prepare(`${selectRounds} ${page}`);
+	const getRound = db.prepare(
+		`${selectRounds} AND event.chain_id = ? AND event.market = ? AND event.round_id = ?`,
+	);
+	const listEntries = db.prepare(
+		`${selectEntries} AND event.chain_id = ? AND event.market = ? AND event.round_id = ? ${page}`,
+	);
+	const getEntry = db.prepare(
+		`${selectEntries} AND event.chain_id = ? AND event.market = ? AND event.entry_id = ?`,
+	);
+	const getCursor = db.prepare(
+		"SELECT caught_up_to FROM cursors WHERE chain_id = ? AND market = ?",
+	);
+	return {
+		listRounds: async (page) =>
+			listRounds.all(...pageOf(page)).map((row) => toRoundRecord(row)),
+		getRound: async (chainId, market, roundId) => {
+			const row = getRound.get(chainId, market, String(roundId));
+			return row && toRoundRecord(row);
+		},
+		listEntries: async ({ chainId, market, roundId }, page) =>
+			listEntries
+				.all(chainId, market, roundId, ...pageOf(page))
+				.map((row) => toEntryRecord(row)),
+		getEntry: async (chainId, market, entryId) => {
+			const row = getEntry.get(chainId, market, String(entryId));
+			return row && toEntryRecord(row);
+		},
+		getCaughtUpTo: async (chainId, market) =>
+			(getCursor.get(chainId, market)?.caught_up_to ?? null) as number | null,
+	};
+}
+
+function pageOf({ after, limit }: Page): [number, number, number] {
+	return [after?.block ?? Number.MAX_SAFE_INTEGER, after?.logIndex ?? 0, limit];
+}
+
+type Row = Record<string, unknown>;
+
+function commonOf(row: Row) {
+	return {
+		chainId: row.chain_id as number,
+		market: row.market as `0x${string}`,
+		roundId: row.round_id as string,
+		position: {
+			block: row.block_number,
+			logIndex: row.log_index,
+		} as Position,
+	};
+}
+
+function toRoundRecord(row: Row): RoundRecord {
+	return {
+		...commonOf(row),
+		opened: JSON.parse(String(row.data)),
+		openedTx: row.tx_hash as `0x${string}`,
+		settled: row.settled === null ? null : JSON.parse(String(row.settled)),
+		settledTx: row.settled_tx as `0x${string}` | null,
+		isVoided: row.is_voided === 1,
+		entryCount: Number(row.entry_count),
+		purchaseCount: Number(row.purchase_count),
+	};
+}
+
+function toEntryRecord(row: Row): EntryRecord {
+	return {
+		...commonOf(row),
+		entryId: row.entry_id as string,
+		committed: JSON.parse(String(row.data)),
+		committedTx: row.tx_hash as `0x${string}`,
+		sold: Number(row.sold),
+		revealed: row.revealed === null ? null : JSON.parse(String(row.revealed)),
+		isMarkedUnrevealed: row.is_marked === 1,
+	};
+}
