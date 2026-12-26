@@ -1,4 +1,4 @@
-import { createPublicClient, http } from "viem";
+import { createPublicClient, custom, http } from "viem";
 import { baseSepolia } from "viem/chains";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -14,3 +14,15 @@ export function createChainClient(url: string) {
 }
 
 export type ChainClient = ReturnType<typeof createChainClient>;
+
+/** The same node, but every request is cancelled when the signal aborts. For work with one deadline over many reads. */
+export function withSignal(client: Pick<ChainClient, "request">, signal: AbortSignal) {
+  return createPublicClient({
+    chain: baseSepolia,
+    cacheTime: 0,
+    transport: custom(
+      { request: (body) => client.request(body, { signal, retryCount: 0 }) },
+      { retryCount: 0 },
+    ),
+  });
+}
