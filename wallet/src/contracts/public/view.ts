@@ -58,6 +58,11 @@ export const viewSchema = z.strictObject({
   checks: z.strictObject({ address: z.boolean(), policy: z.boolean(), signature: z.boolean() }),
   /** Why the last step did not work. */
   problem: errorCodeSchema.nullable(),
+  /**
+   * What the last deletion could not remove. A `client_entry` that the owner has changed has to be deleted by hand in the
+   * settings of the agent client.
+   */
+  remaining: z.enum(["credentials", "client_entry"]).nullable(),
   setupAskedBy: askerSchema.nullable(),
   /** Set by the host, which alone holds it. The service leaves it out. */
   request: pendingRequestSchema.nullable(),

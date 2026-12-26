@@ -147,6 +147,15 @@ struct Stage {
     service: Arc<Service>,
     _home: tempfile::TempDir,
 }
+/// The temporary folder of macOS is so long that the path of a socket in it does not fit.
+fn short_home() -> tempfile::TempDir {
+    if cfg!(unix) {
+        tempfile::tempdir_in("/tmp").unwrap()
+    } else {
+        tempfile::tempdir().unwrap()
+    }
+}
+
 fn stage() -> Stage {
     let log = Log::default();
     let native = Native {
@@ -157,7 +166,7 @@ fn stage() -> Stage {
         approvals: Box::new(log.clone()),
         cdp: Box::new(log.clone()),
     };
-    let home = tempfile::tempdir().unwrap();
+    let home = short_home();
     let installation = Name::random();
     let endpoint = Endpoint::new(home.path(), &installation);
     let listener = endpoint.bind().unwrap();
@@ -376,8 +385,8 @@ async fn the_end_of_the_service_ends_everything_and_the_next_one_works() {
     drop(service);
     assert_eq!(agent.receive().await, None);
 
-    // An agent that comes meanwhile is turned away and can come again.
-    assert_eq!(Agent::connect(&stage).await.receive().await, None);
+    // An agent that comes meanwhile waits for the next one.
+    let _agent = Agent::connect(&stage).await;
     let nobody = stage.service.ask(ServiceRequest::Stop {}).await;
     assert_eq!(nobody.unwrap_err().code, ErrorCode::ServiceUnavailable);
     let seen = stage.log.take();
@@ -387,7 +396,6 @@ async fn the_end_of_the_service_ends_everything_and_the_next_one_works() {
 
     let mut next = Played::start(&stage).await;
     assert_ne!(next.binding, old);
-    let _agent = Agent::connect(&stage).await;
     next.hear("agent_opened").await;
 }
 
