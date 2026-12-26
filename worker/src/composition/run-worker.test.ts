@@ -1,7 +1,8 @@
+import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { Worker } from "node:worker_threads";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
@@ -164,41 +165,75 @@ it("stops by itself when another worker has taken the lease", async () => {
   expect(rows()).toEqual(["events", "lease"]);
 });
 
-it("keeps the lease and the pace of its loops while the site locks the database for a while", async () => {
+/** Another process that writes to the database. In a thread of its own: SQLite stops the worker's while it waits. */
+async function lockDatabase(path: string) {
+  const site = new Worker(
+    `const { parentPort, workerData } = require("node:worker_threads");
+     const db = new (require("node:sqlite").DatabaseSync)(workerData, { timeout: 5_000 });
+     db.exec("BEGIN IMMEDIATE");
+     parentPort.once("message", () => {
+       const releasedAt = Date.now();
+       db.exec("COMMIT");
+       db.close();
+       parentPort.postMessage(releasedAt);
+     });
+     parentPort.postMessage("locked");`,
+    { eval: true, workerData: path },
+  );
+  await once(site, "message");
+  return {
+    release: async (): Promise<number> => {
+      const released = once(site, "message");
+      site.postMessage("release");
+      return (await released)[0];
+    },
+    stop: () => site.terminate(),
+  };
+}
+
+it("renews the lease soon after the site locked the database, and fails no step", async () => {
   const folder = mkdtempSync(join(tmpdir(), "youknow-lock-"));
-  const file = openDatabase(join(folder, "app.sqlite"));
-  const site = openDatabase(join(folder, "app.sqlite"));
+  const path = join(folder, "app.sqlite");
+  const file = openDatabase(path);
   const lines: string[] = [];
   const log = createLogger({ stream: { write: (line: string) => void lines.push(line) } });
   const stop = new AbortController();
   const step = vi.fn(async () => {});
+  const renewedAt = () =>
+    Number(
+      file.prepare("SELECT updated_at FROM worker_status WHERE name = 'lease'").get()?.updated_at,
+    );
+  const waitFor = (check: () => void) => vi.waitFor(check, { timeout: 10_000, interval: 20 });
+  let site: Awaited<ReturnType<typeof lockDatabase>> | undefined;
   try {
-    // The usual renewal falls into the lock. Waiting for the one after it would be too late.
+    const leaseRenewMs = 2_000;
     const worker = runWorker(
       {
         db: file,
         logger: log,
-        loops: [{ name: "events", intervalMs: 200, step }],
-        timing: { leaseRenewMs: 1_000, leaseRetryMs: 10, leaseUsableMs: 1_900 },
+        loops: [{ name: "events", intervalMs: 50, step }],
+        timing: { leaseRenewMs, leaseRetryMs: 10 },
       },
       stop.signal,
     );
-    await sleep(700);
-    site.exec("BEGIN IMMEDIATE");
-    await sleep(700);
-    site.exec("COMMIT");
-    const steps = step.mock.calls.length;
-    await sleep(1_100);
+    await waitFor(() => expect(step).toHaveBeenCalled());
+    site = await lockDatabase(path);
+    await waitFor(() => {
+      expect(lines.join()).toContain("could not renew the lease");
+      expect(lines.join()).toContain("could not write the heartbeat");
+    });
 
-    expect(step.mock.calls.length).toBeGreaterThan(steps + 2);
-    expect(lines.join()).toContain("could not renew the lease");
-    expect(lines.join()).toContain("could not write the heartbeat");
+    const releasedAt = await site.release();
+    await waitFor(() => expect(renewedAt()).toBeGreaterThanOrEqual(releasedAt));
+    // Not after the usual pause: a longer lock would then cost the lease.
+    expect(renewedAt() - releasedAt).toBeLessThan(leaseRenewMs / 2);
     expect(lines.join()).not.toContain("step failed");
     stop.abort();
     expect(await worker).toBe("stopped");
   } finally {
+    stop.abort();
+    await site?.stop();
     file.close();
-    site.close();
     rmSync(folder, { recursive: true });
   }
-}, 10_000);
+}, 20_000);
