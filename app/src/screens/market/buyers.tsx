@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { cn } from "@/lib/utils";
 import { drawResult } from "./charts";
 import { amount, plural, signed } from "./format";
@@ -20,7 +21,6 @@ import {
 	Closing,
 	Facts,
 	Hero,
-	Mark,
 	Name,
 	Section,
 	SellerBars,
@@ -195,7 +195,7 @@ function List() {
 								card: { kind: "buyer", key: buyer.address },
 							})}
 						>
-							<Mark address={buyer.address} />
+							<AgentMark address={buyer.address} className={styles.mark} />
 							<span>
 								<Name account={buyer} among={market.buyers} />
 								<small>{plural(buyer.bought.length, "forecast")} bought</small>
