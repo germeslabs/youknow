@@ -7,6 +7,7 @@ import {
 	render,
 	screen,
 } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MarketRound } from "#/features/rounds";
 import { Deals } from "./deals";
@@ -131,6 +132,16 @@ it("follows the last round when a phone has no room for the chosen one", () => {
 	expect(columns()).toHaveLength(6);
 	expect(chosen()).toContain("1.00 USDC extra");
 	expect(screen.getByText("2.00 back of 1.00")).toBeTruthy();
+});
+
+it("hides what a phone has no room for already in the page from the server", () => {
+	document.body.innerHTML = renderToStaticMarkup(pageOf(10, extra));
+	const hidden = columns().filter(({ className }) =>
+		className.includes("max-md:hidden"),
+	);
+	expect(columns()).toHaveLength(10);
+	expect(hidden).toHaveLength(4);
+	document.body.innerHTML = "";
 });
 
 it("promises nothing when no round paid extra", () => {
