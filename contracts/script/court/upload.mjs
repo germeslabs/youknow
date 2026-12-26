@@ -74,6 +74,8 @@ if (process.env.DRY_RUN === "1") {
   console.log(JSON.stringify(payment));
   process.exit(0);
 }
+// Again after signing, which takes time too.
+requireTime();
 const response = await send({ "X-PAYMENT": Buffer.from(JSON.stringify(payment)).toString("base64") }, process.env.PAY_BEFORE ? 60_000 : 120_000);
 const text = await response.text();
 if (!response.ok) throw new Error(`Upload failed: ${response.status} ${text.slice(0, 300)}`);

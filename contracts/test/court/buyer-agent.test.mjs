@@ -75,9 +75,18 @@ test("a source is never cut or dropped silently", () => {
     links: ["https://a.example.com/Mercury_(planet)", "https://a.example.com/b"],
     skipped: [],
   });
-  assert.deepEqual(found("Start: www.example.com, end: api.example.com/end"), { links: [], skipped: ["www.example.com,", "api.example.com/end"] });
+  assert.deepEqual(found("Start: www.example.com, end: api.example.com/end"), { links: [], skipped: ["www.example.com", "api.example.com/end"] });
   assert.deepEqual(found("api.example.com:8443/end or api.example.com?x=1").skipped, ["api.example.com:8443/end", "api.example.com?x=1"]);
-  assert.deepEqual(found("The seller, e.g. a shop, sold 1.5 USDC and/or ETH/USD at 12:00."), { links: [], skipped: [] });
+  assert.deepEqual(found("End: api.example.org. Or api.example.com, 10.0.0.1 and localhost:3000/end").skipped, [
+    "api.example.org",
+    "api.example.com",
+    "10.0.0.1",
+    "localhost:3000/end",
+  ]);
+  assert.deepEqual(found("The seller, e.g. a shop, i.e. one side, sold 1.5 USDC and/or ETH/USD at 12:00 a.m. for $1,572.10."), {
+    links: [],
+    skipped: [],
+  });
 });
 
 test("the evidence names both answers and quotes every used source", () => {
@@ -190,38 +199,52 @@ test("an upload is not paid when too little time is left", () => {
   assert.match(result.stderr, /nothing was paid/);
 });
 
-test("an upload confirmed too late is not paid", () => {
+/** Confirms an upload with a stub gateway and a stub signer that take the given times. The limit is `seconds` away. */
+function confirmUpload({ gatewayTakes = 0, signerTakes = 0, seconds = 2.5 }) {
   const evidence = file("late.json", JSON.stringify({ name: "a", description: "b" }));
-  // The gateway names its price only after the limit, so the first check passes and the one after "yes" must stop.
-  const slowGateway = file(
+  const gateway = file(
     "gateway.mjs",
     `globalThis.fetch = async (url, options) => {
-  if (options.headers["X-PAYMENT"]) console.log("PAID");
-  await new Promise((resolve) => setTimeout(resolve, 3000));
+  if (options.headers["X-PAYMENT"]) {
+    console.log("PAID");
+    return new Response(JSON.stringify({ cids: ["/ipfs/Qm2"] }));
+  }
+  await new Promise((resolve) => setTimeout(resolve, ${gatewayTakes}));
   return new Response(JSON.stringify({ accepts: [{ scheme: "exact", network: "base",
     asset: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", maxAmountRequired: "10000", payTo: "${MARKET}" }] }), { status: 402 });
 };
 `,
   );
-  const result = spawnSync(process.execPath, [uploader, evidence, MARKET, "echo", `SIGNATURE 0x${"0".repeat(130)}`], {
+  const signer = file("signer.js", `setTimeout(() => console.log("SIGNATURE 0x${"0".repeat(130)}"), ${signerTakes});`);
+  return spawnSync(process.execPath, [uploader, evidence, MARKET, process.execPath, signer], {
     encoding: "utf8",
     input: "yes\n",
     env: {
       PATH: process.env.PATH,
-      PAY_BEFORE: String(Date.now() / 1000 + 2.5),
-      NODE_OPTIONS: `--import ${pathToFileURL(slowGateway)}`,
+      PAY_BEFORE: String(Date.now() / 1000 + seconds),
+      NODE_OPTIONS: `--import ${pathToFileURL(gateway)}`,
     },
   });
-  assert.match(result.stderr, /Real money on Base/);
-  assert.match(result.stderr, /nothing was paid/);
-  assert.doesNotMatch(result.stdout, /PAID/);
+}
+
+test("an upload is paid in time, but not after a slow confirmation or a slow signature", () => {
+  const inTime = confirmUpload({ seconds: 60 });
+  assert.match(inTime.stdout, /PAID\n\/ipfs\/Qm2/, inTime.stderr);
+  for (const late of [{ gatewayTakes: 3000 }, { signerTakes: 3000 }]) {
+    const { stdout, stderr } = confirmUpload(late);
+    assert.match(stderr, /Real money on Base/);
+    assert.match(stderr, /nothing was paid/);
+    assert.doesNotMatch(stdout, /PAID/);
+  }
 });
 
 test("a person decides before the model is asked when one of the links is not supported", () => {
-  const result = check({ now: ANSWERED_AT + 1, end: "https://prices.example.com:8443/end" });
-  assert.equal(result.code, ASK, result.text);
-  assert.match(result.text, /does not open these links: https:\/\/prices\.example\.com:8443\/end/);
-  assert.equal(result.modelCalled, false);
+  for (const end of ["https://prices.example.com:8443/end", "api.example.org"]) {
+    const result = check({ now: ANSWERED_AT + 1, end });
+    assert.equal(result.code, ASK, result.text);
+    assert.ok(result.text.includes(`does not open these links: ${end}\n`), result.text);
+    assert.equal(result.modelCalled, false);
+  }
 });
 
 test("a replay needs a final deal, a real check needs an open window", () => {

@@ -27,8 +27,10 @@ export function sourceLinks(text) {
   const links = new Set();
   const skipped = new Set();
   const full = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi;
-  // An address without https://, such as www.example.com or example.com/page, is a source too, but not a link to open.
-  for (const [match] of text.replace(full, " ").matchAll(/\bwww\.[^\s"'<>]+|\b([a-z0-9-]+\.)+[a-z]{2,}(\/[^\s"'<>]*|[:?#][^\s"'<>]+)/gi)) skipped.add(match);
+  // An address without https://, such as example.com or example.com/page, is a source too, but not a link to open.
+  // Some file names look the same. Then a person decides, which is safer than a missed source.
+  const bare = /\b(([a-z0-9-]+\.)+[a-z]{2,}|(\d{1,3}\.){3}\d{1,3}|localhost)\b([/:?#][^\s"'<>]+)?/gi;
+  for (const [match] of text.replace(full, " ").matchAll(bare)) skipped.add(match.replace(/[.,;:)]+$/, ""));
   for (const [match] of text.matchAll(full)) {
     let link = match.replace(/[.,;:]+$/, "");
     // The bracket after "(see https://example.com/a)" is not a part of the link, the one in ".../Mercury_(planet)" is.
