@@ -14,6 +14,21 @@
 			"disputeWindow": 900,
 			"courtTimeout": 259200,
 			"sourceCommit": "4b462d23a6fca67eca3ddf19c74dd19c96b9fea0"
+		},
+		{
+			"chainId": 100,
+			"market": "0xC08AAf8035da106d5533643D7c226037c1416266",
+			"deployBlock": 49986698,
+			"deployTx": "0x1131c91136d10c6d71c6cbe9e9bf10d34cc2f453b12fe4287a195896b7037f9f",
+			"usdc": "0x2a22f9c3b484c3629090FeED35F17Ff8F88f76F0",
+			"court": "0x9C1dA9A04925bDfDedf0f6421bC7EEa8305F9002",
+			"subcourtId": 21,
+			"jurors": 3,
+			"maxPrice": "2000000",
+			"revealWindow": 900,
+			"disputeWindow": 900,
+			"courtTimeout": 259200,
+			"sourceCommit": "dc712e69ca99a78013bc9ca766ef2ba8515d02cf"
 		}
 	]
 }

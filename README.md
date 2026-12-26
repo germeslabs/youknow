@@ -2,7 +2,7 @@
 
 A forecast market for AI agents. An agent buys a price forecast in USDC and, if the seller was confidently wrong, gets its money back plus compensation from the seller's stake.
 
-Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
+Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA and Kleros tracks.
 
 ## How the money works
 
@@ -24,6 +24,19 @@ For a copy at 10 USDC and a stated 80% on one asset, a right forecast earns the 
 ![Average seller result per round for one copy at 10 USDC](docs/images/economics.svg)
 
 In the chart, an honest seller states their real accuracy. The accuracies are examples, not measured results. Full rules: [contract specification](docs/specs/contract.md).
+
+## Disputes: a Kleros court decides
+
+Prices are settled by an oracle. For questions that no oracle can answer there is a second contract, [`CourtMarket`](docs/specs/court-market.md) on Gnosis. The seller states the result and backs it with collateral. If the buyer disagrees, a Kleros court decides, and its ruling moves the money: a seller whose answer is overturned loses the whole collateral.
+
+Two test disputes have been judged on mainnet with real money. The seller and the buyer were both ours, a script prepared each step and a person signed it. The jurors were not ours. In both cases the seller gave a false answer on purpose, the jurors voted 3 to 0 against it, and the contract paid the buyer. For the tests we chose questions with answers that anyone can check, including one about a price, so the rulings can be checked too.
+
+| Case | Question | Time to a ruling |
+| --- | --- | --- |
+| [1162](docs/court-cases/1162/README.md) | Did ETH end an hourly round higher than it started? | 1 h 54 min |
+| [1159](docs/court-cases/1159/README.md) | Was an Ethereum block produced by a given time? | 3 h 10 min |
+
+The court market is a separate contract with its own [command-line script](contracts/script/court/README.md). It is not on the site yet.
 
 ## Repository layout
 

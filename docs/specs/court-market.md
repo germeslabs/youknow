@@ -193,7 +193,7 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 - If the court fee rises between the offer and the dispute, a buyer who wins gets back only the reserve and bears the difference.
 - Without appeals, one wrong ruling is final and can cost an honest seller the whole collateral.
 - The court fee does not depend on the price. For a deal of a few USDC it can cost more than the amount in dispute, so a buyer may accept a false answer.
-- The court is new. By 2026-12-26 it had decided one case, and one juror cast all three votes in it. Few jurors have a stake there, so one of them can decide a case alone.
+- The court is new. Before our first deal it had decided one case, and one juror cast all three votes in it. Few jurors have a stake there, so one of them can decide a case alone.
 - The court contract is upgradeable by its governor. An upgrade could change its fee or rules.
 - If the court cannot open a case during the dispute window, the buyer cannot dispute and the seller's answer stands.
 - A ruling counts only after someone executes it in the court. If nobody does before the timeout, the deal is refunded.
@@ -218,7 +218,7 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 
 ## 11. Demo and court operation
 
-A short question that is not about a price. The seller answers it falsely on purpose, the buyer opens a case with evidence, the court rules, and the buyer gets the price, the compensation and the court fee back. The question file says that the deal is a test and that both sides are ours, so the jurors know it when they decide. This makes a refusal more likely, and the demo is planned for that ruling too.
+A short question with an answer that anyone can check. The first deal asked about an Ethereum block, the second about an hourly round of ETH, the kind of forecast `YouKnowMarket` sells. The seller answers it falsely on purpose, the buyer opens a case with evidence, the court rules, and the buyer gets the price, the compensation and the court fee back. The question file says that the deal is a test and that both sides are ours, so the jurors know it when they decide. This makes a refusal more likely, and the demo is planned for that ruling too.
 
 Both parties are ours: a script prepares each step and a person signs it. The jurors are not ours. We do not stake in court 21 or ask jurors for a vote.
 
