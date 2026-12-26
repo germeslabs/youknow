@@ -118,33 +118,6 @@
 	height: 170px;
 	margin: 4px 0 8px;
 }
-/* The last deal */
-.last {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-height: 46px;
-	margin-top: 24px;
-	padding-top: 16px;
-	border-top: 1px solid rgb(23 23 74 / 0.25);
-}
-.last i {
-	flex: none;
-	width: 9px;
-	height: 9px;
-	border-radius: 50%;
-	background: #0b6a55;
-}
-.arrives > * {
-	animation: arrive 0.7s ease-out;
-}
-@keyframes arrive {
-	from {
-		opacity: 0;
-		transform: translateY(8px);
-	}
-}
-
 /* The white part of a page */
 .page {
 	display: grid;
@@ -506,10 +479,5 @@
 	}
 	.form i {
 		font-size: 12px;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.arrives > * {
-		animation: none;
 	}
 }
