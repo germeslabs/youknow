@@ -36,8 +36,8 @@ text_value!(
     |text| is_lower_hex(text, 32)
 );
 text_value!(
-    /// Good only on the connection that got it. It is not a password: the process itself is verified.
-    Session,
+    /// Made for one start of the wallet service. A message of an earlier start does not have it.
+    Binding,
     |text| is_lower_hex(text, 64)
 );
 text_value!(
@@ -48,10 +48,6 @@ text_value!(
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 );
-text_value!(OperationId, |text| {
-    text.strip_prefix("op_")
-        .is_some_and(|rest| is_lower_hex(rest, 32))
-});
 text_value!(Address, |text| is_0x_hex(text, 40));
 text_value!(Hash32, |text| is_0x_hex(text, 64));
 text_value!(
@@ -94,9 +90,14 @@ fn random_hex<const BYTES: usize>() -> String {
     getrandom::fill(&mut bytes).expect("the system has random numbers");
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
-impl Session {
+impl Binding {
     pub fn random() -> Self {
         Self(random_hex::<32>())
+    }
+}
+impl RequestId {
+    pub fn random() -> Self {
+        Self(random_hex::<16>())
     }
 }
 impl Name {
@@ -131,10 +132,8 @@ mod tests {
         for wrong in ["0", "01", "-1", "1.0", "1e6", "", "٣", &"9".repeat(40)] {
             assert!(!accepts::<PositiveUsdc>(wrong), "{wrong}");
         }
-        assert!(accepts::<OperationId>(&format!("op_{}", "0a".repeat(16))));
-        assert!(!accepts::<OperationId>(&format!("op_{}", "0A".repeat(16))));
         assert!(!accepts::<Name>("../run"));
         assert!(accepts::<Name>(Name::random().as_str()));
-        assert!(accepts::<Session>(Session::random().as_str()));
+        assert!(accepts::<Binding>(Binding::random().as_str()));
     }
 }
