@@ -191,6 +191,17 @@ describe.each(["disconnect", "remove"] as const)("%s during a purchase", (action
   });
 });
 
+it("a lock ends a running purchase", async () => {
+  const app = await connected();
+  app.world.decide = async () => {
+    app.wallet().suspend();
+    return ok(undefined);
+  };
+  const { operationId } = unwrap(await app.buy());
+  expect(app.world.events).not.toContain("sign");
+  expect(await app.status(operationId)).toMatchObject({ state: "cancelled" });
+});
+
 describe("an unfinished purchase", () => {
   it("survives a deletion, a restart and a new import, and is not paid twice", async () => {
     const { operationId, ...app } = await withLostPayment();
@@ -251,7 +262,7 @@ describe("a deletion", () => {
       "save unconfigured",
     ]);
     expect(await app.restart()).toEqual(ok("unconfigured"));
-    expect(app.wallet().view()).toEqual({ state: "unconfigured", generation, address: undefined });
+    expect(app.wallet().view()).toEqual({ state: "unconfigured", generation });
   });
 
   it("does not touch another profile", async () => {
@@ -296,6 +307,17 @@ describe("a deletion", () => {
       value: { state: "unconfigured" },
     });
     expect(app.world.vault.read(profileId)).toEqual({ active: undefined, staged: undefined });
+  });
+
+  it.each<["credentials" | "client_entry", (app: App) => void]>([
+    ["credentials", ({ world }) => (world.vault.isStuck = true)],
+    ["client_entry", ({ world }) => (world.bindings = refuse("delete_pending"))],
+  ])("tells the window that the %s is left", async (remaining, breakIt) => {
+    const app = await connected();
+    expect(app.wallet().view().remaining).toBeUndefined();
+    breakIt(app);
+    expect(await app.wallet().remove(app.generation())).toEqual(refuse("delete_pending"));
+    expect(app.wallet().view()).toMatchObject({ state: "delete_pending", remaining });
   });
 
   it("erases nothing while it cannot be recorded", async () => {

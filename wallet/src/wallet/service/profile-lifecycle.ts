@@ -28,11 +28,22 @@ const NODE_DISTANCE_SECONDS = 30n;
 /** A wallet that is off, and the payments that can still be charged or need a person. */
 export type Stopped = { state: ProfileState; unresolved: readonly Operation[] };
 
+/**
+ * What the last deletion could not remove, so that the window can say what to do. A `client_entry` that the owner has
+ * changed has to be deleted by hand in the settings of the agent client. Unknown after a restart, until the next try.
+ */
+export type Remaining = "credentials" | "client_entry";
+
 export type ProfileLifecycle = {
   /** After a start of the service. Never switches a disabled or half-deleted wallet on. */
   start: () => Promise<Result<ProfileState>>;
   /** The window gets it, and sends the generation back with every action. */
-  view: () => { state: ProfileState; generation: number; address: Hex | undefined };
+  view: () => {
+    state: ProfileState;
+    generation: number;
+    address: Hex | undefined;
+    remaining: Remaining | undefined;
+  };
   /** For the signing coordinator: the profile while it is ready, or the reason why it cannot be used. */
   currentProfile: (key: ProfileKey) => Result<ReadyProfile>;
   /**
@@ -119,6 +130,7 @@ export function createProfileLifecycle({
   let problem: ErrorCode = "policy_unverified";
   /** The credentials whose address the owner is choosing. */
   let candidate: ProfileKey | undefined;
+  let remaining: Remaining | undefined;
   let running = new AbortController();
 
   const begin = (next: ProfileState): AbortSignal => {
@@ -229,7 +241,7 @@ export function createProfileLifecycle({
   }
 
   return {
-    view: () => ({ state, generation: currentGeneration(), address: saved.address }),
+    view: () => ({ state, generation: currentGeneration(), address: saved.address, remaining }),
     unresolved: listOurs,
 
     start,
@@ -359,6 +371,7 @@ export function createProfileLifecycle({
           stopped.error.code === "storage_unavailable" ? "storage_unavailable" : "delete_pending",
         );
       const signal = stopped.value;
+      remaining = "credentials";
 
       // An import that was interrupted has a newer generation than our record. It is saved before anything is erased,
       // because a half-erased store may no longer show it.
@@ -374,14 +387,17 @@ export function createProfileLifecycle({
       // Also when the store shows nothing: only a successful answer proves that no part is left.
       const erased = await host.eraseCredentials(keyOf(newest));
       if (signal.aborted || !erased.ok) return refuse("delete_pending");
+      remaining = "client_entry";
       const unbound = await host.removeBindings(profileId);
       if (signal.aborted || !unbound.ok) return refuse("delete_pending");
+      remaining = "credentials";
       const after = await host.credentialState(profileId);
       if (signal.aborted || !after.ok || after.value.active || after.value.staged)
         return refuse("delete_pending");
       // The generation stays, so that nothing made for the deleted wallet fits a later one.
       const recorded = save({ state: "unconfigured", address: undefined, heldSince: undefined });
       if (!recorded.ok) return refuse("delete_pending");
+      remaining = undefined;
       state = "unconfigured";
       return describeStopped();
     },
