@@ -1,9 +1,10 @@
 import { type Deployment, hashForecast, roundTemplates } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import type { Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { privateKeyToAccount } from "viem/accounts";
 import { createLoops } from "#/composition/loops";
+import { sendByHand } from "#/composition/send-by-hand";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
 import { createSettlementTrial } from "#/features/rounds/adapters/viem-settlement-trial";
 import { checkDeployments } from "#/platform/chain/check-deployments";
@@ -357,6 +358,68 @@ it("opens nothing when the node did not show the contract of another market at t
 
   expect(await organizerStep(all)).toBe(0n);
   expect(await organizerStep([deployment])).toBe(1n);
+  db.close();
+});
+
+it("settles and reveals by hand from another wallet, each only once", async () => {
+  const { client, market, usdc, priceSource } = local;
+  const db = openDatabase();
+  const chain = createChainClient(local.url);
+  const lowercase = { ...deployment, market: deployment.market.toLowerCase() as Hex };
+  const helper = privateKeyToAccount(`0x${"7".repeat(64)}`);
+  await client.setBalance({ address: helper.address, value: 10n ** 18n });
+  const send = async (contract: LocalChain["market"], functionName: string, args: unknown[]) => {
+    const hash = await client.writeContract({ ...contract, functionName, args });
+    expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
+  };
+  const output: string[] = [];
+  const byHand = (command: "settle" | "reveal") =>
+    sendByHand({
+      command,
+      id: 1n,
+      deployment: lowercase,
+      db,
+      client: chain,
+      account: helper,
+      prices: { load: () => ["0x01"], findEvidence: async () => ({ kind: "unknown" }) },
+      maxFeePerGas: 100n * 10n ** 9n,
+      print: (text) => void output.push(text),
+      waitMs: 10_000,
+    });
+
+  const start = (await client.getBlock()).timestamp + 600n;
+  const feed: Hex = `0x${"1".repeat(64)}`;
+  await send(market, "openRound", [start, 480n, [feed], `0x${"0".repeat(64)}`, 600n, 3_600n]);
+  const salt: Hex = `0x${"5a".repeat(32)}`;
+  const forecast = { roundId: 1n, seller: organizer.address, probs: [6_500], salt };
+  const commitHash = hashForecast(forecast);
+  await send(usdc, "mint", [organizer.address, 10n ** 7n]);
+  await send(usdc, "approve", [market.address, 10n ** 7n]);
+  await send(market, "commitForecast", [1n, commitHash, 1_000_000n, 1_600_000n]);
+  db.prepare("INSERT INTO envelopes VALUES (?, ?, ?, '1', ?, '[6500]', ?, 1)").run(
+    CHAIN_ID,
+    lowercase.market,
+    commitHash,
+    organizer.address.toLowerCase(),
+    salt,
+  );
+  for (const at of [start, start + 480n]) {
+    await send(priceSource, "setPrices", [at, [{ price: at, expo: -8, publishTime: at }]]);
+  }
+
+  await expect(byHand("settle")).rejects.toThrow("The round ends at");
+  await expect(byHand("reveal")).rejects.toThrow("is not settled");
+  expect(await client.getTransactionCount({ address: helper.address })).toBe(0);
+
+  await client.setNextBlockTimestamp({ timestamp: start + 480n });
+  await client.mine({ blocks: 1 });
+  await byHand("settle");
+  await expect(byHand("settle")).rejects.toThrow("already settled");
+  await byHand("reveal");
+  await expect(byHand("reveal")).rejects.toThrow("already has a score");
+  expect(await client.getTransactionCount({ address: helper.address })).toBe(2);
+  expect(output.filter((line) => line.startsWith("Done"))).toHaveLength(2);
+  expect(output.join("")).not.toContain(salt.slice(2));
   db.close();
 });
 

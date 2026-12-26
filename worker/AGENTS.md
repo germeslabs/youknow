@@ -31,7 +31,7 @@ Product code goes into `src/features/<slice>/`, with the same layers inside as i
    out of the log. Still never log signed bytes, signatures, salts or unrevealed forecasts.
 6. Every package is bundled into `dist/`, so all of them are `devDependencies`.
 
-7. Send only through `features/transactions`. A saved row that is still `open` is never deleted or skipped.
+7. The worker sends only through `features/transactions`. The commands `settle` and `reveal` use the wallet of a person. A saved row that is still `open` is never deleted or skipped.
 8. No silent failures: throw, or report a problem through `platform/problems`. Report it again on every step while it
    lasts: one that is not reported for 15 minutes counts as gone. An error text from the node goes through `withoutCallData`, because
    viem puts the whole request into it.
