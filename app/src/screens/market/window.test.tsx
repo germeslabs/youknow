@@ -128,8 +128,8 @@ it("goes back from the setup to the same card, each view from its top", async ()
 	const dialog = screen.getByRole("dialog", { name: first.title });
 	expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
 	dialog.scrollTop = 300;
-	fireEvent.click(screen.getByRole("link", { name: /my agent/i }));
-	screen.getByRole("dialog", { name: "Connect my agent" });
+	fireEvent.click(screen.getByRole("link", { name: "Connect MCP" }));
+	screen.getByRole("dialog", { name: "Connect MCP" });
 	expect(dialog.scrollTop).toBe(0);
 	dialog.scrollTop = 300;
 	fireEvent.click(screen.getByRole("button", { name: "Back" }));
@@ -158,7 +158,7 @@ it("says so when the market does not have the card", () => {
 
 const mcp = "https://example.com/mcp";
 const setup = () => {
-	const dialog = screen.getByRole("dialog", { name: "Connect my agent" });
+	const dialog = screen.getByRole("dialog", { name: "Connect MCP" });
 	return { dialog, ...within(dialog) };
 };
 const setClipboard = (writeText: (text: string) => Promise<void>) =>
@@ -197,7 +197,7 @@ it("closes a direct link of the setup over a card to the page", async () => {
 
 it("leaves a click with Ctrl on the setup link to the browser", () => {
 	renderAt(first.path);
-	const link = screen.getByRole("link", { name: "Connect my agent" });
+	const link = screen.getByRole("link", { name: "Connect MCP" });
 	expect(link.getAttribute("href")).toBe(`${first.path}/connect`);
 	// jsdom can’t open a tab, so the click ends here.
 	const stop = (event: Event) => event.preventDefault();

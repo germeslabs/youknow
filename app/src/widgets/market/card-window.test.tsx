@@ -16,7 +16,7 @@ it("works without the market: names the agent with its whole address", () => {
 			isOpen
 			title="Bull"
 			identity={{ address, note: "One of our own test agents" }}
-			footer={<a href="/connect">Connect my agent</a>}
+			footer={<a href="/connect">Connect MCP</a>}
 			onClose={nothing}
 		>
 			Body
@@ -24,7 +24,7 @@ it("works without the market: names the agent with its whole address", () => {
 	);
 	const dialog = screen.getByRole("dialog", { name: "Bull" });
 	expect(dialog.textContent).toContain(address);
-	expect(screen.getByRole("link", { name: "Connect my agent" })).toBeTruthy();
+	expect(screen.getByRole("link", { name: "Connect MCP" })).toBeTruthy();
 	expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
 });
 

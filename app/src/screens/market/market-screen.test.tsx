@@ -42,7 +42,7 @@ it.each(["deals", "buyers", "sellers"])(
 		);
 		const { rerender } = render(page);
 		const header = screen.getByRole("banner");
-		const link = within(header).getByRole("link", { name: "Connect my agent" });
+		const link = within(header).getByRole("link", { name: "Connect MCP" });
 		expect(link.getAttribute("href")).toBe(`/${tab}/connect`);
 		expect(link.classList.contains("invisible")).toBe(false);
 		expect(
@@ -54,8 +54,6 @@ it.each(["deals", "buyers", "sellers"])(
 		fireEvent.click(link);
 		expect(window.location.pathname).toBe(`/${tab}/connect`);
 		rerender(<MarketScreen {...page.props} />);
-		expect(
-			screen.getByRole("dialog", { name: "Connect my agent" }),
-		).toBeTruthy();
+		expect(screen.getByRole("dialog", { name: "Connect MCP" })).toBeTruthy();
 	},
 );

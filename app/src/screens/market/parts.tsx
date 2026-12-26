@@ -40,7 +40,7 @@ export function ConnectButton({
 			{...(size && { size })}
 			className={cn("font-semibold", className)}
 		>
-			<a {...linkTo({ card, isConnecting: true })}>Connect my agent</a>
+			<a {...linkTo({ card, isConnecting: true })}>Connect MCP</a>
 		</Button>
 	);
 }
