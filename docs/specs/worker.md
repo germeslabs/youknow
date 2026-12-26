@@ -218,17 +218,23 @@ Order in the organizer queue: settle, void, open, mark.
 
 ### Sending
 
-1. Simulate the call. If the contract answers that the work is already done, stop here.
-2. Choose the nonce, sign, and store the row in `transactions`: wallet, nonce, hash, signed bytes and an action key such
-   as `open:<market>:<start>:<duration>`.
-3. Only then broadcast the stored bytes.
-4. Wait for the receipt. If it is a success, close the row. If the transaction reverted, the nonce is used: close the
+1. Simulate the call and estimate its gas. If the contract answers that the work is already done, stop here. The gas
+   limit is the estimate plus a quarter.
+2. Set the fees: twice the current base fee plus the priority fee, but never above `MAX_FEE_GWEI`. If the current price
+   itself is above that limit, send nothing, report `gas_price_high` and try again later.
+3. Check that the balance covers the most the transaction can cost, including the fee Base charges for publishing its
+   data. If not, report `gas_empty` and send nothing.
+4. Choose the nonce, sign, and store the row in `transactions`: wallet, nonce, hash, signed bytes and an action key such
+   as `open:<market>:<start>:<duration>`. The same database transaction checks that this worker still holds the lease
+   and that the wallet has no other open nonce. If either check fails, nothing is stored or broadcast.
+5. Only then broadcast the stored bytes.
+6. Wait for the receipt. If it is a success, close the row. If the transaction reverted, the nonce is used: close the
    row as failed and read the state again.
-5. No receipt after 30 seconds: broadcast the same bytes again. After 60 seconds sign the same call with the same nonce
-   and fees at least 20% higher, store it as another attempt and broadcast it. Do this at most five times, only while
-   the node answers with a fresh block and the nonce is unused, and never above `MAX_FEE_GWEI`. Then only repeat the
-   last attempt and report `transaction_stuck`.
-6. Any attempt may be the one that is mined, so look for the receipts of all of them.
+7. No receipt after 30 seconds: broadcast the same bytes again. After 60 seconds sign the same call with the same nonce
+   and gas limit and with both fees at least 20% higher, store it as another attempt and broadcast it. Do this at most
+   five times, only while the node answers with a fresh block and the nonce is unused, and never above `MAX_FEE_GWEI`.
+   Then only repeat the last attempt and report `transaction_stuck`.
+8. Any attempt may be the one that is mined, so look for the receipts of all of them.
 
 Storing before broadcasting is what makes a restart safe. A lost answer from the node says nothing about the
 transaction, and the row tells the next process exactly what may already be on the way. A repeat with the same nonce can
@@ -236,6 +242,15 @@ never be executed twice.
 
 `openRound` needs this most: the contract does not reject a second round with the same start. While an `open:` row is
 not closed, the worker opens nothing else.
+
+**One step of a sender** either moves the open transaction forward or starts a new one. It waits for a receipt for up to
+10 seconds and then returns; the next step continues from the database. So a step stays within its 25 seconds, and a
+restart and an ordinary next step use the same code.
+
+**What the queue does not know.** It takes an action from the code of rounds, payments or payouts: the action key, the
+call, the value, and the contract errors that mean "already done". That code may also change its own rows in the two
+database transactions that store the first attempt and close the last one; section 5 needs this for payments. The queue
+itself has no rules about rounds or money.
 
 **A transaction stays stuck.** Its wallet sends nothing else until the nonce is used, so a person acts at once:
 
@@ -260,12 +275,15 @@ not closed, the worker opens nothing else.
    Otherwise this row would block the queue forever.
 4. After a transaction is mined, the worker reads only at that block or later. Different nodes stand behind a public
    address, and one that is behind would show the old state. If a node does not know the block yet, repeat the read.
+5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as mined. A lower count means
+   that the node is behind: wait and read it again.
 
 ### Failures
 
 1. Retry delays grow from 5 seconds to 5 minutes. For settlement, reveals and payments they stop growing at 15 seconds.
 2. A delayed action does not block the queue: the sender takes the next one.
-3. Three failures of the same action in a row report a problem.
+3. Three failures of the same action in a row report a problem. The delays and the count are kept in memory and start
+   again after a restart.
 4. These errors mean "already done", not a failure: `RoundNotOpen`, `AlreadyScored`, `RefundAlreadyClaimed`,
    `PayoutAlreadyClaimed`. The worker reads the state again and moves on.
 
@@ -363,6 +381,7 @@ seller the collateral.
 and keeps trying if the node does not answer:
 
 - the node reports chain 84532;
+- both wallet keys are set and valid, or neither is;
 - on the current deployment `organizer()` and `relayer()` equal the addresses of its two keys, the two differ, and
   `usdc()` and `priceSource()` match `shared/deployments.json`;
 - if `ROUND_SERIES=hour`, `ROUND_SERIES_LAST_START` is a valid time with a time zone;
@@ -371,6 +390,11 @@ and keeps trying if the node does not answer:
 A requested round on another deployment is opened only if that deployment passes the same checks.
 
 A missing Pyth key or low gas is a problem to report, not a reason to exit: payments and payouts still work.
+
+**Without wallet keys** the worker runs, reads events and sends nothing. It says so once in the log. The two senders do
+not start and have no row in `worker_status`, so they do not count as silent. This lets the event reader run on the
+server before the wallets exist. One key without the other is a mistake, and the worker exits. With both keys but no
+current deployment there is nothing to send yet, and the check of the addresses waits for the deployment.
 
 **Keys.** The organizer and the relayer are two separate wallets, created for this market on Base Sepolia. They are used
 for nothing else and never on a main network, so a leaked key costs only test money.
@@ -422,6 +446,17 @@ The columns that `web` and the worker must agree on (*proposed*):
 - `round_requests`: `id`, `chain_id`, `market`, `template`, `start`, `state` (`queued`, `done`, `failed`), `reason`,
   `round_id`.
 
+Only the worker uses `transactions`: `chain_id`, `hash`, `wallet`, `nonce`, `action_key`, `signed_bytes`, `state`,
+`block_number`, `created_at`, `closed_at`. Attempts of one transaction share the wallet and the nonce, and are closed
+together:
+
+| State | Meaning |
+| --- | --- |
+| `open` | May still be mined |
+| `succeeded`, `reverted` | This attempt was mined |
+| `replaced` | Another attempt with this nonce was mined |
+| `superseded` | A transaction that is not in the table took the nonce |
+
 Rules:
 
 - The table definitions live in `shared/src/db`. `web` and the worker both create the tables from them, which is safe to
@@ -460,6 +495,7 @@ Rules:
 | `payment_intercepted` | Section 5 | Stop the worker, check the transaction, call `returnIntercepted` |
 | `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
+| `gas_price_high` | The gas price is above `MAX_FEE_GWEI` | Wait, or raise the limit and recreate the container |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
 
 Nobody sends transactions from the worker's keys by hand while it runs. Two commands help in an emergency:
@@ -479,10 +515,10 @@ reverts.
 | --- | --- |
 | `BASE_SEPOLIA_RPC_URL` | The node |
 | `PYTH_API_KEY` | The Hermes key |
-| `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets |
+| `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets. Set both, or neither to only read events |
 | `ROUND_SERIES` | `off` (default) or `hour`. To be added to the example env file with the code |
 | `ROUND_SERIES_LAST_START` | Start of the last round of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required when the series is on |
-| `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default (*proposed*). To be added to the example env file with the code |
+| `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default. To be added to the example env file with the code |
 | `DATA_STORE`, `SQLITE_PATH` | The database. Set in `deploy/compose.yaml` |
 
 Deployments, ABIs, feeds and round templates come from `shared/`; the contract deployment writes the addresses there.
@@ -497,6 +533,9 @@ They are part of the image, so a new deployment or template reaches the worker w
 - The entry file only starts and stops the loops.
 - The choice of the next action is a pure function: state in, one action or nothing out. It has no network and no clock
   of its own, so most of the rules above can be tested without a chain.
+- The transaction queue is tested against Anvil, a local node from Foundry, with chain id 84532 and `YouKnowMarket`
+  deployed on it with a test token. It is used only in tests. These tests have their own command and CI job, because
+  they need Foundry; `pnpm validate` still needs only Node.
 - viem for the chain, `node:sqlite` for the database.
 - The image is built from the repository root, because it needs `shared/`.
 
@@ -505,7 +544,7 @@ They are part of the image, so a new deployment or template reaches the worker w
 **First version**, in this order. Each step is useful without the next one.
 
 1. Event reader with cursors, the lease and the heartbeat.
-2. The transaction queue with stored attempts.
+2. The transaction queue with stored attempts. It has no actions yet, so it sends nothing until step 3.
 3. Prices, opening and settling: `round_requests` and the `settle` command.
 4. Reveal and its command, refunds, payouts, marking and voiding.
 5. Problems in `/api/health` and messages to the team's Telegram group.
@@ -552,6 +591,12 @@ The second and the third are team decisions, the others are *proposed*.
   delay when all have one.
 - [ ] A round that is not settled or was voided never gets `markUnrevealed`.
 - [ ] A forecast with a wrong number of probabilities is never submitted.
+- [ ] On Anvil, the queue is interrupted before storing, after storing and after broadcasting `openRound`. Each time
+  exactly one round exists after the restart.
+- [ ] On Anvil, a transaction that is not mined gets a higher fee, at most five times and never above `MAX_FEE_GWEI`.
+- [ ] On Anvil, a transaction sent from the same key by somebody else does not block the queue forever.
+- [ ] A worker that has lost the lease cannot store or broadcast a new transaction.
+- [ ] Without wallet keys the worker reads events and sends nothing. With only one key it does not start.
 - [ ] With a stuck relayer transaction, a restarted worker still settles rounds.
 - [ ] A round is not voided when Hermes returns an incomplete set.
 - [ ] A payment that someone else submits to USDC directly is reported as intercepted, also when the worker never
