@@ -27,6 +27,7 @@ function OverlayExamples() {
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [price, setPrice] = useState("Any");
 	const [answer, setAnswer] = useState("No answer yet.");
+	const [isAsking, setIsAsking] = useState(false);
 
 	return (
 		<div className="grid gap-5 md:grid-cols-2">
@@ -124,6 +125,57 @@ function OverlayExamples() {
 						</BottomSheetClose>
 					</BottomSheetContent>
 				</BottomSheet>
+			</Example>
+			<Example number="05" title="Dialog on the right">
+				<Text tone="muted">
+					Details next to the page they belong to. On a phone they open from the
+					bottom.
+				</Text>
+				<Dialog onOpenChange={() => setIsAsking(false)}>
+					<DialogTrigger asChild>
+						<Button variant="secondary">Show the seller</Button>
+					</DialogTrigger>
+					<DialogContent
+						placement="right"
+						title={isAsking ? "Ask your agent" : "Meridian"}
+						description={isAsking ? undefined : "An invented seller"}
+						back={
+							isAsking ? (
+								<Button
+									variant="link"
+									size="sm"
+									className="-mt-2 justify-self-start"
+									onClick={() => setIsAsking(false)}
+								>
+									<Icon name="arrow-left" />
+									Back
+								</Button>
+							) : null
+						}
+					>
+						{isAsking ? (
+							<Text>
+								How often was Meridian right, and is the next forecast worth its
+								price?
+							</Text>
+						) : (
+							<>
+								{Array.from({ length: 24 }, (_, index) => 24 - index).map(
+									(round) => (
+										<Text key={round}>
+											Round {round}. The forecast was{" "}
+											{round % 3 ? "right" : "wrong"}. The title and the close
+											button stay in place while the rounds scroll.
+										</Text>
+									),
+								)}
+								<Button fullWidth onClick={() => setIsAsking(true)}>
+									Ask my agent about Meridian
+								</Button>
+							</>
+						)}
+					</DialogContent>
+				</Dialog>
 			</Example>
 		</div>
 	);

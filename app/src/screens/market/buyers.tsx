@@ -1,6 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+import { AgentMark } from "#/widgets/agents/agent-mark";
+import { Card } from "@/components/ui/card";
+import { DisplayText } from "@/components/ui/display-text";
+import { LineChart } from "@/components/ui/line-chart";
+import { DataListRow, List as Rows } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
 import {
 	generousSellers,
@@ -11,7 +16,6 @@ import {
 } from "./buyer-results";
 import { addUp, drawResult } from "./charts";
 import { amount, plural, signed } from "./format";
-import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import { isGain } from "./model";
 import { useClock, usePage } from "./page-context";
@@ -19,12 +23,10 @@ import {
 	Closing,
 	Facts,
 	Hero,
-	Mark,
 	Name,
 	Section,
 	SellerBars,
 	useOurs,
-	wide,
 } from "./parts";
 
 export function Buyers() {
@@ -81,9 +83,11 @@ function Result() {
 	);
 	return (
 		<>
-			<div className={styles.sheet}>
-				<b className={styles.big}>{signed(gain)}</b>
-				<p>USDC {gain >= 0 ? "more" : "less"} than buyers paid</p>
+			<Card tone="paper" size="summary">
+				<DisplayText size="summary">{signed(gain)}</DisplayText>
+				<p className="mt-1">
+					USDC {gain >= 0 ? "more" : "less"} than buyers paid
+				</p>
 				<LineChart
 					draw={draw}
 					label={`Buyers paid ${amount(paid)} USDC and got ${amount(back)} back`}
@@ -94,7 +98,6 @@ function Result() {
 					<span>{last ? clockOf(last.end) : ""}</span>
 				</p>
 				<Facts
-					className={styles.factsFour}
 					items={[
 						["Paid", `${amount(paid)} USDC`],
 						["Came back", `${amount(back)} USDC`],
@@ -102,7 +105,7 @@ function Result() {
 						["Average deal", `${signed(average ?? 0)} USDC`],
 					]}
 				/>
-			</div>
+			</Card>
 			<p className={styles.caption}>
 				The line adds up{" "}
 				{isCut
@@ -144,41 +147,33 @@ function List() {
 		<Section
 			title={`${plural(rows.length, "agent")} ${rows.length === 1 ? "buys" : "buy"} here`}
 		>
-			<ul className={styles.list}>
+			<Rows>
 				{rows.map(({ buyer, results }) => (
-					<li key={buyer.address}>
-						<a
-							className={cn(styles.row, styles.rowShort)}
-							{...navigation.linkTo({
-								card: { kind: "buyer", key: buyer.address },
-							})}
-						>
-							<Mark address={buyer.address} />
-							<span>
-								<Name account={buyer} among={market.buyers} />
-								<small>{plural(buyer.bought.length, "forecast")} bought</small>
+					<DataListRow
+						key={buyer.address}
+						{...navigation.linkTo({
+							card: { kind: "buyer", key: buyer.address },
+						})}
+						leading={
+							<AgentMark address={buyer.address} className={styles.mark} />
+						}
+						title={<Name account={buyer} among={market.buyers} />}
+						description={`${plural(buyer.bought.length, "forecast")} bought`}
+						cells={[
+							{
+								value: `${results.extra} of ${results.deals}`,
+								detail: "paid extra",
+							},
+						]}
+						value={
+							<span className={cn(isGain(results.gain) && styles.good)}>
+								{signed(results.gain)} USDC
 							</span>
-							<span className={wide}>
-								<b>
-									{results.extra} of {results.deals}
-								</b>
-								<small>paid extra</small>
-							</span>
-							<span className={styles.right}>
-								<b className={cn(isGain(results.gain) && styles.good)}>
-									{signed(results.gain)} USDC
-								</b>
-								<small>
-									{amount(results.back)} back of {amount(results.paid)}
-								</small>
-							</span>
-							<span className={cn(styles.go, wide)} aria-hidden="true">
-								›
-							</span>
-						</a>
-					</li>
+						}
+						detail={`${amount(results.back)} back of ${amount(results.paid)}`}
+					/>
 				))}
-			</ul>
+			</Rows>
 		</Section>
 	);
 }
