@@ -26,7 +26,7 @@ Probe the store, stage all values under a fresh generation, read back and verify
 
 ## What the crate does
 
-`wallet/desktop/crates/import/` reads the selected files and stores the set. It has no window, no network and no adapter for a real store.
+`wallet/desktop/crates/import/` reads the selected files, stores the set and answers the native host. It has no window, no network and no adapter for a real store.
 
 ### Accepted input
 
@@ -60,6 +60,25 @@ Every import has a new generation number, which is never used twice in a profile
 All of it runs in the Rust host. The TypeScript Wallet Service gets only the generation number, the state (`Status`) and the code of an error, never a credential. The two methods that lend credentials are for the code in the host that starts the CDP child. Lending ends when the child has them, so a child that hangs does not block a disconnect.
 
 Every use reads the store again. A locked store is `wallet_locked`. Refused access, a store that does not work and a missing or damaged part are `storage_unavailable`, and a new import repairs a damaged part. A damaged manifest is never replaced, because it may name credentials that still exist. How the owner gets out of that is open.
+
+### In the native host
+
+`StoredCredentials` in `native.rs` implements `Credentials` of `wallet/desktop/crates/host/`. The app still starts with `NoCredentials`. The branch that puts all parts together creates it in `Desk::new` with the store of the system and `SystemDialogs`.
+
+| Request of the service | What happens |
+| --- | --- |
+| `credential_state` | `reopen`, then the active and the staged generation |
+| `import_credentials` | Checks that the store can be used, asks for the files, then `stage` |
+| `commit_credentials` | `commit` with the address |
+| `erase_credentials` | Deletes this one generation. That of the active set also deletes a staged one |
+
+The owner chooses the API key file first. If it is JSON, a second window asks for the Wallet Secret file. Otherwise it has to be the buyer file. Both are windows of the system, opened from Rust, and the page has no command for them. A second import during the first one is `operation_in_progress`, and a closed window is `cancelled`.
+
+A wrong file is `invalid_request` for the service. The exact reason goes to the owner in a message of the system, and so does the warning about the copies of the files after an import. Neither text has a path.
+
+The code that starts the Coinbase CLI gets a clone of `StoredCredentials` and borrows the credentials with `with_api_key` or `with_buyer_secrets`. Work with the store runs one at a time and outside the threads of the channel.
+
+If a part of the active set is damaged, `credential_state` is `storage_unavailable`, so the service does not know the generation. It then offers no import on the page and refuses a deletion, although a new import would repair the set. That way out is open, like the one for a damaged manifest.
 
 ### For W06, W07 and W08
 

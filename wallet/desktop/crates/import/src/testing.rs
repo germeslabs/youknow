@@ -1,8 +1,7 @@
 //! For tests only: made-up credentials, a store in memory that fails on demand, and the checks for a real adapter.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use base64ct::{Base64, Encoding};
 use ed25519_dalek::SigningKey;
@@ -96,24 +95,28 @@ struct Memory {
 
 /// Clones share the content, as two openings of one real store do.
 #[derive(Clone, Default)]
-pub struct MemoryStore(Rc<RefCell<Memory>>);
+pub struct MemoryStore(Arc<Mutex<Memory>>);
 
 impl MemoryStore {
+    fn memory(&self) -> MutexGuard<'_, Memory> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Lets the call with this number go wrong, counted from now and from zero.
     pub fn fail_at(&self, call: usize, fault: Fault) {
-        let mut memory = self.0.borrow_mut();
+        let mut memory = self.memory();
         memory.calls = 0;
         memory.fault = Some((call, fault));
     }
 
     /// Every call fails until [`Self::heal`].
     pub fn block(&self, error: StoreError) {
-        self.0.borrow_mut().blocked = Some(error);
+        self.memory().blocked = Some(error);
     }
 
     /// Returns whether the planned fault has happened.
     pub fn heal(&self) -> bool {
-        let mut memory = self.0.borrow_mut();
+        let mut memory = self.memory();
         memory.blocked = None;
         memory
             .fault
@@ -122,8 +125,7 @@ impl MemoryStore {
     }
 
     pub fn names(&self) -> Vec<String> {
-        self.0
-            .borrow()
+        self.memory()
             .items
             .keys()
             .map(|name| name.as_str().to_owned())
@@ -132,7 +134,7 @@ impl MemoryStore {
 
     /// Changes the stored bytes behind the back of the vault. Panics when no name ends like this.
     pub fn damage(&self, name_end: &str, change: impl FnOnce(&mut Vec<u8>)) {
-        let mut memory = self.0.borrow_mut();
+        let mut memory = self.memory();
         let item = memory
             .items
             .iter_mut()
@@ -141,14 +143,13 @@ impl MemoryStore {
     }
 
     pub fn remove(&self, name_end: &str) {
-        self.0
-            .borrow_mut()
+        self.memory()
             .items
             .retain(|name, _| !name.as_str().ends_with(name_end));
     }
 
     fn write(&self, work: impl FnOnce(&mut BTreeMap<ItemName, Vec<u8>>)) -> Result<(), StoreError> {
-        let is_lost = matches!(*self.0.borrow(), Memory { fault: Some((call, Fault::Lost)), calls, .. } if call == calls);
+        let is_lost = matches!(*self.memory(), Memory { fault: Some((call, Fault::Lost)), calls, .. } if call == calls);
         self.call(|items| {
             if !is_lost {
                 work(items)
@@ -160,7 +161,7 @@ impl MemoryStore {
         &self,
         work: impl FnOnce(&mut BTreeMap<ItemName, Vec<u8>>) -> T,
     ) -> Result<T, StoreError> {
-        let mut memory = self.0.borrow_mut();
+        let mut memory = self.memory();
         if let Some(error) = memory.blocked {
             return Err(error);
         }

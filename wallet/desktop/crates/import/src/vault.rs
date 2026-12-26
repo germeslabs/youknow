@@ -14,7 +14,7 @@ use thiserror::Error;
 use crate::store::{ItemName, Part, ProfileScope, SecretItems, StoreError};
 use crate::{ApiKeySecret, BuyerSecrets, Secret};
 
-/// [`VaultError::code`] is the only thing that may leave the service.
+/// Only its code goes to the wallet service, see `native.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum VaultError {
     #[error("the credential store is locked")]
@@ -29,19 +29,6 @@ pub enum VaultError {
     OtherGeneration,
     #[error("not everything is deleted yet")]
     DeletePending,
-}
-
-impl VaultError {
-    /// The code in `wallet/src/contracts/public/errors.ts`.
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::WalletLocked => "wallet_locked",
-            Self::StorageUnavailable => "storage_unavailable",
-            Self::NotConfigured => "wallet_not_configured",
-            Self::OtherGeneration => "unbound",
-            Self::DeletePending => "delete_pending",
-        }
-    }
 }
 
 impl From<StoreError> for VaultError {
@@ -104,6 +91,11 @@ impl<S: SecretItems> Vault<S> {
     /// Does not touch the store.
     pub fn new(store: S, scope: ProfileScope) -> Self {
         Self { store, scope }
+    }
+
+    /// Whether the store can be used now.
+    pub fn probe(&self) -> Outcome<()> {
+        Ok(self.store.probe()?)
     }
 
     /// Call it when the service starts and after an unlock. Finishes what was interrupted and checks that the active set
@@ -246,6 +238,26 @@ impl<S: SecretItems> Vault<S> {
         }
         manifest.is_erasing = true;
         self.save(&manifest)?;
+        self.clean(&mut manifest)
+    }
+
+    /// Deletes one import. That of the active set turns the profile off, see [`Self::erase`]. Succeeds only when the parts
+    /// are gone, also for a generation that was deleted before.
+    pub fn erase_generation(&mut self, generation: u64) -> Outcome<()> {
+        let mut manifest = self.load()?;
+        let is_active = manifest
+            .active
+            .as_ref()
+            .is_some_and(|active| active.generation == generation);
+        if is_active || manifest.is_erasing {
+            return self.erase();
+        }
+        if manifest
+            .staged
+            .is_some_and(|staged| staged.generation == generation)
+        {
+            manifest.abandon_staged();
+        }
         self.clean(&mut manifest)
     }
 

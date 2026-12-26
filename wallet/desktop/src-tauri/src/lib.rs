@@ -3,10 +3,12 @@
 //! The rules of the wallet are in the service, `wallet/src/wallet/service/`. The page in the window is not trusted. It
 //! gets a `View` and may press a few buttons, see `capabilities/main.json`.
 
+mod dialogs;
 mod screen;
 mod settings;
 mod view;
 
+pub use dialogs::SystemDialogs;
 pub use screen::{Screen, Window};
 pub use settings::Settings;
 pub use view::{Account, Asker, Outcome, PendingRequest, View};
