@@ -1,12 +1,9 @@
 # youknow worker
 
-<<<<<<< HEAD
 The background process that will run the market. For now it is a skeleton: four loops start, do nothing and record that
 they are alive. The transaction queue is written and tested, but not connected: nothing is sent yet.
-=======
 The background process that runs the market. So far it copies the events of the market contract into the database. The
 other three loops start, do nothing and record that they are alive.
->>>>>>> claude/worker-event-reader
 
 Run from the repository root, with Node 24:
 
