@@ -41,6 +41,7 @@ pub enum ErrorCode {
     PurchaseConflict,
     ForecastMismatch,
     DeletePending,
+    ProviderUnavailable,
     Internal,
 }
 
