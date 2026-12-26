@@ -1,0 +1,41 @@
+import type { Service } from "./service";
+import { formatUsdc, shortAddress, type View } from "./view";
+import { Fact, Facts } from "./wallet-page";
+
+export function SettingsPage({ view, service }: { view: View; service: Service }) {
+  return (
+    <section>
+      <h1>Settings</h1>
+      <Facts>
+        <Fact name="Network">Base Sepolia, test money</Fact>
+        <Fact name="Paying address">
+          {view.address ? (
+            <code title={view.address}>{shortAddress(view.address)}</code>
+          ) : (
+            "Not chosen"
+          )}
+        </Fact>
+        <Fact name="Most for one purchase">
+          {view.maxPrice === null ? "Not set" : `${formatUsdc(view.maxPrice)} USDC`}
+        </Fact>
+        <Fact name="Markets that may be paid">
+          {view.markets.length === 0
+            ? "None"
+            : view.markets.map((market) => (
+                <code key={market} title={market}>
+                  {shortAddress(market)}
+                </code>
+              ))}
+        </Fact>
+      </Facts>
+      <h2>Running in the background</h2>
+      <p>
+        YouKnow Wallet stays available to your agents after you close this window. When you quit,
+        they can only read the market.
+      </p>
+      <button type="button" onClick={() => void service.quit()}>
+        Quit YouKnow Wallet
+      </button>
+    </section>
+  );
+}

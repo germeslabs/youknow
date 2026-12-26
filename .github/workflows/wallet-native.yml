@@ -1,0 +1,78 @@
+name: Wallet on three systems
+on:
+  push:
+    branches: [main]
+  # Also pull requests into other branches: most of the wallet is written in stacks.
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: wallet-native-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: true
+jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      wallet-native: ${{ steps.paths.outputs.wallet-native }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit of the pull request and its parents
+      - id: paths
+        run: bash .github/scripts/check-paths.sh
+  # The jobs below also run when `changes` was skipped or has failed: only a clear "false" skips them.
+  # Every crate except the app. They need no Node and no web view, so they answer first.
+  crates:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.wallet-native != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: wallet/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wallet/desktop
+      # Fails when Cargo.lock does not fit the manifests. Fix it with `cargo check` in wallet/desktop.
+      - run: cargo metadata --locked --format-version 1
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --exclude youknow-wallet-desktop --all-targets -- -D warnings
+      - run: cargo test --locked --workspace --exclude youknow-wallet-desktop --no-fail-fast
+  app:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.wallet-native != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the web view of Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wallet/desktop
+      - run: pnpm install --frozen-lockfile
+      # The app carries the finished page, so the page comes first.
+      - run: pnpm --filter @youknow/wallet build:window
+      - run: cargo clippy --locked -p youknow-wallet-desktop --all-targets -- -D warnings
+        working-directory: wallet/desktop
+      - run: cargo test --locked -p youknow-wallet-desktop
+        working-directory: wallet/desktop
+      - run: pnpm --filter @youknow/wallet desktop:build
