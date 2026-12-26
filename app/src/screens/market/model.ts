@@ -279,21 +279,6 @@ export function bySeller(deals: readonly Deal[]) {
 export const pastOf = ({ entries }: Account) =>
 	entries.filter(({ score, round }) => score !== null && !round.isVoided);
 
-/** The last rounds in which the seller took a side, the oldest first, with the calls that count. */
-export const lastCalls = (seller: Account, count: number) =>
-	pastOf(seller)
-		.sort((one, other) => one.round.end - other.round.end)
-		.map((entry) => {
-			const calls = callsOf(entry).filter((right) => right !== null);
-			return {
-				entry,
-				calls: calls.length,
-				rightCalls: calls.filter(Boolean).length,
-			};
-		})
-		.filter(({ calls }) => calls > 0)
-		.slice(-count);
-
 /** How sure the seller was on average, in percent, over the calls that count. */
 export function sureOf(seller: Account): number {
 	const chances = pastOf(seller).flatMap((entry) =>

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { MarketRound, MarketSnapshot } from "#/features/rounds";
-import { isTooSure, lastCalls, sureOf, toMarket } from "./model";
+import { isTooSure, sureOf, toMarket } from "./model";
 
 const seller = "0x00000000000000000000000000000000000000a1";
 
@@ -61,7 +61,7 @@ it("takes 45 to 55% as no side", () => {
 	expect(account?.coins.get("ETH")).toEqual({ calls: 1, rightCalls: 1 });
 });
 
-it("reads the last rounds with a call and how sure the seller was", () => {
+it("reads how sure the seller was", () => {
 	const account = sellerOf([
 		round("3", [2000, 7000]),
 		round("1", [7000, 3000]),
@@ -69,16 +69,6 @@ it("reads the last rounds with a call and how sure the seller was", () => {
 		round("4", [6000, 5000]),
 	]);
 	if (!account) throw new Error("No seller");
-	expect(
-		lastCalls(account, 2).map(({ entry, calls, rightCalls }) => [
-			entry.id,
-			calls,
-			rightCalls,
-		]),
-	).toEqual([
-		["3", 2, 0],
-		["4", 1, 1],
-	]);
 	// 80 and 70, 70 and 70, 60: the chances without a side do not count.
 	expect(sureOf(account)).toBeCloseTo(70);
 	expect(isTooSure(account, 75)).toBe(true);

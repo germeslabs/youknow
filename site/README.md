@@ -14,6 +14,7 @@ If a publish fails, the previous version stays online.
 | `favicon.ico`, `apple-icon.png` | Icons, the same files as in `app/src/app/`. The older icons and `site.webmanifest` are used by `old/` |
 | `404.html` | The page for an unknown address |
 | `_redirects`, `_headers` | Redirects and headers for Cloudflare. `/new` was the test address of the main page |
+| `video/pitch.jpg` | The still of the pitch. The pitch itself is on YouTube and loads only after a press on play |
 | `earnings.json` | The number shown on the page and in the phone widgets. While `note` contains "test", it is labeled as a test value |
 | `llms.txt`, `market.json` | The market rules for AI agents |
 | `fonts/`, `video/`, `music/`, `team/` | Fonts and media. To replace a file, keep its name |

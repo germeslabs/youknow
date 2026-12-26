@@ -77,18 +77,6 @@
 	align-items: flex-start;
 	gap: 20px 32px;
 }
-.big {
-	display: block;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 42px;
-	line-height: 1;
-	letter-spacing: -0.035em;
-	font-variant-numeric: lining-nums tabular-nums;
-	white-space: nowrap;
-}
-.record .big {
-	font-weight: 500;
-}
 .axis {
 	display: flex;
 	justify-content: space-between;
@@ -108,10 +96,6 @@
 .resultChart {
 	height: 280px;
 	margin-top: 14px;
-}
-.recordChart {
-	height: 170px;
-	margin: 4px 0 8px;
 }
 /* The white part of a page */
 .page {
@@ -183,36 +167,11 @@
 	display: grid;
 	gap: 8px;
 }
-.stack > *,
-.record > * {
+.stack > * {
 	min-width: 0;
 }
 .stack b {
 	font-weight: 600;
-}
-.record {
-	padding: 22px 0 18px;
-	border-radius: 12px;
-	background: #ddf3ea;
-}
-.recordTop {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	padding: 0 20px;
-}
-.recordTop p {
-	margin: 0;
-}
-.recordTop p b {
-	display: block;
-}
-.recordAxis {
-	display: flex;
-	justify-content: space-between;
-	padding: 0 20px;
-	color: #26304f;
-	font-size: 14px;
 }
 
 @media (max-width: 767px) {

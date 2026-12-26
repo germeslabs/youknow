@@ -1,21 +1,10 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: the selectors go from a chart to its parts, and each part is styled once. */
 /* The page of sellers. The colours, the type and the fine lines are those of the start page. */
-.right {
-	text-align: right;
-}
-.muted {
-	color: #4f5370;
-}
 .good {
 	color: #2b34b5;
 }
 .bad {
 	color: #b5331a;
-}
-.coin {
-	display: flex;
-	align-items: center;
-	gap: 6px;
 }
 .best {
 	display: flex;
@@ -33,154 +22,18 @@
 }
 
 /* A number and the line that says how good it is: blue is good, red is bad */
-.marked {
-	position: relative;
-	display: inline-block;
-	padding-block: 7px 11px;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 18px;
-	font-weight: 500;
-	line-height: 1.2;
-	white-space: nowrap;
-}
-.marked i {
-	position: absolute;
-	bottom: 5px;
-	left: 50%;
-	max-width: 100%;
-	height: 2px;
-	border-radius: 2px;
-	background: currentColor;
-	transform: translateX(-50%);
-}
 .up {
 	color: #2b34b5;
 }
 .down {
 	color: #db4527;
 }
-/* How each seller did */
-.gridSheet {
-	overflow: hidden;
-	padding: 14px 28px 26px;
-}
-.grid {
-	width: 100%;
-	border-collapse: collapse;
-}
-.grid thead th {
-	height: 46px;
-	padding-left: 14px;
-	color: #4f5370;
-	font-size: 14px;
-	font-weight: 400;
-	text-align: left;
-}
-.grid thead th:has(.coin) {
-	width: 14%;
-}
-.grid thead .coin {
-	color: #17174a;
-	font-size: 16px;
-	font-weight: 600;
-}
-.grid thead .right {
-	text-align: right;
-}
-.grid thead tr {
-	border-bottom: 1.5px solid #17174a;
-}
-.grid tbody tr {
-	border-bottom: 1px solid rgb(23 23 74 / 0.13);
-}
-.grid tbody tr:hover {
-	background: rgb(23 23 74 / 0.05);
-}
-.grid tbody th {
-	position: relative;
-	font-weight: 400;
-	text-align: left;
-}
-.grid td {
-	padding: 5px 0 5px 14px;
-}
-.grid th:first-child {
-	padding-left: 0;
-}
-.grid a {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	min-height: 60px;
-}
-/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
-.grid a::after {
-	content: "";
-	position: absolute;
-	inset: 0 -100vw 0 0;
-}
-.grid a > span:last-child {
-	min-width: 0;
-}
-.grid a b {
-	white-space: nowrap;
-}
-.grid small {
-	display: block;
-	color: #4f5370;
-	line-height: 1.3;
-}
-.grid td b,
-.grid td strong {
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 18px;
-}
-.grid td b,
-.grid td strong {
-	font-weight: 500;
-}
-.grid td strong {
-	color: #4f5370;
-	font-size: 25px;
-}
-.grid .winner {
-	color: #17174a;
-}
-.form {
-	display: flex;
-	gap: 4px;
-	width: clamp(118px, 17vw, 220px);
-}
-.form i {
-	flex-basis: 0;
-	min-width: 10px;
-	padding-bottom: 5px;
-	border-bottom: 3px solid;
-	font-size: 14px;
-	font-style: normal;
-	font-weight: 600;
-	line-height: 1.2;
-}
-.form i,
 .key span {
 	color: #17174a;
 }
 .key i {
 	width: 22px;
 	border-bottom: 3px solid;
-}
-/* From the blue of the start page to its red. The three differ in lightness, so also without the colour. */
-.form .allRight,
-.key .allRight {
-	border-color: #2b34b5;
-}
-.form .someRight,
-.key .someRight {
-	border-color: #b59dc0;
-}
-.form .noneRight,
-.key .noneRight {
-	border-color: #db4527;
 }
 .key {
 	display: flex;
@@ -364,19 +217,6 @@
 }
 
 @media (max-width: 1100px) {
-	.grid a {
-		gap: 10px;
-	}
-	.grid td,
-	.grid thead th:not(:first-child) {
-		padding-left: 9px;
-	}
-	.grid thead th:has(.coin) {
-		width: 11%;
-	}
-	.form {
-		width: 104px;
-	}
 	.plate {
 		width: 200px;
 		height: 200px;
@@ -469,41 +309,5 @@
 	.earnings .hatch {
 		stroke-width: 0.5;
 		opacity: 0.3;
-	}
-	.gridSheet {
-		padding: 8px 14px 18px;
-	}
-	.grid thead th:not(:first-child) {
-		padding-left: 4px;
-		font-size: 13px;
-	}
-	.grid thead th:has(.coin) {
-		width: auto;
-	}
-	.grid thead .coin {
-		flex-direction: column;
-		gap: 2px;
-		padding-block: 6px;
-		font-size: 13px;
-	}
-	.grid td {
-		padding: 4px 0 4px 10px;
-	}
-	.grid a b {
-		font-size: 14px;
-	}
-	.grid .marked {
-		font-size: 14px;
-	}
-	.grid td strong {
-		font-size: 17px;
-	}
-	.form {
-		width: 82px;
-		margin-top: 3px;
-	}
-	.form i {
-		padding-bottom: 3px;
-		font-size: 12px;
 	}
 }
