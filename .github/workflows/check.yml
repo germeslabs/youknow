@@ -38,7 +38,9 @@ jobs:
           fetch-depth: 2
       - name: Look for changes outside the documentation
         id: code
-        if: github.event_name == 'pull_request'
+        # Only against main. A pull request stacked on another branch can be moved to main without a new run, and then
+        # its green check would also cover code of that branch that was never validated.
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
         run: bash .github/scripts/check-paths.sh
       - name: Test the pull request path rules
         if: steps.code.outputs.changed != 'false'

@@ -18,6 +18,8 @@ else
   while IFS= read -r -d '' path; do
     case "$path" in
       .github/*) changed=true contracts=true chain=true site=true worker=true; break ;;
+      # The site serves these files through links in app/public/, and its image checks that they are there.
+      docs/design/*|app/public/*) changed=true site=true; continue ;;
       docs/*|.claude/*|LICENSE|*.md) continue ;;
     esac
     changed=true
