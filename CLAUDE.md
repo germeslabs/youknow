@@ -24,6 +24,10 @@ Remove a folder's `.gitkeep` when you add its first real file.
 - Read `app/AGENTS.md` before changing `app/`: it has the layers and import rules, which a test enforces. Read `worker/AGENTS.md` before changing `worker/`. The two never import each other.
 - `shared/` is the package `@youknow/shared`. `app/src/shared/` is something else: UI primitives.
 - Run `pnpm validate` before opening a pull request.
+- In a stack of pull requests, update the dependent branches before their review or merge, not after every commit to the
+  branch below: each update starts the checks of every branch.
+- A pull request runs only the checks that its files can affect. When a check starts to depend on a new path, add the path
+  to the patterns in `.github/workflows/check.yml`.
 
 ## Rules
 

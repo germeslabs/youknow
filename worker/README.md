@@ -1,7 +1,7 @@
 # youknow worker
 
-The background process that runs the market. So far it copies the events of the market contract into the database. The
-transaction queue is connected to both wallets. The organizer opens and settles rounds. The relayer sends nothing yet.
+The background process that runs the market. So far it copies the events of the market contract into the database, opens
+and settles rounds from the organizer wallet, and submits signed payments from the relayer wallet.
 
 Run from the repository root, with Node 24:
 
@@ -13,7 +13,7 @@ pnpm dev:worker
 
 ## What it does
 
-- **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. The last two send
+- **Five loops**: `events`, `prices`, `payments`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. The last two send
   transactions and run only with wallet keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
@@ -33,6 +33,9 @@ pnpm dev:worker
 - **Transaction queue**, `src/features/transactions/`: the only way to send from a wallet. It saves the signed bytes
   before it broadcasts them, sends one transaction at a time and raises the fee of one that is not mined. The rules are
   in [section 4 of the specification](../docs/specs/worker.md#4-transactions).
+- **Signed payments**, `src/features/payments/`: the `relayer` loop submits payments that the site has accepted. The
+  `payments` loop ends the ones that are late and finds the ones that somebody else has submitted to USDC. The rules are
+  in [section 5 of the specification](../docs/specs/worker.md#5-signed-payments).
 - **Stopping.** On `SIGTERM` or `SIGINT` it starts no new steps, waits up to 25 seconds for those in flight, releases the
   lease and exits.
 - **Log**: one JSON object per line on stdout. Keys from the secret variables are cut out, also the key inside a node address.

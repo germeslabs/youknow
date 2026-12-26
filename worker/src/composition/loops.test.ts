@@ -36,10 +36,11 @@ it("runs the two senders only when there is something to send with", () => {
   };
   const names = (loops: ReturnType<typeof createLoops>) => loops.map((loop) => loop.name);
 
-  expect(names(createLoops(deps))).toEqual(["events", "prices"]);
+  expect(names(createLoops(deps))).toEqual(["events", "prices", "payments"]);
   expect(names(createLoops({ ...deps, sending }))).toEqual([
     "events",
     "prices",
+    "payments",
     "organizer",
     "relayer",
   ]);
@@ -48,6 +49,7 @@ it("runs the two senders only when there is something to send with", () => {
     "events",
     "prices",
     "deployments",
+    "payments",
   ]);
   db.close();
 });
