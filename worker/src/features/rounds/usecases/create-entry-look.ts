@@ -70,7 +70,10 @@ export function createEntryLook(deps: {
     }
     return entries.flatMap((entry) => {
       const round = closedNow.get(entry.roundId);
-      return round ? [{ deployment, entry, round }] : [];
+      if (round) return [{ deployment, entry, round }];
+      // Open, perhaps again after a reorganization. Then what was seen before does not count for the 5 minutes.
+      isFinal(entryKey(deployment, entry), false, time);
+      return [];
     });
   }
 
@@ -82,8 +85,7 @@ export function createEntryLook(deps: {
       if (last) {
         const lastTime = secondsOf(last.block);
         for (const { deployment, entry } of last.found) {
-          const key = `${deployment.market} entry ${entry.id}`;
-          if (isFinal(key, finishing.has(entry), lastTime)) {
+          if (isFinal(entryKey(deployment, entry), finishing.has(entry), lastTime)) {
             knownOf(deployment).finished.add(entry.id);
           }
         }
@@ -115,6 +117,8 @@ export function createEntryLook(deps: {
     },
   };
 }
+
+const entryKey = ({ market }: Deployment, { id }: Entry) => `${market} entry ${id}`;
 
 /** Block time, not the clock of the server: a slow chain has not made a block final yet. */
 const secondsOf = ({ timestampMs }: Block) => BigInt(Math.floor(timestampMs / 1_000));
