@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { refuseOtherSites } from "#/platform/http/cross-site";
 import { toErrorResponse } from "#/platform/http/error-response";
 import {
 	addressSchema,
@@ -72,10 +73,11 @@ export function payForCopy(
 	request: Request,
 	params: Params,
 ): Promise<Response> {
-	return payOrder(deps, request, async () => ({
-		kind: "buy",
-		...parseInput(purchaseParams, await params),
-	}));
+	return payOrder(deps, request, async () => {
+		// There is no body to parse here, so this check does not come with it.
+		refuseOtherSites(request);
+		return { kind: "buy", ...parseInput(purchaseParams, await params) };
+	});
 }
 
 async function payOrder(

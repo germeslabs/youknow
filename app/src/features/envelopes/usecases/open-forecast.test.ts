@@ -200,6 +200,7 @@ it("answers over HTTP with the forecast, and never lets it be cached", async () 
 			{ checkRate: () => {}, openForecast: open },
 			new Request("http://localhost", {
 				method: "POST",
+				headers: { "content-type": "application/json" },
 				body: JSON.stringify(body),
 			}),
 			Promise.resolve({

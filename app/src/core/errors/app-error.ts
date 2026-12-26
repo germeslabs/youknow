@@ -5,6 +5,7 @@ export type AppErrorKind =
 	| "forbidden"
 	| "not_found"
 	| "conflict"
+	| "wrong_type"
 	| "too_many"
 	| "unavailable";
 
@@ -61,6 +62,11 @@ export function notFound(message: string, code?: string): AppError {
 
 export function conflict(message: string, code?: string): AppError {
 	return createAppError("conflict", message, code);
+}
+
+/** The body is not in a format we read. */
+export function wrongType(message: string, code?: string): AppError {
+	return createAppError("wrong_type", message, code);
 }
 
 export function tooMany(message: string, code?: string): AppError {

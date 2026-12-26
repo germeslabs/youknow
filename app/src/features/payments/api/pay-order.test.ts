@@ -178,7 +178,12 @@ function setup(finish?: { state: string; reason?: string }) {
 
 const post = (body?: unknown): RequestInit => ({
 	method: "POST",
-	...(body ? { body: JSON.stringify(body) } : {}),
+	...(body
+		? {
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(body),
+			}
+		: {}),
 });
 
 it("takes a payment for an entry from an x402 client that signs its nonce", async () => {
@@ -375,6 +380,16 @@ it("names what is wrong in the address and in the body", async () => {
 	const badBody = await server(entryUrl, post({ ...entryBody, price: 1 }));
 	expect(badBody.status).toBe(400);
 	expect(await badBody.text()).toContain("price");
+});
+
+it("does not take a purchase from a page of another site", async () => {
+	const { server, rows } = setup();
+	const response = await server(purchaseUrl, {
+		...post(),
+		headers: { origin: "https://evil.example" },
+	});
+	expect(response.status).toBe(403);
+	expect(rows()).toEqual([]);
 });
 
 it("answers 404 for a payment that does not exist", async () => {

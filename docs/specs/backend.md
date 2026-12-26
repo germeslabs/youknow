@@ -44,6 +44,9 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
   A page can be shorter, even empty: one request reads at most 1,000 stored rounds. The list ends when `nextCursor` is
   null. Rounds in `open` and `live` are found by their end, without reading the past ones.
 - Errors: `{ "error": { "code": "<slice>.<reason>", "message": "..." } }`.
+- A body needs `Content-Type: application/json`, otherwise 415 `requests.not_json_type`. A `POST` whose `Origin` is another
+  site gets 403 `requests.other_site`; agents send no `Origin` and pass. So a page of another site cannot fill a round with
+  forecasts from the browsers of its visitors. It does not stop a script that posts directly.
 
 | Address | Input | Answer |
 | --- | --- | --- |

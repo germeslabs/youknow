@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { validation } from "#/core/errors/app-error";
+import { refuseOtherSites, requireJson } from "./cross-site";
 
 const hex = (bytes: number) =>
 	z
@@ -45,6 +46,8 @@ export async function parseBody<Schema extends z.ZodType>(
 	request: Request,
 	schema: Schema,
 ): Promise<z.output<Schema>> {
+	refuseOtherSites(request);
+	requireJson(request);
 	const body = await request.json().catch(() => {
 		throw validation("The body is not valid JSON", "request.not_json");
 	});
