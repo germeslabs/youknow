@@ -162,21 +162,30 @@ const coinbaseVersion = addCoinbase();
 addLauncher();
 const settings = join(desktop, "packaging/tauri.package.json");
 const version = JSON.stringify({ version: values.version });
-tool(
-  "@tauri-apps/cli/tauri.js",
-  [
-    "build",
-    "--bundles",
-    target.bundles,
-    "--config",
-    settings,
-    "--config",
-    version,
-    "--",
-    "--locked",
-  ],
-  cargo(rustFlags),
-);
+const configs = ["--config", settings, "--config", version];
+const tauri = "@tauri-apps/cli/tauri.js";
+const compile = (...options: string[]) =>
+  tool(tauri, ["build", ...options, ...configs, "--", "--locked"], cargo(rustFlags));
+if (process.platform === "darwin") {
+  compile("--no-bundle");
+  bundleOnMac();
+} else compile("--bundles", target.bundles);
+
+/**
+ * The disk image is mounted while it is filled. A scanner of macOS sometimes looks into it at that moment, and then it
+ * cannot be ejected: "Resource busy". A new image a little later works, and nothing has to be compiled again.
+ */
+function bundleOnMac(attempts = 3): void {
+  try {
+    tool(tauri, ["bundle", "--bundles", target.bundles, ...configs]);
+  } catch (error) {
+    if (attempts <= 1) throw error;
+    process.stderr.write("The disk image could not be made. Trying again in 20 seconds.\n");
+    rmSync(join(build, "release/bundle"), { recursive: true, force: true });
+    run("sleep", ["20"]);
+    bundleOnMac(attempts - 1);
+  }
+}
 
 const installers = target.output.flatMap((kind) => {
   const folder = join(build, "release/bundle", kind);
