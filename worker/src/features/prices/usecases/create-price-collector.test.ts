@@ -263,6 +263,18 @@ it("forgets the problems of a round that is no longer open", async () => {
   expect(problems.size).toBe(0);
 });
 
+it("fails when the only market it tried fails, although another one was added meanwhile", async () => {
+  const deployments = [deployment("a")];
+  const { step } = collector(deployments, deployment("a").market);
+  const running = step();
+  deployments.push(deployment("d"));
+  await expect(running).rejects.toThrow("The prices of no market could be collected");
+  expect(asked).toEqual([]);
+
+  await step();
+  expect(asked).toEqual([START]);
+});
+
 it("goes on with the other markets when one cannot be read, and fails when none can", async () => {
   const [a, b] = [deployment("a"), deployment("b")];
   const { step, stored } = collector([a, b], a.market);
