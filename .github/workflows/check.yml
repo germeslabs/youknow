@@ -56,6 +56,9 @@ jobs:
         if: steps.code.outputs.changed != 'false'
       - run: pnpm validate
         if: steps.code.outputs.changed != 'false'
+      - name: The alerts of the server
+        if: steps.code.outputs.changed != 'false'
+        run: node --test deploy/alert.test.mjs
   # The jobs below also run when `changes` was skipped or has failed: only a clear "false" skips them.
   image:
     needs: changes

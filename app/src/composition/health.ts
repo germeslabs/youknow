@@ -13,6 +13,8 @@ export type Health = {
 	workerSilentSeconds: number | null;
 	/** How old the oldest copy of the events of a served market is. Null while one of them was never read completely. */
 	eventsBehindSeconds: number | null;
+	/** Codes of the open problems, see `docs/specs/worker.md`, section 10. Only codes: this answer is public. */
+	workerProblems: string[];
 };
 
 /**
@@ -27,6 +29,7 @@ export async function getHealth(): Promise<Health> {
 		deployCheck: config.hasDeployCheck,
 		workerSilentSeconds: null,
 		eventsBehindSeconds: null,
+		workerProblems: [],
 	};
 	if (config.dataStore !== "sqlite") return health;
 	const db = createSqliteDatabase(config.sqlitePath);
@@ -38,6 +41,11 @@ export async function getHealth(): Promise<Health> {
 				"SELECT min(updated_at) / 1000 AS time FROM worker_status WHERE name NOT IN ('lease', 'payments_ready')",
 			)
 			.get();
+		const problems = db
+			.prepare(
+				"SELECT DISTINCT code FROM worker_problems WHERE resolved_at IS NULL ORDER BY code",
+			)
+			.all();
 		const store = createSqliteRoundStore(db);
 		return {
 			...health,
@@ -46,6 +54,7 @@ export async function getHealth(): Promise<Health> {
 				now,
 				await completeUpTo(store, deployments.all),
 			),
+			workerProblems: problems.map(({ code }) => String(code)),
 		};
 	} finally {
 		db.close();
