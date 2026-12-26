@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatReference, type PaymentResult } from "../domain/market";
+import { formatTime } from "../domain/money";
 
 /** The fields that both steps of `prepare_buy` and `prepare_commit` have in common. */
 export const paymentOutput = {
@@ -36,6 +37,10 @@ export const paymentOutput = {
 		.describe("EIP-712 data for your wallet. Sign it unchanged"),
 };
 
+/** Said before every signature. The reason is among the known limits in contract.md. */
+export const walletLimit =
+	"Do not sign with a wallet whose signatures expire, such as a session key: a payment that goes wrong might never be returned to it.";
+
 const doneText = {
 	buy: "You bought the forecast. Call get_forecast with this entry to open it after the round starts.",
 	commit:
@@ -43,9 +48,9 @@ const doneText = {
 };
 
 export function describePayment(payment: PaymentResult) {
-	const { kind, state, entry, txHash, reason } = payment;
+	const { kind, state, entry, opensAt, txHash, reason } = payment;
 	const summary = {
-		done: doneText[kind],
+		done: `${doneText[kind]}${opensAt === null ? "" : ` It starts at ${formatTime(opensAt)}.`}`,
 		failed: `The payment failed and will not be tried again. Reason: ${reason ?? "unknown"}. To try again, start with a new order.`,
 		queued:
 			"The payment is accepted and waits to be sent. Repeat the same call to see the result. You are not charged twice.",
@@ -55,6 +60,7 @@ export function describePayment(payment: PaymentResult) {
 		state,
 		summary,
 		entry: entry && formatReference(entry),
+		...(opensAt !== null && { opensAt: Number(opensAt) }),
 		txHash,
 		reason,
 	};
