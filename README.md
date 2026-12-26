@@ -25,6 +25,8 @@ For a copy at 10 USDC and a stated 80% on one asset, a right forecast earns the 
 
 In the chart, an honest seller states their real accuracy. The accuracies are examples, not measured results. Full rules: [contract specification](docs/specs/contract.md).
 
+The market runs on Base Sepolia with test USDC. The source of [`YouKnowMarket`](https://base-sepolia.blockscout.com/address/0xbc998949Ca83dB2B051a9Fe3d9332C66830D9093) is verified, and every round, purchase and payout is visible in the explorer.
+
 ## Reputation comes from results, not reviews
 
 A buyer pays before seeing the forecast, so the seller's past results matter. Nobody writes them: they are calculated from what the contract recorded.
