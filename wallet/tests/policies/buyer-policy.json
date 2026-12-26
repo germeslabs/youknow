@@ -1,0 +1,121 @@
+{
+  "scope": "project",
+  "description": "youknow buyer. Payments and openings only",
+  "rules": [
+    {
+      "action": "accept",
+      "operation": "signEvmTypedData",
+      "criteria": [
+        {
+          "type": "evmTypedDataVerifyingContract",
+          "operator": "in",
+          "addresses": ["0x036CbD53842c5426634e7929541eC2318f3dCF7e"]
+        },
+        {
+          "type": "evmTypedDataField",
+          "types": {
+            "primaryType": "TransferWithAuthorization",
+            "types": {
+              "TransferWithAuthorization": [
+                {
+                  "name": "from",
+                  "type": "address"
+                },
+                {
+                  "name": "to",
+                  "type": "address"
+                },
+                {
+                  "name": "value",
+                  "type": "uint256"
+                },
+                {
+                  "name": "validAfter",
+                  "type": "uint256"
+                },
+                {
+                  "name": "validBefore",
+                  "type": "uint256"
+                },
+                {
+                  "name": "nonce",
+                  "type": "bytes32"
+                }
+              ]
+            }
+          },
+          "conditions": [
+            {
+              "path": "to",
+              "operator": "in",
+              "addresses": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"]
+            },
+            {
+              "path": "value",
+              "operator": "<=",
+              "value": "5000000"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "accept",
+      "operation": "signEvmMessage",
+      "criteria": [
+        {
+          "type": "evmMessage",
+          "match": "^youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: [1-9][0-9]*\nbuyer: 0x[0-9a-f]{40}\nexpiresAt: [1-9][0-9]*$"
+        }
+      ]
+    },
+    {
+      "action": "reject",
+      "operation": "signEvmHash"
+    },
+    {
+      "action": "reject",
+      "operation": "signEvmTransaction",
+      "criteria": [
+        {
+          "type": "ethValue",
+          "ethValue": "0",
+          "operator": ">="
+        }
+      ]
+    },
+    {
+      "action": "reject",
+      "operation": "sendEvmTransaction",
+      "criteria": [
+        {
+          "type": "ethValue",
+          "ethValue": "0",
+          "operator": ">="
+        }
+      ]
+    },
+    {
+      "action": "reject",
+      "operation": "prepareUserOperation",
+      "criteria": [
+        {
+          "type": "ethValue",
+          "ethValue": "0",
+          "operator": ">="
+        }
+      ]
+    },
+    {
+      "action": "reject",
+      "operation": "sendUserOperation",
+      "criteria": [
+        {
+          "type": "ethValue",
+          "ethValue": "0",
+          "operator": ">="
+        }
+      ]
+    }
+  ]
+}
