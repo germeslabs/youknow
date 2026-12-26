@@ -41,6 +41,9 @@ export type ChainReader = {
 export type PurchaseQuestion = { entry: Reference; buyer: Hex; nonce?: Hex };
 
 export type PurchaseSnapshot = {
+  /** The question that was asked. Whoever uses the answer compares both with the profile and the order. */
+  buyer: Hex;
+  nonce: Hex | undefined;
   head: ChainHead;
   market: Hex;
   usdc: Hex;
