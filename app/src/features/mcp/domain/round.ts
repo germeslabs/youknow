@@ -53,6 +53,12 @@ export type EntryData = {
 	score: string | null;
 };
 
+export type RoundEntries = {
+	entries: EntryData[];
+	/** Whether a payment for a copy would still arrive in time. It ends some seconds before the start. */
+	isBuyable: boolean;
+};
+
 /** Place in a list, as the rounds slice counts it. */
 export type Position = { block: number; logIndex: number };
 export type Page = {
@@ -100,7 +106,10 @@ export function describeRound(round: RoundData) {
 	};
 }
 
-export function describeEntry(round: RoundData, entry: EntryData) {
+export function describeEntry(
+	round: RoundData & Pick<RoundEntries, "isBuyable">,
+	entry: EntryData,
+) {
 	const copiesLeft = Math.max(Number(entry.maxCopies) - entry.sold, 0);
 	const forecast: AssetForecast[] | null =
 		entry.probs &&
@@ -113,7 +122,7 @@ export function describeEntry(round: RoundData, entry: EntryData) {
 		seller: entry.seller,
 		price: entry.price,
 		copiesLeft,
-		isForSale: round.phase === "open" && entry.envelopeReady && copiesLeft > 0,
+		isForSale: round.isBuyable && entry.envelopeReady && copiesLeft > 0,
 		envelopeReady: entry.envelopeReady,
 		state: entry.state,
 		commitHash: entry.commitHash,

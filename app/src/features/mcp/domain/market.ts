@@ -1,4 +1,10 @@
-import type { EntryData, Page, Position, RoundData, RoundPhase } from "./round";
+import type {
+	Page,
+	Position,
+	RoundData,
+	RoundEntries,
+	RoundPhase,
+} from "./round";
 
 type Hex = `0x${string}`;
 
@@ -71,7 +77,7 @@ export type McpMarket = {
 	readRound: (
 		round: Reference,
 		cursor: Position | undefined,
-	) => Promise<Page & RoundData & { entries: EntryData[] }>;
+	) => Promise<Page & RoundData & RoundEntries>;
 	describePurchase: (entry: Reference, buyer: Hex) => Promise<Purchase>;
 	describeRound: (round: Reference, seller: Hex) => Promise<RoundForSeller>;
 	prepareBuy: (entry: Reference, buyer: Hex) => Promise<OrderToSign>;

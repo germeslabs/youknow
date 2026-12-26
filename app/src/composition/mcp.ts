@@ -1,5 +1,6 @@
 import { isAppError, validation } from "#/core/errors/app-error";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
+import { isTooLate } from "#/features/payments/domain/order";
 import type { Application } from "./create-application";
 
 type Prepared = Awaited<ReturnType<Application["prepareOrder"]>>;
@@ -24,7 +25,10 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				{ chainId, market, roundId: id },
 				cursor,
 			);
-			return { ...page, now: Number(await application.loadNow()) };
+			const now = await application.loadNow();
+			const isBuyable =
+				page.phase === "open" && !isTooLate("buy", now, BigInt(page.start));
+			return { ...page, isBuyable, now: Number(now) };
 		},
 		describePurchase: ({ chainId, market, id }, buyer) =>
 			getApplication().describePurchase({

@@ -127,6 +127,23 @@ it("shows results, forecasts and scores after the reveal", async () => {
 	});
 });
 
+it.each([
+	[30n, true],
+	[29n, false],
+	[1n, false],
+])(
+	"%s seconds before the start: for sale is %s, as in the order",
+	async (left, isForSale) => {
+		const { call, chain } = await startWithRound();
+		chain.now = START - left;
+
+		const { entries } = await call("get_round", { round });
+		expect(entries[0].isForSale).toBe(isForSale);
+		const order = await call("prepare_buy", { entry, buyer: agent.address });
+		expect(order.error?.code).toBe(isForSale ? undefined : "payments.too_late");
+	},
+);
+
 it("does not pass off missing or old data as an empty market", async () => {
 	const { call, chain, catchUp } = await startMarket();
 	expect(await call("list_rounds", {})).toMatchObject({
