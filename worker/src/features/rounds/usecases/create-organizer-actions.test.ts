@@ -38,6 +38,7 @@ let delayed: Set<string>;
 let problems: Set<string>;
 let errors: string[];
 let requests: RoundRequest[];
+let watched: Deployment[];
 let results: Map<string, RequestResult>;
 let mistakes: string[];
 let reads: bigint[][];
@@ -52,6 +53,7 @@ beforeEach(() => {
   problems = new Set();
   errors = [];
   requests = [];
+  watched = [current, old];
   results = new Map();
   mistakes = [];
   reads = [];
@@ -84,6 +86,7 @@ function actions(
     },
     findMistakes: async () => mistakes,
     deployments: [current, old],
+    watched,
     current,
     ...options,
     reportProblem: (code, subject, isOpen) => {
@@ -256,6 +259,25 @@ it("fails a request that cannot be done, with the reason, and goes on with the n
   mistakes = ["organizer() is 0x1, expected 0x2"];
   expect(await choose()).toBeUndefined();
   expect(results.get("next")).toEqual({ state: "failed", reason: mistakes[0] });
+});
+
+it("opens no round on a market whose events and prices are not collected yet", async () => {
+  requests = [request()];
+  watched = [current];
+  const choose = actions({});
+  expect(await choose()).toBeUndefined();
+  expect(results.size).toBe(0);
+
+  watched.push(old);
+  expect((await choose())?.key).toBe(`open:${old.market}:${request().start}:480`);
+});
+
+it("fails a request when its market is not found before the start", async () => {
+  requests = [request()];
+  watched = [current];
+  time = Number(request().start);
+  expect(await actions({})()).toBeUndefined();
+  expect([...results.values()]).toEqual([{ state: "failed", reason: "the start has passed" }]);
 });
 
 it("keeps a request while its market cannot be read", async () => {

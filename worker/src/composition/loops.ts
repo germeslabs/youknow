@@ -102,6 +102,7 @@ export function createLoops(deps: {
             relayer: settings.accounts.relayer.address,
           }),
         deployments: configured,
+        watched: deployments,
         current: settings.market,
         ...(series ? { series } : {}),
         reportProblem: createProblems(logger),

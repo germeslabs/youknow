@@ -99,9 +99,10 @@ person does not send the transaction. Instead, a command in the worker container
 running worker opens the round. The command takes a template, the delay before the start, 2 minutes by default, and the
 deployment, `current` by default. A new deployment gets its trial round this way before `current` moves to it. The
 template `demo` is 8 minutes long, with a reveal window of 10 minutes and a void delay of 1 hour. The start is fixed
-when the request is added. If the start has already passed, the request fails and is not moved to a later time. The
-command waits for the result and prints the number of the round or the reason of the failure. The delay is at least 30
-seconds.
+when the request is added, and is counted from the latest block. If the start has already passed, the request fails and is
+not moved to a later time. The command waits for the result and prints the number of the round or the reason of the
+failure. The delay is at least 30 seconds and at most 30 days, the limit of the contract. On a deployment whose contract
+the worker has not found yet, the request waits, because nobody would collect the prices of the round.
 
 ### What the worker does at each stage
 
