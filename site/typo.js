@@ -5,7 +5,7 @@
 (function () {
   var TARGET = '#pay,.brand,.km', HOLD = 900;
   var css = '.ty{position:fixed;inset:0;z-index:200;background:#0F0F36;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility .3s}' +
-    '.ty.open{opacity:1;visibility:visible;pointer-events:auto}' +
+    '.ty.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s}' +
     '.ty video{width:100%;height:100%;object-fit:contain;display:block}' +
     '.ty button{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:22px;border:2px solid #17174A;background:#F4F7F6;color:#17174A;font:24px/1 sans-serif;cursor:pointer}' +
     TARGET + '{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}' +
@@ -15,7 +15,7 @@
   var root = null, video, back = null, closing = 0, music = false;
   function isOpen() { return !!root && root.classList.contains('open'); }
 
-  // Called when a press starts, so that the video loads while the finger is still down
+  // Called early in a long press, so that the video loads while the finger is still down
   function prepare() {
     if (!root) {
       root = document.createElement('div'); root.className = 'ty';
@@ -39,6 +39,8 @@
     music = !!sound && sound.getAttribute('aria-pressed') === 'true';
     if (music) sound.click();
     document.querySelectorAll('video').forEach(function (v) { if (v !== video) v.pause(); });
+    var pitch = document.querySelector('#pitch iframe'); // the pitch plays in a YouTube player
+    if (pitch) pitch.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":[]}', 'https://www.youtube-nocookie.com');
     root.classList.add('open'); document.documentElement.style.overflow = 'hidden';
     root.querySelector('button').focus({ preventScroll: true });
     try { video.currentTime = 0; } catch (e) {}
@@ -75,13 +77,14 @@
   }, true);
 
   function target(e) { return e.target.closest && e.target.closest(TARGET); }
-  var timer = 0, held = null, swallow = false, taps = 0, tapTimer = 0;
-  function release() { clearTimeout(timer); if (held) held.classList.remove('ty-hold'); held = null; }
+  var timer = 0, loading = 0, held = null, swallow = false, taps = 0, tapTimer = 0;
+  function release() { clearTimeout(timer); clearTimeout(loading); if (held) held.classList.remove('ty-hold'); held = null; }
   document.addEventListener('pointerdown', function (e) {
     swallow = false;
     var t = target(e);
     if (!t || e.button || isOpen()) return;
-    release(); prepare(); held = t; t.classList.add('ty-hold');
+    release(); held = t; t.classList.add('ty-hold');
+    loading = setTimeout(prepare, 250); // an ordinary click does not load the video
     timer = setTimeout(function () { release(); swallow = true; open(); }, HOLD);
   }, true);
   ['pointerup', 'pointercancel', 'dragstart'].forEach(function (n) { document.addEventListener(n, release, true); });
