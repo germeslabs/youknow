@@ -99,6 +99,7 @@ export function fakeSecretStore(): SecretStore & { lock: (isLocked: boolean) => 
   const staged = new Map<string, BuyerSecrets>();
   const active = new Map<string, BuyerSecrets>();
   let isLocked = false;
+  let generation = 0;
   const id = ({ installationId, profileId, generation }: ProfileKey) =>
     `${installationId}/${profileId}/${generation}`;
   const whenOpen = <Value>(use: () => Result<Value>) =>
@@ -107,13 +108,13 @@ export function fakeSecretStore(): SecretStore & { lock: (isLocked: boolean) => 
     lock: (value) => {
       isLocked = value;
     },
-    stage: async (key, secrets) =>
+    stage: async ({ installationId, profileId }, secrets) =>
       whenOpen(() => {
+        generation += 1;
+        const key = { installationId, profileId, generation };
         staged.set(id(key), { ...secrets });
-        return ok(undefined);
+        return ok(key);
       }),
-    verify: async (key) =>
-      whenOpen(() => (staged.has(id(key)) ? ok(undefined) : refuse("storage_unavailable"))),
     commit: async (key) =>
       whenOpen(() => {
         const secrets = staged.get(id(key));
@@ -126,7 +127,8 @@ export function fakeSecretStore(): SecretStore & { lock: (isLocked: boolean) => 
       whenOpen(() => (active.has(id(key)) ? ok(undefined) : refuse("wallet_not_configured"))),
     withSecrets: async (key, purpose, use) => {
       if (isLocked) return refuse("wallet_locked");
-      const secrets = active.get(id(key));
+      const secrets =
+        active.get(id(key)) ?? (purpose === "read_account" ? staged.get(id(key)) : undefined);
       if (!secrets) return refuse("wallet_not_configured");
       const { keyId, keySecret, walletSecret } = secrets;
       const lent = purpose === "sign" ? { keyId, keySecret, walletSecret } : { keyId, keySecret };
@@ -201,6 +203,18 @@ export const fakeChainReader = (chain: PurchaseSnapshot = snapshot): ChainReader
   hasCode: async () => ok(chain.buyerHasCode),
   usdcBalance: async () => ok(chain.buyerBalance),
   isNonceUsed: async () => ok(chain.isNonceUsed ?? false),
+  /** Nothing was paid. A test about a payment brings its own facts. */
+  paymentEvidence: async (question, at) =>
+    ok({
+      ...question,
+      usdc: chain.usdc,
+      head: chain.head,
+      isSafe: at === "safe",
+      authorization: { state: "unused" },
+      isAccounted: false,
+      purchase: { state: "not_bought" },
+      returnedIn: undefined,
+    }),
 });
 
 const validBefore = latestValidBefore(snapshot.head.time, snapshot.round.start);

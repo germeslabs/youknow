@@ -6,6 +6,7 @@ import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
 import { ColumnChart } from "@/components/ui/column-chart";
+import { DataListRow, List } from "@/components/ui/list";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
@@ -42,11 +43,9 @@ import {
 	Facts,
 	Hero,
 	Name,
-	narrow,
 	rightText,
 	Section,
 	useOurs,
-	wide,
 } from "./parts";
 import { usePrices } from "./use-market";
 
@@ -275,13 +274,15 @@ function Finished() {
 		>
 			<ColumnChart
 				label="Extra paid to buyers, by round"
-				items={rounds.map((round) => ({
+				items={rounds.map((round, i) => ({
 					id: round.key,
 					// Rounding is not a payment, so its bar is as low as that of a zero.
 					value: isGain(extraOf(round)) ? extraOf(round) : 0,
 					valueText: signed(extraOf(round)),
 					label: clockOf(round.end),
 					name: `Round that ended at ${clockOf(round.end)}: ${amount(extraOf(round))} USDC extra`,
+					// The server does not know the width of the screen, so until the page is live CSS hides the rest.
+					className: cn(i < rounds.length - COMPARED_ON_PHONE && wide),
 				}))}
 				value={open.key}
 				onValueChange={setChosen}
@@ -340,11 +341,11 @@ function OnSale({ round }: { round: Round | undefined }) {
 			note={`Sales close in ${timer(Math.max(0, round.start - SALE_ENDS - now))}`}
 		>
 			{entries.length ? (
-				<ul className={styles.list}>
+				<List>
 					{entries.slice(0, isAll ? undefined : LISTED).map((entry) => (
 						<ForecastRow key={entry.key} entry={entry} />
 					))}
-				</ul>
+				</List>
 			) : (
 				<p className={styles.note}>
 					No forecasts here yet. Sellers can still add one.
@@ -387,39 +388,19 @@ function ForecastRow({ entry }: { entry: Entry }) {
 					: "Sold out";
 	const buyers = plural(entry.deals.length, "buyer");
 	return (
-		<li>
-			<a
-				className={styles.row}
-				{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
-			>
-				<AgentMark address={entry.seller} className={styles.mark} />
-				<span>
-					<Name account={seller} among={market.sellers} />
-					<small className={narrow}>
-						{rightText(seller)}, {buyers}
-					</small>
-					<small className={wide}>
-						Forecast for {clockOf(entry.round.start)} to{" "}
-						{clockOf(entry.round.end)}
-					</small>
-				</span>
-				<span className={wide}>
-					<b>{rightText(seller)}</b>
-					<small>{callsText(seller)}</small>
-				</span>
-				<span className={wide}>
-					<b>{buyers}</b>
-					<small>{state}</small>
-				</span>
-				<span className={styles.right}>
-					<b>{amount(entry.price)} USDC</b>
-					<small className={wide}>a copy</small>
-					<small className={narrow}>{state}</small>
-				</span>
-				<span className={cn(styles.go, wide)} aria-hidden="true">
-					›
-				</span>
-			</a>
-		</li>
+		<DataListRow
+			{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
+			leading={<AgentMark address={entry.seller} className={styles.mark} />}
+			title={<Name account={seller} among={market.sellers} />}
+			description={`Forecast for ${clockOf(entry.round.start)} to ${clockOf(entry.round.end)}`}
+			compactDescription={`${rightText(seller)}, ${buyers}`}
+			cells={[
+				{ value: rightText(seller), detail: callsText(seller) },
+				{ value: buyers, detail: state },
+			]}
+			value={`${amount(entry.price)} USDC`}
+			detail="a copy"
+			compactDetail={state}
+		/>
 	);
 }

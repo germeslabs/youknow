@@ -6,6 +6,7 @@ import { AgentMark } from "#/widgets/agents/agent-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
+import { ComparisonBar } from "@/components/ui/scale-bar";
 import { cn } from "@/lib/utils";
 import { plural, signed } from "./format";
 import styles from "./market.module.css";
@@ -156,29 +157,38 @@ export function SellerBars({
 	const accountOf = useAccounts();
 	return (
 		<ul className={cn(styles.bars, isNarrow && styles.barsNarrow)}>
-			{rows.map(({ seller, deals, extra, gain }) => (
-				<li key={seller}>
-					<a {...linkTo({ card: { kind: "seller", key: seller } })}>
-						<AgentMark address={seller} className={styles.mark} />
-						<span>
-							<b>{accountOf(seller).name}</b>
-							<small>
-								{extra} of {plural(deals, "deal")}
-							</small>
-						</span>
-						{isNarrow ? null : (
-							<span className={styles.track} aria-hidden="true">
-								<i style={{ width: `${(extra / deals) * 100}%` }} />
+			{rows.map(({ seller, deals, extra, gain }) => {
+				const share = deals ? `${Math.round((extra / deals) * 100)}%` : "–";
+				return (
+					<li key={seller}>
+						<a {...linkTo({ card: { kind: "seller", key: seller } })}>
+							<AgentMark address={seller} className={styles.mark} />
+							<span>
+								<b>{accountOf(seller).name}</b>
+								<small>
+									{extra} of {plural(deals, "deal")}
+								</small>
 							</span>
-						)}
-						<span className={styles.share}>
-							<b>{Math.round((extra / deals) * 100)}%</b>
-							<small>paid extra</small>
-						</span>
-						<b className={cn(isGain(gain) && styles.good)}>{signed(gain)}</b>
-					</a>
-				</li>
-			))}
+							{isNarrow ? null : (
+								// Hidden: the row says the same in words, also on a phone, where there is no bar.
+								<ComparisonBar
+									aria-hidden="true"
+									className={wide}
+									label="Paid extra"
+									value={extra}
+									max={deals}
+									valueText={share}
+								/>
+							)}
+							<span className={styles.share}>
+								<b>{share}</b>
+								<small>paid extra</small>
+							</span>
+							<b className={cn(isGain(gain) && styles.good)}>{signed(gain)}</b>
+						</a>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }

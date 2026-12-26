@@ -148,7 +148,8 @@ open note, the money of one copy, what happened at each hour, and other forecast
 
 This is the main action of the site. It is a window, not a page, and it opens over the page where the person is: from the
 button in the header of every page, from the main button of the landing and of the three pages of the menu, and
-from a forecast. On a phone it comes from the bottom.
+from a forecast. On a phone it comes from the bottom. On the three pages of the menu it is a panel along the right edge
+from 768 px, and its title and close button stay in place while the content scrolls.
 
 | Step | Screen | What it says |
 | --- | --- | --- |
