@@ -15,7 +15,7 @@ NOW=
 log() { echo "$(date '+%F %T') $*"; }
 fail() {
   log "$*"
-  echo "$target" >"$STATE/autodeploy-skip" # do not try this commit again
+  echo "$target" >"$STATE/autodeploy-skip" || true # do not try this commit again
   "$HERE/alert.sh" --send "youknow deploy: $*" || log "could not send the message"
   exit 1
 }
@@ -26,7 +26,7 @@ checks() {
 import json, sys
 runs = {r["name"]: r["conclusion"] for r in json.load(sys.stdin)["check_runs"]}
 needed = [runs.get(name) for name in ("quality", "image")]
-print("green" if all(c == "success" for c in needed) else "red" if "failure" in needed or "timed_out" in needed else "pending")'
+print("green" if all(c == "success" for c in needed) else "pending" if None in needed else "red")'
 }
 
 # Ends a cron run silently. By hand, says why nothing happened.
@@ -43,7 +43,9 @@ main() {
 
   [[ "$(git branch --show-current)" == main ]] || quit "the checkout is not on main" # someone is testing a branch
   git fetch -q origin main
-  old=$(git rev-parse HEAD)
+  # The commit that is really running. HEAD moves before the build, so after an interrupted update it is ahead of this.
+  [[ -s "$STATE/deployed" ]] || git rev-parse HEAD >"$STATE/deployed"
+  old=$(cat "$STATE/deployed")
   target=$(git rev-parse origin/main)
   [[ "$old" != "$target" ]] || quit "already on the latest main, ${old:0:7}"
   [[ -n "$NOW" || "$(cat "$STATE/autodeploy-skip" 2>/dev/null)" != "$target" ]] || exit 0
@@ -66,9 +68,14 @@ main() {
   ((free_gb >= 5)) || fail "only $free_gb GB of disk space left, $short is not deployed."
 
   log "deploying $short"
-  current=$(docker inspect -f '{{.Image}}' "$(docker compose ps -aq web)")
-  docker tag "$current" "$IMAGE:previous"
-  git merge -q --ff-only "$target" || fail "cannot update the checkout to $short, are there local changes?"
+  git diff --quiet HEAD || fail "there are local changes in the checkout, $short is not deployed."
+  # After an interrupted update the container may run an unproven image. The tag from before it is still right.
+  web=$(docker compose ps -aq web)
+  if [[ -n "$web" && "$(git rev-parse HEAD)" == "$old" ]]; then
+    docker tag "$(docker inspect -f '{{.Image}}' "$web")" "$IMAGE:previous"
+  fi
+  git merge -q --ff-only "$target" && [[ "$(git rev-parse HEAD)" == "$target" ]] ||
+    fail "the checkout has commits that are not in main, $short is not deployed."
 
   if ! docker compose build -q web; then
     git reset -q --keep "$old"
@@ -77,10 +84,10 @@ main() {
   if ! up; then
     docker compose logs --tail 30 web || true
     git reset -q --keep "$old"
-    docker tag "$IMAGE:previous" "$IMAGE:latest"
-    up || fail "$short is not healthy, and the rollback to ${old:0:7} failed. The site is DOWN."
+    { docker tag "$IMAGE:previous" "$IMAGE:latest" && up; } || fail "$short is not healthy, and the rollback to ${old:0:7} failed. The site is DOWN."
     fail "$short is not healthy, rolled back to ${old:0:7}."
   fi
+  echo "$target" >"$STATE/deployed"
   if ! git diff --quiet "$old" "$target" -- backup.mjs compose.yaml; then
     docker compose up -d --no-deps --force-recreate backup || fail "$short is deployed, but the backup container did not start."
   fi

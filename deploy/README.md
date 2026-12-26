@@ -48,6 +48,7 @@ The two containers are updated separately, so a change to the site does not rest
 The site updates itself. Cron runs `autodeploy.sh` every minute: it waits until the checks on the latest `main` commit are green, builds the image and replaces only `web`. If the new version is not healthy, it goes back to the previous image and writes to the Telegram group. That commit is not tried again; merge a fix or deploy by hand. Turn it on once, after the first install:
 
 ```bash
+mkdir -p ~/.local/state/youknow
 (crontab -l 2>/dev/null | grep -v youknow/deploy/autodeploy.sh; echo '* * * * * $HOME/projects/youknow/deploy/autodeploy.sh >>$HOME/.local/state/youknow/autodeploy.log 2>&1') | crontab -
 ```
 
@@ -59,12 +60,11 @@ To deploy the latest `main` by hand, also while automatic updates are paused:
 ~/projects/youknow/deploy/autodeploy.sh --now
 ```
 
-The worker is only updated by hand, once it is enabled and while it is not sending transactions. `flock` waits for a running site update:
+The worker is only updated by hand, once it is enabled and while it is not sending transactions. `flock` keeps site updates out until both steps are done:
 
 ```bash
 cd ~/projects/youknow/deploy
-flock ~/.local/state/youknow/autodeploy.lock docker compose build web
-docker compose up -d --no-deps worker
+flock ~/.local/state/youknow/autodeploy.lock sh -c 'docker compose build web && docker compose up -d --no-deps worker'
 ```
 
 `build web` builds the image that all containers use. It does not restart the site.

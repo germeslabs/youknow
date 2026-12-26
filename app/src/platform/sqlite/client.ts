@@ -7,6 +7,6 @@ export type SqliteDatabase = DatabaseSync;
 export function createSqliteDatabase(path = ":memory:"): SqliteDatabase {
 	if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
 	const db = new DatabaseSync(path);
-	db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+	db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
 	return db;
 }
