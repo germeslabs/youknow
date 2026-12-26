@@ -106,7 +106,7 @@ fn check(client: Client, prepare: impl Fn(&Setup), session: &[&str]) {
         "{client:?} {}",
         installation.version.expect("the client tells its version")
     );
-    let launch = Launch::new(&setup.home.path().join("You Know/youknow"), "main").unwrap();
+    let launch = Launch::new(&setup.home.path().join("You Know/youknow"), "main", &[]).unwrap();
 
     let plan = plan_registration(&installation, &launch, None).unwrap();
     let receipt = plan.apply().unwrap().unwrap();

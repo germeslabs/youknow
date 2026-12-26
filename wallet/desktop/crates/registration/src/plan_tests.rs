@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::fs;
+use std::time::Duration;
 
 use tempfile::TempDir;
 
@@ -43,7 +44,7 @@ fn plan(folder: &TempDir, client: Client, before: Option<&str>) -> Plan {
     if let Some(before) = before {
         fs::write(&settings, before).unwrap();
     }
-    let launch = Launch::new(&std::env::current_exe().unwrap(), "main").unwrap();
+    let launch = Launch::new(&std::env::current_exe().unwrap(), "main", &[]).unwrap();
     let action = Action::Register {
         launch,
         previous: None,
@@ -103,4 +104,23 @@ fn refuses_a_write_between_the_last_read_and_the_exchange() {
     let result = RealDisk.replace(&settings, None, b"ours = 1\n");
     assert!(matches!(result, Err(Problem::ChangedSincePreview)));
     assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn takes_the_lock_of_claude_code_only_when_it_is_free_or_left_behind() {
+    let folder = TempDir::new().unwrap();
+    let settings = folder.path().join("settings");
+    let lock = folder.path().join("settings.lock");
+    let (short, long) = (Duration::from_millis(200), Duration::from_secs(60));
+
+    fs::create_dir(&lock).unwrap();
+    let result = ClaudeLock::take_within(&settings, long, short);
+    assert!(matches!(result, Err(Problem::Busy)));
+    assert!(lock.exists(), "the lock of somebody else stays");
+
+    // The owner crashed while we wait.
+    let ours = ClaudeLock::take_within(&settings, short, long).unwrap();
+    assert!(lock.exists());
+    drop(ours);
+    assert!(!lock.exists());
 }

@@ -2,7 +2,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::problem::Problem;
 
@@ -111,14 +111,21 @@ fn create_private_folder(folder: &Path) -> io::Result<()> {
 pub struct ClaudeLock(PathBuf);
 
 impl ClaudeLock {
+    /// Waits a little longer than a lock lives after a crash, as Claude Code itself does.
     pub fn take(settings: &Path) -> Result<Self, Problem> {
-        const STALE: Duration = Duration::from_secs(10);
-        const ATTEMPTS: u32 = 60;
+        Self::take_within(settings, Duration::from_secs(10), Duration::from_secs(12))
+    }
 
+    pub fn take_within(
+        settings: &Path,
+        stale: Duration,
+        patience: Duration,
+    ) -> Result<Self, Problem> {
         let mut name = settings.as_os_str().to_owned();
         name.push(".lock");
         let folder = PathBuf::from(name);
-        for _ in 0..ATTEMPTS {
+        let start = Instant::now();
+        while start.elapsed() < patience {
             match fs::create_dir(&folder) {
                 Ok(()) => return Ok(Self(folder)),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -128,9 +135,14 @@ impl ClaudeLock {
                 .and_then(|lock| lock.modified())
                 .ok()
                 .and_then(|time| SystemTime::now().duration_since(time).ok());
-            if age.is_some_and(|age| age > STALE) {
-                // Removes only an empty folder, which is all that a lock is.
-                fs::remove_dir(&folder)?;
+            if age.is_some_and(|age| age > stale) {
+                // Removes only an empty folder, which is all that a lock is. Its owner may be faster.
+                match fs::remove_dir(&folder) {
+                    Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                        return Err(error.into());
+                    }
+                    _ => {}
+                }
             } else {
                 thread::sleep(Duration::from_millis(50));
             }

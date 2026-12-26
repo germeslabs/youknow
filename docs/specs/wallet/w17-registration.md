@@ -33,7 +33,8 @@ it yet.
 
 The entry is `youknow` in the user scope of each client. It starts the installed executable with `--profile <value>`,
 where the app gives the value. What stops a registration: an entry with this name that we did not write, or another
-connection to YouKnow. Direct access to a Coinbase wallet does not stop it, but only public reads may stay on.
+connection to YouKnow. Direct access to a Coinbase wallet does not stop it, but only public reads may stay on. The
+wallet service and the other private programs of the app cannot be registered.
 
 ## Acceptance tests
 

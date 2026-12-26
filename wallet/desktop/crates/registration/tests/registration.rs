@@ -61,7 +61,7 @@ impl Home {
         let executable = self.path(executable);
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         program(&executable, "");
-        Launch::new(&executable, "main").unwrap()
+        Launch::new(&executable, "main", &[]).unwrap()
     }
 
     fn register(
@@ -330,7 +330,7 @@ fn follows_a_moved_executable_and_a_new_profile_only_with_the_receipt() {
         let receipt = plan.apply().unwrap().unwrap();
         assert_eq!(home.read(client), text.replace("old-place", "new-place"));
 
-        let second = Launch::new(&home.path("new-place/youknow"), "second").unwrap();
+        let second = Launch::new(&home.path("new-place/youknow"), "second", &[]).unwrap();
         let receipt = home.register(client, &second, Some(&receipt)).unwrap();
         assert!(home.read(client).contains("second"));
 
@@ -602,11 +602,6 @@ fn waits_for_the_lock_of_claude_code() {
     let lock = home.path(".claude.json.lock");
 
     fs::create_dir(&lock).unwrap();
-    let plan = plan_registration(&home.client(Client::ClaudeCode), &launch, None).unwrap();
-    assert!(matches!(error(plan.apply()), Problem::Busy));
-    assert_eq!(home.read(Client::ClaudeCode), CLAUDE);
-    assert!(lock.exists(), "the lock of somebody else stays");
-
     let release = std::thread::spawn({
         let lock = lock.clone();
         move || {
@@ -765,13 +760,13 @@ fn accepts_only_an_installed_executable_and_a_plain_profile_id() {
     let executable = home.path("youknow");
     for profile in ["", "a b", "--help", "é", &"a".repeat(129)] {
         assert!(matches!(
-            Launch::new(&executable, profile),
+            Launch::new(&executable, profile, &[]),
             Err(Problem::InvalidLaunch(_))
         ));
     }
     // Claude Code would replace `${HOME}` with a folder.
     let value = "0123456789abcdef0123456789abcdef-buyer";
-    let launch = Launch::new(&executable, value).unwrap();
+    let launch = Launch::new(&executable, value, &[]).unwrap();
     assert_eq!(launch.args(), ["--profile", value]);
     fs::create_dir(home.path("${HOME}")).unwrap();
     program(&home.path("${HOME}/youknow"), "");
@@ -783,12 +778,70 @@ fn accepts_only_an_installed_executable_and_a_plain_profile_id() {
         PathBuf::from("youknow"),
     ] {
         assert!(
-            matches!(Launch::new(&path, "main"), Err(Problem::InvalidLaunch(_))),
+            matches!(
+                Launch::new(&path, "main", &[]),
+                Err(Problem::InvalidLaunch(_))
+            ),
             "{path:?}"
         );
     }
     #[cfg(unix)]
-    assert!(Launch::new(&home.path("plain"), "main").is_err());
+    assert!(Launch::new(&home.path("plain"), "main", &[]).is_err());
+}
+
+#[test]
+fn never_registers_a_private_program_of_the_app() {
+    let home = Home::new();
+    home.launch("App/youknow");
+    home.launch("App/wallet-service");
+    let (agent, service) = (home.path("App/youknow"), home.path("App/wallet-service"));
+    let private: [&Path; 1] = [&service];
+    assert!(Launch::new(&agent, "main", &private).is_ok());
+
+    let detour = home.path("App/../App/wallet-service");
+    for name in [&service, &detour] {
+        let problem = error(Launch::new(name, "main", &private));
+        assert!(matches!(problem, Problem::InvalidLaunch(_)), "{name:?}");
+    }
+    #[cfg(unix)]
+    {
+        let link = home.path("App/link");
+        std::os::unix::fs::symlink(&service, &link).unwrap();
+        assert!(Launch::new(&link, "main", &private).is_err());
+    }
+    // A wrong list must not pass as protection.
+    let missing = home.path("App/missing");
+    assert!(Launch::new(&agent, "main", &[&missing]).is_err());
+}
+
+#[test]
+fn an_entry_with_runtime_options_is_not_ours() {
+    let options = [
+        r#"["--require", "/tmp/x.js", "--profile", "main"]"#,
+        r#"["--profile", "main", "--service"]"#,
+        r#"["--profile", "other"]"#,
+    ];
+    for client in Client::ALL {
+        for args in options {
+            let home = Home::new();
+            let launch = home.launch("youknow");
+            let receipt = home.register(client, &launch, None).unwrap();
+            let text = home.read(client);
+            let start = text.find("\"--profile\"").unwrap();
+            let open = text[..start].rfind('[').unwrap();
+            let close = open + text[open..].find(']').unwrap();
+            let text = format!("{}{args}{}", &text[..open], &text[close + 1..]);
+            home.write(client, &text);
+
+            let problem = error(plan_registration(
+                &home.client(client),
+                &launch,
+                Some(&receipt),
+            ));
+            assert!(matches!(problem, Problem::NameTaken(_)), "{args}");
+            assert_eq!(home.read(client), text);
+        }
+    }
 }
 
 #[test]

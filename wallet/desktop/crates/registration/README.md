@@ -12,8 +12,15 @@ service uses it. Requirements: [W17](../../../../docs/specs/wallet/w17-registrat
 
 The entry has the path of the executable and `--profile <value>`. The app gives the value, this crate does not read it.
 
+This is Rust although the wallet service is TypeScript: it is part of the native setup that the owner approves, it has to
+work before there is a wallet, and the settings can hold keys of other servers, which neither the page of the window nor
+the service may read. It knows nothing about the market.
+
 ## Rules
 
+- **Only the server for agents can be registered.** The app passes the paths of its private programs, the wallet service
+  and the Coinbase client among them, and `Launch::new` refuses each of them, also behind a link. An entry has no place for
+  options of the runtime, and one that got some is no longer ours.
 - **Nothing is written before consent.** `plan_registration` returns the exact entry and what it found, `apply` writes it.
 - **Only our entry changes.** Comments, order, line endings, the byte order mark, links and the mode of the file stay.
 - **An entry is ours only if it starts exactly what the receipt says.** Time limits, tool lists and `enabled` may differ.

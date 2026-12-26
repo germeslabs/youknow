@@ -15,7 +15,9 @@ pub struct Launch {
 }
 
 impl Launch {
-    pub fn new(executable: &Path, profile: &str) -> Result<Self, Problem> {
+    /// `executable` is the server for agents. `private` lists the programs that only the desktop app may start: the
+    /// wallet service, the pinned Coinbase client and the app itself. None of them can be registered, under any path.
+    pub fn new(executable: &Path, profile: &str, private: &[&Path]) -> Result<Self, Problem> {
         let text = executable
             .to_str()
             .ok_or(Problem::InvalidLaunch("its path is not valid Unicode"))?;
@@ -35,6 +37,19 @@ impl Launch {
             return Err(Problem::InvalidLaunch(
                 "there is no executable file at its path",
             ));
+        }
+        // Compared without links, so another name of a private program does not help.
+        let resolved = executable.canonicalize()?;
+        for program in private {
+            // A list that does not fit the installation protects nothing.
+            let program = program.canonicalize().map_err(|_| {
+                Problem::InvalidLaunch("a private program of the app is not where it should be")
+            })?;
+            if program == resolved {
+                return Err(Problem::InvalidLaunch(
+                    "it is a private program of the app, not the server for agents",
+                ));
+            }
         }
         // The app gives this value as a whole, `src/config/` of the package reads it. Here it only has to be plain text
         // that no client and no shell reads in another way.
