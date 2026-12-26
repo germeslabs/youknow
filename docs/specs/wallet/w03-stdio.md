@@ -1,0 +1,35 @@
+# W03 · Expose public market reads over stdio
+
+Draft implementation specification. No feature or release evidence is included in this document.
+
+**Ready for acceptance after** W01
+
+**Downstream work** W14, W15, W17
+
+## Outcome
+
+Let a buyer inspect the market from a single local server before connecting a wallet.
+
+**Primary paths** `wallet/src/server/`, `wallet/src/tools/`, `wallet/src/market/`
+
+## Scope
+
+Implement `wallet/src/server/`, `src/tools/` and the public client in `src/market/`. Follow [the market protocol](https://github.com/germeslabs/youknow/blob/main/docs/specs/mcp.md) for `get_rules`, `list_rounds` and `get_round`. Use a fixed HTTPS destination, refuse redirects, validate results and translate errors into safe local responses.
+
+## Transport cases
+
+Use the fixed market endpoint `https://app.youknow.markets/api/mcp`. Wrap only `get_rules`, `list_rounds` and `get_round` initially. Preserve the server's pagination and reference formats from `app/src/features/mcp/api/read-rounds.ts` and `fields.ts` without importing app internals. Respect bounded retry guidance for public reads. Keep errors safe in both text and structured content.
+
+Test one successful exchange, two pages, an unknown round, an upstream error frame, a response with unexpected fields, mismatched result formats, redirect, a lost connection and EOF. Simulate a new upstream tool such as `get_account` and assert discovery stays unchanged. W04, W09 and W13–W15 add only their own declared tools.
+
+## Acceptance tests
+
+- [ ] A test client initializes, lists the three public tools and calls them on a fresh machine without the desktop app, Keychain or Coinbase. Verify pagination, round references, USDC strings and both MCP response formats.
+- [ ] Test bad arguments, unexpected fields, timeouts, rate limiting, malformed upstream data and redirects. No arbitrary URL, tool forwarding, seller tool, raw `prepare_buy` or `get_forecast` is exposed.
+- [ ] Keep stdout for MCP traffic. Closing stdin stops the process cleanly. Public reads remain usable when wallet access is blocked.
+
+## Implementation handoff
+
+Use the private `@youknow/wallet` layout from [PR 143](https://github.com/germeslabs/youknow/pull/143) and the [market protocol](../mcp.md). Reconcile with W01 and the listed prerequisites before changing code. Use fixtures for dependencies that are still under review. The release targets buyer EOAs on Base Sepolia with test USDC only. Keep credentials and raw signatures outside the model and logs.
+
+Implement only this ticket. Include the regression cases above and update the relevant English documentation. Run `pnpm --filter @youknow/wallet validate` once available, root `pnpm validate` and applicable native checks. Report commands, platform versions, results and blocked cases. Use synthetic data by default. Never perform a live signing operation without explicit owner approval.
