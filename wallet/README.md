@@ -11,7 +11,7 @@ An agent client such as Codex or Claude Code will launch the local server over s
 The local server will call the market over HTTPS and use Coinbase CDP MCP locally through the wallet service.
 
 Read [the local contract](../docs/specs/wallet/local-contract.md) first: programs, tools, protocol, states, interfaces and
-planned systems. The rules for changes are in [AGENTS.md](AGENTS.md).
+planned systems. [The desktop app](desktop/README.md) has its own guide. The rules for changes are in [AGENTS.md](AGENTS.md).
 
 | Directory | Responsibility | Owner process |
 | --- | --- | --- |

@@ -18,6 +18,7 @@ export const absentParts: ServiceParts = {
   purchases: ({ profile }) => ({
     resume: async () => {},
     disconnected: () => {},
+    invalidated: () => {},
     close: () => {},
     buy_forecast: async () => refuse(profile.whyNoMoney()),
     // No purchase can have been made.
