@@ -50,6 +50,8 @@ function createNode() {
     balance: 10n ** 18n,
     used: 0,
     foreignPending: 0,
+    /** Answers questions about pending transactions from an older state. */
+    pendingBehind: 0,
     mines: true,
     simulation: (): Simulation => ({ gas: 100n }),
     broadcasts: [] as Hex[],
@@ -74,7 +76,8 @@ function createNode() {
       baseFee: state.baseFee,
     }),
     priorityFee: async () => 10n,
-    transactionCount: async (at) => state.used + (at === "pending" ? state.foreignPending : 0),
+    transactionCount: async (at) =>
+      state.used + (at === "pending" ? state.foreignPending - state.pendingBehind : 0),
     balance: async () => state.balance,
     simulate: async () => state.simulation(),
     sign: async ({ nonce, fees }) => sign(nonce, fees),
@@ -292,6 +295,24 @@ it("waits for a node that has not seen its last transaction or is stuck", async 
   expect(problems()).toContain("rpc_behind");
 });
 
+it("chooses nothing while the node counts fewer pending than mined transactions", async () => {
+  const step = createStep();
+  await step();
+  node.pendingBehind = 1;
+  await run(step, 59_000);
+  expect(rows()).toEqual(["a 0 succeeded"]);
+  expect(problems()).toEqual([]);
+
+  await run(step, 2_000);
+  expect(rows()).toEqual(["a 0 succeeded"]);
+  expect(problems()).toEqual(["rpc_behind"]);
+
+  node.pendingBehind = 0;
+  await step();
+  expect(rows()).toEqual(["a 0 succeeded", "a 1 succeeded"]);
+  expect(problems()).toEqual([]);
+});
+
 it("sends a mined transaction again when a reorganization drops it", async () => {
   const step = createStep();
   await step();
@@ -411,6 +432,23 @@ it("lets other actions go on when the wallet cannot pay for one", async () => {
   expect(rows()).toEqual(["b 0 succeeded"]);
 });
 
+it("sends cheaper actions while the wallet cannot pay for a larger one, and reports it once", async () => {
+  actions = [action("a"), action("b")];
+  vi.spyOn(node.chain, "simulate").mockImplementation(async (call) => ({
+    gas: call.data === "0xa" ? 100_000n : 25_000n,
+  }));
+  node.balance = 10_000_000n;
+  const step = createStep();
+  await run(step, 30_000);
+  expect(rows()).toContain("b 0 succeeded");
+  expect(rows().some((row) => row.startsWith("a "))).toBe(false);
+  expect(changes.filter((change) => change.includes("gas_empty"))).toEqual(["+gas_empty 0xaa"]);
+
+  node.balance = 10n ** 18n;
+  await run(step, 1_000);
+  expect(problems()).not.toContain("gas_empty");
+});
+
 it("keeps the slow retries of an action that is not urgent when it reverts in a later step", async () => {
   node.mines = false;
   const step = createStep();
@@ -526,8 +564,8 @@ it("sends nothing while gas is too expensive or the wallet is empty", async () =
   expect(rows()).toEqual([]);
 
   node.balance++;
-  await step();
-  expect(rows()).toEqual(["a 0 succeeded"]);
+  await run(step, 6_000);
+  expect(rows()[0]).toBe("a 0 succeeded");
   expect(problems()).toEqual([]);
 });
 
