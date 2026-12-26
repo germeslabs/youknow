@@ -14,6 +14,9 @@ need the old one.
 deployment, `contracts/script/record-deployment.mjs` adds a row with `chainId`, `market`, `abi` (its version), `deployBlock`, `usdc` and `priceSource`. While the list is empty, the worker
 reads nothing.
 
+`court-deployments.json` lists the deployed `CourtMarket` contracts. It is a separate file because the worker treats every row of
+`src/deployments.json` as a `YouKnowMarket`. `sourceCommit` is the version of the contract and of its script that a row belongs to.
+
 `src/` also has the forecast hash, the text a buyer signs, the phase of a round and the state of an entry, and the price
 feeds. The tests check the first two against the reference examples of the specifications.
 
