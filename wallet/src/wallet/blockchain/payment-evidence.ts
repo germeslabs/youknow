@@ -1,4 +1,4 @@
-import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
+import { type Deployment, EntryStatus, youKnowMarketAbis } from "@youknow/shared";
 import { parseAbi, parseAbiItem, type PublicClient, type Transport } from "viem";
 import type { baseSepolia } from "viem/chains";
 import type { ChainHead, PaymentEvidence, PaymentQuestion } from "#/contracts/service";
@@ -42,10 +42,15 @@ export async function readPaymentEvidence(
     isAccounted: { address: market, abi, functionName: "accounted", args: [buyer, nonce] },
     purchase: { address: market, abi, functionName: "purchaseOf", args: [entry.id, buyer] },
   } as const;
-  const [isUsed, isAccounted, purchaseStatus] = await client.multicall({
+  const [isUsed, isAccounted, purchaseStatus, recorded] = await client.multicall({
     allowFailure: false,
     blockNumber: head.blockNumber,
-    contracts: [calls.isUsed, calls.isAccounted, calls.purchase],
+    contracts: [
+      calls.isUsed,
+      calls.isAccounted,
+      calls.purchase,
+      { address: market, abi, functionName: "getEntry", args: [entry.id] },
+    ],
   });
 
   /** The first block in which `holds` is true. It is true at the head. Most often all three change in the same block. */
@@ -150,6 +155,10 @@ export async function readPaymentEvidence(
     head,
     isSafe,
     authorization,
+    recorded:
+      recorded.status === EntryStatus.None
+        ? undefined
+        : { seller: toLower(recorded.seller), commitHash: toLower(recorded.commitHash) },
     isAccounted,
     purchase,
     returnedIn,

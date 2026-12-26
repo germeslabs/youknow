@@ -9,7 +9,7 @@ import {
 } from "#/contracts/public";
 
 /**
- * Version 1 of the private channel between the agent process and the desktop service, described in
+ * Version 1 of the private channel between the agent process and the wallet service, described in
  * docs/specs/wallet/local-contract.md. The native host carries the messages and verifies the process, and the wallet
  * service answers them. `tests/vectors/ipc-v1.json` holds the messages that must be accepted or refused.
  */

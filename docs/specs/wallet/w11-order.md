@@ -50,8 +50,8 @@ Test block-time boundaries independently. With 100 seconds until start and the l
 - **Operations of this computer.** A repeated nonce and a second purchase of an entry are refused by the operation store
   (W13), which can do it in one transaction. The validator does not see them.
 - **What became of a payment.** `paymentEvidence` gives the journal (W13) the facts of one payment and no conclusion: the
-  state of its nonce, the transfer, the purchase, `accounted` and a return by the organizer. `latest` can only confirm a
-  purchase. To release an entry or to report a conflict ask for `safe`, which is up to about two minutes older. The node
+  state of its nonce, the transfer, the purchase, `accounted`, a return by the organizer, and the seller and commit hash
+  that the entry has in the same block (`recorded`). `latest` can only confirm a purchase. To release an entry or to report a conflict ask for `safe`, which is up to about two minutes older. The node
   gives events of at most 200 blocks at once, so the block of a change is found by halving over the state. This needs a
   node that keeps old states; the public one does. An event that is not found is reported as such, never as "unused".
 - **Envelope readiness.** It comes from the entry in `get_round`, whose round, seller and commit hash have to match the

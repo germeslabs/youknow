@@ -23,22 +23,11 @@ import { hashOrder, parseTypedData } from "./typed-data";
 /** The first release pays only here, whatever a list of deployments may hold later. */
 const BASE_SEPOLIA = 84_532;
 
-/** What `get_round` says about the entry, NOT checked. */
-export type Listing = {
-  round: string;
-  entry: string;
-  seller: string;
-  commitHash: string;
-  envelopeReady: boolean;
-};
-/** `listing` is optional only until `OrderQuestion` of W01 has it. Without it every order is refused. */
-export type ListedQuestion = OrderQuestion & { listing?: Listing };
-
 /** Why an order is refused. `field` is for tests and never holds a value: the agent gets only the code. */
 export type Refusal = { code: ErrorCode; field: string };
 
 export const orderValidator: OrderValidator = {
-  check: (question: ListedQuestion) => {
+  check: (question) => {
     const outcome = inspectOrder(question);
     return "order" in outcome ? ok(outcome.order) : refuse(outcome.refusal.code);
   },
@@ -60,7 +49,7 @@ export const orderValidator: OrderValidator = {
  * the differences that nothing honest explains, then the reasons that an honest market can have.
  */
 export function inspectOrder(
-  question: ListedQuestion,
+  question: OrderQuestion,
 ): { order: CheckedOrder } | { refusal: Refusal } {
   const { request, profile, listing, quote, policy, chain } = question;
   const { entry } = request;
@@ -91,7 +80,6 @@ export function inspectOrder(
   if (quote.orderId === "") return no("order_mismatch", "quote.orderId");
   if (!isSameReference(quote.entry, entry)) return no("order_mismatch", "quote.entry");
   // Only the market knows whether it has the forecast. The rest shows that its answer is about this very entry.
-  if (!listing) return no("not_for_sale", "listing");
   if (!isSameReference(listing.entry, entry)) return no("order_mismatch", "listing.entry");
   if (!isSameReference(listing.round, { chainId, market, id: chain.round.roundId }))
     return no("order_mismatch", "listing.round");

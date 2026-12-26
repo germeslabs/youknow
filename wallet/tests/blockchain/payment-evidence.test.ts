@@ -8,11 +8,14 @@ import {
   encodeAbiParameters,
   encodeEventTopics,
   encodeFunctionResult,
+  getAddress,
   type Hex,
   hexToBigInt,
   multicall3Abi,
   parseAbi,
   toHex,
+  zeroAddress,
+  zeroHash,
 } from "viem";
 import { baseSepolia } from "viem/chains";
 import { describe, expect, it } from "vitest";
@@ -37,6 +40,7 @@ const paid = BigInt(deployBlock) + 123_456n;
 const nonce = `0x${"a1".repeat(32)}` as const;
 const entry = { chainId: 84_532, market, id: 7n };
 const question = { entry, buyer, nonce };
+const commitHash = `0x${"c0".repeat(32)}` as const;
 const payTx = `0x${"01".repeat(32)}` as const;
 const otherTx = `0x${"02".repeat(32)}` as const;
 
@@ -91,6 +95,7 @@ function setUp({
   time = now,
   isReorganized = false,
   failsAt,
+  isRecorded = true,
 }: {
   usedIn?: bigint;
   accountedIn?: bigint;
@@ -99,6 +104,7 @@ function setUp({
   time?: bigint;
   isReorganized?: boolean;
   failsAt?: string;
+  isRecorded?: boolean;
 }) {
   const reached = (block: bigint, change?: bigint) => change !== undefined && block >= change;
   let requests = 0;
@@ -120,6 +126,18 @@ function setUp({
       accounted: reached(block, accountedIn),
       // A refund later turns 1 into 2.
       purchaseOf: reached(block, boughtIn) ? (block > (boughtIn ?? 0n) + 1_000n ? 2 : 1) : 0,
+      getEntry: {
+        // The node gives addresses with upper and lower case.
+        seller: isRecorded ? getAddress(seller) : zeroAddress,
+        roundId: isRecorded ? 3n : 0n,
+        status: isRecorded ? 1 : 0,
+        payoutClaimed: false,
+        commitHash: isRecorded ? commitHash : zeroHash,
+        price: 50_000n,
+        collateral: 240_000n,
+        sold: 1n,
+        score: 0n,
+      },
     };
     return encodeFunctionResult({ abi, functionName, result: results[functionName] as never });
   };
@@ -207,6 +225,7 @@ describe("a payment", () => {
         },
         isSafe: false,
         authorization: { state: "transferred", txHash: payTx, to: market, amount: 50_000n },
+        recorded: { seller, commitHash },
         isAccounted: true,
         purchase: { state: "bought", txHash: payTx },
         returnedIn: undefined,
@@ -214,6 +233,10 @@ describe("a payment", () => {
     });
     // The node takes 25 requests a second.
     expect(countRequests()).toBeLessThan(40);
+  });
+
+  it("for an entry that a reorganization has removed", async () => {
+    expect((await evidenceOf({ ...purchase, isRecorded: false })).recorded).toBeUndefined();
   });
 
   it("that nobody has used", async () => {
