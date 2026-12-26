@@ -71,7 +71,7 @@ One window with three steps. The person always sees which step they are at.
 | 3. Wait | `b8` | `queued` and `sent`. After 202 ask `GET /api/payments/{paymentId}` until `done` or `failed`. The window can be closed, the page still finds the purchase |
 | Bought | `b5` | Time until the round starts, a reminder for the calendar |
 
-What comes back per copy at price P: at least 0.144 P, at most 2.504 P after a confident miss, 2.6 P if the forecast is
+What comes back per copy at price P: at least 0.144 P, at most 2.504 P after a confident miss before rounding, 2.6 P if the forecast is
 never opened. The check screen shows 0.144 P to 2.6 P. Amounts are computed with the shared function that rounds like the
 contract, never typed into a text.
 

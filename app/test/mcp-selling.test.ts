@@ -32,7 +32,7 @@ it("sells a forecast: one collateral, however often the agent repeats", async ()
 		price: "1000000",
 		copies: 3,
 		collateral: "4800000",
-		largestLossAfterMiss: "4512000",
+		largestLossAfterMiss: "1080300",
 		lossIfNotRevealed: "4800000",
 		startsAt: Number(START),
 		now: 5000,
@@ -42,6 +42,7 @@ it("sells a forecast: one collateral, however often the agent repeats", async ()
 	expect(order.warning).toContain("SOL");
 	expect(order.warning).not.toContain("ETH");
 	expect(order.summary).toContain("session key");
+	expect(order.summary).toContain("lose at most 1.0803 USDC");
 	const { salt, commitHash, probs } = order.envelope;
 	expect(
 		hashForecast({ roundId: 1n, seller: order.envelope.seller, probs, salt }),
@@ -177,11 +178,19 @@ it("takes the price and the copies of the seller", async () => {
 	).toMatchObject({ price: "500000", copies: 10, collateral: "8000000" });
 });
 
+it("sells at the lowest price", async () => {
+	const { call } = await startMarket();
+	expect(
+		await call("prepare_commit", { ...forecast, price: "10000" }),
+	).toMatchObject({ price: "10000", collateral: "48000" });
+});
+
 it.each([
 	["62 instead of 6200", { probabilities: { ETH: 62, SOL: 4500 } }, "62% is"],
 	["a share of one", { probabilities: { ETH: 0.62, SOL: 4500 } }, "62% is"],
 	["a missing asset", { probabilities: { ETH: 6200 } }, "ETH, SOL"],
 	["1 instead of 1 USDC", { price: "1" }, "1 USDC is 1000000"],
+	["a price below 0.01 USDC", { price: "9995" }, "0.01 USDC"],
 	["a price in dollars", { price: "1.5" }, "1 USDC is 1000000"],
 	["a price that is no number", { price: "abc" }, "1 USDC is 1000000"],
 	["no copies", { copies: 0 }, "copies"],

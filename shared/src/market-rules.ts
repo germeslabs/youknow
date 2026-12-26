@@ -11,6 +11,12 @@ export const MAX_ASSETS = 16;
 export const SCORE_SCALE = 10_000_000_000n;
 export const UNREVEALED_SCORE = -16_000_000_000n;
 
+/**
+ * The lowest price of a copy that our server accepts, in USDC base units: 0.01 USDC. Not a rule of the contract, which
+ * takes any multiple of `PRICE_STEP`: at a few base units rounding takes away what a good forecast earns.
+ */
+export const MIN_SALE_PRICE = 10_000n;
+
 /** The score of one asset, computed like `ForecastScore.score` in the contract. */
 export function assetScore(probability: number, endedHigher: boolean): bigint {
 	const clipped = Math.min(Math.max(probability, MIN_PROBABILITY), MAX_PROBABILITY);

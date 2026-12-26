@@ -444,6 +444,7 @@ it.each([
 		{ price: 1_000_001n },
 		"payments.bad_price",
 	],
+	["a price below 0.01 USDC", { price: 9_995n }, "payments.bad_price"],
 	["a free entry", { price: 0n }, "payments.bad_price"],
 	[
 		"collateral below one copy",
@@ -456,6 +457,23 @@ it.each([
 	await expect(
 		quoteOrder(setup().deps, { ...commit, ...change }),
 	).rejects.toMatchObject({ code });
+});
+
+it("takes the lowest price of 0.01 USDC", async () => {
+	const lowest = { ...commit, price: 10_000n, collateral: 16_000n };
+	expect(await quoteOrder(setup().deps, lowest)).toMatchObject({
+		amount: 16_000n,
+	});
+});
+
+it("still sells a cheaper entry that was made directly in the contract", async () => {
+	const { deps } = setup();
+	const entry = await deps.reader.loadEntry(deployment, buy.entryId);
+	if (!entry) throw new Error("The test has no entry");
+	const loadEntry = async () => ({ ...entry, price: 5n });
+	expect(
+		await quoteOrder({ ...deps, reader: { ...deps.reader, loadEntry } }, buy),
+	).toMatchObject({ amount: 5n });
 });
 
 it("asks for no signature when every copy is sold or the entry does not exist", async () => {
