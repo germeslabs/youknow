@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2025", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx",
+    "paths": { "#/*": ["../src/*"] }
+  },
+  "include": ["src", "vite.config.ts", "../tests/desktop"],
+  "exclude": ["dist", "target"]
+}
