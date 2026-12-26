@@ -167,7 +167,7 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 								name={name}
 								isMarked={isOurs && hasOutside(data.sellers)}
 								detail={<LastRounds rounds={rounds} className={narrow} />}
-								className="gap-2.5 min-[68.8rem]:gap-3.5 [&_b]:whitespace-nowrap"
+								className="gap-2.5 min-[68.8rem]:gap-3.5 min-[22rem]:[&_b]:whitespace-nowrap"
 								markClassName={cn("size-[38px]", wide)}
 							/>
 						),

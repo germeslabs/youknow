@@ -56,7 +56,7 @@ export function Buyers() {
 				title={
 					all.ratio === null
 						? "When a forecast is wrong, the buyer gets paid"
-						: `On average, 1 USDC brings buyers ${all.ratio.toFixed(2)} back`
+						: `On average, 1\u00a0USDC brings buyers ${all.ratio.toFixed(2)} back`
 				}
 				text={
 					rows.length
@@ -232,7 +232,7 @@ function Ranking({ rows }: { rows: readonly Row[] }) {
 											detail={
 												<LastDeals bought={buyer.bought} className={narrow} />
 											}
-											className="gap-2.5 min-[68.8rem]:gap-3.5 [&_b]:whitespace-nowrap"
+											className="gap-2.5 min-[68.8rem]:gap-3.5 min-[22rem]:[&_b]:whitespace-nowrap"
 											markClassName={cn("size-[38px]", wide)}
 										/>
 									</a>

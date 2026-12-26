@@ -51,7 +51,7 @@ export function SellerRanking({
 		<Card
 			tone="paper"
 			size="summary"
-			className="overflow-hidden px-3.5 pt-2 pb-[18px] max-[23.4rem]:px-2.5 md:px-7 md:pt-3.5 md:pb-[26px]"
+			className="overflow-hidden px-3.5 pt-2 pb-[18px] max-[24.3rem]:px-2.5 md:px-7 md:pt-3.5 md:pb-[26px]"
 		>
 			<table className="w-full border-collapse text-left">
 				<caption className="sr-only">
@@ -109,7 +109,7 @@ export function SellerRanking({
 function Row({ row, symbols }: { row: SellerRow; symbols: string[] }) {
 	const { identity, link, rounds, coins, sure, isTooSure, result, isBetter } =
 		row;
-	const cell = cn(column, "py-1 max-md:pl-2.5 max-[23.4rem]:pl-1 md:py-[5px]");
+	const cell = cn(column, "py-1 max-md:pl-2.5 max-[24.3rem]:pl-1 md:py-[5px]");
 	return (
 		<tr className="border-ink/13 border-b hover:bg-ink/5">
 			<th scope="row" className="relative font-normal">
