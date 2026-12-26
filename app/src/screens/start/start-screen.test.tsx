@@ -106,13 +106,15 @@ it("keeps the button of the header away while one on the page is in sight", asyn
 	const watched: Element[] = [];
 	vi.stubGlobal(
 		"IntersectionObserver",
-		vi.fn((callback: IntersectionObserverCallback) => {
-			report = callback;
-			return {
-				observe: (node: Element) => watched.push(node),
-				disconnect: () => {},
-			};
-		}),
+		class {
+			constructor(callback: IntersectionObserverCallback) {
+				report = callback;
+			}
+			observe(node: Element) {
+				watched.push(node);
+			}
+			disconnect() {}
+		},
 	);
 	render(<StartScreen mcpAddress={mcp} />);
 	const header = within(screen.getByRole("banner"));
