@@ -11,11 +11,20 @@ beforeEach(() => {
 	vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
+type Market = Awaited<ReturnType<typeof startMarket>>;
+
+/** The agent sells or buys an entry: the event is stored and the contract says the same. */
+function trade({ chain, addEvent }: Market, event: string, entryId: string) {
+	addEvent(event, entryId, {}, account);
+	if (event === "ForecastBought") chain.buyers.add(account);
+	else chain.entryOf.set(account, BigInt(entryId));
+}
+
 /** The agent sold entry 5 and bought entry 6. */
 async function startWithClaims() {
 	const market = await startMarket();
-	market.addEvent("ForecastCommitted", "5", {}, account);
-	market.addEvent("ForecastBought", "6", {}, account);
+	trade(market, "ForecastCommitted", "5");
+	trade(market, "ForecastBought", "6");
 	market.catchUp(market.chain.now);
 	return market;
 }
@@ -48,8 +57,9 @@ it.each([
 	["ForecastBought", "RefundClaimed"],
 	["ForecastCommitted", "PayoutClaimed"],
 ])("shows a payment before its event is read: %s", async (made, paid) => {
-	const { call, chain, addEvent } = await startMarket();
-	addEvent(made, "5", {}, account);
+	const market = await startMarket();
+	const { call, chain, addEvent } = market;
+	trade(market, made, "5");
 	chain.claimable = [true, 1_000_000n];
 	const stateNow = async () => {
 		const { claims, summary } = await call("prepare_claim", { address });
@@ -75,8 +85,9 @@ it.each([
 	["ForecastBought", "claimRefundFor", [5n, address]],
 	["ForecastCommitted", "claimPayoutFor", [5n]],
 ])("gives the transaction for %s", async (event, functionName, args) => {
-	const { call, chain, addEvent, catchUp } = await startMarket();
-	addEvent(event, "5", {}, account);
+	const market = await startMarket();
+	const { call, chain, catchUp } = market;
+	trade(market, event, "5");
 	catchUp(chain.now);
 	chain.claimable = [true, 1n];
 
