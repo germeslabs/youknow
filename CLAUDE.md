@@ -13,6 +13,7 @@ Everything in this repository is in English: code, comments, documentation, comm
 - `contracts/`: smart contracts, their tests and deployment scripts.
 - `shared/`: only what the contracts, the app and the worker must agree on, such as ABIs, deployed addresses, database tables and common functions.
 - `deploy/`: server setup and deployment files.
+- `.claude/skills/`: agent skills. The Kleros ones are third-party copies: read `.claude/skills/README.md` before you use or update them.
 - `docs/specs/`: specifications. Read the relevant one before changing code, and update it in the same pull request when behavior changes.
 
 Remove a folder's `.gitkeep` when you add its first real file.
