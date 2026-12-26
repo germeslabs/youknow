@@ -244,7 +244,7 @@ To make this cheap later, read the coins from the round from the start and never
 
 The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
 
-The landing is loud: a very large note, a ring that opens and grows with the seller's risk, big type. Inside the app the same
+The landing is loud: a very large note, a ring that grows into a star with the seller's risk, big type. Inside the app the same
 note is quieter: one note on a page, thin guilloche borders, white cards, and no coloured pages. Every page is 1200 pixels
 wide at most, with the same left edge, so nothing jumps between pages.
 
