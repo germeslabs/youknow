@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { PriceSeries } from "#/features/prices";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import type { MarketRound, MarketSnapshot } from "#/features/rounds";
 import { type Round, toMarket } from "./model";
-import { usePage } from "./page-context";
+import { PageContext } from "./page-context";
 
 const POLL_MS = 5_000;
 /** After so many failed updates in a row the page says that it is not live. */
@@ -111,11 +110,11 @@ export function useMarket(initial: MarketSnapshot) {
 }
 
 /** The prices of one round. Undefined until the first answer and when there is no source of prices. */
-export function usePrices<Series extends PriceSeries>(
+export function usePrices<Series>(
 	round: Pick<Round, "key"> | undefined,
 	isRunning: boolean,
 ) {
-	const { prices } = usePage();
+	const prices = use(PageContext)?.prices;
 	const key = prices ? undefined : round?.key;
 	const [known, setKnown] = useState<{ key: string; series: Series }>();
 	const load = useMemo(
