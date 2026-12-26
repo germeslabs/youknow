@@ -14,7 +14,9 @@ export function Act({
   action: Acting;
   children: ReactNode;
 }) {
-  const { notice, run } = useNativeAction(action === "import" ? { started: continueThere } : {});
+  const { notice, run } = useNativeAction(
+    action === "import" ? { started: continueThere(view) } : {},
+  );
   return (
     <>
       <button type="button" onClick={() => run(service.act(view, { kind: action }))}>
@@ -42,4 +44,6 @@ export function useNativeAction({ unavailable = "", started = "" } = {}) {
     ),
   };
 }
-export const continueThere = "Continue in the window of your system.";
+/** The answer "started" can come after the refusal that the page already shows. Then no window opened. */
+export const continueThere = ({ problem }: View) =>
+  problem ? "" : "Continue in the window of your system.";

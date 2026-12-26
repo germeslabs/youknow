@@ -78,6 +78,12 @@ describe("the page can only ask", () => {
     expect(screen.getByRole("status").textContent).toBe("Continue in the window of your system.");
   });
 
+  it("does not send the owner to a window that was refused", async () => {
+    await show("unconfigured-problem");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Choose files…" })));
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
   it("lets the owner choose by the whole address", async () => {
     const { service } = await show("choosing-address");
     const [first, second] = read("choosing-address").accounts;

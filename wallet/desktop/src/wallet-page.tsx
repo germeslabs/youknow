@@ -83,7 +83,7 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
 }
 
 function Connect({ view, service }: { view: View; service: Service }) {
-  const { notice, run } = useNativeAction({ started: continueThere });
+  const { notice, run } = useNativeAction({ started: continueThere(view) });
   return (
     <section>
       {view.setupAskedBy && (
@@ -221,7 +221,7 @@ function ConsentPreview({
 }) {
   const { notice, run } = useNativeAction({
     unavailable: "Confirming is not part of this version yet.",
-    started: continueThere,
+    started: continueThere(view),
   });
   const isPayment = request.kind === "pay";
   return (
