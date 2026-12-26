@@ -1,3 +1,12 @@
+import type { Deployment } from "@youknow/shared";
+import type { SqliteDatabase } from "@youknow/shared/db";
+import { createProblemLog } from "#/features/events/adapters/log-problems";
+import { createSqliteEventStore } from "#/features/events/adapters/sqlite-event-store";
+import { createViemEventSource } from "#/features/events/adapters/viem-event-source";
+import { createEventReader } from "#/features/events/usecases/create-event-reader";
+import type { ChainClient } from "#/platform/chain/client";
+import type { Logger } from "#/platform/logging/logger";
+
 export type StepContext = {
   /**
    * Whether this worker still holds the lease. A step may outlive it, so ask in the same database transaction that saves
@@ -17,13 +26,29 @@ export type LoopDefinition = {
 const nothingToDoYet = async () => {};
 
 /** The four loops of the worker. Each one runs on its own: a slow or failing one does not hold up the others. */
-export const loops: LoopDefinition[] = [
-  // Copies contract events into the database.
-  { name: "events", intervalMs: 3_000, step: nothingToDoYet },
-  // Gets the missing signed prices of open rounds.
-  { name: "prices", intervalMs: 3_000, step: nothingToDoYet },
-  // Sends from the organizer wallet: opens, settles, voids and marks.
-  { name: "organizer", intervalMs: 3_000, step: nothingToDoYet },
-  // Sends from the relayer wallet: payments, reveals, refunds and payouts.
-  { name: "relayer", intervalMs: 1_000, step: nothingToDoYet },
-];
+export function createLoops(deps: {
+  db: SqliteDatabase;
+  client: ChainClient;
+  logger: Logger;
+  deployments: Deployment[];
+}): LoopDefinition[] {
+  const { db, client, logger, deployments } = deps;
+  const readEvents = createEventReader({
+    source: createViemEventSource(client, logger),
+    store: createSqliteEventStore(db),
+    deployments,
+    reportProblem: createProblemLog(logger),
+    onError: (error, market) => logger.error({ err: error, market }, "could not read a market"),
+    now: Date.now,
+  });
+  return [
+    // Copies contract events into the database. When to change the pause: docs/specs/worker-events.md, section 3.
+    { name: "events", intervalMs: 10_000, step: readEvents },
+    // Gets the missing signed prices of open rounds.
+    { name: "prices", intervalMs: 3_000, step: nothingToDoYet },
+    // Sends from the organizer wallet: opens, settles, voids and marks.
+    { name: "organizer", intervalMs: 3_000, step: nothingToDoYet },
+    // Sends from the relayer wallet: payments, reveals, refunds and payouts.
+    { name: "relayer", intervalMs: 1_000, step: nothingToDoYet },
+  ];
+}
