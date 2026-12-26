@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import type { MarketRound, MarketSnapshot } from "#/features/rounds";
 import { type Round, toMarket } from "./model";
+import { PageContext } from "./page-context";
 
 const POLL_MS = 5_000;
 /** After so many failed updates in a row the page says that it is not live. */
@@ -113,7 +114,8 @@ export function usePrices<Series>(
 	round: Pick<Round, "key"> | undefined,
 	isRunning: boolean,
 ) {
-	const key = round?.key;
+	const prices = use(PageContext)?.prices;
+	const key = prices ? undefined : round?.key;
 	const [known, setKnown] = useState<{ key: string; series: Series }>();
 	const load = useMemo(
 		() => async (signal: AbortSignal) => {
@@ -128,5 +130,6 @@ export function usePrices<Series>(
 		[key],
 	);
 	usePolling(load, isRunning ? 2_000 : 30_000);
+	if (prices) return prices as Series;
 	return known?.key === key ? known?.series : undefined;
 }

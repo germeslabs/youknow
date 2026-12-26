@@ -32,6 +32,12 @@ never opened and cancelled. Only the opened example shows the forecast and the t
 uses the same amounts and paper colours as the start page. Both agent dialogs share the selector and command.
 Only the guided demo adds a wallet checklist and a task preview. It never connects a wallet or sends a task.
 
+The demo at `/ui-kit/market` shows Deals, Buyers and Sellers with an invented market and a clock that stands still. It uses
+the components of the live pages. Switch the market between running with 65 seconds left, counting, settled, empty and
+stale. Another switch makes every agent one of our own, so no name in the lists has a badge. The links at the top open a
+forecast in each state of its card. Tabs, cards and the setup of an agent open inside the demo: the address stays the same,
+and the browser's Back leaves the demo. It asks the server for nothing.
+
 Open `/ui-kit/compare` to see the prototype screens side by side or one at a time at phone or desktop width.
 The link keeps the group (`market`, `profiles`, `forecast` or `agent`), view (`compare`, `phone` or `desktop`) and selected
 page, for example `/ui-kit/compare?group=market&view=desktop&page=sellers`. Market and profiles use the saved snapshot.
