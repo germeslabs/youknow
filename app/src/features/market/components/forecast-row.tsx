@@ -2,10 +2,10 @@ import NextLink from "next/link";
 import { type ReactNode, useId } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { exactAmount } from "./amounts";
+import { exactAmount } from "../domain/amounts";
+import type { SellerRecord } from "../domain/records";
 import { MarketRow, RowFact, rowLink } from "./market-row";
 import { RecordFacts } from "./record-facts";
-import type { SellerRecord } from "./records";
 
 /** `paused` means that the data is too old to sell from it. */
 export type ForecastStatus =

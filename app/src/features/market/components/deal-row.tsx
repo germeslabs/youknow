@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { exactAmount, resultAmounts } from "./amounts";
+import { exactAmount, resultAmounts } from "../domain/amounts";
 import { MarketRow, RowFact } from "./market-row";
 import { RoundCountdown } from "./round-countdown";
 

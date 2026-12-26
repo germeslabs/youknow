@@ -1,6 +1,6 @@
+import { type SellerRecord, shareRight } from "../domain/records";
 import { RowFact } from "./market-row";
 import { PerformanceGrid } from "./performance-grid";
-import { type SellerRecord, shareRight } from "./records";
 
 /** What is known about a seller, in a row. It takes the same columns for a new seller, so the rows stay in line. */
 export function RecordFacts({ record }: { record: SellerRecord }) {
