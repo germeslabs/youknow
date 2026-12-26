@@ -38,7 +38,9 @@ const [older, newer, ...more] = readdirSync(packages)
   .map((file) => join(packages, file));
 if (!older || !newer || more.length > 0) throw new Error("PACKAGES has to hold two installers");
 
-const home = realpathSync(mkdtempSync(join(tmpdir(), "yk-")));
+// The temporary folder of macOS is so long that the address of the service would not fit into a Unix socket.
+const temporary = process.platform === "win32" ? tmpdir() : "/tmp";
+const home = realpathSync(mkdtempSync(join(temporary, "yk-")));
 const data = join(home, ".youknow");
 const env = Object.fromEntries(
   Object.entries({ ...environment, HOME: home, USERPROFILE: home }).filter(
@@ -62,7 +64,7 @@ const isListening = async () => {
 };
 const apps: ChildProcess[] = [];
 async function startApp(): Promise<ChildProcess> {
-  const child = spawn(computer.app, { env, stdio: "ignore" });
+  const child = spawn(computer.app, { env, stdio: ["ignore", "ignore", "inherit"] });
   apps.push(child);
   const settings = join(data, "wallet.json");
   await vi.waitFor(() => expect(existsSync(settings)).toBe(true), { timeout: 60_000 });
