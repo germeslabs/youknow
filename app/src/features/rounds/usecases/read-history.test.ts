@@ -197,11 +197,40 @@ it("shows what a buyer paid, got back and is still waiting for", async () => {
 			purchases: 2,
 			spent: "2000000",
 			closedPurchases: 2,
+			compensatedPurchases: 1,
 			refunded: "2744000",
 			compensation: "1600000",
 			result: "744000",
+			averageCost: "-372000",
+			sellers: 2,
 		},
 	});
+	expect(account.boughtFrom).toEqual([
+		{
+			seller,
+			testWallet: null,
+			purchases: 1,
+			spent: "1000000",
+			closedPurchases: 1,
+			compensatedPurchases: 0,
+			refunded: "144000",
+			compensation: "0",
+			result: "-856000",
+			averageCost: "856000",
+		},
+		{
+			seller: testSeller,
+			testWallet: "youknow test seller",
+			purchases: 1,
+			spent: "1000000",
+			closedPurchases: 1,
+			compensatedPurchases: 1,
+			refunded: "2600000",
+			compensation: "1600000",
+			result: "1600000",
+			averageCost: "-1600000",
+		},
+	]);
 	expect(account).toMatchObject({
 		address: buyer,
 		testWallet: null,
@@ -234,7 +263,9 @@ it("shows what a buyer paid, got back and is still waiting for", async () => {
 		purchases: 1,
 		spent: "1000000",
 		closedPurchases: 0,
+		compensatedPurchases: 0,
 		result: "0",
+		averageCost: null,
 	});
 	expect(waiting.deals).toMatchObject([{ result: null, paidTx: null }]);
 });
@@ -316,6 +347,77 @@ it("counts every other ending of an entry", async () => {
 		result: "0",
 		round: { phase: "voided" },
 	});
+	// A voided purchase is closed and cost nothing, but nobody paid a compensation for it.
+	const voided = (await readAccount(deps, second)).boughtFrom.find(
+		(from) => from.seller === buyer,
+	);
+	expect(voided).toMatchObject({
+		closedPurchases: 1,
+		compensatedPurchases: 0,
+		averageCost: "0",
+	});
+	const { withoutTestWallets } = await deps.history.getStats(
+		[market],
+		[testSeller],
+	);
+	expect(withoutTestWallets).toMatchObject({
+		closedPurchases: 1,
+		compensatedPurchases: 0,
+	});
+});
+
+it("groups purchases by seller over all markets, the most frequent first", async () => {
+	const { deps, open, commit, buy } = setup([market, other]);
+	open(1);
+	open(1, other.market);
+	commit(1, 1, seller, 1);
+	buy(1, 1, buyer);
+	commit(1, 1, second, 1, other.market);
+	buy(1, 1, buyer, other.market);
+	commit(1, 2, second, 1);
+	buy(1, 2, buyer);
+	const { boughtFrom } = await readAccount(deps, buyer);
+	expect(
+		boughtFrom.map(({ seller, purchases, spent }) => [
+			seller,
+			purchases,
+			spent,
+		]),
+	).toEqual([
+		[second, 2, "2000000"],
+		[seller, 1, "1000000"],
+	]);
+});
+
+it("serves the first page when an older purchase has no commit event", async () => {
+	const { deps, open, commit, buy, pay } = setup();
+	for (let id = 1; id <= 52; id++) {
+		open(id);
+		if (id !== 1) commit(id, id, seller, 1);
+		buy(id, id, buyer);
+	}
+	pay("RefundClaimed", 1, buyer, 2_600_000);
+	const response = await getAccount(
+		{
+			checkRate: () => {},
+			readAccount: (address, cursor) => readAccount(deps, address, cursor),
+		},
+		new Request("http://localhost/"),
+		Promise.resolve({ address: buyer }),
+	);
+	expect(response.status).toBe(200);
+	const { deals, totals, boughtFrom } = await response.json();
+	expect(deals).toHaveLength(50);
+	expect(totals.buyer).toMatchObject({
+		purchases: 52,
+		spent: "52000000",
+		compensatedPurchases: 1,
+		sellers: 1,
+	});
+	// The seller of the first purchase is unknown, so it is only in the totals.
+	expect(boughtFrom).toMatchObject([
+		{ seller, purchases: 51, compensatedPurchases: 0 },
+	]);
 });
 
 it("stays fast when one entry has thousands of buyers", async () => {
@@ -340,6 +442,7 @@ it("has an empty history for an address that never traded", async () => {
 	expect(nobody).toMatchObject({
 		deals: [],
 		sellerStats: [],
+		boughtFrom: [],
 		nextCursor: null,
 	});
 	expect(nobody.totals.buyer.spent).toBe("0");
@@ -440,6 +543,9 @@ it("counts the whole market, and separately without our test wallets", async () 
 			purchases: 3,
 			buyers: 2,
 			volume: "3000000",
+			closedPurchases: 2,
+			compensatedPurchases: 1,
+			averageCost: "-372000",
 			compensation: "1600000",
 		},
 		// The purchase from our test seller is not here, although its buyer is a stranger.
@@ -449,6 +555,9 @@ it("counts the whole market, and separately without our test wallets", async () 
 			purchases: 2,
 			buyers: 2,
 			volume: "2000000",
+			closedPurchases: 1,
+			compensatedPurchases: 0,
+			averageCost: "856000",
 			compensation: "0",
 		},
 		asOf: null,
@@ -604,14 +713,16 @@ it("stays fast for a buyer of many entries, whatever SQLite knows about the data
 	const history = createSqliteHistoryStore(db);
 	const start = performance.now();
 	const { all } = await history.getStats([market], []);
-	const { totals } = await readAccount({ ...deps, history }, buyer);
+	const { totals, boughtFrom } = await readAccount({ ...deps, history }, buyer);
 	expect(performance.now() - start).toBeLessThan(700);
 	expect(all).toMatchObject({ purchases: 4000, compensation: "0" });
 	expect(totals.buyer).toMatchObject({
 		closedPurchases: 4000,
 		refunded: "4000000000",
 		result: "0",
+		sellers: 4000,
 	});
+	expect(boughtFrom).toHaveLength(50);
 });
 
 it("pays back what the sold copies did not take from a larger deposit", async () => {

@@ -48,22 +48,49 @@ export type Deal = Pick<
 };
 
 /** Amounts are USDC base units. `result` is about the closed deals only: the money of the others is still in the market. */
+export type SellerTotals = {
+	entries: number;
+	copiesSold: number;
+	closedEntries: number;
+	result: string;
+};
+
+/** Amounts and `result` as in `SellerTotals`. */
+export type PurchaseTotals = {
+	purchases: number;
+	spent: string;
+	closedPurchases: number;
+	/** Closed purchases that paid back more than their price. */
+	compensatedPurchases: number;
+	refunded: string;
+	/** The part of `refunded` above the prices: paid by sellers who were wrong or did not reveal. */
+	compensation: string;
+	result: string;
+};
+
+/** What a closed purchase cost after the refund, on average. Negative when the buyers got back more than they paid. */
+export function averageCost({
+	closedPurchases,
+	result,
+}: Pick<PurchaseTotals, "closedPurchases" | "result">): string | null {
+	if (closedPurchases === 0) return null;
+	return String(-BigInt(result) / BigInt(closedPurchases));
+}
+
 export type AccountTotals = {
-	seller: {
-		entries: number;
-		copiesSold: number;
-		closedEntries: number;
-		result: string;
+	seller: SellerTotals;
+	buyer: PurchaseTotals & {
+		averageCost: string | null;
+		/** How many sellers the account bought from. */
+		sellers: number;
 	};
-	buyer: {
-		purchases: number;
-		spent: string;
-		closedPurchases: number;
-		refunded: string;
-		/** The part of `refunded` above the prices: paid by sellers who were wrong or did not reveal. */
-		compensation: string;
-		result: string;
-	};
+};
+
+/** What an account bought from one seller. */
+export type SellerPurchases = PurchaseTotals & {
+	seller: Hex;
+	testWallet: string | null;
+	averageCost: string | null;
 };
 
 /** Everything about one account from one state of the database, so that its parts agree with each other. */
@@ -71,7 +98,9 @@ export type AccountRecord = {
 	/** The time up to which all markets are complete. */
 	asOf: number | null;
 	/** One for each market. */
-	totals: AccountTotals[];
+	sold: SellerTotals[];
+	/** One for each market and each seller in it. The seller is null when we do not have the event of the entry. */
+	bought: (PurchaseTotals & { seller: Hex | null })[];
 	deals: (DealRecord & {
 		round: RoundRecord;
 		entry: EntryRecord;
@@ -99,6 +128,9 @@ type Activity = {
 	buyers: number;
 	/** The prices of all purchases, before refunds. */
 	volume: string;
+	closedPurchases: number;
+	compensatedPurchases: number;
+	averageCost: string | null;
 	compensation: string;
 };
 
