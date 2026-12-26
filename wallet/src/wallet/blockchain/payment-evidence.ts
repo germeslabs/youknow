@@ -3,6 +3,7 @@ import { parseAbi, parseAbiItem, type PublicClient, type Transport } from "viem"
 import type { baseSepolia } from "viem/chains";
 import type { ChainHead, PaymentEvidence, PaymentQuestion } from "#/contracts/service";
 import { isSameHex, toLower } from "#/security/hex";
+import { findFirstBlock } from "./first-block";
 
 type ChainClient = PublicClient<Transport, typeof baseSepolia>;
 
@@ -21,8 +22,8 @@ const transferEvent = parseAbiItem(
  * What became of one payment, as of the block `head`. Only reads, no conclusions: the journal decides.
  *
  * The node gives events of at most 200 blocks at once, and a computer can be off for days. So we do not look through
- * the events. We look for the block in which the state changed, by halving, and ask only that block for its event. It
- * works because a used nonce, an accounted payment and a purchase never go back.
+ * the events. We look for the block in which the state changed and ask only that block for its event. It works because
+ * a used nonce, an accounted payment and a purchase never go back.
  */
 export async function readPaymentEvidence(
   client: ChainClient,
@@ -58,19 +59,14 @@ export async function readPaymentEvidence(
     holds: (blockNumber: bigint) => Promise<boolean>,
     likely?: bigint,
   ): Promise<bigint> {
-    let before = BigInt(deployBlock) - 1n;
-    let after = head.blockNumber;
-    if (likely !== undefined) {
-      if (await holds(likely)) after = likely;
-      else before = likely;
-      if (after === likely && !(await holds(likely - 1n))) return likely;
-    }
-    while (after - before > 1n) {
-      const middle = (before + after) / 2n;
-      if (await holds(middle)) after = middle;
-      else before = middle;
-    }
-    return after;
+    const beforeMarket = BigInt(deployBlock) - 1n;
+    if (likely === undefined)
+      return findFirstBlock(holds, { known: head.blockNumber, floor: beforeMarket });
+    if (!(await holds(likely)))
+      return findFirstBlock(holds, { known: head.blockNumber, floor: likely });
+    return (await holds(likely - 1n))
+      ? findFirstBlock(holds, { known: likely - 1n, floor: beforeMarket })
+      : likely;
   }
 
   async function readAuthorization(block: bigint): Promise<PaymentEvidence["authorization"]> {
