@@ -1,0 +1,31 @@
+[package]
+name = "youknow-wallet-store-windows"
+description = "Keeps the buyer credentials in the Windows Credential Manager and asks Windows Hello for the owner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# On other systems the crate is empty, so that the workspace builds everywhere.
+[target.'cfg(windows)'.dependencies]
+thiserror.workspace = true
+# The version that Tauri uses.
+windows = { version = "0.62", features = [
+  "Security_Credentials_UI",
+  "Win32_Foundation",
+  "Win32_Security_Credentials",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_WinRT",
+] }
+windows-future = "0.3"
+youknow-wallet-import = { path = "../import" }
+zeroize = "1"
+
+[target.'cfg(windows)'.dev-dependencies]
+tempfile.workspace = true
+# The example shows the dialog of Windows over the window in front.
+windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }
+youknow-wallet-import = { path = "../import", features = ["testing"] }
+
+[lints]
+workspace = true

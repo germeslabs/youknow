@@ -4544,6 +4544,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "thiserror 2.0.24",
+ "tokio",
  "tokio-util",
  "youknow-wallet-ipc",
 ]
@@ -4577,6 +4578,18 @@ dependencies = [
  "tokio",
  "tokio-util",
  "widestring",
+]
+
+[[package]]
+name = "youknow-wallet-store-windows"
+version = "0.0.0"
+dependencies = [
+ "tempfile",
+ "thiserror 2.0.24",
+ "windows",
+ "windows-future",
+ "youknow-wallet-import",
+ "zeroize",
 ]
 
 [[package]]
