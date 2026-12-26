@@ -116,7 +116,8 @@ Access to the Docker socket equals root on the host, so everyone in the `docker`
     is a deployment. Submission closes at 08:00.
 
 A merge into `main` can change what runs on the server, next to the keys. The approval by a code owner is therefore also
-the approval to deploy.
+the approval to deploy. For a change of the interface only, this can be the approval of @KonAnTur, see
+[CODEOWNERS](../../.github/CODEOWNERS).
 
 ### Backups
 
