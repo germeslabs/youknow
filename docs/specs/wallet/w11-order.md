@@ -52,8 +52,12 @@ Test block-time boundaries independently. With 100 seconds until start and the l
 - **What became of a payment.** `paymentEvidence` gives the journal (W13) the facts of one payment and no conclusion: the
   state of its nonce, the transfer, the purchase, `accounted`, a return by the organizer, and the seller and commit hash
   that the entry has in the same block (`recorded`). `latest` can only confirm a purchase. To release an entry or to report a conflict ask for `safe`, which is up to about two minutes older. The node
-  gives events of at most 200 blocks at once, so the block of a change is found by halving over the state. This needs a
-  node that keeps old states; the public one does. An event that is not found is reported as such, never as "unused".
+  gives events of at most 200 blocks at once, so the block of a change is found by going back over the state in growing
+  steps. This needs a node that keeps old states. The public one has them for some weeks. An event that is not found is reported as such, never as "unused".
+- **An address with an unknown past.** `reviewSpending` answers for W16 whether every payment of an address in a span of
+  block time bought a forecast on a known market. It reads transfers of USDC and `ForecastBought`, and compares their sum
+  with the balances at both ends, so an event that the node has left out is noticed. A payment that was sent back later is
+  still `unexplained`. For 11 minutes, about 3300 blocks, it takes about three seconds at the public node.
 - **Envelope readiness.** It comes from the entry in `get_round`, whose round, seller and commit hash have to match the
   chain. Whether the market really has the forecast is known only to the market, so this stays its promise.
 - **Settings.** The service passes the address of the node and the owner's limit. Without an HTTPS address every read is
