@@ -34,7 +34,7 @@ it("shows how long the slowest loop is silent and how far events are behind", as
 
 	const db = openDatabase(path);
 	db.exec(`INSERT INTO worker_status (name, updated_at)
-		VALUES ('lease', 1000), ('relayer', 990000), ('events', 940000)`);
+		VALUES ('lease', 1000), ('payments_ready', 2000), ('relayer', 990000), ('events', 940000)`);
 	db.exec("INSERT INTO cursors VALUES (84532, '0x', 1, 700)");
 	db.close();
 	expect(await GET().json()).toMatchObject({

@@ -29,10 +29,10 @@ export function getHealth(): Health {
 	const db = createSqliteDatabase(config.sqlitePath);
 	try {
 		const now = systemClock.now().getTime() / 1000;
-		// The row 'lease' says which worker may work. It is not a loop.
+		// These two rows are not loops: an old 'payments_ready' means that payments are paused, not that the worker is silent.
 		const worker = db
 			.prepare(
-				"SELECT min(updated_at) / 1000 AS time FROM worker_status WHERE name <> 'lease'",
+				"SELECT min(updated_at) / 1000 AS time FROM worker_status WHERE name NOT IN ('lease', 'payments_ready')",
 			)
 			.get();
 		const events = db
