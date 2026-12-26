@@ -624,6 +624,22 @@ it("changes other tables together with the transaction, or not at all", async ()
   expect(node.broadcasts).toHaveLength(1);
 });
 
+it("tells an action once that its transaction was mined and failed", async () => {
+  let reverts = 0;
+  actions = [action("a", { onReverted: () => (reverts += 1) })];
+  node.mines = false;
+  const step = createStep();
+  // The fee is raised in between: these attempts are one transaction.
+  await run(step, 90_000);
+  expect(reverts).toBe(0);
+  node.mine(node.broadcasts.at(-1) ?? "0x", false);
+  await step();
+  expect(rows().at(-1)).toBe("a 0 reverted");
+  expect(reverts).toBe(1);
+  await step();
+  expect(reverts).toBe(1);
+});
+
 it("tells an action that a contract refused it, but not that the node could not run it", async () => {
   const rejections: unknown[] = [];
   actions = [action("a", { onRejected: (rejection) => void rejections.push(rejection) })];
