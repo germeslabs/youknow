@@ -1,5 +1,5 @@
 name: Acceptance of the wallet
-# Installs a packed candidate and uses it with the real Codex and Claude Code, see docs/specs/wallet/acceptance.md.
+# Installs a packed candidate and uses it with the real Codex and Claude Code, see docs/specs/wallet/w19-acceptance.md.
 # It has no account, no key and no payment. The model of both clients is a stand-in on the same machine.
 on:
   workflow_dispatch:
@@ -13,8 +13,6 @@ on:
       - .github/workflows/wallet-acceptance.yml
       - wallet/tests/acceptance/**
       - wallet/vitest.acceptance.config.ts
-  push:
-    branches: [claude/project-thread-yo60cg]
 permissions:
   contents: read
   # To read the candidate of another run.
@@ -69,7 +67,7 @@ jobs:
           CODEX: ${{ steps.chosen.outputs.codex }}
           CLAUDE: ${{ steps.chosen.outputs.claude }}
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session --' || '' }} pnpm --filter @youknow/wallet exec vitest run --config vitest.acceptance.config.ts
-      - run: cat evidence/*.json >> "$GITHUB_STEP_SUMMARY"
+      - run: cat evidence/*.json | tee -a "$GITHUB_STEP_SUMMARY"
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

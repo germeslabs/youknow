@@ -12,7 +12,7 @@ import { createOwner, markers } from "./owner";
 /**
  * W19, the part without an owner: the installed candidate with the real Codex and the real Claude Code. The model is a
  * stand-in and the market is the real one, only for public reads. No account, no credential and no payment.
- * What a person has to do is in `docs/specs/wallet/acceptance.md`.
+ * What a person has to do is in `docs/specs/wallet/w19-acceptance.md`.
  */
 // oxlint-disable-next-line node/no-process-env -- the settings of this test
 const { CANDIDATE, CLIENTS, EVIDENCE } = process.env;
