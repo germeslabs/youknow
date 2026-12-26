@@ -513,6 +513,7 @@
 
 /* How each seller did */
 .gridSheet {
+	overflow: hidden;
 	padding: 14px 28px 26px;
 }
 .grid {
@@ -539,13 +540,13 @@
 	border-bottom: 1.5px solid #17174a;
 }
 .grid tbody tr {
-	position: relative;
 	border-bottom: 1px solid rgb(23 23 74 / 0.13);
 }
 .grid tbody tr:hover {
 	background: rgb(23 23 74 / 0.05);
 }
 .grid tbody th {
+	position: relative;
 	font-weight: 400;
 	text-align: left;
 }
@@ -561,11 +562,11 @@
 	gap: 14px;
 	min-height: 60px;
 }
-/* The whole row opens the seller. */
+/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
 .grid a::after {
 	content: "";
 	position: absolute;
-	inset: 0;
+	inset: 0 -100vw 0 0;
 }
 .grid a > span:last-child {
 	min-width: 0;
@@ -602,7 +603,6 @@
 .grid .winner {
 	color: #17174a;
 }
-/* Engraved like a banknote: full, hatched and empty differ without the colour too. */
 .form {
 	display: flex;
 	gap: 4px;
@@ -610,22 +610,18 @@
 .form i,
 .key i {
 	width: 12px;
-	height: 28px;
-	border: 1.5px solid #0b6a55;
+	height: 26px;
 	border-radius: 3px;
 }
-.root .allRight {
+/* The three differ in lightness, so also without the colour. */
+.allRight {
 	background: #0b6a55;
 }
-.root .someRight {
-	background: repeating-linear-gradient(
-		135deg,
-		#0b6a55 0 1px,
-		transparent 1px 4px
-	);
+.someRight {
+	background: #a3d6c4;
 }
-.root .noneRight {
-	border-color: #db4527;
+.noneRight {
+	background: #ea8d75;
 }
 .key {
 	display: flex;
@@ -1010,7 +1006,6 @@
 	.form i {
 		width: 7px;
 		height: 13px;
-		border-width: 1px;
 		border-radius: 2px;
 	}
 	.closingRow {

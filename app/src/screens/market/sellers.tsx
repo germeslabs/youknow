@@ -72,10 +72,8 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 	const symbols = [...totals]
 		.sort((one, other) => other[1] - one[1])
 		.map(([symbol]) => symbol);
-	const fewest = Math.min(
-		...ranked.flatMap(({ coins }) =>
-			symbols.map((symbol) => coins.get(symbol)?.calls ?? 0),
-		),
+	const isEarly = ranked.some(({ coins }) =>
+		symbols.some((symbol) => (coins.get(symbol)?.calls ?? 0) < ENOUGH_FOR_COIN),
 	);
 	return (
 		<>
@@ -175,8 +173,8 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 					? `, in the last ${plural(market.rounds.length, "round")}`
 					: ""}
 				. A coin flip is right 50% of the time.{" "}
-				{fewest < ENOUGH_FOR_COIN
-					? `Some sellers have only ${plural(fewest, "call")} for a coin, so luck still plays a big part. `
+				{isEarly
+					? `Some sellers have fewer than ${ENOUGH_FOR_COIN} calls for a coin, so luck still plays a big part. `
 					: ""}
 				{ours === ranked.length
 					? "All these sellers are our own test agents, so yours can be the first from outside."
@@ -223,7 +221,13 @@ function Coin({
 	calls = 0,
 	rightCalls = 0,
 }: Partial<Record<"calls" | "rightCalls", number>>) {
-	if (calls === 0) return <span className={styles.cell}>…</span>;
+	if (calls === 0)
+		return (
+			<span className={styles.cell}>
+				<span aria-hidden="true">…</span>
+				<span className="sr-only">No calls</span>
+			</span>
+		);
 	const share = (rightCalls / calls) * 100;
 	const depth = Math.min(1, Math.abs(share - 50) / 25);
 	return (
