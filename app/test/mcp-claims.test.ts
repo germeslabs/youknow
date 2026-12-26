@@ -107,3 +107,46 @@ it("does not say that there is nothing when nothing was read", async () => {
 	expect(claims).toEqual([]);
 	expect(warning).toContain("incomplete");
 });
+
+it("offers no transaction for a payout of zero", async () => {
+	const market = await startMarket();
+	trade(market, "ForecastCommitted", "5");
+	market.chain.claimable = [true, 0n];
+
+	const { claims } = await market.call("prepare_claim", { address });
+	expect(claims[0]).toMatchObject({ state: "ready", amount: "0" });
+	expect(claims[0].transaction).toBeUndefined();
+});
+
+it("promises no time for an amount while the data is old", async () => {
+	const market = await startMarket();
+	const { call, chain, catchUp } = market;
+	trade(market, "ForecastBought", "5");
+	chain.isPaid = true;
+	catchUp(chain.now);
+	const fresh = await call("prepare_claim", { address });
+	expect(fresh.summary).toContain("follows in a few seconds");
+
+	catchUp(chain.now - 1000n);
+	const old = await call("prepare_claim", { address });
+	expect(old.warning).toContain("old");
+	expect(old.summary).toContain(old.warning);
+	expect(old.summary).not.toContain("few seconds");
+});
+
+it("gives every claim once over several pages", async () => {
+	const market = await startMarket();
+	for (let id = 1; id <= 51; id++) trade(market, "ForecastBought", String(id));
+
+	const first = await market.call("prepare_claim", { address });
+	const second = await market.call("prepare_claim", {
+		address,
+		cursor: first.nextCursor,
+	});
+	expect(second.nextCursor).toBeNull();
+	const entries = [...first.claims, ...second.claims].map(
+		(claim: { entry: string }) => claim.entry,
+	);
+	expect(first.claims).toHaveLength(50);
+	expect(new Set(entries).size).toBe(51);
+});

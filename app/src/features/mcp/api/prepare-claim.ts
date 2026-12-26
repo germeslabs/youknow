@@ -33,7 +33,7 @@ const output = z.object({
 			state: z
 				.enum(["waiting", "ready", "paid"])
 				.describe(
-					"waiting: the result is not known yet. ready: it will be paid without a request. paid: you have it. The amount and the transaction follow a few seconds later",
+					"waiting: for the end of the round, its prices or the reveal of the forecast. ready: it will be paid without a request, and with amount 0 nothing is due. paid: you have it. The amount and txHash can follow later",
 				),
 			amount: z
 				.string()
@@ -49,7 +49,7 @@ const output = z.object({
 				})
 				.optional()
 				.describe(
-					"Only if the money does not arrive: send it from any wallet that has ETH for gas. The money goes to the wallet you asked about",
+					"Only if the money does not arrive: call this tool again and, if it is still ready, send it from any wallet that has ETH for gas. The money goes to the wallet you asked about",
 				),
 		}),
 	),
@@ -63,7 +63,7 @@ export function registerPrepareClaim(
 		name: "prepare_claim",
 		title: "See refunds and payouts",
 		description:
-			"Shows what a wallet has been paid, what is ready and what still waits for a result. The money arrives without a request, usually within minutes. If something stays ready for longer than 10 minutes, send its transaction from any wallet with ETH for gas.",
+			"Shows what a wallet has been paid, what is ready and what still waits for a result. The money arrives without a request, usually within minutes. If something stays ready for longer than 10 minutes, call this tool again, so that you do not claim money already paid, and send the transaction from any wallet with ETH for gas.",
 		input: z.strictObject({
 			address: addressField.describe("The wallet that bought or sold"),
 			cursor: cursorField.optional(),
@@ -82,9 +82,12 @@ export function registerPrepareClaim(
 				({ claimed, amount }) => claimed && amount === null,
 			).length;
 			const warning = describeDelay(page);
+			const amountsFollow = warning
+				? "the amount is missing while the data is old"
+				: "the amount follows in a few seconds";
 			const more = page.nextCursor ? " There is more with nextCursor." : "";
 			return {
-				summary: `Here: ${formatUsdc(sumOf(page.items, true))} paid, ${formatUsdc(sumOf(page.items, false))} ready, ${waiting} waiting for a result.${justPaid > 0 ? ` ${justPaid} more just paid, the amount follows in a few seconds.` : ""}${more}${warning ? ` ${warning}` : ""}`,
+				summary: `Here: ${formatUsdc(sumOf(page.items, true))} paid, ${formatUsdc(sumOf(page.items, false))} ready, ${waiting} waiting for a result or a reveal.${justPaid > 0 ? ` ${justPaid} more just paid, ${amountsFollow}.` : ""}${more}${warning ? ` ${warning}` : ""}`,
 				...(warning && { warning }),
 				now: page.now,
 				asOf: page.asOf,

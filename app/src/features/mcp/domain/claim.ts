@@ -31,7 +31,8 @@ export function describeClaim(claim: ClaimData, call: ClaimCall | undefined) {
 				: ("waiting" as const),
 		amount,
 		txHash,
-		...(call && { transaction: call }),
+		// Whoever sends a claim of zero pays gas for nothing.
+		...(call && amount !== "0" && { transaction: call }),
 	};
 }
 
