@@ -9,6 +9,7 @@ import {
 } from "../domain/market";
 import {
 	type EntryRecord,
+	type Round,
 	type RoundRecord,
 	toEntry,
 	toRound,
@@ -110,6 +111,8 @@ async function describe(
 ): Promise<MarketRound> {
 	const { chainId, market, roundId } = record;
 	const round = toRound(record, BigInt(now));
+	// Of this market only: another one can be behind it. Before the entries, so that a late write costs nobody a penalty.
+	const marketAsOf = await completeUpTo(store, [record]);
 	// Before the entries: the entry of a stored purchase is then stored too.
 	const stored = await history.readTrades(
 		{ chainId, market, roundId: BigInt(roundId) },
@@ -146,7 +149,8 @@ async function describe(
 			entries.map(async (entry) =>
 				describeEntry(
 					entry,
-					round.phase,
+					round,
+					marketAsOf,
 					trades.get(entry.entryId) ?? [],
 					// Only a round before its start still sells.
 					round.phase === "open" &&
@@ -165,13 +169,15 @@ async function describe(
 
 function describeEntry(
 	record: EntryRecord,
-	phase: Parameters<typeof toEntry>[1],
+	round: Round,
+	asOf: number | null,
 	trades: readonly TradeRecord[],
 	envelopeReady: boolean,
 ): MarketEntry {
 	const { entryId, seller, price, maxCopies, probs, score } = toEntry(
 		record,
-		phase,
+		round,
+		asOf,
 		envelopeReady,
 	);
 	const refunds = new Map(
@@ -180,7 +186,7 @@ function describeEntry(
 			.map(({ account, amount }) => [account, Number(amount)]),
 	);
 	const final =
-		phase === "voided"
+		round.phase === "voided"
 			? Number(price)
 			: score === null
 				? null
