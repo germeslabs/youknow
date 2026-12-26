@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import type { SecretStore } from "#/contracts/service";
 import { type CdpLaunch, createAccountReader, type ReadReport } from "#/wallet/providers/coinbase";
-import { fakeSecretStore, marker, profileKey, usdc } from "../support/fakes";
+import { buyer, fakeSecretStore, marker, profileKey, usdc } from "../support/fakes";
 import cdpTools from "./cdp-tools-2.0.182.json";
 
 export type Fault =
@@ -74,7 +74,7 @@ export async function stubReader(
 ) {
   const store = secrets ?? fakeSecretStore();
   await store.stage(profileKey, marker);
-  await store.commit(profileKey);
+  await store.commit(profileKey, buyer);
   const reports: ReadReport[] = [];
   const reader = createAccountReader({
     launch: { ...stubPackage(scenario), ...launch },

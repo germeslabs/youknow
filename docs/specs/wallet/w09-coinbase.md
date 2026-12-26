@@ -56,11 +56,27 @@ and our own node for the network and the code. A missing account and one with co
 account is never offered instead. An API key sees only its own project, so finding the address also shows that the
 project is the same. `describeWallet` makes the answer of `get_wallet`.
 
+### From the credential store to Coinbase
+
+The desktop service is a Rust program and this client is TypeScript, so the service starts it as a helper. The way of a key:
+
+1. `Vault::with_api_key` of W05 lends the API key, without the Wallet Secret. It also does so for a staged set, because the
+   owner chooses the address before the set becomes active.
+2. The crate `wallet/desktop/crates/coinbase` starts `helper-main.ts` with an empty environment and writes one line with
+   the question and the key to its stdin. Then the vault is free again: a slow answer cannot block a disconnect.
+3. The helper asks the CLI, writes one line with the answer and ends. A refusal has a public error code and no other text.
+
+Closing stdin cancels the read. If the helper does not end within a second, the service kills it, and the CLI ends because
+its own stdin closes. The caller checks that the generation is still current before it uses an answer. Both sides are
+tested with `wallet/tests/provider/helper-vectors.json`.
+
 ### Open
 
-- The import of W05: the tests use the fake store of W01.
+- The crate `coinbase` needs the workspace of W04 and the crate `import` of W05. Until both are merged it does not build from
+  this branch, and CI does not run its tests.
+- The build of the package has to produce `coinbase-helper.js`, and the installer has to ship it with Node and the CLI.
 - The local tool `get_wallet` in `wallet/src/tools/`: it waits for the common wrapper of wallet tools from W04. The choice of the address in the window waits for the desktop service.
-- The process that runs this code. W01 gives the child to the native service. If that is Rust, this code is the reference.
+- The helper is one more process that holds the API key for a moment. W02 has to include it in its assessment.
 - On Linux a program of the same user can read the environment of a running child, and the API key is there while a read
   runs. W02 has to decide whether that is acceptable.
 - A real key, Windows and macOS are not tested. `real-package.test.ts` starts the real CLI on

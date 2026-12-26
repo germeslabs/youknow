@@ -1,0 +1,20 @@
+[package]
+name = "youknow-wallet-coinbase"
+description = "Asks the Coinbase helper for accounts, balances and policies with the stored API key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+youknow-wallet-import = { path = "../import" }
+zeroize = "1"
+
+[dev-dependencies]
+youknow-wallet-import = { path = "../import", features = ["testing"] }
+
+[lints]
+workspace = true
