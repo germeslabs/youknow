@@ -1,5 +1,7 @@
 import type * as React from "react";
 
+import { cn } from "@/lib/utils";
+
 const icons = {
 	"arrow-left": <path d="M20 12H4m7-7-7 7 7 7" />,
 	"arrow-right": <path d="M4 12h16m-7-7 7 7-7 7" />,
@@ -40,6 +42,7 @@ type IconName = keyof typeof icons;
 function Icon({
 	name,
 	label,
+	className,
 	...props
 }: Omit<React.ComponentProps<"svg">, "name" | "children"> & {
 	name: IconName;
@@ -59,6 +62,7 @@ function Icon({
 			strokeWidth="1.75"
 			strokeLinecap="round"
 			strokeLinejoin="round"
+			className={cn("shrink-0", className)}
 			{...props}
 		>
 			{icons[name]}
