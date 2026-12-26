@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,6 @@ import {
 	callsText,
 	Facts,
 	Hero,
-	Mark,
 	Name,
 	narrow,
 	rightText,
@@ -306,7 +306,7 @@ function Finished() {
 								card: { kind: "forecast", key: entry.key },
 							})}
 						>
-							<Mark address={entry.seller} />
+							<AgentMark address={entry.seller} className={styles.mark} />
 							<span>
 								<b>{accountOf(entry.seller).name}</b>
 								<small>
@@ -398,7 +398,7 @@ function ForecastRow({ entry }: { entry: Entry }) {
 				className={styles.row}
 				{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
 			>
-				<Mark address={entry.seller} />
+				<AgentMark address={entry.seller} className={styles.mark} />
 				<span>
 					<Name account={seller} among={market.sellers} />
 					<small className={narrow}>

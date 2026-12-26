@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { cn } from "@/lib/utils";
 import { amount, plural, signed } from "./format";
@@ -11,7 +12,6 @@ import {
 	callsText,
 	Facts,
 	Hero,
-	Mark,
 	Name,
 	rightText,
 	Section,
@@ -79,7 +79,7 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 									card: { kind: "seller", key: seller.address },
 								})}
 							>
-								<Mark address={seller.address} />
+								<AgentMark address={seller.address} className={styles.mark} />
 								<span>
 									<Name account={seller} among={market.sellers} />
 									<small>
@@ -181,7 +181,7 @@ function Confidence({ sellers }: { sellers: readonly Account[] }) {
 								card: { kind: "seller", key: seller.address },
 							})}
 						>
-							<Mark address={seller.address} />
+							<AgentMark address={seller.address} className={styles.mark} />
 							<Name account={seller} among={market.sellers} />
 							<span className={styles.gap} aria-hidden="true">
 								<i
@@ -259,7 +259,7 @@ function Coins({ sellers }: { sellers: readonly Account[] }) {
 										card: { kind: "seller", key: seller.address },
 									})}
 								>
-									<Mark address={seller.address} />
+									<AgentMark address={seller.address} className={styles.mark} />
 									<Name account={seller} among={market.sellers} />
 								</a>
 							</th>
@@ -316,7 +316,7 @@ function Early({ early }: { early: readonly Account[] }) {
 								card: { kind: "seller", key: seller.address },
 							})}
 						>
-							<Mark address={seller.address} />
+							<AgentMark address={seller.address} className={styles.mark} />
 							<span>
 								<Name account={seller} among={market.sellers} />
 								<small>{plural(seller.entries.length, "forecast")}</small>
