@@ -528,6 +528,8 @@ Rules:
 
 1. Each loop writes the time of its last completed step, also when there was nothing to do. A sender writes it after
    every transaction or retry. A timer must not write it, otherwise a hanging loop looks alive.
+   A fresh row says that the loop runs, not that it has anything to do yet. So a fresh `relayer` row alone does not allow
+   `web` to accept payments: the worker must say separately that it can submit them.
 2. Every network request has a timeout: 10 seconds for the node, 15 for Hermes.
 3. `/api/health` reports the oldest of these times, how far event reading is behind, and the codes of open problems. It
    shows no addresses, keys or error texts, because it is public.
