@@ -14,7 +14,7 @@ export type ChooseActionFn = (state: {
 
 export type SenderEvent = (
   message: string,
-  details: { action: string; nonce: number; hash?: string; reason?: string },
+  details: { action?: string; nonce: number; hash?: string; reason?: string },
 ) => void;
 
 const defaultTiming = {
@@ -25,6 +25,10 @@ const defaultTiming = {
   raiseMs: 60_000,
   /** How long an unexplained nonce may last before it is somebody else's transaction. */
   foreignMs: 60_000,
+  /** How long a node with a fresh block may show a used nonce as unused before the chain has dropped the transaction. */
+  droppedMs: 60_000,
+  /** All requests of one step together. Less than the 25 seconds that a stopping worker waits. */
+  stepMs: 22_000,
   /** An older block means that the node is stuck. */
   freshBlockMs: 60_000,
 };
@@ -56,29 +60,50 @@ export function createSender(deps: {
     | undefined;
   let nonceUsedSince: number | undefined;
   let foreignSince: number | undefined;
+  let droppedSince: number | undefined;
   let behindSince: number | undefined;
+  /** Rejects when the step is out of time. */
+  let timeout: Promise<never>;
+  let stepEndsAt = 0;
 
   return async function step(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("the step took too long")), timing.stepMs);
+    });
+    // Nobody may be waiting for a request at that moment.
+    timeout.catch(() => {});
+    stepEndsAt = now() + timing.stepMs;
+    try {
+      await moveOn();
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  /** Every request goes through here. After the deadline each one fails, so a late step cannot send anything. */
+  function ask<Result>(request: Promise<Result>): Promise<Result> {
+    return Promise.race([timeout, request]);
+  }
+
+  async function moveOn(): Promise<void> {
     const block = await usableBlock();
     if (!block) return;
 
     const attempts = store.openAttempts();
-    if (attempts.length > 0) {
-      nodeIsCurrent();
-      return continueTransaction(attempts, block);
-    }
+    if (attempts.length > 0) return continueTransaction(attempts, block);
 
     sending = undefined;
     const nonce = await nextNonce(block);
     if (nonce === undefined) return;
 
-    const action = await chooseAction({ block, isDelayed });
+    const action = await ask(chooseAction({ block, isDelayed }));
     if (action) await startTransaction(action, nonce, block);
-  };
+  }
 
   /** Nothing when the node is stuck, or has not seen the last transaction of this wallet yet. */
   async function usableBlock(): Promise<Block | undefined> {
-    const block = await chain.latestBlock();
+    const block = await ask(chain.latestBlock());
     if (now() - block.timestampMs > timing.freshBlockMs) {
       problems.report("rpc_behind", wallet, { block: String(block.number) });
       return undefined;
@@ -99,12 +124,17 @@ export function createSender(deps: {
   }
 
   async function nextNonce(block: Block): Promise<number | undefined> {
-    const nonce = await chain.transactionCount(block.number);
-    if (nonce <= (store.lastUsed()?.nonce ?? -1)) return nodeIsBehind();
+    const nonce = await ask(chain.transactionCount(block.number));
+    if (nonce <= (store.lastUsed()?.nonce ?? -1)) {
+      droppedSince ??= now();
+      if (now() - droppedSince >= timing.droppedMs) repeatDropped(nonce);
+      return undefined;
+    }
+    droppedSince = undefined;
     nodeIsCurrent();
 
     // More transactions are waiting than this worker knows of: somebody else uses the key, or the database is old.
-    if ((await chain.transactionCount("pending")) > nonce) {
+    if ((await ask(chain.transactionCount("pending"))) > nonce) {
       foreignSince ??= now();
       if (now() - foreignSince >= timing.foreignMs) {
         problems.report("foreign_transaction", wallet, { nonce });
@@ -116,9 +146,20 @@ export function createSender(deps: {
     return nonce;
   }
 
+  /** The node is not behind: the chain was reorganized, and a mined transaction is gone. The next step broadcasts it. */
+  function repeatDropped(nonce: number): void {
+    const result = store.reopen(nonce);
+    if (result === "lease lost") return onEvent("not reopened", { nonce, reason: result });
+    if (result === "not ours") {
+      return problems.report("foreign_transaction", wallet, { nonce, reason: "dropped" });
+    }
+    droppedSince = undefined;
+    problems.report("transaction_dropped", wallet, { nonce });
+  }
+
   async function startTransaction(action: Action, nonce: number, block: Block): Promise<void> {
     const { key, call, urgent } = action;
-    const simulation = await chain.simulate(call, block.number);
+    const simulation = await ask(chain.simulate(call, block.number));
     if ("rejectedWith" in simulation) {
       const reason = simulation.rejectedWith;
       if (action.doneErrors.includes(reason)) {
@@ -131,7 +172,7 @@ export function createSender(deps: {
       return fail(key, urgent);
     }
 
-    const price = { baseFee: block.baseFee, priorityFee: await chain.priorityFee() };
+    const price = { baseFee: block.baseFee, priorityFee: await ask(chain.priorityFee()) };
     const fees = firstFees(price, maxFeePerGas);
     if (!fees) {
       return problems.report("gas_price_high", wallet, { limit: String(maxFeePerGas) });
@@ -139,10 +180,10 @@ export function createSender(deps: {
     problems.clear("gas_price_high", wallet);
 
     const gas = simulation.gas + simulation.gas / 4n;
-    const signed = await chain.sign({ ...call, nonce, gas, fees });
+    const signed = await ask(chain.sign({ ...call, nonce, gas, fees }));
     const [balance, dataFee] = await Promise.all([
-      chain.balance(block.number),
-      chain.dataFee(signed.signedBytes),
+      ask(chain.balance(block.number)),
+      ask(chain.dataFee(signed.signedBytes)),
     ]);
     if (balance < call.value + gas * fees.maxFeePerGas + dataFee) {
       return problems.report("gas_empty", wallet);
@@ -163,11 +204,11 @@ export function createSender(deps: {
     if (!newest) return;
     const { nonce, actionKey } = newest;
 
-    if ((await chain.transactionCount(block.number)) > nonce) {
+    if ((await ask(chain.transactionCount(block.number))) > nonce) {
       // The receipt of one of the attempts may come late. After that, the nonce went to somebody else's transaction.
       nonceUsedSince ??= now();
       if (now() - nonceUsedSince < timing.foreignMs) return;
-      close({ nonce, actionKey, outcome: "superseded" });
+      if (!close({ nonce, actionKey, outcome: "superseded", blockNumber: block.number })) return;
       problems.report("foreign_transaction", wallet, { nonce });
       return;
     }
@@ -204,9 +245,9 @@ export function createSender(deps: {
 
   /** Nothing when the fee would go above the limit. */
   async function raiseFees(newest: Attempt, block: Block) {
-    const price = { baseFee: block.baseFee, priorityFee: await chain.priorityFee() };
-    const signed = await chain.signAgain(newest.signedBytes, (previous) =>
-      raisedFees(previous, price, maxFeePerGas),
+    const price = { baseFee: block.baseFee, priorityFee: await ask(chain.priorityFee()) };
+    const signed = await ask(
+      chain.signAgain(newest.signedBytes, (previous) => raisedFees(previous, price, maxFeePerGas)),
     );
     if (!signed) return undefined;
     const attempt: Attempt = { ...signed, nonce: newest.nonce, actionKey: newest.actionKey };
@@ -223,7 +264,7 @@ export function createSender(deps: {
   /** An error says nothing about the transaction: the node may have taken it. The receipt will tell. */
   async function broadcast(attempt: Attempt): Promise<void> {
     try {
-      await chain.broadcast(attempt.signedBytes);
+      await ask(chain.broadcast(attempt.signedBytes));
     } catch (error) {
       const { actionKey: action, nonce, hash } = attempt;
       const reason = error instanceof Error ? error.message : "unknown error";
@@ -232,7 +273,8 @@ export function createSender(deps: {
   }
 
   async function waitForReceipt(attempts: Attempt[], urgent = true): Promise<void> {
-    const deadline = now() + timing.receiptWaitMs;
+    // Leaves time for the last requests, so that an ordinary wait does not end in an error.
+    const deadline = Math.min(now() + timing.receiptWaitMs, stepEndsAt - 5_000);
     while (!(await closeIfMined(attempts, urgent)) && now() < deadline) {
       await sleep(timing.receiptPollMs);
     }
@@ -241,13 +283,17 @@ export function createSender(deps: {
   /** Any attempt may be the one that was mined. */
   async function closeIfMined(attempts: Attempt[], urgent = true): Promise<boolean> {
     const receipts = await Promise.all(
-      attempts.map(async (attempt) => ({ attempt, receipt: await chain.receipt(attempt.hash) })),
+      attempts.map(async (attempt) => ({
+        attempt,
+        receipt: await ask(chain.receipt(attempt.hash)),
+      })),
     );
     for (const { attempt, receipt } of receipts) {
       if (!receipt) continue;
       const { nonce, actionKey, hash } = attempt;
       const outcome = receipt.succeeded ? "succeeded" : "reverted";
-      close({ nonce, actionKey, outcome, hash, blockNumber: receipt.blockNumber });
+      if (!close({ nonce, actionKey, outcome, hash, blockNumber: receipt.blockNumber }))
+        return true;
       if (receipt.succeeded) succeed(actionKey);
       else fail(actionKey, urgent);
       return true;
@@ -255,13 +301,19 @@ export function createSender(deps: {
     return false;
   }
 
-  function close(transaction: ClosedTransaction): void {
-    store.close(transaction, now());
+  function close(transaction: ClosedTransaction): boolean {
+    const { actionKey: action, nonce, hash, outcome } = transaction;
+    const result = store.close(transaction, now());
+    if (result === "lease lost") {
+      onEvent("not closed", { action, nonce, reason: result });
+      return false;
+    }
     sending = undefined;
     nonceUsedSince = undefined;
     problems.clear("transaction_stuck", wallet);
-    const { actionKey: action, nonce, hash, outcome } = transaction;
+    problems.clear("transaction_dropped", wallet);
     onEvent(outcome, { action, nonce, ...(hash ? { hash } : {}) });
+    return true;
   }
 
   function isDelayed(actionKey: string): boolean {

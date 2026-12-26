@@ -31,11 +31,14 @@ export type Attempt = {
 
 export type Outcome = "succeeded" | "reverted" | "superseded";
 
-/** A closed transaction. `hash` is the attempt that was mined; nobody knows it when the nonce was taken by others. */
+/**
+ * A closed transaction. `hash` is the attempt that was mined; nobody knows it when the nonce was taken by others. Later
+ * reads must not be older than `blockNumber`, which has the transaction or, for `superseded`, shows the nonce as used.
+ */
 export type ClosedTransaction = {
   actionKey: string;
   nonce: number;
   outcome: Outcome;
   hash?: Hex;
-  blockNumber?: bigint;
+  blockNumber: bigint;
 };

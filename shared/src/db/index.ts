@@ -17,9 +17,10 @@ const schema = `
 		updated_at INTEGER NOT NULL
 	) STRICT;
 
-	-- One row for each signed attempt of the worker's wallets, saved before it is broadcast. Attempts of one transaction share the wallet and the
-	-- nonce. state is open, succeeded, reverted, replaced (another attempt was mined) or superseded (a transaction that is
-	-- not in the table took the nonce). signed_bytes hold payment signatures and forecasts: never log or show them.
+	-- One row for each signed attempt of the worker's wallets, saved before it is broadcast. Attempts of one transaction
+	-- share the wallet and the nonce. state is open, succeeded, reverted, replaced (another attempt was mined) or
+	-- superseded (a transaction that is not in the table took the nonce). block_number is the block that has the
+	-- transaction or shows the nonce as used. signed_bytes hold payment signatures and forecasts: never log or show them.
 	-- Times are milliseconds since 1970.
 	CREATE TABLE IF NOT EXISTS transactions (
 		chain_id INTEGER NOT NULL,
