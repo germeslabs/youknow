@@ -181,19 +181,22 @@ refused as well.
 Numbers in `message` are strings. The type is USDC's `TransferWithAuthorization`, the payee is the market.
 
 The tools `cdp_evm_accounts_sign_typed_data` and `cdp_evm_accounts_sign_message` of the Coinbase CDP MCP, version
-2.0.182, take exactly these parts and an address. On 26 December a CDP wallet on
-Base Sepolia bought a forecast with the first tool and opened it with the second one. A sale with that wallet is not
-tested yet. Nothing here depends on that wallet: any wallet works that signs EIP-712 data and, to open a forecast,
-`personal_sign` texts.
+2.0.182, take exactly these parts and an address. On 26 December a CDP wallet on Base Sepolia bought a forecast with the
+first tool and opened it with the second one. A sale with that wallet is not tested yet.
+
+Nothing here depends on that wallet. Another one works if it signs EIP-712 data and, to open a forecast, `personal_sign`
+texts. An address without code must sign a payment in the form USDC accepts: 65 bytes, a low `s`, and `v` of 27 or 28.
+A compact signature or `v` of 0 or 1 is refused. For an address with code, its contract decides through ERC-1271.
 
 **A wallet with signing rules** must allow two things, and may refuse the rest:
 
-1. EIP-712 `TransferWithAuthorization` of USDC, with `to` equal to the current market and a limit on `value`.
-2. `personal_sign` of a text that begins with `youknow open`, the chain id and the current market, as in section 5 of
-   [backend.md](backend.md). In a CDP policy, replace a rule that rejects every message: a matching reject wins over an
-   accept.
+1. **Paying:** EIP-712 `TransferWithAuthorization` of USDC, with `to` equal to the market of the order and a limit on
+   `value`. New rounds are opened in the current market, so after a new deployment replace the old address.
+2. **Opening:** `personal_sign` of a text that begins with `youknow open`, the chain id and the market of the purchase, as
+   in section 5 of [backend.md](backend.md). After a new deployment add the new market and keep the old one while the
+   buyer still needs a forecast bought there.
 
-Both name the market, so a new deployment needs new rules.
+In a CDP policy, replace a rule that rejects every message: a matching reject wins over an accept.
 
 **Check before signing a sale.** The nonce binds the seller's payment to one commit, by the rules in section 9 of
 [contract.md](contract.md). It protects the seller only if they check it, because the server that proposes it is the one
