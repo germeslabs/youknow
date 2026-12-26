@@ -19,7 +19,10 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
       return (
         <section>
           <h1>Your wallet is connected</h1>
-          <p>Agents on this computer can ask to buy a forecast. You confirm each purchase.</p>
+          <p>
+            Agents that you connected on the page Agents can ask to buy a forecast. You confirm each
+            purchase.
+          </p>
           <Balance view={view} />
         </section>
       );
