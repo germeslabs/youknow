@@ -46,7 +46,7 @@ const agentMessageSchema = z.record(z.string(), z.unknown());
 const paymentSchema = z.strictObject({
   kind: z.literal("pay"),
   /** A text of the market. It is compared and never shown. */
-  orderId: z.string().min(1).max(200),
+  orderId: z.string().min(1).max(100),
   entry: referenceSchema,
   roundId: z.string().regex(/^[1-9]\d{0,77}$/),
   seller: addressSchema,
@@ -68,7 +68,7 @@ const openingSchema = z.strictObject({
   expiresAt: secondsTextSchema,
 });
 
-/** `tests/vectors/approvals.json` has the examples of the host. */
+/** `tests/vectors/host-v1.json` has the examples of the host. */
 export const approvalSchema = z.strictObject({
   requestId: idSchema,
   caller: z.strictObject({
@@ -111,6 +111,7 @@ export const hostOperations = {
     result: z.strictObject({
       active: z.strictObject({ profile: profileKeySchema, address: addressSchema }).nullable(),
       staged: profileKeySchema.nullable(),
+      isDamaged: z.boolean().optional(),
     }),
   },
   /** Opens the native file picker and keeps the set next to the active one. */

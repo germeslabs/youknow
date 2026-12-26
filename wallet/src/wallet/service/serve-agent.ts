@@ -34,67 +34,89 @@ export function serveAgent(
   const read = createFrameReader();
   const seen = new Set<string>();
   const running = new Map<string, AbortController>();
-  let bound: { session: string; caller: BoundCaller } | undefined;
-  let isOpen = true;
+  let state:
+    | { phase: "unbound" | "binding" | "closed" }
+    | { phase: "bound"; session: string; caller: BoundCaller } = { phase: "unbound" };
 
-  connection.onClose(() => {
-    isOpen = false;
+  const isClosed = () => state.phase === "closed";
+  function end() {
+    state = { phase: "closed" };
     // The agent is gone, so nobody waits for a consent. A purchase that was handed over goes on in the journal.
     for (const controller of running.values()) controller.abort();
-  });
+  }
+  function close() {
+    if (isClosed()) return;
+    end();
+    connection.close();
+  }
+
+  connection.onClose(end);
   connection.onData((bytes) => {
-    if (!isOpen) return;
+    if (isClosed()) return;
     try {
-      for (const message of read(bytes)) void receive(message).catch(() => connection.close());
+      for (const message of read(bytes)) {
+        receive(message);
+        if (isClosed()) break;
+      }
     } catch {
-      connection.close();
+      close();
     }
   });
 
-  async function receive(message: unknown): Promise<void> {
+  // Check the envelope synchronously so a terminal frame stops the whole batch.
+  function receive(message: unknown): void {
     const start = anyVersionSchema.parse(message);
     if (start.v !== IPC_VERSION) {
       reply(start.id, start.op, refuse("unsupported_version"));
-      return connection.close();
+      return close();
     }
-    if (seen.has(start.id) || seen.size >= MAX_REQUESTS) return connection.close();
+    if (seen.has(start.id) || seen.size >= MAX_REQUESTS) return close();
     seen.add(start.id);
     const parsed = requestSchema.safeParse(message);
     if (!parsed.success) {
       reply(start.id, start.op, refuse("invalid_request"));
       return;
     }
-    const answer = await handle(parsed.data);
-    if (isOpen) reply(parsed.data.id, parsed.data.op, answer);
+    void dispatch(parsed.data).catch(close);
   }
 
-  async function handle(request: IpcRequest): Promise<Result<unknown>> {
+  async function dispatch(request: IpcRequest): Promise<void> {
+    const { id, op } = request;
     if (request.op === "hello") {
-      if (bound) return refuse("unbound");
+      if (state.phase !== "unbound") return reply(id, op, refuse("unbound"));
+      state = { phase: "binding" };
       const verified = await bind(request.payload);
-      if (!verified.ok) return verified;
-      bound = { session: randomBytes(32).toString("hex"), caller: verified.value };
-      return {
+      if (isClosed()) return;
+      if (!verified.ok) {
+        reply(id, op, verified);
+        return close();
+      }
+      const session = randomBytes(32).toString("hex");
+      state = { phase: "bound", session, caller: verified.value };
+      return reply(id, op, {
         ok: true,
-        value: { session: bound.session, generation: verified.value.profile.generation },
-      };
+        value: { session, generation: verified.value.profile.generation },
+      });
     }
-    if (!bound || request.session !== bound.session) return refuse("unbound");
+    if (state.phase !== "bound" || request.session !== state.session)
+      return reply(id, op, refuse("unbound"));
     if (request.op === "cancel") {
       const target = running.get(request.payload.requestId);
       target?.abort();
-      return { ok: true, value: { outcome: target ? "requested" : "unknown" } };
+      return reply(id, op, { ok: true, value: { outcome: target ? "requested" : "unknown" } });
     }
     const controller = new AbortController();
-    running.set(request.id, controller);
+    running.set(id, controller);
+    let answer: Result<unknown>;
     try {
-      return await callService(service, bound.caller, request, controller.signal);
+      answer = await callService(service, state.caller, request, controller.signal);
     } catch {
       // The text of an unexpected error may hold anything, so it stays here.
-      return refuse("internal");
+      answer = refuse("internal");
     } finally {
-      running.delete(request.id);
+      running.delete(id);
     }
+    if (!isClosed()) reply(id, op, answer);
   }
 
   function reply(id: string, op: string, answer: Result<unknown>): void {
@@ -104,10 +126,10 @@ export function serveAgent(
       : { ...head, ok: false, error: answer.error };
     // The last gate: whatever does not fit the schema, such as a signature in a result or a text of the provider in a
     // refusal, never leaves the service. An operation that we do not know can only be refused.
-    const isSafe = isOperation(op)
-      ? parseResponse(op, message) !== undefined
-      : refusalSchema.safeParse(message).success;
-    connection.send(encodeFrame(isSafe ? message : { ...head, ...refuse("internal") }));
+    const parsed = isOperation(op)
+      ? parseResponse(op, message)
+      : refusalSchema.safeParse(message).data;
+    connection.send(encodeFrame(parsed ?? { ...head, ...refuse("internal") }));
   }
 }
 

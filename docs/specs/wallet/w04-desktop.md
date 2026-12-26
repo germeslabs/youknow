@@ -44,6 +44,11 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - `get_wallet` and the page never show `ready` yet. A verified policy alone gives `blocked` with `isolation_unverified`,
   because nothing makes the test signature.
 - A store that is locked or broken is not shown as an empty wallet: the state is `blocked` with the reason.
+- Damaged keys are not a broken store: `credential_state` answers with the active set and `isDamaged`. The page then offers
+  a new import and a deletion, agents get `storage_unavailable`, and the journal of purchases stays.
+- Agents are accepted before the window is made. Windows needs seconds for a window, and a pipe lets only one program wait.
+- Before a disconnect or a deletion the page lists the payments that are not settled, `unresolved` in the view. The list
+  stays empty until W11 joins the journal.
 - The settings have buttons to disconnect and to delete, and both ask once more. `disconnect` is still refused, because it
   has to outlive a restart and nothing stores it before `profile-lifecycle.ts` of W16 is joined. A deletion that is not
   finished says what is left: `remaining` in the view.

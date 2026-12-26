@@ -1,6 +1,8 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import type { ErrorCode, PendingRequest, ProfileState, View } from "#/contracts/public";
-import type { Outcome, Service } from "./service";
+import { Act, continueThere, useNativeAction } from "./act";
+import { AskTwice, deleteChoice, importChoice } from "./ask-twice";
+import type { Service } from "./service";
 import { formatUsdc, nameOf, shortAddress } from "./view";
 
 export function WalletPage({ view, service }: { view: View; service: Service }) {
@@ -22,7 +24,21 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
         </section>
       );
     case "blocked":
-      return (
+      return view.areKeysDamaged ? (
+        <section>
+          <h1>The stored keys are damaged</h1>
+          <p>
+            The wallet is off, and nothing can be signed with these keys. Import them again, or
+            delete them. The record of your purchases stays.
+          </p>
+          <AskTwice
+            view={view}
+            service={service}
+            choices={[importChoice, deleteChoice]}
+            keep="Go back"
+          />
+        </section>
+      ) : (
         <section>
           <h1>Purchases are off</h1>
           <p>
@@ -151,28 +167,6 @@ const Problem = ({ view: { problem } }: { view: View }) =>
     </p>
   );
 
-export function Act({
-  view,
-  service,
-  action,
-  children,
-}: {
-  view: View;
-  service: Service;
-  action: "reconnect" | "disconnect" | "delete";
-  children: ReactNode;
-}) {
-  const { notice, run } = useNativeAction();
-  return (
-    <>
-      <button type="button" onClick={() => run(service.act(view, { kind: action }))}>
-        {children}
-      </button>
-      {notice}
-    </>
-  );
-}
-
 function Steps({ state }: { state: Step }) {
   const current = steps.findIndex(([step]) => step === state);
   return (
@@ -276,25 +270,6 @@ function ConsentPreview({
 }
 
 /** A button only asks. What happens then comes back as a new view. */
-function useNativeAction({ unavailable = "", started = "" } = {}) {
-  const [outcome, setOutcome] = useState<Outcome>();
-  const texts: Record<Outcome, string> = {
-    started,
-    unavailable: unavailable || "This cannot be done now. Try again in a moment.",
-    stale: "This has changed in the meantime. Look at the page again.",
-    failed: "The wallet service does not answer. Nothing was signed or paid.",
-  };
-  return {
-    run: (action: Promise<Outcome>) => void action.then(setOutcome),
-    notice: (
-      <p className="notice" role="status">
-        {outcome && texts[outcome]}
-      </p>
-    ),
-  };
-}
-const continueThere = "Continue in the window of your system.";
-
 export const Facts = ({ children }: { children: ReactNode }) => (
   <dl className="facts">{children}</dl>
 );

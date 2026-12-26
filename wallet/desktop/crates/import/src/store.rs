@@ -83,6 +83,10 @@ impl ProfileScope {
         ItemName(format!("{}/manifest", self.0))
     }
 
+    pub(crate) fn manifest_copy(&self) -> ItemName {
+        ItemName(format!("{}/manifest-copy", self.0))
+    }
+
     pub(crate) fn part(&self, generation: u64, part: Part) -> ItemName {
         ItemName(format!("{}/{generation}/{}", self.0, part.name()))
     }

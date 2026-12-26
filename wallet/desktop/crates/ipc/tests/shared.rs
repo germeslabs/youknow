@@ -108,6 +108,37 @@ fn short_home() -> tempfile::TempDir {
     }
 }
 
+/// Windows has no queue: a place for the next program exists only after the last one was accepted.
+#[tokio::test]
+async fn takes_the_next_program_after_one_that_left_at_once() {
+    use interprocess::local_socket::{
+        GenericFilePath, ToFsName, tokio::Stream, traits::tokio::Stream as _,
+    };
+    use std::time::Duration;
+    use tokio::time::{sleep, timeout};
+    let home = short_home();
+    let endpoint = Endpoint::new(home.path(), &Name::random());
+    let listener = endpoint.bind().unwrap();
+    tokio::spawn(async move {
+        loop {
+            drop(listener.accept().await);
+        }
+    });
+    for _ in 0..50 {
+        let connected = timeout(Duration::from_secs(5), async {
+            loop {
+                let name = endpoint.address().to_fs_name::<GenericFilePath>().unwrap();
+                match Stream::connect(name).await {
+                    Ok(stream) => return stream,
+                    // All places are taken for a moment.
+                    Err(_) => sleep(Duration::from_millis(5)).await,
+                }
+            }
+        });
+        drop(connected.await.expect("the next program is not accepted"));
+    }
+}
+
 #[tokio::test]
 async fn one_wallet_for_one_installation() {
     let home = short_home();

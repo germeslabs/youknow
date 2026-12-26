@@ -117,8 +117,43 @@ impl Approvals for Log {
         self.add(match scope {
             Scope::Connection { .. } => "withdraw connection",
             Scope::All {} => "withdraw all",
+            Scope::Profile { .. } => "withdraw profile",
             _ => "withdraw",
         });
+    }
+}
+/// Generation 2 is active.
+struct Stored {
+    log: Log,
+    installation_id: Name,
+}
+impl Credentials for Stored {
+    fn state<'a>(&'a self, profile_id: &'a Name) -> Reply<'a, CredentialState> {
+        let active = StoredProfile {
+            profile: ProfileKey {
+                installation_id: self.installation_id.clone(),
+                profile_id: profile_id.clone(),
+                generation: 2.try_into().unwrap(),
+            },
+            address: Address::try_from(format!("0x{}", "b1".repeat(20))).unwrap(),
+        };
+        Box::pin(async {
+            Ok(CredentialState {
+                active: Some(active),
+                ..CredentialState::default()
+            })
+        })
+    }
+    fn import<'a>(&'a self, _: &'a Name) -> Reply<'a, ProfileKey> {
+        Box::pin(async { Err(ErrorCode::Cancelled) })
+    }
+    fn commit<'a>(&'a self, _: &'a ProfileKey, _: &'a Address) -> Reply<'a, ()> {
+        self.log.add("commit");
+        Box::pin(async { Ok(()) })
+    }
+    fn erase<'a>(&'a self, _: &'a ProfileKey) -> Reply<'a, ()> {
+        self.log.add("erase");
+        Box::pin(async { Err(ErrorCode::DeletePending) })
     }
 }
 impl Cdp for Log {
@@ -143,6 +178,7 @@ impl Cdp for Log {
 
 struct Stage {
     log: Log,
+    installation: Name,
     endpoint: Endpoint,
     service: Arc<Service>,
     _home: tempfile::TempDir,
@@ -158,23 +194,27 @@ fn short_home() -> tempfile::TempDir {
 
 fn stage() -> Stage {
     let log = Log::default();
+    let installation = Name::random();
     let native = Native {
         window: Box::new(log.clone()),
         platform: Box::new(Codex),
-        credentials: Box::new(NoCredentials),
+        credentials: Box::new(Stored {
+            log: log.clone(),
+            installation_id: installation.clone(),
+        }),
         registration: Box::new(NoRegistration),
         approvals: Box::new(log.clone()),
         cdp: Box::new(log.clone()),
     };
     let home = short_home();
-    let installation = Name::random();
     let endpoint = Endpoint::new(home.path(), &installation);
     let listener = endpoint.bind().unwrap();
-    let service = Arc::new(Service::new(installation, native));
+    let service = Arc::new(Service::new(installation.clone(), native));
     let served = Arc::clone(&service);
     tokio::spawn(async move { listen(listener, &served).await });
     Stage {
         log,
+        installation,
         endpoint,
         service,
         _home: home,
@@ -336,6 +376,50 @@ async fn an_agent_that_leaves_loses_its_approvals() {
         readiness,
         json!({ "mode": "reads_only", "reason": "unproven_isolation" })
     );
+}
+
+#[tokio::test]
+async fn signs_only_for_the_active_credentials() {
+    let stage = stage();
+    let mut service = Played::start(&stage).await;
+    let _agent = Agent::connect(&stage).await;
+    let id = service.hear("agent_opened").await["connectionId"].clone();
+    let installation = json!(stage.installation);
+    let sign = |installation: &Value, generation: u32| {
+        let profile = json!({ "installationId": installation, "profileId": "buyer", "generation": generation });
+        let caller = json!({ "connectionId": id, "client": "codex", "profile": profile });
+        json!({ "purpose": "sign", "request": { "caller": caller } })
+    };
+    let refused = service.ask("open_cdp", sign(&installation, 1)).await;
+    assert_eq!(refused, "unbound");
+    assert_eq!(stage.log.take(), ["withdraw profile"]);
+    let refused = service.ask("open_cdp", sign(&json!("another"), 2)).await;
+    assert_eq!(refused, "unbound");
+    assert!(stage.log.take().is_empty());
+    let opened = service.ask("open_cdp", sign(&installation, 2)).await;
+    assert_eq!(opened, json!({ "cdpId": "cd".repeat(16) }));
+    assert_eq!(stage.log.take(), ["open true"]);
+}
+
+/// Also when it fails: a part of the old credentials can be gone then.
+#[tokio::test]
+async fn a_change_of_the_credentials_ends_their_approvals() {
+    let stage = stage();
+    let mut service = Played::start(&stage).await;
+    let profile =
+        json!({ "installationId": stage.installation, "profileId": "buyer", "generation": 2 });
+    let address = format!("0x{}", "b1".repeat(20));
+    let commit = json!({ "profile": profile, "address": address });
+    assert_eq!(service.ask("commit_credentials", commit).await, json!({}));
+    let done = ["withdraw profile", "commit", "withdraw profile"];
+    assert_eq!(stage.log.take(), done);
+    let erase = json!({ "profile": profile });
+    assert_eq!(
+        service.ask("erase_credentials", erase).await,
+        "delete_pending"
+    );
+    let done = ["withdraw profile", "erase", "withdraw profile"];
+    assert_eq!(stage.log.take(), done);
 }
 
 #[tokio::test]

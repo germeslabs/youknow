@@ -215,6 +215,26 @@ async fn a_blocked_store_answers_before_the_owner_looks_for_files() {
 }
 
 #[tokio::test]
+async fn a_damaged_set_is_named_so_that_it_can_be_replaced_or_erased() {
+    let desk = Desk::new();
+    let damaged = async |seed| {
+        let profile = desk.import_marker(&Marker::new(seed)).await;
+        let address = wire_address("ab");
+        desk.credentials.commit(&profile, &address).await.unwrap();
+        desk.store.remove("/wallet-secret");
+        let state = desk.state().await.unwrap();
+        assert!(state.is_damaged);
+        assert_eq!(state.active.unwrap().profile, profile);
+        profile
+    };
+    damaged(1).await;
+    let second = damaged(2).await;
+    assert_eq!(second, key(2));
+    desk.credentials.erase(&second).await.unwrap();
+    assert_eq!(desk.state().await, Ok(CredentialState::default()));
+}
+
+#[tokio::test]
 async fn a_second_window_is_not_opened_and_a_dropped_import_frees_the_first() {
     let desk = Desk::new();
     desk.owner.0.lock().unwrap().never_answers = true;

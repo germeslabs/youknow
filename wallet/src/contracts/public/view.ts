@@ -43,6 +43,14 @@ const accountSchema = z.strictObject({
   name: z.string().max(100).nullable(),
 });
 
+/** A payment that can still be charged, or that a person has to look at. */
+const unresolvedSchema = z.strictObject({
+  entry: referenceSchema,
+  state: z.enum(["submitted", "queued", "sent", "pending_verification", "conflict"]),
+  price: positiveUsdcSchema,
+});
+export type Unresolved = z.infer<typeof unresolvedSchema>;
+
 export const viewSchema = z.strictObject({
   /** Of the profile, 0 before there is one. A button sends back the one that it was drawn for. */
   generation: z.int().nonnegative(),
@@ -63,6 +71,10 @@ export const viewSchema = z.strictObject({
    * settings of the agent client.
    */
   remaining: z.enum(["credentials", "client_entry"]).nullable(),
+  /** The stored keys are of no use any more. The owner imports them again or deletes them. */
+  areKeysDamaged: z.boolean(),
+  /** Shown before a disconnect or a deletion, which cancel none of them. Null when the journal cannot be read. */
+  unresolved: z.array(unresolvedSchema).max(100).nullable(),
   setupAskedBy: askerSchema.nullable(),
   /** Set by the host, which alone holds it. The service leaves it out. */
   request: pendingRequestSchema.nullable(),

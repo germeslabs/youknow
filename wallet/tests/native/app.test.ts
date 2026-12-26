@@ -1,6 +1,14 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +33,8 @@ const agentArgs = ["--import", network, path("../../dist/agent.js")];
 
 // The temporary folder of macOS is so long that the path of a socket in it does not fit.
 const home = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "yk-"));
+// Windows does not name a folder of the user that is not there, and the window keeps its files in this one.
+if (process.platform === "win32") mkdirSync(join(home, "AppData", "Local"), { recursive: true });
 const env = Object.fromEntries(
   // oxlint-disable-next-line node/no-process-env -- the app needs the desktop session of this run
   Object.entries({ ...process.env, HOME: home, USERPROFILE: home }).filter(
@@ -37,7 +47,10 @@ const address = () => serviceAddress(launch, { home });
 const started: ChildProcess[] = [];
 function startApp(): ChildProcess {
   // The app must not pass this on to its service.
-  const child = spawn(app, { env: { ...env, NODE_OPTIONS: "--no-warnings" }, stdio: "ignore" });
+  const child = spawn(app, {
+    env: { ...env, NODE_OPTIONS: "--no-warnings" },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
   started.push(child);
   return child;
 }
@@ -146,8 +159,11 @@ describe("a program that speaks to the app by itself", () => {
     const ask = await speak();
     const payload = { installationId: launch.installationId, profileId: "seller" };
     expect((await ask({ op: "hello", payload }))?.error).toEqual({ code: "unbound" });
+    // The service has closed this connection, so the made-up session needs another one.
+    const askAgain = await speak();
     const session = "5e".repeat(32);
-    expect((await ask({ op: "setup_wallet", session, payload: {} }))?.error?.code).toBe("unbound");
+    const answer = await askAgain({ op: "setup_wallet", session, payload: {} });
+    expect(answer?.error).toEqual({ code: "unbound" });
   });
 
   it("cannot name a file, a command, a text to sign or an approval", async () => {
@@ -223,8 +239,12 @@ describe.runIf(process.platform === "linux")("the processes of the app", () => {
     await vi.waitFor(() => expect(isService(service)).toBe(false), { timeout: 5_000 });
   });
 
-  it("opens no port", async () => {
-    const { child } = await startWithService();
+  it("opens no port, also not for a debugger", async () => {
+    const { child, service } = await startWithService();
+    const agent = await startAgent();
+    await setup(agent);
+    process.kill(Number(service), "SIGUSR1");
+    await setup(agent);
     const sockets = new Set(
       treeOf(child).flatMap((pid) =>
         readdirSync(`/proc/${pid}/fd`).flatMap((fd) => {
