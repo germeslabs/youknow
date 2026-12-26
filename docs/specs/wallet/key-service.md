@@ -1,7 +1,8 @@
 # Key service of the local wallet
 
-Status: draft, a design and not a decision. Nothing of it is built. Signing stays off until the measurements in
-[Before signing is allowed](#9-before-signing-is-allowed) pass on each system.
+Status: a design that is not being built. On 27 December 2026 the owner of the wallet work chose to keep the first version at
+public market reads. Signing stays off. If purchases are taken up again, the list in
+[Before signing is allowed](#9-before-signing-is-allowed) has to pass on each system first.
 
 The wallet keeps the owner's Coinbase credentials on the computer where the agent works, usually under the same account.
 [W02](https://github.com/germeslabs/youknow/pull/205) has shown that no credential store and no window stops such an agent. This file
