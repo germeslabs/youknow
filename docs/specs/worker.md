@@ -227,7 +227,7 @@ Order in the organizer queue: settle, void, open, mark.
 4. Choose the nonce, sign, and store the row in `transactions`: wallet, nonce, hash, signed bytes and an action key such
    as `open:<market>:<start>:<duration>`. The same database transaction checks that this worker still holds the lease
    and that the wallet has no other open nonce. If either check fails, nothing is stored or broadcast. The lease is
-   checked in the same way when another attempt is stored and when rows are closed.
+   checked in the same way when another attempt is stored and when rows are closed or reopened.
 5. Only then broadcast the stored bytes.
 6. Wait for the receipt. If it is a success, close the row. If the transaction reverted, the nonce is used: close the
    row as failed and read the state again.
@@ -235,7 +235,8 @@ Order in the organizer queue: settle, void, open, mark.
    and gas limit and with higher fees, store it as another attempt and broadcast it. Each fee is the larger of 20% more
    and a fresh calculation by rule 2, and never above `MAX_FEE_GWEI`. Do this only while the node answers with a fresh
    block and the nonce is unused, and at most five times since this process started: the stored attempts do not count,
-   so a restart allows five more. Then only repeat the last attempt and report `transaction_stuck`.
+   so a restart allows five more. Then, or when the limit leaves no room for a higher fee, only repeat the last
+   attempt and report `transaction_stuck`.
 8. Any attempt may be the one that is mined, so look for the receipts of all of them.
 
 Storing before broadcasting is what makes a restart safe. A lost answer from the node says nothing about the
@@ -282,9 +283,14 @@ itself has no rules about rounds or money.
 5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as used. A lower count usually
    means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
    after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
-   broadcast their stored bytes again and report `transaction_dropped`. If that nonce was `superseded` or is not in the
-   table, there is nothing safe to repeat, because the action may have been sent again with a later nonce: report
-   `foreign_transaction`, send nothing and leave it to a person.
+   broadcast their stored bytes again and report `transaction_dropped`. A payment goes from `done` back to `sent` in the
+   same database transaction.
+6. The count is compared on every step, also while a transaction is open: when an earlier one is dropped, the open one
+   cannot be mined, whatever its fee. The dropped one is sent first. This is the only case in which two nonces are open.
+7. A dropped nonce is not repeated if it was `superseded`, is not in the table, or a later transaction has the same
+   action key: the action could be done twice. The worker reports `nonce_gap`, sends nothing and leaves it to a person.
+8. An action is chosen in the same step that sends it, from the state at the block that gave the count. After any wait
+   it is chosen again: a dropped `openRound` may have been mined in the meantime.
 
 ### Failures
 
@@ -501,6 +507,7 @@ Rules:
 | `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
 | `transaction_dropped` | A mined transaction disappeared in a chain reorganization | Nothing at first: the worker sends it again. Look at the log if it stays open |
+| `nonce_gap` | A reorganization dropped a transaction that is not safe to repeat (section 4, Nonces, rule 7) | Stop the worker. From its wallet, send 0 ETH to the same wallet with exactly the nonce from the log. Start the worker: it goes on by itself |
 | `no_wallet_keys` | There is a current deployment, but both wallet keys are missing | Put the keys into the env file, recreate the container |
 | `gas_price_high` | The gas price is above `MAX_FEE_GWEI` | Wait, or raise the limit and recreate the container |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
@@ -602,7 +609,8 @@ The second, the third and the fourth are team decisions, the others are *propose
   exactly one round exists after the restart.
 - [ ] On Anvil, a transaction that is not mined gets a higher fee, at most five times and never above `MAX_FEE_GWEI`.
 - [ ] On Anvil, a transaction sent from the same key by somebody else does not block the queue forever.
-- [ ] On Anvil, a mined transaction that a reorganization drops is sent again, and a reverted one is closed.
+- [ ] On Anvil, a mined transaction that a reorganization drops is sent again, also when a later one is open, and a
+  reverted one is closed.
 - [ ] On Anvil, a restarted worker recovers from `transaction_stuck`.
 - [ ] A worker that has lost the lease cannot store or broadcast a new transaction.
 - [ ] Without wallet keys the worker reads events and sends nothing. With only one key it does not start.
