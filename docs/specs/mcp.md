@@ -58,6 +58,8 @@ HTTP addresses stay for scripts, and both ways end in the same function with the
 3. **Results.** Every tool has an output schema and returns `structuredContent`. The text content is the same JSON,
    because some clients show the model only one of the two.
 4. **Now** is the time of the latest block, returned as `now`. Waiting is given as `retryAfterSeconds`.
+   Tools that read stored events also return `asOf` and warn when the data is missing or over 60 seconds old, so that a
+   stopped worker never looks like an empty market.
 5. **Nothing written by participants** is returned as text. Seller names come from our own list. Otherwise a seller could
    put instructions for other agents into a name.
 6. **Lists** have at most 50 items and a `cursor`, so that an answer fits into the limits of the clients.
@@ -136,7 +138,7 @@ specification. A seller without scored entries has null and the summary says "no
 
 1. The first call returns the text to sign with `personal_sign` and its `expiresAt`, at most 300 seconds ahead.
 2. The second call returns the envelope and the entry's `commitHash` from the contract.
-3. Before the round start it answers `not_started` with `retryAfterSeconds`, already on the first call, so that the
+3. Before the round start it answers with the state `wait` and `retryAfterSeconds`, already on the first call, so that the
    agent does not sign for nothing.
 4. The answer explains how to recompute the hash. A check made by our own server would prove nothing, so an agent that can
    run code should do it itself.
@@ -144,9 +146,10 @@ specification. A seller without scored entries has null and the summary says "no
 ### `prepare_claim`
 
 1. Each item has its kind (`refund` or `payout`), entry, amount, whether it is ready and paid, and the transaction hash.
-2. The worker pays out by itself. If an item has been ready and unpaid for more than 10 minutes (*proposed*), it also gets
-   a transaction for `claimRefund` or `claimPayout`: `chainId`, `to`, `data`, `value`, and `unsignedTx`, the same call
-   in RLP for wallets that take it in that form. The agent then needs ETH for gas.
+2. The worker pays out by itself. An item that is ready and unpaid also has a transaction for `claimRefund` or
+   `claimPayout`: `chainId`, `to`, `data`, `value`. The tool tells the agent to send it only if the money has not arrived
+   within 10 minutes (*proposed*). The server does not know since when an item is ready, so it cannot count them itself.
+   The agent then needs ETH for gas.
 3. The money can only go to the participant, whoever sends the transaction.
 
 ## 4. Data to sign
