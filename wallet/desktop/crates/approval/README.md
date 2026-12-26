@@ -17,6 +17,7 @@ The Wallet Service in TypeScript checks the order and the policy and coordinates
   the window closes and the child process stops. `release` drops a signature that comes after that or after the deadline.
 - An approval ends at its deadline, and after 300 seconds at the latest, by the clock of this computer. The deadlines of
   the block time are checked by the service.
+- At most 16 requests wait for the owner, 4 of them from one connection. `ask` refuses the next one with `rate_limited`.
 
 Formats, texts and refusals are in [`approvals.json`](../../../tests/vectors/approvals.json).
 

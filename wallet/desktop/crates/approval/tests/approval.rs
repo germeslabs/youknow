@@ -411,3 +411,30 @@ fn a_lock_during_the_call_wins() {
         });
     }
 }
+
+#[test]
+fn only_so_many_requests_wait_for_the_owner() {
+    let (gate, _) = gate();
+    let numbered = |number: usize, agent: usize| {
+        let mut one = request("pay");
+        one.request_id = format!("{number:032x}").try_into().unwrap();
+        one.caller.connection_id = format!("connection-{agent}");
+        one
+    };
+    let mut prompts: Vec<_> = (0..4).map(|n| ask(&gate, &numbered(n, 0))).collect();
+    let refusal = |request| gate.ask(request).err();
+    assert_eq!(refusal(numbered(4, 0)), Some(Refusal::RateLimited));
+
+    // Another agent still gets its places, until all of them are taken.
+    prompts.extend((4..16).map(|n| ask(&gate, &numbered(n, n / 4))));
+    assert_eq!(refusal(numbered(16, 4)), Some(Refusal::RateLimited));
+
+    // Every answer and every withdrawal frees a place. An approved request does not wait for the owner any more.
+    prompts.remove(0).decline();
+    prompts.push(ask(&gate, &numbered(16, 0)));
+    prompts.remove(0).approve(&Present).unwrap();
+    prompts.push(ask(&gate, &numbered(17, 0)));
+    assert_eq!(refusal(numbered(18, 0)), Some(Refusal::RateLimited));
+    gate.disconnect("connection-0");
+    prompts.push(ask(&gate, &numbered(18, 0)));
+}

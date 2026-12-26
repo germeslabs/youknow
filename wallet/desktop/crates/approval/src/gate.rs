@@ -14,6 +14,10 @@ use tokio_util::sync::CancellationToken;
 /// No decision stays usable for longer, whatever deadline was asked for.
 const MAX_SECONDS: u64 = 300;
 
+/// Questions that wait for the owner. The second limit keeps one agent from taking the places of the others.
+const MAX_WAITING: usize = 16;
+const MAX_WAITING_OF_ONE_AGENT: usize = 4;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum Refusal {
     #[error("the request is not valid")]
@@ -28,6 +32,8 @@ pub enum Refusal {
     WalletLocked,
     #[error("the presence of the owner cannot be verified here")]
     IsolationUnverified,
+    #[error("too many requests wait for the owner")]
+    RateLimited,
     #[error("the approval does not exist, is used up or was withdrawn")]
     Cancelled,
 }
@@ -42,6 +48,7 @@ impl Refusal {
             Self::ConsentExpired => "consent_expired",
             Self::WalletLocked => "wallet_locked",
             Self::IsolationUnverified => "isolation_unverified",
+            Self::RateLimited => "rate_limited",
             Self::Cancelled => "cancelled",
         }
     }
@@ -175,6 +182,15 @@ impl Gate {
             .retain(|_, record| record.stage != Stage::Approved || now <= record.deadline);
         if records.by_id.contains_key(&id) {
             return Err(Refusal::InvalidRequest);
+        }
+        let waiting = || {
+            let records = records.by_id.values();
+            records.filter(|record| record.stage == Stage::Asked)
+        };
+        let agent = &request.caller.connection_id;
+        let of_this_agent = waiting().filter(|one| one.request.caller.connection_id == *agent);
+        if waiting().count() >= MAX_WAITING || of_this_agent.count() >= MAX_WAITING_OF_ONE_AGENT {
+            return Err(Refusal::RateLimited);
         }
         records.last_serial += 1;
         let serial = records.last_serial;
