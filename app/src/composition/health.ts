@@ -1,4 +1,7 @@
 import "server-only";
+import { deployments } from "@youknow/shared";
+import { createSqliteRoundStore } from "#/features/rounds/adapters/sqlite-round-store";
+import { completeUpTo } from "#/features/rounds/usecases/read-rounds";
 import { loadConfig } from "#/platform/config/config";
 import { systemClock } from "#/platform/runtime/system-clock";
 import { createSqliteDatabase } from "#/platform/sqlite/client";
@@ -8,7 +11,7 @@ export type Health = {
 	deployCheck: boolean;
 	/** Seconds since the last completed step of the slowest worker loop. Null when the worker has never run. */
 	workerSilentSeconds: number | null;
-	/** How old the newest complete copy of the contract events is. Null before the first full reading. */
+	/** How old the oldest copy of the events of a served market is. Null while one of them was never read completely. */
 	eventsBehindSeconds: number | null;
 };
 
@@ -17,7 +20,7 @@ export type Health = {
  * A silent worker does not make the site unhealthy: a new version of the site would not help.
  * Throws when the database cannot be read: the deployment then rolls back to the previous version.
  */
-export function getHealth(): Health {
+export async function getHealth(): Promise<Health> {
 	const config = loadConfig();
 	const health: Health = {
 		status: "ok",
@@ -35,13 +38,14 @@ export function getHealth(): Health {
 				"SELECT min(updated_at) / 1000 AS time FROM worker_status WHERE name NOT IN ('lease', 'payments_ready')",
 			)
 			.get();
-		const events = db
-			.prepare("SELECT min(caught_up_to) AS time FROM cursors")
-			.get();
+		const store = createSqliteRoundStore(db);
 		return {
 			...health,
 			workerSilentSeconds: secondsSince(now, worker?.time),
-			eventsBehindSeconds: secondsSince(now, events?.time),
+			eventsBehindSeconds: secondsSince(
+				now,
+				await completeUpTo(store, deployments.all),
+			),
 		};
 	} finally {
 		db.close();
