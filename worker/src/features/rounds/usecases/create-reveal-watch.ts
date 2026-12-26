@@ -28,27 +28,28 @@ export function createRevealWatch(deps: {
   now: () => number;
 }): () => Promise<void> {
   const { reader, deployments, forecasts, reportProblem, onError, now } = deps;
-  /** The markets that were read in this step. */
-  const readMarkets = new Set<string>();
   // Not the look of a wallet: this loop runs at the same time and finishes entries earlier.
   const entries = createEntryLook({
     reader,
     deployments,
     onError,
-    onRead: ({ market }) => readMarkets.add(market),
     now,
   });
   /** Entries with an open problem, and their markets. */
   const alerted = new Map<string, string>();
 
   async function look() {
-    readMarkets.clear();
+    // A timed-out read can finish during a later step. Keep its successful markets separate.
+    const readMarkets = new Set<string>();
     const { number, time } = await reader.latestBlock();
-    return { time, found: await entries.look({ number, timestampMs: Number(time) * 1_000 }) };
+    const found = await entries.look({ number, timestampMs: Number(time) * 1_000 }, ({ market }) =>
+      readMarkets.add(market),
+    );
+    return { time, found, readMarkets };
   }
 
   return async () => {
-    const { time, found } = await withTimeout(
+    const { time, found, readMarkets } = await withTimeout(
       look(),
       READS_TIMEOUT_MS,
       "reading the entries took too long",
