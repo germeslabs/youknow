@@ -283,6 +283,9 @@ Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `Zer
 - The whole collateral is locked until settlement or void, including the part above the sold copies.
 - An unsold entry whose payout was claimed before the reveal deadline, or never claimed, gets its −160% score only when someone calls `markUnrevealed`. The operator must call it for every unscored entry after each reveal window, or a bad unsold forecast stays out of the rating.
 - Committing is free and the smallest price is 5 base units, so nothing limits mass registration of entries and wallets.
+- A history can be faked. An unsold entry costs nothing whatever its score, so many wallets can commit opposite forecasts and keep the lucky one. Buying one's own entries makes such a history look sold. The contract does not prevent this; the rating must not trust unsold or self-bought entries, and a short history proves little.
+- A forecast at exactly 50% scores zero on any outcome: the seller earns nothing and the buyer gets the whole price back. Such entries cost nothing and must not improve a seller's history. The rating leaves out forecasts between 45% and 55%.
+- The penalty scales with the price. A seller who sets a tiny price has almost nothing at stake, so a buyer should not risk much more on a forecast than its price.
 - The organizer chooses the reveal window and the void delay of each round, down to 60 seconds. A window too short to reveal in would make sold entries score −160%. Participants should check a round's parameters before they commit or buy.
 - The price source is trusted. One feed without a price blocks the settlement of the whole round.
 - If nobody settles, deposits can stay locked for up to 90 days: lead time, duration and void delay of 30 days each.
