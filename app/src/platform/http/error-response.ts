@@ -1,0 +1,23 @@
+import { type AppErrorKind, isAppError } from "#/core/errors/app-error";
+
+const statusByKind: Record<AppErrorKind, number> = {
+	validation: 400,
+	forbidden: 403,
+	not_found: 404,
+	conflict: 409,
+};
+
+/** Expected failures keep their code and message; everything else becomes an opaque 500. */
+export function toErrorResponse(error: unknown): Response {
+	if (isAppError(error)) {
+		return Response.json(
+			{ error: { code: error.code, message: error.message } },
+			{ status: statusByKind[error.kind] },
+		);
+	}
+	console.error("Unhandled API error", error);
+	return Response.json(
+		{ error: { code: "internal", message: "Internal server error" } },
+		{ status: 500 },
+	);
+}

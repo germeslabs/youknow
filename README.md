@@ -15,6 +15,22 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 | `docs/` | Project documentation |
 | `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
 
+## Getting started
+
+You need Node 24 (see [.nvmrc](.nvmrc)). pnpm comes with Corepack.
+
+```sh
+corepack enable
+pnpm install
+pnpm dev        # http://localhost:3000
+pnpm validate   # every check CI runs
+```
+
+## Made before the hackathon
+
+The Next.js code in `app/` started from `next-starter`, a generic template that a team member wrote before the
+hackathon. It covers the folder structure, tooling, UI primitives and a health endpoint, and has no product logic. The product is built on top of it during the event.
+
 ## License
 
 See [LICENSE](LICENSE).

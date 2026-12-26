@@ -16,6 +16,13 @@ Everything in this repository is in English: code, comments, documentation, comm
 
 Remove a folder's `.gitkeep` when you add its first real file.
 
+## Working on the code
+
+- `app/` and `shared/` are one pnpm workspace. Install and run scripts from the repository root.
+- Read `app/AGENTS.md` before changing `app/`: it has the layers and import rules, which a test enforces.
+- `shared/` is the package `@youknow/shared`. `app/src/shared/` is something else: UI primitives.
+- Run `pnpm validate` before opening a pull request.
+
 ## Rules
 
 - This repository is public. Never commit private keys, API keys, `.env` files or unrevealed forecasts.

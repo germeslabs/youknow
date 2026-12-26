@@ -1,0 +1,58 @@
+# youknow app
+
+The Next.js app: site, API and MCP. The background worker will live next to it in `worker/`.
+
+**What is here now started from a generic template, written before the hackathon** and copied from the private
+`next-starter` repository. It has no product logic: a home page, `GET /api/health` and the building blocks below.
+
+Run from the repository root, with Node 24:
+
+```sh
+corepack enable
+pnpm install
+pnpm dev        # http://localhost:3000, no environment file needed
+```
+
+To change settings, copy `app/.env.example` to `app/.env.local`.
+
+## Structure
+
+```text
+src/
+  app/            Next entry points only: pages, Server Actions, Route Handlers
+  composition/    Chooses adapters, binds use cases, maps one slice's data to another's
+  widgets/        Reusable page regions (application shell)
+  core/           Shared pure code: errors, action results, clock and id ports
+  platform/       Config, SQLite client, HTTP error mapping, clock, ids
+  shared/         Domain-neutral UI primitives (shadcn/ui) and `cn`
+```
+
+Product code goes into `src/features/<slice>/` and `src/screens/`, created with the first feature. See
+[AGENTS.md](./AGENTS.md) for the layers, the import rules and how to add a slice.
+
+## Configuration
+
+| Variable      | Default           | Notes                                                       |
+| ------------- | ----------------- | ----------------------------------------------------------- |
+| `DATA_STORE`  | `in-memory`       | `in-memory` (lost on restart, one process only) or `sqlite` |
+| `SQLITE_PATH` | `data/app.sqlite` | Needs a persistent disk, so not for serverless hosting      |
+| `DEPLOY_CHECK` | none | Any value makes `GET /api/health` answer `"deployCheck": true`; shows that the server sees its variables |
+
+`DATA_STORE` and `SQLITE_PATH` are validated, but nothing stores data yet.
+
+## Commands
+
+Run these in `app/`. `pnpm validate` in the repository root checks `shared/` as well.
+
+```sh
+pnpm check       # Biome: format, imports, lint (check:fix to apply)
+pnpm typecheck
+pnpm test        # includes the architecture boundaries test
+pnpm build
+pnpm validate    # all of the above, as in CI
+```
+
+## Not included yet
+
+Authentication, migrations, transactions, an outbox and a client-side cache. Server Actions and Route Handlers are
+public endpoints: check authorization before one of them writes data.
