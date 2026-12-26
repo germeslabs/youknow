@@ -66,6 +66,7 @@ check "changed wallet-native" wallet/src/config/profile.ts
 check "changed wallet-native" wallet/src/contracts/public/tools.ts
 check "changed wallet-native" wallet/tests/vectors/ipc-v1.json
 check "changed wallet-native" wallet/tests/native/window.test.ts
+check "changed wallet-native" wallet/tests/provider/stub-cdp.mjs
 check "changed wallet-native" wallet/tooling/boundaries.ts
 check "changed worker-chain worker-image" wallet/src/server/main.ts shared/src/forecast.ts
 check "changed worker-chain site-image worker-image wallet-native" wallet/package.json pnpm-lock.yaml

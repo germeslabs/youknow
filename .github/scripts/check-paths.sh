@@ -27,7 +27,7 @@ else
     # The desktop app of the wallet is built on three systems, only for what gets into it.
     case "$path" in
       wallet/desktop/*|wallet/src/ipc/*|wallet/src/config/*|wallet/src/contracts/public/*) native=true ;;
-      wallet/tests/vectors/*|wallet/tests/native/*|wallet/tooling/*|wallet/package.json) native=true ;;
+      wallet/tests/vectors/*|wallet/tests/native/*|wallet/tests/provider/*|wallet/tooling/*|wallet/package.json) native=true ;;
       package.json|pnpm-*|.nvmrc) native=true ;;
     esac
     # No image contains the wallet, not even its manifest. The rest of it is checked by `pnpm validate`.
