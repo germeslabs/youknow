@@ -1,12 +1,14 @@
 import type { Payment } from "../domain/payment";
-import type { Block, MarketChain } from "../ports/market-chain";
+import type { Block, CheckReads, MarketChain } from "../ports/market-chain";
 import type { PaymentStore } from "../ports/payment-store";
 import type { Problems } from "../ports/problems";
 import type { AccountedResolver } from "./create-accounted-resolver";
 
 const AT_ONCE = 10;
-/** No new requests after this. One takes up to 10 seconds, and a step has 25. */
+/** No new requests after this. One takes up to 10 seconds. */
 const START_LIMIT_MS = 10_000;
+/** Every request that is still open then is cancelled. A step has 25 seconds, and the rest is for the database. */
+const DEADLINE_MS = 20_000;
 /** The clocks of the server and the chain differ. The chain decides, this only saves requests. */
 const CLOCK_MARGIN_S = 60;
 
@@ -20,12 +22,15 @@ export function createPaymentChecker(deps: {
   problems: Problems;
   resolver: AccountedResolver;
   now: () => number;
+  deadlineMs?: number;
 }): () => Promise<void> {
-  const { store, chain, problems, resolver, now } = deps;
+  const { store, chain, problems, resolver, now, deadlineMs = DEADLINE_MS } = deps;
   /** Failed payments whose authorization has expired unused. After a restart each is checked once more. */
   const settled = new Set<string>();
   /** Reported as intercepted, and nobody has returned the money or found the authorization cancelled yet. */
   const intercepted = new Set<string>();
+  /** The last payment that had its turn. The next step goes on after it, so that nobody waits forever. */
+  let lastId = "";
 
   return async function step(): Promise<void> {
     const startedAt = now();
@@ -39,20 +44,45 @@ export function createPaymentChecker(deps: {
     }
     if (payments.length === 0) return;
 
-    const block = await chain.latestBlock();
+    const deadline = new AbortController();
+    const timer = setTimeout(
+      () => deadline.abort(new Error("the check of payments took too long")),
+      deadlineMs,
+    );
+    try {
+      await checkInTurn(payments, startedAt, deadline.signal);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  async function checkInTurn(payments: Payment[], startedAt: number, signal: AbortSignal) {
+    const reads = chain.until(signal);
+    const block = await reads.latestBlock();
+    const turns = [
+      ...payments.filter(({ id }) => id > lastId),
+      ...payments.filter(({ id }) => id <= lastId),
+    ];
     const errors: unknown[] = [];
-    for (let first = 0; first < payments.length; first += AT_ONCE) {
+    for (let first = 0; first < turns.length; first += AT_ONCE) {
       if (now() - startedAt > START_LIMIT_MS) break;
+      const group = turns.slice(first, first + AT_ONCE);
+      lastId = group.at(-1)?.id ?? lastId;
       const results = await Promise.allSettled(
-        payments.slice(first, first + AT_ONCE).map((payment) => check(payment, block)),
+        group.map((payment) => check(payment, block, reads, signal)),
       );
       for (const result of results) if (result.status === "rejected") errors.push(result.reason);
     }
     // One payment that cannot be checked must not hide the others, and must not go unnoticed either.
     if (errors.length > 0) throw errors[0];
-  };
+  }
 
-  async function check(payment: Payment, block: Block): Promise<void> {
+  async function check(
+    payment: Payment,
+    block: Block,
+    reads: CheckReads,
+    signal: AbortSignal,
+  ): Promise<void> {
     const { id, state } = payment;
     const hasFailed = state === "failed";
     const hasExpired = payment.validBefore * 1000n <= block.timestampMs;
@@ -64,13 +94,19 @@ export function createPaymentChecker(deps: {
       return;
     }
 
-    if (await chain.isAccounted(payment, block.number)) {
+    const [isAccounted, isUsed] = await Promise.all([
+      reads.isAccounted(payment, block.number),
+      reads.isUsed(payment, block.number),
+    ]);
+    // An answer that came too late changes nothing: this worker may have lost the lease by now.
+    signal.throwIfAborted();
+    if (isAccounted) {
       // The queue closes a payment that is on its way: it knows the transaction.
       if (state !== "sent") resolver.resolve(payment, block.number);
       return;
     }
     resolver.forget(payment);
-    if (await chain.isUsed(payment, block.number)) {
+    if (isUsed) {
       if (payment.reason !== "intercepted" && !store.fail(id, "intercepted")) return;
       intercepted.add(id);
       const { from, nonce, market } = payment;
