@@ -1,10 +1,10 @@
 {
   "unconfigured": {
-    "revision": 1,
     "generation": 1,
     "state": "unconfigured",
     "chainId": 84532,
     "address": null,
+    "accounts": [],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -13,16 +13,17 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "unconfigured-asked": {
-    "revision": 1,
     "generation": 1,
     "state": "unconfigured",
     "chainId": 84532,
     "address": null,
+    "accounts": [],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -31,6 +32,7 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": {
       "client": "claude-code"
     },
@@ -38,11 +40,11 @@
     "isSimulated": true
   },
   "unconfigured-asked-unknown": {
-    "revision": 1,
     "generation": 1,
     "state": "unconfigured",
     "chainId": 84532,
     "address": null,
+    "accounts": [],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -51,18 +53,19 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": {
       "client": null
     },
     "request": null,
     "isSimulated": true
   },
-  "importing": {
-    "revision": 1,
+  "unconfigured-problem": {
     "generation": 1,
-    "state": "importing",
+    "state": "unconfigured",
     "chainId": 84532,
     "address": null,
+    "accounts": [],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -71,16 +74,45 @@
       "policy": false,
       "signature": false
     },
+    "problem": "storage_unavailable",
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "importing": {
+    "generation": 1,
+    "state": "importing",
+    "chainId": 84532,
+    "address": null,
+    "accounts": [],
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "choosing-address": {
-    "revision": 1,
     "generation": 1,
     "state": "choosing_address",
     "chainId": 84532,
     "address": null,
+    "accounts": [
+      {
+        "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "name": "buyer"
+      },
+      {
+        "address": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "name": null
+      }
+    ],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -89,16 +121,17 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "verifying-policy": {
-    "revision": 1,
     "generation": 1,
     "state": "verifying_policy",
     "chainId": 84532,
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -107,16 +140,17 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "ready": {
-    "revision": 1,
     "generation": 1,
     "state": "ready",
     "chainId": 84532,
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
     "balance": "24750000",
     "maxPrice": "1000000",
     "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
@@ -125,16 +159,17 @@
       "policy": true,
       "signature": true
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "ready-no-balance": {
-    "revision": 1,
     "generation": 1,
     "state": "ready",
     "chainId": 84532,
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
     "balance": null,
     "maxPrice": "1000000",
     "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
@@ -143,16 +178,17 @@
       "policy": true,
       "signature": true
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "consent-pay": {
-    "revision": 1,
     "generation": 1,
     "state": "ready",
     "chainId": 84532,
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
     "balance": "24750000",
     "maxPrice": "1000000",
     "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
@@ -161,6 +197,7 @@
       "policy": true,
       "signature": true
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": {
       "kind": "pay",
@@ -176,11 +213,11 @@
     "isSimulated": true
   },
   "consent-open": {
-    "revision": 1,
     "generation": 1,
     "state": "ready",
     "chainId": 84532,
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
     "balance": "24750000",
     "maxPrice": "1000000",
     "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
@@ -189,6 +226,7 @@
       "policy": true,
       "signature": true
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": {
       "kind": "open",
@@ -202,11 +240,11 @@
     "isSimulated": true
   },
   "blocked": {
-    "revision": 1,
     "generation": 1,
     "state": "blocked",
     "chainId": 84532,
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
     "balance": "24750000",
     "maxPrice": "1000000",
     "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
@@ -215,16 +253,17 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "disabled": {
-    "revision": 1,
     "generation": 1,
     "state": "disabled",
     "chainId": 84532,
     "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -233,16 +272,17 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
   },
   "delete-pending": {
-    "revision": 1,
     "generation": 1,
     "state": "delete_pending",
     "chainId": 84532,
     "address": null,
+    "accounts": [],
     "balance": null,
     "maxPrice": null,
     "markets": [],
@@ -251,6 +291,7 @@
       "policy": false,
       "signature": false
     },
+    "problem": null,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true

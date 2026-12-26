@@ -1,20 +1,15 @@
 //! The consent window. It is a web view for the layout only: Rust draws its page, no script is allowed in it, and it has no
 //! permission in `capabilities/`. Rust sees the answer as an attempt to follow one of its two links.
 
-use super::{ConsentDesk, Decision, Screen, Serial, page};
-use crate::{
-    service::{Prompts, Service},
-    view::{Outcome, PendingRequest},
-};
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use super::{ConsentDesk, ConsentScreen, Decision, Serial, page};
+use crate::{Desk, view::PendingRequest};
+use std::time::{Duration, Instant};
 use tauri::{
     AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindowBuilder,
     http::{Response, StatusCode, header},
     webview::NewWindowResponse,
 };
+use youknow_wallet_host::WindowView;
 
 pub const SCHEME: &str = "consent";
 const LABEL: &str = "consent-";
@@ -23,13 +18,13 @@ const SETTLE: Duration = Duration::from_millis(700);
 
 pub struct TauriScreen<R: Runtime>(pub AppHandle<R>);
 
-impl<R: Runtime> Screen for TauriScreen<R> {
+impl<R: Runtime> ConsentScreen for TauriScreen<R> {
     fn announce(&self, request: Option<PendingRequest>) {
-        let service = self.0.state::<Arc<Service>>();
-        let is_new = request.is_some() && service.view().request != request;
-        service.set_request(request);
-        if is_new {
-            service.show();
+        let is_waiting = request.is_some();
+        let screen = &self.0.state::<Desk>().screen;
+        screen.announce(request);
+        if is_waiting {
+            youknow_wallet_host::Window::show(&**screen, WindowView::Setup);
         }
     }
     fn open(&self, serial: Serial) {
@@ -44,21 +39,6 @@ impl<R: Runtime> Screen for TauriScreen<R> {
     fn close(&self, serial: Serial) {
         if let Some(window) = self.0.get_webview_window(&label(serial)) {
             let _ = window.destroy();
-        }
-    }
-}
-
-/// The button of the page.
-pub struct ConsentPrompts<R: Runtime>(pub AppHandle<R>);
-impl<R: Runtime> Prompts for ConsentPrompts<R> {
-    fn choose_credentials(&self, _: u32) -> Outcome {
-        Outcome::Unavailable
-    }
-    fn review(&self, request: &PendingRequest, _: u32) -> Outcome {
-        if self.0.state::<ConsentDesk>().review(request.id()) {
-            Outcome::Started
-        } else {
-            Outcome::Stale
         }
     }
 }

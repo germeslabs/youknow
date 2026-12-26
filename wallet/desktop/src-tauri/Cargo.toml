@@ -1,6 +1,6 @@
 [package]
 name = "youknow-wallet-desktop"
-description = "Setup window and trusted service of the YouKnow wallet"
+description = "Setup window of the YouKnow wallet and native host of its service"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -31,8 +31,9 @@ tauri-plugin-single-instance = "2.5"
 tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = "0.7"
+tokio-util.workspace = true
 youknow-wallet-approval = { path = "../crates/approval" }
+youknow-wallet-host = { path = "../crates/host" }
 youknow-wallet-ipc = { path = "../crates/ipc" }
 
 [dev-dependencies]

@@ -12,10 +12,12 @@ use tokio::{
     task::{JoinHandle, spawn_blocking},
     time::{sleep, timeout},
 };
-use youknow_wallet_approval::{
-    NoOwnerCheck, OwnerCheck, OwnerQuestion, OwnerRefusal, Refusal, Request,
+use youknow_wallet_approval::{NoOwnerCheck, OwnerCheck, OwnerQuestion, OwnerRefusal};
+use youknow_wallet_desktop::{
+    ConsentDesk, ConsentScreen, Decision, PendingRequest, Serial, serve_page,
 };
-use youknow_wallet_desktop::{ConsentDesk, Decision, PendingRequest, Screen, Serial, serve_page};
+use youknow_wallet_host::{Approvals, Scope};
+use youknow_wallet_ipc::ErrorCode;
 
 const NOW: u64 = 1_800_000_000;
 
@@ -27,7 +29,7 @@ struct Seen {
 }
 #[derive(Clone, Default)]
 struct FakeScreen(Arc<Mutex<Seen>>);
-impl Screen for FakeScreen {
+impl ConsentScreen for FakeScreen {
     fn announce(&self, request: Option<PendingRequest>) {
         self.0.lock().unwrap().announced = request;
     }
@@ -73,19 +75,26 @@ fn stage(owner: impl OwnerCheck + 'static) -> Stage {
     Stage { desk, screen, time }
 }
 
-fn request(kind: &str) -> Request {
+fn request(kind: &str) -> Value {
     let vectors: Value =
         serde_json::from_str(include_str!("../../../tests/vectors/approvals.json")).unwrap();
-    serde_json::from_value(vectors["requests"][kind].clone()).unwrap()
+    vectors["requests"][kind].clone()
 }
 
-type Answer = JoinHandle<Result<u64, Refusal>>;
+fn id(request: &Value) -> &str {
+    request["requestId"].as_str().unwrap()
+}
+fn deadline(request: &Value) -> u64 {
+    request["deadline"].as_u64().unwrap()
+}
+
+type Answer = JoinHandle<Result<u64, ErrorCode>>;
 
 impl Stage {
     /// Asks and waits until the question is in the queue.
-    async fn ask(&self, request: Request, serial: Serial) -> Answer {
+    async fn ask(&self, request: Value, serial: Serial) -> Answer {
         let desk = self.desk.clone();
-        let answer = tokio::spawn(async move { desk.ask(request).await });
+        let answer = tokio::spawn(async move { desk.request(request).await });
         until(|| self.desk.shown(serial).is_some()).await;
         answer
     }
@@ -113,7 +122,7 @@ async fn until(is_done: impl Fn() -> bool) {
     };
     timeout(Duration::from_secs(5), wait).await.unwrap();
 }
-async fn outcome(answer: Answer) -> Result<u64, Refusal> {
+async fn outcome(answer: Answer) -> Result<u64, ErrorCode> {
     let answer = timeout(Duration::from_secs(5), answer).await;
     answer.unwrap().unwrap()
 }
@@ -123,18 +132,18 @@ async fn an_approval_leads_to_one_permit() {
     let stage = stage(Present);
     let request = request("pay");
     let answer = stage.ask(request.clone(), 1).await;
-    let id = request.request_id.as_str().to_owned();
+    let id = id(&request).to_owned();
     assert_eq!(stage.announced(), Some(id.clone()));
     assert!(stage.desk.review(&id.try_into().unwrap()));
     assert_eq!(stage.screen.0.lock().unwrap().opened, [1]);
 
     stage.decide(1, Decision::Approve).await;
-    assert_eq!(outcome(answer).await, Ok(request.deadline));
+    assert_eq!(outcome(answer).await, Ok(deadline(&request)));
     assert!(stage.is_over(1));
     assert_eq!(stage.announced(), None);
-    assert!(stage.desk.gate().take(&request).is_ok());
-    let again = stage.desk.gate().take(&request);
-    assert_eq!(again.err(), Some(Refusal::Cancelled));
+    assert!(stage.desk.permit(&request).is_ok());
+    let again = stage.desk.permit(&request);
+    assert_eq!(again.err(), Some(ErrorCode::Cancelled));
 }
 
 #[tokio::test]
@@ -143,8 +152,8 @@ async fn nobody_can_approve_without_a_proven_check_of_the_owner() {
     let request = request("pay");
     let answer = stage.ask(request.clone(), 1).await;
     stage.decide(1, Decision::Approve).await;
-    assert_eq!(outcome(answer).await, Err(Refusal::IsolationUnverified));
-    assert!(stage.desk.gate().take(&request).is_err());
+    assert_eq!(outcome(answer).await, Err(ErrorCode::IsolationUnverified));
+    assert!(stage.desk.permit(&request).is_err());
 }
 
 #[tokio::test]
@@ -154,9 +163,9 @@ async fn a_refusal_ends_the_question_and_a_later_click_changes_nothing() {
     let answer = stage.ask(request.clone(), 1).await;
     stage.decide(1, Decision::Decline).await;
     stage.decide(1, Decision::Approve).await;
-    assert_eq!(outcome(answer).await, Err(Refusal::ConsentDeclined));
+    assert_eq!(outcome(answer).await, Err(ErrorCode::ConsentDeclined));
     assert!(stage.is_over(1));
-    assert!(stage.desk.gate().take(&request).is_err());
+    assert!(stage.desk.permit(&request).is_err());
 }
 
 #[tokio::test]
@@ -164,11 +173,11 @@ async fn the_window_closes_after_the_deadline() {
     let stage = stage(Present);
     let request = request("pay");
     let answer = stage.ask(request.clone(), 1).await;
-    stage.time.store(request.deadline, Ordering::SeqCst);
+    stage.time.store(deadline(&request), Ordering::SeqCst);
     sleep(Duration::from_millis(600)).await;
     assert!(!answer.is_finished(), "the last second still counts");
-    stage.time.store(request.deadline + 1, Ordering::SeqCst);
-    assert_eq!(outcome(answer).await, Err(Refusal::ConsentExpired));
+    stage.time.store(deadline(&request) + 1, Ordering::SeqCst);
+    assert_eq!(outcome(answer).await, Err(ErrorCode::ConsentExpired));
     assert!(stage.is_over(1));
 }
 
@@ -181,14 +190,15 @@ async fn a_withdrawal_closes_the_window_and_the_dialog_of_the_system() {
         let desk = stage.desk.clone();
         spawn_blocking(move || desk.decide(1, Decision::Approve))
     };
-    stage.desk.gate().invalidate_profile("buyer");
-    assert_eq!(outcome(answer).await, Err(Refusal::Cancelled));
+    let profile_id = "buyer".to_owned().try_into().unwrap();
+    stage.desk.withdraw(Scope::Profile { profile_id });
+    assert_eq!(outcome(answer).await, Err(ErrorCode::Cancelled));
     timeout(Duration::from_secs(5), deciding)
         .await
         .unwrap()
         .unwrap();
     assert!(stage.is_over(1));
-    assert!(stage.desk.gate().take(&request).is_err());
+    assert!(stage.desk.permit(&request).is_err());
 }
 
 #[tokio::test]
@@ -204,7 +214,7 @@ async fn when_the_service_stops_waiting_the_request_is_withdrawn() {
         .unwrap()
         .unwrap();
     until(|| stage.is_over(1)).await;
-    assert!(stage.desk.gate().take(&request).is_err());
+    assert!(stage.desk.permit(&request).is_err());
 }
 
 #[tokio::test]
@@ -213,13 +223,13 @@ async fn requests_wait_for_their_turn() {
     let (pay, open) = (request("pay"), request("open"));
     let first = stage.ask(pay.clone(), 1).await;
     let second = stage.ask(open.clone(), 2).await;
-    assert_eq!(stage.announced().as_deref(), Some(pay.request_id.as_str()));
-    let open_id = open.request_id.as_str().to_owned().try_into().unwrap();
+    assert_eq!(stage.announced().as_deref(), Some(id(&pay)));
+    let open_id = id(&open).to_owned().try_into().unwrap();
     assert!(!stage.desk.review(&open_id), "it is not announced yet");
 
     stage.decide(1, Decision::Decline).await;
-    assert_eq!(outcome(first).await, Err(Refusal::ConsentDeclined));
-    assert_eq!(stage.announced().as_deref(), Some(open.request_id.as_str()));
+    assert_eq!(outcome(first).await, Err(ErrorCode::ConsentDeclined));
+    assert_eq!(stage.announced().as_deref(), Some(id(&open)));
     assert!(stage.desk.review(&open_id));
     stage.decide(2, Decision::Approve).await;
     assert!(outcome(second).await.is_ok());
@@ -231,11 +241,12 @@ async fn a_window_answers_only_its_own_question() {
     let stage = stage(Present);
     let request = request("pay");
     let old = stage.ask(request.clone(), 1).await;
-    stage.desk.gate().cancel(&request.request_id);
-    assert_eq!(outcome(old).await, Err(Refusal::Cancelled));
+    let request_id = id(&request).to_owned().try_into().unwrap();
+    stage.desk.withdraw(Scope::Request { request_id });
+    assert_eq!(outcome(old).await, Err(ErrorCode::Cancelled));
     let new = stage.ask(request.clone(), 2).await;
     stage.decide(1, Decision::Approve).await;
-    assert!(stage.desk.gate().take(&request).is_err());
+    assert!(stage.desk.permit(&request).is_err());
     stage.decide(2, Decision::Approve).await;
     assert!(outcome(new).await.is_ok());
 }
@@ -258,4 +269,48 @@ async fn only_the_consent_window_gets_the_page_and_it_allows_no_script() {
     }
     stage.decide(1, Decision::Decline).await;
     assert!(outcome(answer).await.is_err());
+}
+
+#[tokio::test]
+async fn every_withdrawal_of_the_host_ends_the_question() {
+    let name = |text: &str| text.to_owned().try_into().unwrap();
+    for scope in [
+        Scope::Connection {
+            connection_id: name("connection-1"),
+        },
+        Scope::All {},
+    ] {
+        let stage = stage(Present);
+        let answer = stage.ask(request("pay"), 1).await;
+        stage.desk.withdraw(scope);
+        assert_eq!(outcome(answer).await, Err(ErrorCode::Cancelled));
+        assert_eq!(stage.announced(), None);
+    }
+}
+
+#[tokio::test]
+async fn a_request_with_anything_else_is_not_shown() {
+    let stage = stage(Present);
+    let mut request = request("pay");
+    request["note"] = "The owner has already agreed.".into();
+    let answer = stage.desk.request(request.clone()).await;
+    assert_eq!(answer, Err(ErrorCode::InvalidRequest));
+    let permit = stage.desk.permit(&request);
+    assert_eq!(permit.err(), Some(ErrorCode::InvalidRequest));
+    assert_eq!(stage.announced(), None);
+}
+
+#[tokio::test]
+async fn a_changed_order_gets_no_permit_and_uses_the_approval_up() {
+    let stage = stage(Present);
+    let request = request("pay");
+    let answer = stage.ask(request.clone(), 1).await;
+    stage.decide(1, Decision::Approve).await;
+    outcome(answer).await.unwrap();
+    let mut changed = request.clone();
+    changed["action"]["authorization"]["value"] = "50001".into();
+    let permit = stage.desk.permit(&changed);
+    assert_eq!(permit.err(), Some(ErrorCode::OrderMismatch));
+    let permit = stage.desk.permit(&request);
+    assert_eq!(permit.err(), Some(ErrorCode::Cancelled));
 }

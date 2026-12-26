@@ -7,9 +7,11 @@ mod page;
 mod window;
 
 pub use window::serve_page;
-pub(crate) use window::{ConsentPrompts, SCHEME, TauriScreen};
+pub(crate) use window::{SCHEME, TauriScreen};
 
-use crate::view::{Asker, Client, PendingRequest};
+use crate::view::{Asker, PendingRequest};
+use serde::Deserialize;
+use serde_json::Value;
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -18,8 +20,10 @@ use std::{
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use youknow_wallet_approval::{
-    self as approval, Action, Gate, OwnerCheck, Prompt, Refusal, Request, Summary,
+    self as approval, Action, Gate, OwnerCheck, Prompt, Refusal, Request, SigningPermit, Summary,
 };
+use youknow_wallet_host::{Approvals, Client, Reply, Scope};
+use youknow_wallet_ipc::ErrorCode;
 
 /// How late the window may close after the deadline. A late answer is refused in any case.
 const TICK: Duration = Duration::from_millis(250);
@@ -28,7 +32,7 @@ const TICK: Duration = Duration::from_millis(250);
 pub type Serial = u64;
 
 /// The windows, as far as the desk needs them.
-pub trait Screen: Send + Sync + 'static {
+pub trait ConsentScreen: Send + Sync + 'static {
     /// The first request in the queue has changed.
     fn announce(&self, request: Option<PendingRequest>);
     /// Opens the consent window or brings it to the front.
@@ -55,13 +59,15 @@ struct Question {
 struct Queue {
     questions: VecDeque<Question>,
     last_serial: Serial,
+    /// The one that the main window shows.
+    announced: Option<Serial>,
 }
 
 struct Shared {
     gate: Gate,
     now: Box<dyn Fn() -> u64 + Send + Sync>,
     owner: Box<dyn OwnerCheck>,
-    screen: Box<dyn Screen>,
+    screen: Box<dyn ConsentScreen>,
     queue: Mutex<Queue>,
 }
 
@@ -75,7 +81,7 @@ impl ConsentDesk {
     pub fn new(
         now: impl Fn() -> u64 + Clone + Send + Sync + 'static,
         owner: Box<dyn OwnerCheck>,
-        screen: Box<dyn Screen>,
+        screen: Box<dyn ConsentScreen>,
     ) -> Self {
         Self {
             shared: Arc::new(Shared {
@@ -88,14 +94,15 @@ impl ConsentDesk {
         }
     }
 
-    /// To withdraw requests and to take the permit for a signature.
-    pub fn gate(&self) -> &Gate {
-        &self.shared.gate
+    /// The right to one signature, for `Cdp::open`. `request` is the whole request once more. It has to equal the approved
+    /// one, and the approval is used up, also by a wrong one.
+    pub fn permit(&self, request: &Value) -> Result<SigningPermit, ErrorCode> {
+        self.shared.gate.take(&parse(request)?).map_err(error_code)
     }
 
     /// Waits for the owner and returns when the approval ends, in Unix seconds. When the caller stops waiting, the request
     /// is withdrawn.
-    pub async fn ask(&self, request: Request) -> Result<u64, Refusal> {
+    async fn ask(&self, request: Request) -> Result<u64, Refusal> {
         let (mut turn, answer) = self.enqueue(request)?;
         let outcome = tokio::select! {
             // First, so that a withdrawal wins over an answer that came at the same time.
@@ -128,7 +135,7 @@ impl ConsentDesk {
             summary,
             prompt: Some((prompt, sender)),
         });
-        self.shared.announce(&queue);
+        self.shared.announce(&mut queue);
         drop(queue);
         let turn = Turn {
             shared: self.shared.clone(),
@@ -199,15 +206,54 @@ impl ConsentDesk {
     }
 }
 
+impl Approvals for ConsentDesk {
+    fn request(&self, request: Value) -> Reply<'_, u64> {
+        Box::pin(async move { self.ask(parse(&request)?).await.map_err(error_code) })
+    }
+    fn withdraw(&self, scope: Scope) {
+        let gate = &self.shared.gate;
+        match scope {
+            Scope::Request { request_id } => {
+                if let Ok(id) = request_id.as_str().to_owned().try_into() {
+                    gate.cancel(&id);
+                }
+            }
+            Scope::Connection { connection_id } => gate.disconnect(connection_id.as_str()),
+            Scope::Profile { profile_id } => gate.invalidate_profile(profile_id.as_str()),
+            Scope::All {} => gate.invalidate_all(),
+        }
+    }
+}
+
+fn parse(request: &Value) -> Result<Request, ErrorCode> {
+    Request::deserialize(request).map_err(|_| ErrorCode::InvalidRequest)
+}
+
+fn error_code(refusal: Refusal) -> ErrorCode {
+    match refusal {
+        Refusal::InvalidRequest => ErrorCode::InvalidRequest,
+        Refusal::OrderMismatch => ErrorCode::OrderMismatch,
+        Refusal::ConsentDeclined => ErrorCode::ConsentDeclined,
+        Refusal::ConsentExpired => ErrorCode::ConsentExpired,
+        Refusal::WalletLocked => ErrorCode::WalletLocked,
+        Refusal::IsolationUnverified => ErrorCode::IsolationUnverified,
+        Refusal::Cancelled => ErrorCode::Cancelled,
+    }
+}
+
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, Queue> {
         self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
     /// Under the lock, so that two changes are announced in their order.
-    fn announce(&self, queue: &Queue) {
+    fn announce(&self, queue: &mut Queue) {
         let first = queue.questions.front();
-        self.screen
-            .announce(first.map(|question| question.pending.clone()));
+        let serial = first.map(|question| question.serial);
+        if serial != queue.announced {
+            self.screen
+                .announce(first.map(|question| question.pending.clone()));
+            queue.announced = serial;
+        }
     }
 }
 
@@ -230,7 +276,7 @@ impl Drop for Turn {
                 .iter()
                 .position(|question| question.serial == self.serial);
             let removed = index.and_then(|index| queue.questions.remove(index));
-            self.shared.announce(&queue);
+            self.shared.announce(&mut queue);
             removed
         };
         // A withdrawn request can already have a successor with the same id, which has to stay.

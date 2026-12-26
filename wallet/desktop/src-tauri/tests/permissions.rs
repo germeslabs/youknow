@@ -1,26 +1,37 @@
 //! What the page can reach with the real configuration of the app: `tauri.conf.json`, `capabilities/` and the commands.
 
 use serde_json::{Value, json};
-use std::sync::Arc;
 use tauri::{
     WebviewWindow, WebviewWindowBuilder,
     ipc::{CallbackFn, InvokeBody},
     test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
     webview::InvokeRequest,
 };
+use youknow_wallet_approval::NoOwnerCheck;
 use youknow_wallet_desktop::*;
 
 struct Nobody;
 impl Window for Nobody {
     fn show(&self) {}
-    fn update(&self, _: &View) {}
+    fn update(&self, _: Option<&View>) {}
+}
+
+impl ConsentScreen for Nobody {
+    fn announce(&self, _: Option<PendingRequest>) {}
+    fn open(&self, _: Serial) {}
+    fn close(&self, _: Serial) {}
 }
 
 fn app() -> tauri::App<MockRuntime> {
-    let view = View::unconfigured(0);
-    let service = Service::new(view, Box::new(Nobody), Box::new(NoPrompts));
+    let home = tempfile::tempdir().unwrap();
+    let settings = Settings::load(home.path()).unwrap();
     with_commands(mock_builder())
-        .manage(Arc::new(service))
+        .manage(Desk::new(settings, Box::new(Nobody)))
+        .manage(ConsentDesk::new(
+            || 0,
+            Box::new(NoOwnerCheck),
+            Box::new(Nobody),
+        ))
         .build(context())
         .unwrap()
 }
@@ -57,15 +68,24 @@ fn the_page_reaches_its_commands_and_nothing_else() {
     let app = app();
     let main = window(&app, "main");
 
-    let view = invoke(&main, OWN_PAGE, "get_view", json!({})).unwrap();
-    assert_eq!(view["state"], "unconfigured");
-    let outcome = invoke(
-        &main,
-        OWN_PAGE,
-        "request_import",
-        json!({ "generation": 0 }),
+    // The wallet service does not run in this test.
+    assert_eq!(
+        invoke(&main, OWN_PAGE, "get_view", json!({})),
+        Ok(Value::Null)
     );
-    assert_eq!(outcome, Ok(json!("unavailable")));
+    let act = |action: Value| json!({ "generation": 0, "action": action });
+    let import = act(json!({ "kind": "import" }));
+    assert_eq!(
+        invoke(&main, OWN_PAGE, "act", import),
+        Ok(json!("unavailable"))
+    );
+    for wrong in [
+        json!({ "kind": "import", "path": "/tmp/key.json" }),
+        json!({ "kind": "approve", "requestId": "0a".repeat(16) }),
+        json!({ "kind": "choose_address", "address": "0x1" }),
+    ] {
+        assert!(invoke(&main, OWN_PAGE, "act", act(wrong)).is_err());
+    }
     let review = json!({ "generation": 0, "requestId": "0a".repeat(16) });
     let outcome = invoke(&main, OWN_PAGE, "request_review", review);
     assert_eq!(outcome, Ok(json!("stale")));
@@ -135,7 +155,7 @@ fn the_permissions_are_exactly_these() {
         capability["permissions"],
         json!([
             "allow-get-view",
-            "allow-request-import",
+            "allow-act",
             "allow-request-review",
             "allow-quit",
             "core:event:allow-listen",

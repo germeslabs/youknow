@@ -1,25 +1,30 @@
 use serde::{Deserialize, Serialize};
-use youknow_wallet_ipc::{Address, Checks, PositiveUsdc, ProfileState, Reference, RequestId, Usdc};
+use youknow_wallet_host::Client;
+use youknow_wallet_ipc::{
+    Address, Checks, ErrorCode, PositiveUsdc, ProfileState, Reference, RequestId, Usdc,
+};
 
-/// Everything the page of the window gets to know. `desktop/src/view.ts` reads it, and `desktop/fixtures/views.json`
-/// keeps both sides equal. It has no place for a key, a file name or a signature.
+/// Everything the page of the window gets to know, the twin of `wallet/src/contracts/public/view.ts`. The wallet service
+/// writes it, and `desktop/fixtures/views.json` keeps both sides equal. It has no place for a key, a file name or a signature.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct View {
-    /// Grows with every change. The page ignores an older one that arrives late.
-    pub revision: u32,
-    /// Of the profile. A button sends back the one that it was drawn for.
+    /// Of the profile, 0 before there is one. A button sends back the one that it was drawn for.
     pub generation: u32,
     pub state: ProfileState,
     pub chain_id: u32,
     pub address: Option<Address>,
+    /// The owner chooses one of them while the state is `choosing_address`.
+    pub accounts: Vec<Account>,
     pub balance: Option<Usdc>,
     pub max_price: Option<Usdc>,
     pub markets: Vec<Address>,
     pub checks: Checks,
+    /// Why the last step did not work.
+    pub problem: Option<ErrorCode>,
     /// The agent that has called `setup_wallet`.
     pub setup_asked_by: Option<Asker>,
-    /// What waits for the owner. The page only shows it: the decision is made in a prompt of the system.
+    /// What waits for the owner. Set by `Screen::announce` and never by the service. The page only shows it: the decision is made in a prompt of the system.
     pub request: Option<PendingRequest>,
     pub is_simulated: bool,
 }
@@ -30,11 +35,11 @@ pub struct Asker {
     /// `None` until the system can prove which program it is: W06, W07 and W08.
     pub client: Option<Client>,
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Client {
-    Codex,
-    ClaudeCode,
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Account {
+    pub address: Address,
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,35 +75,13 @@ impl PendingRequest {
     }
 }
 
-/// Base Sepolia, the only network of the first release.
-pub const CHAIN_ID: u32 = 84_532;
-
-impl View {
-    pub fn unconfigured(generation: u32) -> Self {
-        Self {
-            revision: 0,
-            generation,
-            state: ProfileState::Unconfigured,
-            chain_id: CHAIN_ID,
-            address: None,
-            balance: None,
-            max_price: None,
-            markets: Vec::new(),
-            checks: Checks::default(),
-            setup_asked_by: None,
-            request: None,
-            is_simulated: false,
-        }
-    }
-}
-
 /// The answer to a button of the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Outcome {
-    /// A prompt of the system is open, and the owner goes on there.
+    /// The next view, or a prompt of the system, shows what comes of it.
     Started,
-    /// This build has no such prompt.
+    /// Not now, or not in this build.
     Unavailable,
     /// The page showed something that is no longer true.
     Stale,

@@ -47,10 +47,11 @@ text. The formats and the refusals are in [`approvals.json`](../../../wallet/tes
   is no answer: the request goes on waiting until its deadline.
 - After "Pay" the system checks the owner, see `OwnerCheck` in the library. Until W06, W07 and W08 are connected, the only
   check refuses with `isolation_unverified`, and nothing can be signed.
-- Not built yet: the calls of the host channel and the process that signs. Only Linux was tried with a real window.
+- `ConsentDesk` in `src-tauri/src/consent.rs` is the `Approvals` of the host. Its `permit` gives `Cdp::open` the right to the
+  one approved call. Not built yet: the process that signs, and the line in `Desk::new` that puts the desk into the host. Only Linux was tried with a real window.
 
-To see it, in `wallet/`: `pnpm build:window`, then in `wallet/desktop/`
-`YOUKNOW_WALLET_ASK=pay cargo run -p youknow-wallet-desktop --features simulation,tauri/custom-protocol`, or `open` instead
+To see it, in `wallet/`: `pnpm build`, then in `wallet/desktop/`
+`YOUKNOW_WALLET_VIEW=ready YOUKNOW_WALLET_ASK=pay cargo run -p youknow-wallet-desktop --features simulation,tauri/custom-protocol`, or `open` instead
 of `pay`.
 
 ## Implementation handoff

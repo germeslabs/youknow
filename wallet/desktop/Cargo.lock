@@ -3347,6 +3347,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-link 0.101.0",
@@ -4261,6 +4262,21 @@ dependencies = [
  "tokio",
  "tokio-util",
  "youknow-wallet-approval",
+ "youknow-wallet-host",
+ "youknow-wallet-ipc",
+]
+
+[[package]]
+name = "youknow-wallet-host"
+version = "0.0.0"
+dependencies = [
+ "interprocess",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
  "youknow-wallet-ipc",
 ]
 
@@ -4276,7 +4292,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
- "tokio-util",
  "widestring",
 ]
 

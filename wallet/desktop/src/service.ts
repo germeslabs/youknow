@@ -1,21 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { z } from "zod";
-import { type View, viewSchema } from "./view";
+import { type View, viewSchema } from "#/contracts/public";
 
 const outcomeSchema = z.enum(["started", "unavailable", "stale"]);
-/** `failed` is ours: the service did not answer, or not in the agreed form. */
+/** `failed` is ours: the host did not answer, or not in the agreed form. */
 export type Outcome = z.infer<typeof outcomeSchema> | "failed";
+
+/** The buttons for which the wallet service has something to do. */
+export type Action = { kind: "import" | "reconnect" } | { kind: "choose_address"; address: string };
 
 /** All that this page can do. Nothing here takes a file, a text to sign or a consent. */
 export type Service = {
-  getView: () => Promise<View>;
+  /** Null while the wallet service is not running. */
+  getView: () => Promise<View | null>;
   /** Returns the function that stops listening. */
-  onView: (listener: (view: View) => void) => Promise<() => void>;
-  requestImport: (view: View) => Promise<Outcome>;
+  onView: (listener: (view: View | null) => void) => Promise<() => void>;
+  act: (view: View, action: Action) => Promise<Outcome>;
   requestReview: (view: View, requestId: string) => Promise<Outcome>;
   quit: () => Promise<void>;
 };
+
+const shownSchema = viewSchema.nullable();
 
 const ask = async (command: string, input: Record<string, unknown>): Promise<Outcome> => {
   try {
@@ -26,13 +32,13 @@ const ask = async (command: string, input: Record<string, unknown>): Promise<Out
 };
 
 export const tauriService: Service = {
-  getView: async () => viewSchema.parse(await invoke("get_view")),
+  getView: async () => shownSchema.parse(await invoke("get_view")),
   onView: (listener) =>
     listen("view", ({ payload }) => {
-      const view = viewSchema.safeParse(payload);
+      const view = shownSchema.safeParse(payload);
       if (view.success) listener(view.data);
     }),
-  requestImport: ({ generation }) => ask("request_import", { generation }),
+  act: ({ generation }, action) => ask("act", { generation, action }),
   requestReview: ({ generation }, requestId) => ask("request_review", { generation, requestId }),
   quit: async () => {
     await invoke("quit");
