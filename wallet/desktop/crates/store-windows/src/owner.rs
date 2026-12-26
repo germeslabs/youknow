@@ -88,15 +88,17 @@ pub fn verify(
     request: &OwnerRequest,
     is_cancelled: impl Fn() -> bool,
 ) -> Result<OwnerPresence, OwnerRefusal> {
-    require_unlocked()?;
+    let check = || check_request(session::current(), is_cancelled(), request.deadline);
+    check()?;
     let unsupported = |_| OwnerRefusal::Unsupported;
     let availability = UserConsentVerifier::CheckAvailabilityAsync().map_err(unsupported)?;
-    let availability = wait(&availability, request.deadline, &is_cancelled)?;
+    let availability = wait(&availability, &check)?;
     if availability != UserConsentVerifierAvailability::Available {
         return Err(OwnerRefusal::Unsupported);
     }
     let verifier =
         factory::<UserConsentVerifier, IUserConsentVerifierInterop>().map_err(unsupported)?;
+    check()?;
     // SAFETY: Windows checks the handle. A wrong one gives an error.
     let answer: IAsyncOperation<UserConsentVerificationResult> = unsafe {
         verifier.RequestVerificationForWindowAsync(
@@ -105,17 +107,22 @@ pub fn verify(
         )
     }
     .map_err(unsupported)?;
-    interpret(wait(&answer, request.deadline, &is_cancelled)?)?;
-    // The answer may have arrived together with a lock or the deadline.
-    require_unlocked()?;
-    if Instant::now() >= request.deadline {
-        return Err(OwnerRefusal::Expired);
-    }
+    interpret(wait(&answer, &check)?)?;
     Ok(OwnerPresence::of(request))
 }
 
-fn require_unlocked() -> Result<(), OwnerRefusal> {
-    match session::current() {
+fn check_request(
+    state: SessionState,
+    cancelled: bool,
+    deadline: Instant,
+) -> Result<(), OwnerRefusal> {
+    if cancelled {
+        return Err(OwnerRefusal::Cancelled);
+    }
+    if Instant::now() >= deadline {
+        return Err(OwnerRefusal::Expired);
+    }
+    match state {
         SessionState::Unlocked => Ok(()),
         SessionState::Locked => Err(OwnerRefusal::Locked),
         SessionState::Unknown => Err(OwnerRefusal::Unsupported),
@@ -131,30 +138,25 @@ fn interpret(answer: UserConsentVerificationResult) -> Result<(), OwnerRefusal> 
     }
 }
 
-/// Closes the dialog when the time is over or the request is cancelled. An answer that comes later is lost.
+/// Cancel on the first observed lock, timeout or cancellation, even if the desktop later unlocks.
 fn wait<T: RuntimeType + 'static>(
     operation: &IAsyncOperation<T>,
-    deadline: Instant,
-    is_cancelled: impl Fn() -> bool,
+    check: &impl Fn() -> Result<(), OwnerRefusal>,
 ) -> Result<T, OwnerRefusal> {
     loop {
-        let refusal = if is_cancelled() {
-            Some(OwnerRefusal::Cancelled)
-        } else if Instant::now() >= deadline {
-            Some(OwnerRefusal::Expired)
-        } else {
-            None
-        };
-        if let Some(refusal) = refusal {
+        if let Err(refusal) = check() {
             let _ = operation.Cancel();
             return Err(refusal);
         }
         match operation.Status() {
             Ok(AsyncStatus::Started) => thread::sleep(Duration::from_millis(50)),
             Ok(AsyncStatus::Completed) => {
-                return operation
+                let answer = operation
                     .GetResults()
-                    .map_err(|_| OwnerRefusal::Unsupported);
+                    .map_err(|_| OwnerRefusal::Unsupported)?;
+                // A cancellation or lock may have arrived together with the answer.
+                check()?;
+                return Ok(answer);
             }
             _ => return Err(OwnerRefusal::Unsupported),
         }
@@ -186,6 +188,31 @@ mod tests {
             "the profile was imported again"
         );
         assert!(!presence().allows("one", 4, request.deadline));
+    }
+
+    #[test]
+    fn a_completed_answer_cannot_override_a_late_refusal() {
+        use SessionState::{Locked, Unknown, Unlocked};
+        use std::cell::Cell;
+
+        let deadline = request().deadline;
+        for (state, cancelled, end, refusal) in [
+            (Unlocked, true, deadline, OwnerRefusal::Cancelled),
+            (Locked, false, deadline, OwnerRefusal::Locked),
+            (Unknown, false, deadline, OwnerRefusal::Unsupported),
+            (Unlocked, false, Instant::now(), OwnerRefusal::Expired),
+        ] {
+            let first = Cell::new(true);
+            let answer = IAsyncOperation::ready(Ok(UserConsentVerificationResult::Verified));
+            let result = wait(&answer, &|| {
+                if first.replace(false) {
+                    Ok(())
+                } else {
+                    check_request(state, cancelled, end)
+                }
+            });
+            assert_eq!(result, Err(refusal));
+        }
     }
 
     #[test]
