@@ -1,37 +1,14 @@
 // @vitest-environment jsdom
 
-import {
-	act,
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-} from "@testing-library/react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { MarketRound } from "#/features/rounds";
+import type { MarketEntry, MarketRound } from "#/features/rounds";
 import { Deals } from "./deals";
 import { toMarket } from "./model";
 import { PageContext } from "./page-context";
-import type { Navigation } from "./view";
-
-let isPhone = false;
-const listeners = new Set<() => void>();
-const resize = (next: boolean) =>
-	act(() => {
-		isPhone = next;
-		for (const listener of listeners) listener();
-	});
+import { type Navigation, pathOf, type View } from "./view";
 
 beforeEach(() => {
-	isPhone = false;
-	vi.stubGlobal("matchMedia", () => ({
-		get matches() {
-			return isPhone;
-		},
-		addEventListener: (_: string, run: () => void) => listeners.add(run),
-		removeEventListener: (_: string, run: () => void) => listeners.delete(run),
-	}));
 	vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
 	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
@@ -45,7 +22,12 @@ const START = Date.UTC(2026, 11, 26, 10) / 1000;
 const address = (digit: number) => `0x${`${digit}`.repeat(40)}` as const;
 
 /** A finished ten-minute round, number 1 ends at 10:10 UTC. Its buyer paid 1 USDC and got `back`. */
-const roundOf = (number: number, back: number): MarketRound => ({
+const roundOf = (
+	number: number,
+	back: number,
+	change: Partial<MarketRound> = {},
+	probs: number[] = [],
+): MarketRound => ({
 	chainId: 84532,
 	market: address(1),
 	roundId: `${number}`,
@@ -62,20 +44,18 @@ const roundOf = (number: number, back: number): MarketRound => ({
 			price: 1_000_000,
 			maxCopies: 5,
 			envelopeReady: true,
-			probs: [],
+			probs,
 			score: 1 - back,
 			purchases: [
 				{ buyer: address(3), time: START, back: Math.round(back * 1e6) },
 			],
 		},
 	],
+	...change,
 });
 
-const pageOf = (count: number, backOf: (number: number) => number) => {
-	const now = START + count * 600 + 60;
-	const rounds = Array.from({ length: count }, (_, i) =>
-		roundOf(i + 1, backOf(i + 1)),
-	);
+const show = (rounds: MarketRound[]) => {
+	const now = START + rounds.length * 600 + 60;
 	const market = toMarket({
 		now,
 		asOf: now,
@@ -84,77 +64,113 @@ const pageOf = (count: number, backOf: (number: number) => number) => {
 		testWallets: {},
 	});
 	const navigation = {
-		linkTo: () => ({ href: "/deals", onClick: () => {} }),
+		linkTo: ({ card }: Partial<View>) => ({
+			href: pathOf({ tab: "deals", card: card ?? null, isConnecting: false }),
+			onClick: () => {},
+		}),
 	} as unknown as Navigation;
-	return (
+	render(
 		<PageContext value={{ market, now, navigation }}>
 			<Deals />
-		</PageContext>
+		</PageContext>,
 	);
 };
+const several = (count: number, backOf: (number: number) => number) =>
+	Array.from({ length: count }, (_, i) => roundOf(i + 1, backOf(i + 1)));
 
-const columns = () => screen.getAllByRole("button", { name: /^Round that/ });
-const chosen = () => {
-	const pressed = screen.getAllByRole("button", { pressed: true });
-	expect(pressed).toHaveLength(1);
-	return pressed[0]?.getAttribute("aria-label");
+const part = (title: string) => {
+	const section = screen
+		.getByRole("heading", { name: title })
+		.closest("section");
+	if (!section) throw new Error("Not a section");
+	return section;
 };
-/** The amount of round N is 0.N USDC, so every column has its own. */
-const extra = (number: number) => 1 + number / 10;
+/** The rounds of the chart, first those for a wide screen and then those for a phone. */
+const waves = () =>
+	within(part("Who got the money"))
+		.getAllByRole("list")
+		.map((list) => within(list).getAllByRole("listitem"));
 
-it("shows the details of the last round, then of the chosen one", () => {
-	render(pageOf(3, extra));
-	expect(chosen()).toContain("0.30 USDC extra");
-	expect(screen.getByText("1.30 back of 1.00")).toBeTruthy();
-	fireEvent.click(columns()[1] as HTMLElement);
-	expect(chosen()).toContain("0.20 USDC extra");
-	expect(screen.getByText("1.20 back of 1.00")).toBeTruthy();
-	expect(screen.queryByText("1.30 back of 1.00")).toBeNull();
+it("shows ten rounds, and the last five of them on a phone", () => {
+	show(several(12, (number) => 1 + number / 10));
+	const [wide, phone] = waves();
+	expect(wide).toHaveLength(10);
+	expect(phone).toHaveLength(5);
+	expect(wide?.at(-1)?.textContent).toMatch(/^1\.20 .*0\.00 .*1 of 1$/);
+	expect(phone?.at(-1)?.textContent).toBe(wide?.at(-1)?.textContent);
 });
 
-it("keeps the choice by round until the round leaves the ten", () => {
-	const { rerender } = render(pageOf(10, extra));
-	fireEvent.click(columns()[1] as HTMLElement);
-	expect(chosen()).toContain("0.20 USDC extra");
-	rerender(pageOf(11, extra));
-	expect(columns()).toHaveLength(10);
-	expect(chosen()).toContain("0.20 USDC extra");
-	rerender(pageOf(12, extra));
-	expect(chosen()).toContain("1.20 USDC extra");
-	expect(screen.getByText("2.20 back of 1.00")).toBeTruthy();
+it("gives the money of a wrong forecast to the buyer and of a right one to the seller", () => {
+	show([roundOf(1, 1.5), roundOf(2, 0.4)]);
+	const [first, second] = waves()[0] ?? [];
+	expect(first?.textContent).toMatch(/^0\.50 .*0\.00 .*1 of 1$/);
+	expect(second?.textContent).toMatch(/^0\.00 .*0\.60 .*0 of 1$/);
 });
 
-it("follows the last round when a phone has no room for the chosen one", () => {
-	render(pageOf(10, extra));
-	fireEvent.click(columns()[0] as HTMLElement);
-	expect(chosen()).toContain("0.10 USDC extra");
-	resize(true);
-	expect(columns()).toHaveLength(6);
-	expect(chosen()).toContain("1.00 USDC extra");
-	expect(screen.getByText("2.00 back of 1.00")).toBeTruthy();
+it("draws no line through a single round", () => {
+	show(several(1, () => 1.5));
+	expect(screen.queryByText("Who got the money")).toBeNull();
 });
 
-it("hides what a phone has no room for already in the page from the server", () => {
-	document.body.innerHTML = renderToStaticMarkup(pageOf(10, extra));
-	const hidden = columns().filter(({ className }) =>
-		className.includes("max-md:hidden"),
-	);
-	expect(columns()).toHaveLength(10);
-	expect(hidden).toHaveLength(4);
-	document.body.innerHTML = "";
+it("lists the finished deals and what the buyer got", () => {
+	show([roundOf(1, 1.5), roundOf(2, 0.4)]);
+	const rows = within(part("How the last deals ended")).getAllByRole("link");
+	expect(rows.map((row) => row.getAttribute("href"))).toEqual([
+		"/deals/forecast-1-111111",
+		"/deals/forecast-2-111111",
+	]);
+	expect(rows[0]?.textContent).toContain("+0.50 USDC");
+	expect(rows[1]?.textContent).toContain("−0.60 USDC");
 });
 
-it("promises nothing when no round paid extra", () => {
-	const { container } = render(pageOf(2, () => 0.5));
-	expect(columns()).toHaveLength(2);
-	expect(screen.queryByText(/These paid the most/)).toBeNull();
-	for (const bar of container.querySelectorAll<HTMLElement>(
-		"[data-slot=column-chart-bar]",
-	))
-		expect(bar.style.height).toBe("4px");
+it("does not call a seller right when a round was cancelled", () => {
+	show([roundOf(1, 1, { isVoided: true }), roundOf(2, 1.5)]);
+	const [row] = within(part("How the last deals ended")).getAllByRole("link");
+	expect(row?.textContent).toContain("money back");
+	expect(row?.textContent).not.toContain("seller was right");
 });
 
-it("leaves the section out without finished rounds", () => {
-	render(pageOf(0, extra));
-	expect(screen.queryByText("Extra paid to buyers, by round")).toBeNull();
+const coin = (symbol: string, up: boolean, endPrice: number) => ({
+	symbol,
+	startPrice: 100,
+	endPrice,
+	up,
+});
+const forecast = (entryId: string, probs: number[]): MarketEntry => ({
+	entryId,
+	seller: address(Number(entryId)),
+	price: 100_000,
+	maxCopies: 5,
+	envelopeReady: true,
+	probs,
+	score: 0,
+	purchases: [],
+});
+
+it("counts who was right about each coin, without those who took no side", () => {
+	show([
+		roundOf(1, 1, {
+			assets: [coin("BTC", true, 101), coin("ETH", false, 99)],
+			entries: [
+				forecast("2", [8000, 7000]),
+				forecast("3", [6000, 5000]),
+				forecast("4", [3000, 2000]),
+			],
+		}),
+	]);
+	const text = part("Who saw it coming").textContent;
+	expect(text).toContain("BTCrose +1.000%2 of 3 sellers right");
+	expect(text).toContain("ETHfell −1.000%1 of 2 sellers right");
+});
+
+it("says nothing about a round whose forecasts nobody opened", () => {
+	const [round] = several(1, () => 1.5);
+	if (!round) throw new Error("No round");
+	show([
+		{
+			...round,
+			entries: round.entries.map((entry) => ({ ...entry, probs: null })),
+		},
+	]);
+	expect(screen.queryByText("Who saw it coming")).toBeNull();
 });

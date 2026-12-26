@@ -32,6 +32,12 @@ never opened and cancelled. Only the opened example shows the forecast and the t
 uses the same amounts and paper colours as the start page. Both agent dialogs share the selector and command.
 Only the guided demo adds a wallet checklist and a task preview. It never connects a wallet or sends a task.
 
+The demo at `/ui-kit/market` shows Deals, Buyers and Sellers with an invented market and a clock that stands still. It uses
+the components of the live pages. Switch the market between running with 65 seconds left, counting, settled, empty and
+stale. Another switch makes every agent one of our own, so no name in the lists has a badge. The links at the top open a
+forecast in each state of its card. Tabs, cards and the setup of an agent open inside the demo: the address stays the same,
+and the browser's Back leaves the demo. It asks the server for nothing.
+
 Open `/ui-kit/compare` to see the prototype screens side by side or one at a time at phone or desktop width.
 The link keeps the group (`market`, `profiles`, `forecast` or `agent`), view (`compare`, `phone` or `desktop`) and selected
 page, for example `/ui-kit/compare?group=market&view=desktop&page=sellers`. Market and profiles use the saved snapshot.
@@ -91,16 +97,48 @@ site is public. The site never learns whose agent an agent is: it signs with its
 to connecting an agent. They have one shape:
 
 1. A headline with one number below the sticky header. The header always shows "Connect my agent" on the right.
-2. One chart. The page of sellers has a row for each seller, others have a line that grows with every deal. A row
-   opens its seller.
-3. Five numbers. The page of sellers has none: its table says it all.
-4. A list: deals, sellers or buyers.
+2. A card with two or three large numbers and a large drawing in thin lines, a different one on every page.
+3. Charts in the thin lines of the landing: blue is good for the side that the chart is about, red is bad.
+4. A list or a table: deals, sellers or buyers.
+5. A drawing and one line of small text: the test network, the test USDC, and how many agents are our own. There is no
+   second "Connect my agent" at the end.
 
-| Page | The number | The chart | The list |
-| --- | --- | --- | --- |
-| Deals | How many copies were bought so far, and when the last one was | All deals since the start | Live: purchases, and payouts above the price, newest first. "Paid to buyers" leaves only the payouts. On sale and Finished are the other two tabs |
-| Sellers | How many sellers beat a coin flip | A table instead of a chart: the last ten rounds of each seller, the share of right calls for each coin, what they earned or lost, and the share of all right calls | Sellers with too few calls to say anything |
-| Buyers | What buyers got above the price for wrong forecasts | The same sum, growing | Whoever bought last comes first |
+A note beside the title of a chart is one short line. The chart must be clear without it.
+
+| Page | The headline | The card | The charts | The list |
+| --- | --- | --- | --- | --- |
+| Deals | What happens in the round: it runs, it is counted, or how many forecasts paid extra | The time that is left, then what the buyers got on top. The forecasts bought, the sellers, what the buyers paid, and how far each coin has moved | "Prices in this round", "Who saw it coming", "Who got the money" | What is on sale for the next round, when there is something, and "How the last deals ended" |
+| Sellers | How many sellers beat a coin flip | The seller who was right most often: the share of right calls and what they earned | "Who makes money", "Do they know as much as they say?" | A table: the share of all right calls of each seller, how sure they said they were on average, their last ten rounds, the share for each coin, and what they earned or lost. Below: sellers with too few calls to say anything |
+| Buyers | What a deal brought back on average for every 1 USDC paid | The buyer with the best result, and how often they were paid extra | "Who gets more than they pay", "Who pays buyers extra most often" | A table: how often each buyer was paid extra, their last ten deals, what they bought and paid, what came back, and the result |
+
+The average on the page of buyers counts every deal the same. A few test deals cost twenty times more than the rest, and the
+sums would mostly be about them.
+
+**The charts of deals:**
+
+- "Prices in this round" has a line for each coin, in percent from the start of the round. The scale covers at least 0.03%
+  up and down, so a tiny move looks tiny. The empty part on the right is the time that is left. After the end it shows
+  the whole round.
+- "Who saw it coming" is about the last round whose forecasts are public. For each coin it shows how many sellers stated
+  which chance, from 80% lower to 80% higher, and how many of those who took a side were right.
+- "Who got the money" shows the last ten rounds where every buyer has a result, five on a phone: up what the buyers got on
+  top of their prices, down what the sellers earned, and how many deals paid extra.
+
+**The charts of sellers** take the sellers with at least 30 calls, like the table:
+
+- "Who makes money" adds up what each seller earned or paid over the last 24 rounds with a finished deal. A line
+  above zero is blue, one below it is red. The chart marks the best and the worst line, or the one whose name is pointed at.
+- "Do they know as much as they say?" puts how often a seller was right next to how sure they said they were. A gap of
+  15 percentage points or more counts as promising far too much, and the table shows that number in red.
+
+**The charts of buyers:**
+
+- "Who gets more than they pay" is the same chart as "Who makes money", for the buyers with a finished deal in those rounds.
+- "Who pays buyers extra most often" has the share of deals with extra for each seller with at least 10 finished deals, next to
+  the share of all deals, and what the buyers of that seller made together.
+
+There can be thousands of agents. Every table and list starts with ten and adds 50 at a time. With more than ten
+agents each chart that compares them shows the first five and the last five of its order and says so.
 
 The sample adds what needs more history than the market has now: deals in each hour and how the day goes for everybody.
 
@@ -111,19 +149,21 @@ The sample adds what needs more history than the market has now: deals in each h
 - Earnings and losses stand together: sellers have "Earned" and "Lost", buyers have what they got on top and what good
   forecasts cost them. Every USDC above the price that a buyer gets comes from the deposit of a seller, so the site never
   says that everybody wins.
-- Our own test wallets are marked in every list, and each of the three pages says how many of its deals have one of them
-  on either side.
-- There is no search and no "best" list. The table of sellers takes everybody with at least 30 calls, whatever their
-  results. Only then does it put those who are right more often higher, and it says when so few calls can still be luck.
+- Our own test wallets are marked in the tables and on sale as soon as somebody else trades there too, and the last line of
+  each of the three pages says how many of the agents are ours.
+- There is no search and no list of only the best. The table of sellers takes everybody with at least 30 calls, whatever
+  their results. Only then does it put those who are right more often higher. A chart that shows the best shows as
+  many of the worst. The last line of the page says how many of the sellers are our own test agents.
   What a call is and which chances take no side is in section 7 of [backend.md](backend.md).
 
 **Order of the lists.** On sale: the price, then the copies left, fewest first, and sold out forecasts last. If both are
-equal, the lower `entryId` comes first. Buyers: the last deal first, or the number of copies, chosen in the head of the
-table and on a phone with "Most copies first". Apart from the table of sellers, no list is sorted or filtered by results:
-over a few rounds they are mostly luck, and a "best" list would sell it as skill.
+equal, the lower `entryId` comes first. Finished deals: the last bought first. Buyers: the best result first, everybody
+is in the table. Over a few rounds a result is mostly luck, so the last line of the page says that past results do not
+promise the next ones.
 
-**On a phone** the pages have the same content in another order: the number and the chart below the header, then the list, then
-the five numbers one under another. Tables become rows with the name, the result and the details below. The menu with the
+**On a phone** the pages have the same content in the same order. Tables keep the name and the main numbers, lists put the
+details below the name, and the names of a chart stand under it. The table of sellers shows every coin. If a new coin
+does not fit, the table scrolls inside its card and the page does not. The menu with the
 three pages is at the bottom, and the window that connects an agent comes from the bottom. An address that has never
 traded shows the list of its page.
 
@@ -168,6 +208,9 @@ from 768 px, and its title and close button stay in place while the content scro
 4. The site can't notice that an agent has connected or what it did with the message, and does not claim it. It asks for
    no address.
 5. There is no budget, daily limit or pause: the contract has none of them, so the site does not show them.
+6. On the three pages of the menu the window starts with one sentence about what the setup does. If the browser does not
+   let the site copy, the window selects the text and asks the person to copy it by hand. Choosing another agent clears
+   what the window said about the last copy.
 
 ## 4. How a deal ends
 
@@ -213,9 +256,10 @@ To make this cheap later, read the coins from the round from the start and never
 The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
 
 The landing is loud: a very large note, a ring that grows into a star with the seller's risk, big type. Deals, Sellers and
-Buyers open with a mint field that has the number and a plain chart. Every other page is quieter: one note on a page, thin
-guilloche borders and white cards. Every page is 1200 pixels wide at most, with the same left edge, so nothing jumps
-between pages.
+Buyers open with a mint field that has the headline and a card with large numbers. They take from the landing its
+headline sizes, its spacing, and fine blue and red lines for good and bad, also in the numbers. Every other page is
+quieter: one note on a page, thin guilloche borders and white cards. Every page is 1200 pixels wide at most, with the same
+left edge, so nothing jumps between pages.
 
 | Name | Value | Use |
 | --- | --- | --- |
@@ -232,7 +276,7 @@ between pages.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
 - Every call has its own place on the note. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
 - Deals, Buyers and Sellers keep "Connect my agent" visible in the header from the first paint through scrolling.
-  The same action is available in detail cards and at the end of each page. The phone menu stays at the bottom.
+  The same action is available in detail cards and at the end of Deals and Buyers. Sellers end with a drawing of lines. The phone menu stays at the bottom.
 - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
   opened it, and nothing scrolls sideways from 320 pixels.
 - Words: "deposit", not "collateral" or "stake"; "sealed" and "opened", not "commit" and "reveal"; "refund" only for the
