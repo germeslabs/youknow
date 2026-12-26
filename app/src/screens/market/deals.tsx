@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
+import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
@@ -182,7 +183,10 @@ function MainRound({ round }: { round: Round }) {
 							aria-pressed={symbol === coin}
 							onClick={() => setCoin(symbol)}
 						>
-							<span>{symbol}</span>
+							<span className={styles.coin}>
+								<CoinMark symbol={symbol} />
+								{symbol}
+							</span>
 							<b>{change(symbol)}</b>
 						</button>
 					))}

@@ -210,13 +210,16 @@ export function Facts({
 /** How often each seller paid extra, and what came out of it for the buyer. */
 export function SellerBars({
 	rows,
+	isNarrow = false,
 }: {
 	rows: readonly ({ seller: string } & Totals)[];
+	/** Without the bars: a card has no room to compare them. */
+	isNarrow?: boolean;
 }) {
 	const { linkTo } = usePage().navigation;
 	const accountOf = useAccounts();
 	return (
-		<ul className={styles.bars}>
+		<ul className={cn(styles.bars, isNarrow && styles.barsNarrow)}>
 			{rows.map(({ seller, deals, extra, gain }) => (
 				<li key={seller}>
 					<a {...linkTo({ card: { kind: "seller", key: seller } })}>
@@ -224,11 +227,17 @@ export function SellerBars({
 						<span>
 							<b>{accountOf(seller).name}</b>
 							<small>
-								{extra} of {deals} paid extra
+								{extra} of {plural(deals, "deal")}
 							</small>
 						</span>
-						<span className={styles.track} aria-hidden="true">
-							<i style={{ width: `${(extra / deals) * 100}%` }} />
+						{isNarrow ? null : (
+							<span className={styles.track} aria-hidden="true">
+								<i style={{ width: `${(extra / deals) * 100}%` }} />
+							</span>
+						)}
+						<span className={styles.share}>
+							<b>{Math.round((extra / deals) * 100)}%</b>
+							<small>paid extra</small>
 						</span>
 						<b className={cn(isGain(gain) && styles.good)}>{signed(gain)}</b>
 					</a>
