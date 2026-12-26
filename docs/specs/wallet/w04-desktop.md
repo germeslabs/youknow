@@ -10,13 +10,15 @@ Draft implementation specification. No feature or release evidence is included i
 
 Allow `setup_wallet()` to open one trusted setup window. The user controls setup in the desktop app.
 
-**Primary paths** `wallet/desktop/`, `wallet/src/ipc/`, `wallet/src/tools/`, `wallet/src/config/`
+**Primary paths** `wallet/src/wallet/service/`, `wallet/desktop/`, `wallet/src/ipc/`, `wallet/src/tools/`, `wallet/src/config/`
 
 ## Scope
 
-Build the Tauri 2 and React shell in `wallet/desktop/`. Keep the native service separate from the agent process. Define private, peer-checked IPC bound to an installation and profile with typed operations. Keep `src/config/` free of secrets. Provide setup, status and settings views using simulated states.
+Build the Tauri 2 and React shell in `wallet/desktop/`. The Rust host starts and supervises a separate packaged TypeScript Wallet Service. Both clients share that service while each launches its own TypeScript stdio process. Define private, peer-checked IPC bound to an installation and profile with typed operations. Keep `src/config/` free of secrets. Provide setup, status and settings views using simulated states.
 
 ## Window and service lifecycle
+
+Implement separate, versioned channels for stdio-to-service wallet actions and service-to-Rust native operations. Never pass the CDP channel to React or stdio. Allow setup and safe unconfigured status on first launch before a wallet exists. Use W01 fakes until W03 and the native adapters are available. Verify both clients can reconnect after a service restart without creating two journal owners.
 
 Separate the client stdio lifetime from the desktop service. Test cold start, focusing an existing window, two clients opening setup together and a lost service connection. Associate an action with its verified requesting client and profile. Keep configuration limited to non-secret routing information.
 
