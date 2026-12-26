@@ -10,23 +10,18 @@ import {
   parseResponse,
 } from "#/ipc";
 import { connectionPair } from "../support/connection";
-import { entry, fakeGuard, fakeWalletService, marker, profileKey } from "../support/fakes";
-import { serveReference } from "../support/reference-service";
+import { entry, fakeBind, fakeWalletService, marker, profileKey } from "../support/fakes";
+import { serveAgent } from "#/wallet/service/serve-agent";
 
-const peer = { processId: 100, userId: "501", executable: "/opt/youknow/agent" };
 const { installationId, profileId } = profileKey;
 
 function serve(
   service: Partial<WalletService> = {},
-  processId = peer.processId,
+  isKnownProcess = true,
   chunkBytes?: number,
 ): Connection {
   const [agentEnd, serviceEnd] = connectionPair(chunkBytes);
-  serveReference(serviceEnd, {
-    peer: { ...peer, processId },
-    guard: fakeGuard(),
-    service: fakeWalletService(service),
-  });
+  serveAgent(serviceEnd, { bind: fakeBind(isKnownProcess), service: fakeWalletService(service) });
   return agentEnd;
 }
 
@@ -67,7 +62,7 @@ async function greet({ send }: ReturnType<typeof speak>): Promise<string> {
 
 describe("a synthetic wallet, without Coinbase, credentials or money", () => {
   it("answers all wallet tools, also when the bytes arrive one by one", async () => {
-    const client = await connect(serve({}, 100, 1));
+    const client = await connect(serve({}, true, 1));
     expect(await client.call("setup_wallet", {})).toEqual(ok({ state: "unconfigured" }));
     expect(await client.call("get_wallet", {})).toMatchObject({
       ok: true,
@@ -115,7 +110,7 @@ describe("the service refuses", () => {
   });
 
   it("another process, although it knows the installation and the profile", async () => {
-    const client = await connectIpc(serve({}, 666), { installationId, profileId });
+    const client = await connectIpc(serve({}, false), { installationId, profileId });
     expect(client).toEqual(refuse("unbound"));
   });
 

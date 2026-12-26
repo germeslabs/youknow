@@ -6,6 +6,7 @@ import { Divider } from "@/components/ui/divider";
 import { Link } from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeader } from "@/components/ui/section-header";
+import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
 import { UiKitPage } from "./ui-kit-page";
 
@@ -19,6 +20,18 @@ function LayoutSurfacesScreen() {
 		</UiKitPage>
 	);
 }
+
+const rounds = [
+	["Forecasts", "29"],
+	["Sellers", "9"],
+	["Buyers paid", "1.89 USDC"],
+];
+const purchases = [
+	["Paid", "64.23 USDC"],
+	["Came back", "73.33 USDC"],
+	["Paid extra", "458 of 858"],
+	["Average deal", "+0.011 USDC"],
+];
 
 function LayoutSurfacesExamples() {
 	return (
@@ -83,6 +96,26 @@ function LayoutSurfacesExamples() {
 					<Link href="/prototype.html?s=g8" className="justify-self-start">
 						See how the last round ended
 					</Link>
+				</Card>
+			</Container>
+			<Container className="grid gap-5 md:grid-cols-2">
+				<Card tone="paper" size="summary">
+					<DisplayText size="summary">5:07</DisplayText>
+					<Text className="mt-1">left in this round</Text>
+					<StatGroup layout="row" className="mt-6">
+						{rounds.map(([label, value]) => (
+							<Stat key={label} size="compact" label={label} value={value} />
+						))}
+					</StatGroup>
+				</Card>
+				<Card tone="paper" size="summary">
+					<DisplayText size="summary">+9.10</DisplayText>
+					<Text className="mt-1">USDC more than buyers paid</Text>
+					<StatGroup layout="pairs" className="mt-6">
+						{purchases.map(([label, value]) => (
+							<Stat key={label} size="compact" label={label} value={value} />
+						))}
+					</StatGroup>
 				</Card>
 			</Container>
 			<Container>
