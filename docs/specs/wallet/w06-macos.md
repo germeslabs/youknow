@@ -8,7 +8,7 @@ Draft implementation specification. No feature or release evidence is included i
 
 ## Outcome
 
-Support the buyer workflow on macOS in the first release. Provide a native adapter for the common store and presence contracts.
+Support the buyer workflow on macOS in the first release. Provide a Tauri Rust adapter for the common store and presence contracts.
 
 **Primary paths** `wallet/desktop/src-tauri/ (macOS adapter)`, `wallet/tests/platform/macos/`
 
@@ -19,7 +19,7 @@ Use Keychain Services for the selected user. Constrain access to the intended ap
 ## Integration steps
 
 1. Implement the W05 store contract for macOS with explicit backend selection. Separate installation, role, network, profile generation and pinned address. Handle a lock before an operation and a lock after the consent window opens.
-2. Apply W02's peer and owner-presence checks to the native desktop service. Expose only a typed readiness decision. Bind any positive result to the exact action, generation and lifetime. Reject stale decisions on reconnect.
+2. Apply W02's peer and owner-presence checks in the Rust host. Verify the packaged TypeScript Wallet Service peer separately from the agent-launched stdio peer. Return only typed state to the service. Never expose a generic secret reader. Bind any positive result to the exact action, generation and lifetime. Reject stale decisions on reconnect.
 3. Run the conformance suite on macOS using fixtures. Cover Keychain denied or locked, missing app entitlement, cancelled prompt, changed application identity after upgrade and unavailable biometrics. Keep the provider simulated until W09 and W12 are available. Recheck the final packaged identity in W18–W19.
 
 If the same user can reach credentials or approve with agent automation, mark that environment blocked. Keep public reads operational and explain the missing protection. Do not add a plaintext fallback or silently weaken the policy.
