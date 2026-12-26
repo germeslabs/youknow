@@ -10,9 +10,11 @@ Draft implementation specification. No feature or release evidence is included i
 
 A buyer asks for one copy with `buy_forecast(entry, maxPrice)` and receives an operation ID and safe status. The agent handles no payment material.
 
-**Primary paths** `wallet/src/tools/`, `wallet/src/market/`, `wallet/src/wallet/signing/`, `wallet/tests/buy/`
+**Primary paths** `wallet/src/wallet/service/`, `wallet/src/tools/`, `wallet/src/market/`, `wallet/src/wallet/signing/`, `wallet/tests/buy/`
 
 ## Scope
+
+Execute the purchase in the TypeScript Wallet Service. It owns both private market calls and receives only the approved signature over the restricted Rust transport. Use W11 to validate the order, W12 for approval and verification, and W13 for atomic reservation and reconciliation. The agent tool receives only safe status. A repeated call after a lost operation ID must resolve the existing reservation.
 
 Require the market rules first. Validate the full entry reference and decimal string of USDC base units. Reserve the operation and call `prepare_buy({entry, buyer})` from the service. Verify `done` on-chain or validate `sign`, obtain approval and submit `prepare_buy({orderId, signature})` from the same service to the pinned market. Check the submission deadline again before sending.
 
