@@ -14,7 +14,7 @@ import type { MarketRound } from "#/features/rounds";
 import { type Market, toMarket } from "./model";
 import { PageContext } from "./page-context";
 import { useView } from "./view";
-import { CardWindow } from "./window";
+import { MarketWindow } from "./window";
 
 /** Next follows the address after a change of the history. */
 const listeners = new Set<() => void>();
@@ -78,7 +78,7 @@ function Screen({ value }: { value: Market }) {
 	return (
 		<PageContext value={{ market: value, now: value.now, navigation }}>
 			<a {...navigation.linkTo({ card: first?.card })}>First</a>
-			<CardWindow mcpAddress="https://example.com/mcp" />
+			<MarketWindow mcpAddress="https://example.com/mcp" />
 		</PageContext>
 	);
 }
@@ -146,4 +146,11 @@ it("starts another card at its top", () => {
 	act(() => window.history.pushState({ depth: 1 }, "", second.path));
 	screen.getByRole("dialog", { name: second.title });
 	expect(dialog.scrollTop).toBe(0);
+});
+
+it("says so when the market does not have the card", () => {
+	renderAt("/sellers/seller-nobody");
+	const dialog = screen.getByRole("dialog", { name: "Nothing is here" });
+	expect(dialog.textContent).toContain("We do not have this one");
+	expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
 });
