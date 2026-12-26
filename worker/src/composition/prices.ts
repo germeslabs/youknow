@@ -2,14 +2,17 @@ import type { Deployment } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import { createHermes } from "#/features/prices/adapters/hermes";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
+import { createEvidenceFinder } from "#/features/prices/usecases/create-evidence-finder";
 import { createPriceCollector } from "#/features/prices/usecases/create-price-collector";
+import type { FindEvidenceFn } from "#/features/rounds/ports/price-evidence";
 import type { LoadPricesFn } from "#/features/rounds/ports/prices";
 import type { ChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
 import { createProblemLog } from "#/platform/logging/problem-log";
 
-/** Signed prices: `collect` runs in a loop of its own, `load` gives the stored ones to the settlement. */
+/** Signed prices: `collect` runs in a loop of its own, `load` gives the stored ones to the settlement, and
+ * `findEvidence` asks again before a round is voided. */
 export function createPrices(deps: {
   db: SqliteDatabase;
   client: ChainClient;
@@ -19,13 +22,22 @@ export function createPrices(deps: {
 }) {
   const { db, client, logger, deployments, pythApiKey } = deps;
   const store = createSqlitePriceStore(db);
+  const server = createHermes({ apiKey: pythApiKey });
   const load: LoadPricesFn = (deployment, roundId, boundary) =>
     store.load({ deployment, roundId, boundary });
   return {
     load,
+    save: (
+      deployment: Deployment,
+      roundId: bigint,
+      boundary: "start" | "end",
+      second: number,
+      data: `0x${string}`[],
+    ) => store.save({ deployment, roundId, boundary }, second, data, Date.now()),
+    findEvidence: createEvidenceFinder(server) satisfies FindEvidenceFn,
     collect: createPriceCollector({
       rounds: createRoundReader(client),
-      server: createHermes({ apiKey: pythApiKey }),
+      server,
       store,
       deployments,
       reportProblem: createProblemLog(logger),

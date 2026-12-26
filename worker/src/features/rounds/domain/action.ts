@@ -20,6 +20,8 @@ export const settleKey = ({ market }: Deployment, roundId: bigint) => `settle:${
 
 export const revealKey = ({ market }: Deployment, entryId: bigint) => `reveal:${market}:${entryId}`;
 
+export const voidKey = ({ market }: Deployment, roundId: bigint) => `void:${market}:${roundId}`;
+
 export function openRound(
   deployment: Deployment,
   start: bigint,
@@ -117,6 +119,20 @@ export function markUnrevealed(deployment: Deployment, entryId: bigint): RoundAc
     key: `mark:${deployment.market}:${entryId}`,
     call: { to: deployment.market, data, value: 0n },
     doneErrors: ["AlreadyScored"],
+    urgent: false,
+  };
+}
+
+export function voidRound(deployment: Deployment, roundId: bigint): RoundAction {
+  const data = encodeFunctionData({
+    abi: youKnowMarketAbis[deployment.abi],
+    functionName: "voidRound",
+    args: [roundId],
+  });
+  return {
+    key: voidKey(deployment, roundId),
+    call: { to: deployment.market, data, value: 0n },
+    doneErrors: ["RoundNotOpen"],
     urgent: false,
   };
 }

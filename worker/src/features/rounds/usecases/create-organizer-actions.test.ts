@@ -40,6 +40,8 @@ let errors: string[];
 let requests: RoundRequest[];
 let results: Map<string, RequestResult>;
 let mistakes: string[];
+let hopeless: Set<bigint>;
+let checked: bigint[];
 let reads: bigint[][];
 
 beforeEach(() => {
@@ -54,6 +56,8 @@ beforeEach(() => {
   requests = [];
   results = new Map();
   mistakes = [];
+  hopeless = new Set();
+  checked = [];
   reads = [];
 });
 
@@ -79,6 +83,14 @@ function actions(
     settlementFee: async ({ market }) => {
       if (withoutFee.has(market)) throw new Error("reverted");
       return 40n;
+    },
+    voidCheck: {
+      isDue: () => true,
+      isHopeless: async (_, { id }) => {
+        checked.push(id);
+        return hopeless.has(id);
+      },
+      forget: () => {},
     },
     requests: {
       queued: () => requests.filter(({ id }) => !results.has(id)),
@@ -241,4 +253,34 @@ it("keeps a request while its market cannot be read", async () => {
   broken.add(old);
   expect(await actions({})()).toBeUndefined();
   expect(results.size).toBe(0);
+});
+
+it("voids a hopeless round only after the void delay, and before it opens another one", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  withoutPrices.add(1n);
+  hopeless.add(1n);
+  const choose = actions();
+  time = TEN + 3_300 + 21_599;
+  await choose();
+  expect(checked).toEqual([]);
+  time += 1;
+  expect(await choose()).toMatchObject({
+    key: `void:${old.market}:1`,
+    call: { to: old.market, value: 0n },
+    doneErrors: ["RoundNotOpen"],
+  });
+});
+
+it("settles instead of voiding while it has prices, and opens rounds while it has doubts", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  hopeless.add(1n);
+  const choose = actions();
+  time = TEN + 8 * HOUR;
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+  expect(checked).toEqual([]);
+
+  withoutPrices.add(1n);
+  hopeless.clear();
+  expect((await choose())?.key).toBe(openKey(TEN + 9 * HOUR));
+  expect(checked).toEqual([1n]);
 });

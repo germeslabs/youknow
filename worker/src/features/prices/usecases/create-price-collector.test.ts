@@ -74,6 +74,7 @@ function collector(deployments = [deployment("a")], broken?: string) {
       entries: async () => [],
     },
     server: {
+      latestTimes: async () => undefined,
       pricesAt: async (feeds, second) => {
         asked.push(second);
         feedsAsked = [...feeds];

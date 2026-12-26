@@ -75,7 +75,7 @@ export function createLoops(deps: {
         deployments,
         sending: settings,
         series,
-        loadPrices: prices.load,
+        prices,
       }),
     });
   const loops: LoopDefinition[] = [

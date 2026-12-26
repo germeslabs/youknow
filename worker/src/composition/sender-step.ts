@@ -10,6 +10,7 @@ import {
 import { createViemWalletChain } from "#/features/transactions/adapters/viem-wallet-chain";
 import { type ChooseActionFn, createSender } from "#/features/transactions/usecases/create-sender";
 import type { ChainClient } from "#/platform/chain/client";
+import { pythErrors } from "#/platform/chain/pyth-errors";
 import type { Logger } from "#/platform/logging/logger";
 import type { StepContext } from "./loops";
 
@@ -35,7 +36,12 @@ export function createSenderStep(deps: {
   let holdsLease = () => false;
 
   const send = createSender({
-    chain: createViemWalletChain({ client, chainId, account, errorAbi: youKnowMarketAbis[abi] }),
+    chain: createViemWalletChain({
+      client,
+      chainId,
+      account,
+      errorAbi: [...youKnowMarketAbis[abi], ...pythErrors],
+    }),
     store: createSqliteTransactionStore({
       db,
       chainId,

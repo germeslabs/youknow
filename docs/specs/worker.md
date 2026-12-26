@@ -3,7 +3,7 @@
 Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
 lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
 that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, revealing
-forecasts, refunds, payouts, and marking unrevealed entries. Voiding is not written yet.
+forecasts, refunds, payouts, marking unrevealed entries and voiding.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -201,6 +201,9 @@ Only these findings mean that a round cannot be settled:
 
 Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` or another Pyth error, is reported as
 `settlement_late` and goes to a person.
+
+The worker makes this check once a minute for each round. If the new prices are accepted after all, it stores them and
+settles the round.
 
 The worker never voids because of a rejected key, a limit, an outage or missing gas. Those can be repaired, and voiding
 would take the compensation from buyers and the fee from sellers. A person decides.

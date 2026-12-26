@@ -1,9 +1,18 @@
 import { type Deployment, RoundStatus, roundTemplates } from "@youknow/shared";
 import type { Round, RoundReader } from "#/platform/chain/read-rounds";
-import { openKey, openRound, type RoundAction, settleKey, settleRound } from "../domain/action";
+import {
+  openKey,
+  openRound,
+  type RoundAction,
+  settleKey,
+  settleRound,
+  voidKey,
+  voidRound,
+} from "../domain/action";
 import { nextSeriesStart } from "../domain/schedule";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
 import type { RequestResult, RoundRequest, RoundRequests } from "../ports/round-requests";
+import type { VoidCheck } from "./create-void-check";
 import { parseTemplate } from "./request-round";
 
 const SETTLEMENT_LATE_S = 600n;
@@ -13,13 +22,14 @@ const PREPARE_RETRY_MS = 15_000;
 type Market = { deployment: Deployment; rounds: Round[] };
 
 /**
- * Chooses the next transaction of the organizer: first settling, then opening what a person asked for, then the series.
- * It keeps no plan: every time it looks at the contract, at the block it was given, and finds what is missing.
+ * Chooses the next transaction of the organizer: first settling, then voiding what can never be settled, then
+ * opening what a person asked for, then the series. It keeps no plan: every time it looks at the contract, at the block it was given, and finds what is missing.
  */
 export function createOrganizerActions(deps: {
   reader: RoundReader;
   loadPrices: LoadPricesFn;
   settlementFee: SettlementFeeFn;
+  voidCheck: VoidCheck;
   requests: Pick<RoundRequests, "queued" | "finish">;
   /** What is wrong with a deployment, in words. Rejects when the node does not answer. */
   findMistakes: (deployment: Deployment) => Promise<string[]>;
@@ -34,7 +44,7 @@ export function createOrganizerActions(deps: {
   onError: (error: unknown, subject: string) => void;
   now: () => number;
 }) {
-  const { reader, loadPrices, settlementFee, requests, findMistakes } = deps;
+  const { reader, loadPrices, settlementFee, voidCheck, requests, findMistakes } = deps;
   const { deployments, current, series, reportProblem, onError, now } = deps;
   /** Settled and voided rounds do not change any more. They are still needed to see which starts are taken. */
   const closed = new Map<string, Map<bigint, Round>>();
@@ -57,6 +67,24 @@ export function createOrganizerActions(deps: {
       if (isDelayed(key) || now() < (notBefore.get(key) ?? 0)) continue;
       const action = await prepareSettlement(deployment, round, block.number);
       if (action) return action;
+    }
+
+    // One check in a step, because it waits for the price server. The next step comes in 3 seconds.
+    const doubtful = ended.find(
+      ({ deployment, round }) =>
+        time >= round.end + round.voidDelay &&
+        !isDelayed(voidKey(deployment, round.id)) &&
+        voidCheck.isDue(deployment, round),
+    );
+    if (doubtful) {
+      const { deployment, round } = doubtful;
+      try {
+        if (await voidCheck.isHopeless(deployment, round, { number: block.number, time })) {
+          return voidRound(deployment, round.id);
+        }
+      } catch (error) {
+        onError(error, voidKey(deployment, round.id));
+      }
     }
 
     for (const request of requests.queued()) {
@@ -109,8 +137,10 @@ export function createOrganizerActions(deps: {
     );
     for (const round of read) {
       const { status } = round;
-      if (status === RoundStatus.Settled || status === RoundStatus.Voided)
+      if (status === RoundStatus.Settled || status === RoundStatus.Voided) {
         known.set(round.id, round);
+        voidCheck.forget(deployment, round);
+      }
     }
     return [...known.values(), ...read.filter(({ id }) => !known.has(id))];
   }

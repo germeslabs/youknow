@@ -4,17 +4,19 @@ import { createClaimReader } from "#/features/rounds/adapters/claim-reader";
 import { createSqliteForecasts } from "#/features/rounds/adapters/sqlite-forecasts";
 import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-round-requests";
 import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
-import type { LoadPricesFn } from "#/features/rounds/ports/prices";
+import { createSettlementTrial } from "#/features/rounds/adapters/viem-settlement-trial";
 import { createClaims } from "#/features/rounds/usecases/create-claims";
 import { createEntryLook } from "#/features/rounds/usecases/create-entry-look";
 import { createMarks } from "#/features/rounds/usecases/create-marks";
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
+import { createVoidCheck } from "#/features/rounds/usecases/create-void-check";
 import { createReveals } from "#/features/rounds/usecases/create-reveals";
 import type { ChainClient } from "#/platform/chain/client";
 import { findMarketMistakes } from "#/platform/chain/check-market";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
 import { createProblemLog } from "#/platform/logging/problem-log";
+import type { createPrices } from "./prices";
 import type { SenderSettings } from "./sender-step";
 
 /** What the two wallets do for rounds. Each function is a list of possible actions for one queue. */
@@ -25,17 +27,27 @@ export function createRounds(deps: {
   deployments: Deployment[];
   sending: SenderSettings;
   series: { lastStart: bigint } | undefined;
-  loadPrices: LoadPricesFn;
+  prices: ReturnType<typeof createPrices>;
 }) {
-  const { db, client, logger, deployments, sending, series, loadPrices } = deps;
+  const { db, client, logger, deployments, sending, series, prices } = deps;
   const reader = createRoundReader(client);
   const onError = (error: unknown, subject: string) =>
     logger.error({ err: error, subject }, "could not prepare the work on rounds");
 
+  const settlementFee = createSettlementFee(client);
   const organizer = createOrganizerActions({
     reader,
-    loadPrices,
-    settlementFee: createSettlementFee(client),
+    loadPrices: prices.load,
+    settlementFee,
+    voidCheck: createVoidCheck({
+      loadPrices: prices.load,
+      findEvidence: prices.findEvidence,
+      settlementFee,
+      trial: createSettlementTrial(client, sending.accounts.organizer.address),
+      savePrices: prices.save,
+      reportProblem: createProblemLog(logger),
+      now: Date.now,
+    }),
     requests: createSqliteRoundRequests(db),
     findMistakes: (deployment) =>
       findMarketMistakes(client, deployment, {

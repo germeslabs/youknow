@@ -1,0 +1,48 @@
+import { expect, it } from "vitest";
+import type { Hex } from "../domain/price-set";
+import type { PriceAnswer } from "../ports/price-server";
+import { createEvidenceFinder } from "./create-evidence-finder";
+
+const eth: Hex = `0x${"e".repeat(64)}`;
+const sol: Hex = `0x${"5".repeat(64)}`;
+const SECOND = 1_000;
+const NOW = 50_000;
+
+const find = (answer: PriceAnswer, latest?: [string, number][]) =>
+  createEvidenceFinder({
+    pricesAt: async () => answer,
+    latestTimes: async () => latest && new Map(latest),
+  })([eth, sol], SECOND, NOW);
+const prices = (delay: number, prev = SECOND - 1): PriceAnswer => ({
+  kind: "prices",
+  data: ["0x01"],
+  prices: [eth, sol].map((feed) => ({
+    feed,
+    price: 1n,
+    publishTime: SECOND + (feed === sol ? delay : 0),
+    prevPublishTime: prev,
+  })),
+});
+
+it("believes a 404 only when the server has a current price of every feed", async () => {
+  const missing: PriceAnswer = { kind: "not found" };
+  const current: [string, number][] = [
+    [eth, NOW],
+    [sol, NOW - 60],
+  ];
+  expect((await find(missing, current)).kind).toBe("none");
+  expect((await find(missing, [[eth, NOW]])).kind).toBe("unclear");
+  expect((await find(missing, [current[0] ?? ["", 0], [sol, NOW - 61]])).kind).toBe("unclear");
+  expect((await find(missing)).kind).toBe("unclear");
+});
+
+it("tells a late price from a usable one", async () => {
+  expect(await find(prices(60))).toEqual({ kind: "found", data: ["0x01"] });
+  expect(await find(prices(61))).toEqual({ kind: "late" });
+});
+
+it("concludes nothing from an outage, a rejected key or a price of another second", async () => {
+  expect((await find({ kind: "unavailable", reason: "" })).kind).toBe("unknown");
+  expect((await find({ kind: "key rejected", reason: "" })).kind).toBe("unknown");
+  expect((await find(prices(61, SECOND))).kind).toBe("unknown");
+});

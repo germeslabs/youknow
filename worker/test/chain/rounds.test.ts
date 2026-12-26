@@ -4,6 +4,7 @@ import type { Hex } from "viem";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createLoops } from "#/composition/loops";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
+import { createSettlementTrial } from "#/features/rounds/adapters/viem-settlement-trial";
 import { createChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import { createLogger } from "#/platform/logging/logger";
@@ -256,4 +257,31 @@ it("marks an unsold entry that nobody has revealed, from the organizer wallet", 
   const [entry] = await reader.entries(deployment, [1n], (await reader.latestBlock()).number);
   expect(entry?.status).toBe(3);
   db.close();
+});
+
+it("learns from the contract why it refuses the prices of a round", async () => {
+  const { client, market, priceSource } = local;
+  const start = (await client.getBlock()).timestamp + 600n;
+  const feed: Hex = `0x${"1".repeat(64)}`;
+  const send = async (contract: LocalChain["market"], functionName: string, args: unknown[]) => {
+    const hash = await client.writeContract({ ...contract, functionName, args });
+    expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
+  };
+  await send(market, "openRound", [start, 480n, [feed], `0x${"0".repeat(64)}`, 600n, 3_600n]);
+  await client.setNextBlockTimestamp({ timestamp: start + 480n });
+  await client.mine({ blocks: 1 });
+  const trial = createSettlementTrial(createChainClient(local.url), organizer.address);
+  const attempt = async (fee: bigint) =>
+    trial.rejection(deployment, 1n, { start: [], end: [], fee }, await client.getBlockNumber());
+  const setPrice = async (at: bigint, price: bigint) =>
+    send(priceSource, "setPrices", [at, [{ price, expo: -8, publishTime: at }]]);
+
+  expect(await attempt(0n)).toBe("BadOracleData");
+  await setPrice(start, 0n);
+  await setPrice(start + 480n, 1n);
+  expect(await attempt(0n)).toBe("BadOraclePrice");
+  await setPrice(start, 1n);
+  expect(await attempt(0n)).toBeUndefined();
+  await send(priceSource, "setFee", [5n]);
+  expect(await attempt(1n)).toBe("InsufficientFee");
 });
