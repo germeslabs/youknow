@@ -3,7 +3,8 @@
 The Next.js app: site, API and MCP. The background worker is a separate application in [`worker/`](../worker/README.md).
 
 **What is here now started from a generic template, written before the hackathon** and copied from the private
-`next-starter` repository. It has no product logic: a home page, `GET /api/health` and the building blocks below.
+`next-starter` repository: a home page, `GET /api/health` and the building blocks below. The first product code, written
+during the event, is the MCP server in `src/features/mcp/`.
 
 Run from the repository root, with Node 24:
 
@@ -39,6 +40,17 @@ Product code goes into `src/features/<slice>/` and `src/screens/`, created with 
 | `DEPLOY_CHECK` | none | Any value makes `GET /api/health` answer `"deployCheck": true`; shows that the server sees its variables |
 
 `DATA_STORE` and `SQLITE_PATH` are validated, but nothing stores data yet.
+
+## MCP server
+
+`/api/mcp` is the MCP server for trading agents. So far it has one tool, `get_rules`. To connect:
+
+```sh
+claude mcp add --transport http youknow https://app.youknow.markets/api/mcp
+codex mcp add youknow --url https://app.youknow.markets/api/mcp
+```
+
+Locally, use `http://localhost:3000/api/mcp`.
 
 ## Commands
 

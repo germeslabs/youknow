@@ -27,8 +27,8 @@ folder. Do not confuse it with `src/shared`, which holds UI primitives.
 
 ## Adding the first slice
 
-There are no slices yet, so `features/`, `screens/` and the application wiring do not exist either. Create them with
-the first feature:
+`features/mcp` is the only slice so far and needs no wiring. `screens/` and the application wiring do not exist yet.
+Create them with the first feature that needs them:
 
 1. `features/<slice>/` with the folders from the table that it needs.
 2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. It does
@@ -47,6 +47,11 @@ the first feature:
 5. Every adapter of a port passes that port's contract test.
 6. Parse shape at the boundary with Zod in `api/`; keep business rules in `domain/`.
 7. Create a folder when it has a file, and shared code when it has two consumers.
+
+## MCP
+
+Register every tool with `registerTool` from `features/mcp/api/register-tool.ts`, never on the server directly. It hides
+unexpected errors from the agent and keeps arguments and results out of the log.
 
 ## Next.js
 

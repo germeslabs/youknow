@@ -19,9 +19,11 @@
     "node": ">=24 <25"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
     "@youknow/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "mcp-handler": "^2.6.0",
     "next": "^16.5.3",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
@@ -32,6 +34,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
