@@ -10,9 +10,11 @@ Draft implementation specification. No feature or release evidence is included i
 
 Let `open_forecast(entry)` return a wait time or a verified forecast after the owner agrees to share it with the model. No new payment is involved.
 
-**Primary paths** `wallet/src/tools/`, `wallet/src/market/`, `wallet/src/security/`, `wallet/tests/open/`
+**Primary paths** `wallet/src/wallet/service/`, `wallet/src/tools/`, `wallet/src/market/`, `wallet/src/security/`, `wallet/tests/open/`
 
 ## Scope
+
+Keep both market calls, message construction and proof verification in the TypeScript Wallet Service. Reuse `openForecastMessage`, `hashForecast` and shared market constants from `@youknow/shared`. Accept both Bought and Refunded as evidence of a prior purchase. Rust enforces the separate disclosure approval and launches the CDP child. Only the service consumes the resulting signature.
 
 Use `get_forecast({entry, buyer})` inside the service. Verify purchase and round start on-chain. For `sign`, reproduce [openForecastMessage](https://github.com/germeslabs/youknow/blob/main/shared/src/open-message.ts) byte for byte. Obtain separate disclosure consent, verify the personal signature and submit only entry, buyer, expiry and signature.
 
