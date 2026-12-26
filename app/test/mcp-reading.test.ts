@@ -140,7 +140,7 @@ it("shows results, forecasts and scores after the reveal", async () => {
 					unrevealedRounds: 0,
 					calls: 2,
 					accuracy: 10000,
-					claimed: 6200,
+					confidence: 6200,
 					avgScorePercent: 36.532,
 				},
 			},

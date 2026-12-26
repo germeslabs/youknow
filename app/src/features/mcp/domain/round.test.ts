@@ -114,7 +114,7 @@ const sellerStats = {
 	unrevealedRounds: 2,
 	calls: 30,
 	accuracy: 7000,
-	claimed: 7200,
+	confidence: 7200,
 	avgScore: "-4801800000",
 };
 

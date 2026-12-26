@@ -110,7 +110,7 @@ Each entry has the price, copies left, `envelopeReady`, `state` and, after the r
 The round has its `benchmark`: `USD`, or the asset that the others are compared with. An asset can rise in dollars and
 still not beat such a benchmark.
 
-`sellerStats` holds `rounds`, `soldRounds`, `unrevealedRounds`, `calls`, `accuracy`, `claimed` and `avgScorePercent`, from past rounds of the same
+`sellerStats` holds `rounds`, `soldRounds`, `unrevealedRounds`, `calls`, `accuracy`, `confidence` and `avgScorePercent`, from past rounds of the same
 kind. The formulas and their limits are in [backend.md, section 7](backend.md#7-seller-numbers). A seller without
 history has null, never 0%. `testWallet` names our own wallets, whose forecasts are made by a script. The summary says how many
 entries have no history, fewer than 30 rounds or calls, or a test wallet. An entry with

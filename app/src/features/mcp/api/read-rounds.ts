@@ -138,7 +138,7 @@ const entryOutput = z.object({
 				.describe(
 					"Basis points of the calls that were right. Null without calls. Trust it only if unrevealedRounds is low and avgScorePercent agrees",
 				),
-			claimed: z
+			confidence: z
 				.int()
 				.nullable()
 				.describe(

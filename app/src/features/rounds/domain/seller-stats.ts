@@ -44,11 +44,11 @@ export type SellerStats = {
 	soldRounds: number;
 	/** The reveal is up to the seller, so without this number the misses could be hidden. */
 	unrevealedRounds: number;
-	/** How many times the seller took a side on an asset. `accuracy` and `claimed` are about these. */
+	/** How many times the seller took a side on an asset. `accuracy` and `confidence` are about these. */
 	calls: number;
 	/** Basis points. Null without calls, never zero. */
 	accuracy: number | null;
-	claimed: number | null;
+	confidence: number | null;
 	/** 10,000,000,000 is 100% of the price. */
 	avgScore: string;
 };
@@ -70,7 +70,7 @@ export function toSellerStats(
 			isUnsure(probability)
 				? []
 				: {
-						claimed: Math.max(probability, 10_000 - probability),
+						confidence: Math.max(probability, 10_000 - probability),
 						// By the result in the contract: with equal prices "not higher" is right.
 						isRight: probability > 5000 === round.assets[index]?.up,
 					},
@@ -86,7 +86,7 @@ export function toSellerStats(
 		0n,
 	);
 	const right = calls.filter(({ isRight }) => isRight).length;
-	const claimed = calls.reduce((sum, call) => sum + call.claimed, 0);
+	const confidence = calls.reduce((sum, call) => sum + call.confidence, 0);
 	return {
 		kind,
 		rounds: counted.length,
@@ -94,7 +94,7 @@ export function toSellerStats(
 		unrevealedRounds: counted.filter(({ isUnrevealed }) => isUnrevealed).length,
 		calls: calls.length,
 		accuracy: calls.length ? Math.round((10_000 * right) / calls.length) : null,
-		claimed: calls.length ? Math.round(claimed / calls.length) : null,
+		confidence: calls.length ? Math.round(confidence / calls.length) : null,
 		avgScore: String(total / BigInt(counted.length)),
 	};
 }
