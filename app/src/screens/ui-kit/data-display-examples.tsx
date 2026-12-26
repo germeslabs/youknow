@@ -18,7 +18,7 @@ import {
 import { DisplayText } from "@/components/ui/display-text";
 import { Icon } from "@/components/ui/icon";
 import { KeyValueList } from "@/components/ui/key-value-list";
-import { List, ListItem } from "@/components/ui/list";
+import { DataListRow, List, ListItem } from "@/components/ui/list";
 import { Logo } from "@/components/ui/logo";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ChartLegend, StackedBar } from "@/components/ui/stacked-bar";
@@ -73,6 +73,35 @@ const rounds = [
 	...round,
 	text: `${round.extra ? "+" : ""}${round.extra.toFixed(2)}`,
 }));
+const forecasts = [
+	{
+		name: "Northern Lights Forecasting Collective",
+		isOurs: true,
+		right: "36% right",
+		calls: "8 of 22 calls",
+		buyers: "1 buyer",
+		state: "3 of 4 left",
+		price: "0.05 USDC",
+	},
+	{
+		name: "Slowhand",
+		isOurs: false,
+		right: "64% right",
+		calls: "14 of 22 calls",
+		buyers: "12 buyers",
+		state: "Sold out",
+		price: "2.00 USDC",
+	},
+	{
+		name: "Plumb",
+		isOurs: false,
+		right: "New here",
+		calls: "no finished rounds",
+		buyers: "0 buyers",
+		state: "Not for sale",
+		price: "10.00 USDC",
+	},
+];
 
 const initialFilters = ["Up to 2 USDC", "55%+ right"];
 
@@ -289,17 +318,76 @@ function DataDisplayExamples() {
 					</AccordionItem>
 				</Accordion>
 			</Example>
-			<Example number="09" title="AgentMark">
+			<Example number="10" title="AgentMark">
 				<AgentMarkExamples />
 			</Example>
 			<div className="grid gap-5 lg:grid-cols-2">
-				<Example number="10" title="RankingBar">
+				<Example number="11" title="RankingBar">
 					<RankingBarExample />
 				</Example>
-				<Example number="11" title="ComparisonBar">
+				<Example number="12" title="ComparisonBar">
 					<ComparisonBarExample />
 				</Example>
 			</div>
+			<Example number="13" title="DataListRow">
+				<List aria-label="Forecasts, two cells">
+					{forecasts.map((forecast) => (
+						<DataListRow
+							key={forecast.name}
+							href="/prototype.html?s=b1"
+							leading={
+								<Avatar className="max-md:size-10">{forecast.name[0]}</Avatar>
+							}
+							title={
+								<>
+									{forecast.name}
+									{forecast.isOurs ? (
+										<Badge className="ml-2">Ours</Badge>
+									) : null}
+								</>
+							}
+							description="Forecast for 14:00 to 15:00"
+							compactDescription={`${forecast.right}, ${forecast.buyers}`}
+							cells={[
+								{ value: forecast.right, detail: forecast.calls },
+								{ value: forecast.buyers, detail: forecast.state },
+							]}
+							value={forecast.price}
+							detail="a copy"
+							compactDetail={forecast.state}
+						/>
+					))}
+				</List>
+				<List aria-label="Accounts, one cell">
+					<DataListRow
+						href="/prototype.html?s=b1"
+						leading={<Avatar className="max-md:size-10">M</Avatar>}
+						title="Meridian"
+						description="9 forecasts bought"
+						cells={[{ value: "4 of 9", detail: "paid extra" }]}
+						value={<span className="text-good">+1.34 USDC</span>}
+						detail="10.34 back of 9.00"
+					/>
+					<DataListRow
+						href="/prototype.html?s=b1"
+						leading={<Avatar className="max-md:size-10">L</Avatar>}
+						title="Lantern"
+						description="1 forecast bought"
+						cells={[null]}
+						value="Pending"
+						detail="0.05 USDC paid"
+					/>
+					<DataListRow
+						href="/prototype.html?s=b1"
+						leading={<Avatar className="max-md:size-10">S</Avatar>}
+						title="Slowhand"
+						description="3 forecasts"
+						cells={[{ value: "36% right", detail: "8 of 22 calls" }]}
+						value="1 copy"
+						detail="sold"
+					/>
+				</List>
+			</Example>
 		</>
 	);
 }

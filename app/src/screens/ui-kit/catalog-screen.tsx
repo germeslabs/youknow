@@ -86,6 +86,7 @@ const groups = [
 			"FilterChip",
 			"List",
 			"ListItem",
+			"DataListRow",
 			"KeyValueList",
 			"Stat",
 			"StatGroup",
