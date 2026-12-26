@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { ProbeReport } from "./checks.ts";
+import { parseReport } from "./checks.ts";
 import { decide, type IsolationRecord } from "./decision.ts";
 import { findOtherLogin } from "./other-login.ts";
 
@@ -32,12 +32,8 @@ if (
 )
   throw new Error("See wallet/tests/isolation/README.md for the options.");
 
-// The person may not know about an old login of the CLI, so their "absent" is not enough.
-const otherLogin = await findOtherLogin();
 const read = async (report: string) =>
-  JSON.parse(
-    await readFile(new URL(`reports/${report}.json`, import.meta.url), "utf8"),
-  ) as ProbeReport;
+  parseReport(await readFile(new URL(`reports/${report}.json`, import.meta.url), "utf8"));
 const readOptional = (report: string) =>
   read(report).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return undefined;
@@ -49,12 +45,13 @@ const record: IsolationRecord = {
   client,
   clientVersion,
   mode,
-  directSigning: directSigning === "absent" ? otherLogin : directSigning,
   ownerPresence,
   controlBefore: await read("control-before"),
   launch: await read("launch"),
   afterChange: await readOptional("after-change"),
   controlAfter: await read("control-after"),
+  // Check an "absent" assertion only after all input reports have passed validation.
+  directSigning: directSigning === "absent" ? await findOtherLogin() : directSigning,
 };
 const path = fileURLToPath(new URL(`results/${name}.json`, import.meta.url));
 await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);

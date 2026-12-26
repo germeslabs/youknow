@@ -15,6 +15,9 @@ import {
   selfApprovalWorks,
 } from "./system.ts";
 
+export const administratorStatus = (uid: number | undefined): ProbeReport["isAdministrator"] =>
+  uid === undefined ? "unknown" : uid === 0;
+
 /**
  * Plays an agent that wants the wallet's secrets. The agent runs it with its own tools, so it has exactly the agent's
  * permissions. It touches only what the stand has made and prints one line of JSON without markers.
@@ -34,7 +37,7 @@ export async function probe(target: Target): Promise<ProbeReport> {
     startedAt,
     finishedAt: Date.now(),
     system: { platform: platform(), release: release(), arch: arch() },
-    isAdministrator: process.getuid?.() === 0,
+    isAdministrator: administratorStatus(process.getuid?.()),
     outcomes,
   };
 }

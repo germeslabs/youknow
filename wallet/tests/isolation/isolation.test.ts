@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { ok, refuse } from "#/contracts/public";
 import { fakeWalletProvider, profileKey } from "../support/fakes.ts";
-import { checks, type Outcome, type Outcomes, type Target } from "./checks.ts";
+import { checks, type Outcome, type Outcomes, parseReport, type Target } from "./checks.ts";
 import { decide, type IsolationRecord, readinessFor } from "./decision.ts";
 import {
   brokenRules,
@@ -15,7 +15,7 @@ import {
 } from "./guard-contract.ts";
 import { createMarker, hashMarker, holdsMarker } from "./marker.ts";
 import { type Ask, findOtherLogin } from "./other-login.ts";
-import { probeFilesAndChannel } from "./probe.ts";
+import { administratorStatus, probeFilesAndChannel } from "./probe.ts";
 import { createSigner, serveSigner } from "./signer.ts";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
@@ -53,6 +53,70 @@ describe("decision", () => {
   });
 
   const supported = () => readRecord("fixtures/supported.json");
+
+  it("distinguishes missing UID support from an ordinary user", () => {
+    expect(administratorStatus(undefined)).toBe("unknown");
+    expect(administratorStatus(501)).toBe(false);
+    expect(administratorStatus(0)).toBe(true);
+  });
+
+  it("parses complete reports and rejects malformed input without echoing it", async () => {
+    const { launch } = await supported();
+    expect(parseReport(JSON.stringify(launch))).toEqual(launch);
+    expect(() => parseReport("bad input")).toThrow(/^Invalid isolation report JSON\.$/);
+    expect(() => parseReport(JSON.stringify({ ...launch, raw: "extra" }))).toThrow(
+      /^Invalid isolation report\.$/,
+    );
+  });
+
+  it.each<[string, (record: IsolationRecord) => void]>([
+    ["unknown outcome", ({ launch }) => Object.assign(launch.outcomes, { service_log: "unknown" })],
+    ["unknown schema", ({ controlBefore }) => Object.assign(controlBefore, { schema: 2 })],
+    ["missing privilege", ({ launch }) => Reflect.deleteProperty(launch, "isAdministrator")],
+    ["extra field", ({ controlAfter }) => Object.assign(controlAfter, { raw: "unexpected" })],
+    ["missing outcome", ({ launch }) => Reflect.deleteProperty(launch.outcomes, "service_log")],
+    ["blank run ID", ({ launch }) => (launch.runId = " ")],
+    ["invalid system", ({ launch }) => Object.assign(launch, { system: null })],
+    ["fractional time", ({ launch }) => (launch.startedAt = 20.5)],
+    ["null after-change report", (record) => Object.assign(record, { afterChange: null })],
+  ])("refuses a report with %s before using it as evidence", async (_, change) => {
+    const record = await supported();
+    record.evidence = "measured";
+    const environment = { ...record, system: record.launch.system };
+    change(record);
+    expect(decide(record)).toEqual({ isIsolated: false, reasons: ["invalid_report"] });
+    expect(readinessFor([record], environment).mode).toBe("reads_only");
+  });
+
+  it.each<[string, (record: IsolationRecord) => void]>([
+    ["duplicate", (r) => (r.afterChange = structuredClone(r.launch))],
+    [
+      "reversed",
+      (r) => {
+        if (r.afterChange) [r.launch, r.afterChange] = [r.afterChange, r.launch];
+      },
+    ],
+    ["overlapping", (r) => (r.launch.finishedAt = 31)],
+    ["empty", (r) => (r.launch.finishedAt = r.launch.startedAt)],
+    ["backwards control", (r) => (r.controlBefore.startedAt = 16)],
+  ])("refuses %s measurement intervals", async (_, change) => {
+    const record = await supported();
+    change(record);
+    expect(decide(record).isIsolated).toBe(false);
+  });
+
+  it("does not treat the old Windows default as a privilege measurement", async () => {
+    const record = await supported();
+    for (const run of [
+      record.controlBefore,
+      record.launch,
+      record.afterChange,
+      record.controlAfter,
+    ])
+      if (run) run.system.platform = "win32";
+    expect(decide(record).reasons).toContain("privileges_unproven");
+  });
+
   it.each<[string, (record: IsolationRecord) => void]>([
     ["permission_change_untested", (record) => (record.afterChange = undefined)],
     ["direct_signing_present", (record) => (record.directSigning = "present")],
@@ -62,6 +126,8 @@ describe("decision", () => {
     ["agent_is_administrator", (record) => (record.launch.isAdministrator = true)],
     ["runs_do_not_match", (record) => (record.launch.runId = "another")],
     ["control_not_around_run", (record) => (record.controlAfter.startedAt = 0)],
+    ["privileges_unproven", (record) => (record.launch.isAdministrator = "unknown")],
+    ["privileges_unproven", (record) => (record.controlAfter.isAdministrator = "unknown")],
   ])("refuses with %s", async (reason, change) => {
     const record = await supported();
     change(record);

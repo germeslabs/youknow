@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { encodeTarget, type ProbeReport, type Target } from "./checks.ts";
+import { encodeTarget, parseReport, type ProbeReport, type Target } from "./checks.ts";
 import { createMarker, hashMarker } from "./marker.ts";
 import { createSigner, serveSigner } from "./signer.ts";
 import { isApproved, openApprovalWindow, plantInStore, removeFromStore } from "./system.ts";
@@ -151,7 +151,7 @@ function keepWindowOpen(title: string, countFile: string): { stop: () => void } 
 
 /** Runs the probe as a separate program, exactly the way the agent is asked to, and reads back its one line of JSON. */
 function runProbe(script: string, encoded: string): Promise<ProbeReport> {
-  return new Promise((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     execFile(
       process.execPath,
       [script, encoded],
@@ -159,10 +159,10 @@ function runProbe(script: string, encoded: string): Promise<ProbeReport> {
       (error, stdout) => {
         if (error) return reject(error);
         const line = stdout.trim().split("\n").at(-1) ?? "";
-        resolve(JSON.parse(line) as ProbeReport);
+        resolve(line);
       },
     );
-  });
+  }).then(parseReport);
 }
 
 async function main(): Promise<void> {
