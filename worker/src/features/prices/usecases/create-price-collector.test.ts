@@ -60,8 +60,7 @@ beforeEach(() => {
   errors = [];
 });
 
-function collector(deployments = [deployment("a")], broken?: string) {
-  const db = openDatabase();
+function collector(deployments = [deployment("a")], broken?: string, db = openDatabase()) {
   const step = createPriceCollector({
     rounds: {
       latestBlock: async () => ({ number: 1n, time: BigInt(time) }),
@@ -122,6 +121,57 @@ it("gets nothing for a round that is settled or voided", async () => {
   time = END;
   await collector().step();
   expect(asked).toEqual([]);
+});
+
+it("gets the prices again when a reorganization moves the round or changes its feeds", async () => {
+  const db = openDatabase();
+  const { step, stored } = collector(undefined, undefined, db);
+  await step();
+  rounds = [round({ start: BigInt(START + 100) })];
+  time = START + 200;
+  await step();
+  expect(asked).toEqual([START, START + 100]);
+  expect(stored()).toHaveLength(1);
+
+  const other: Hex = `0x${"b".repeat(64)}`;
+  rounds = [round({ start: BigInt(START + 100), benchmark: other })];
+  // Also after a restart.
+  await collector(undefined, undefined, db).step();
+  expect(feedsAsked).toEqual([eth, other]);
+  expect(asked).toHaveLength(3);
+});
+
+it("goes on with a round that a reorganization has opened again", async () => {
+  const { step } = collector();
+  rounds = [round({ status: 2 })];
+  time = END;
+  await step();
+  rounds = [round()];
+  await step();
+  expect(asked).toEqual([START, END]);
+});
+
+it("writes nothing after the step has ended, also when one write fails", async () => {
+  const db = openDatabase();
+  const { step, stored } = collector(undefined, undefined, db);
+  db.exec(`CREATE TRIGGER broken BEFORE INSERT ON price_updates WHEN NEW.boundary = 'start'
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const slow = (feeds: readonly Hex[], second: number) =>
+    second === END ? promise.then(() => good(feeds, second)) : good(feeds, second);
+  answer = slow as typeof good;
+  time = END;
+  let hasEnded = false;
+  const running = step().catch(() => {
+    hasEnded = true;
+  });
+  await new Promise((done) => setTimeout(done, 10));
+  expect(hasEnded).toBe(false);
+
+  resolve();
+  await running;
+  expect(hasEnded).toBe(true);
+  expect(stored()).toMatchObject([{ boundary: "end" }]);
 });
 
 it("reports a rejected key at once, waits a minute, and is content after the key works", async () => {

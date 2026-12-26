@@ -4,6 +4,7 @@ import type { Hex } from "viem";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createLoops } from "#/composition/loops";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
+import { checkDeployments } from "#/platform/chain/check-deployments";
 import { createChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import { createLogger } from "#/platform/logging/logger";
@@ -72,6 +73,7 @@ it("opens one round of the series, settles it with the exact fee and opens the n
       client: chain,
       logger,
       deployments: [deployment],
+      configured: [deployment],
       pythApiKey: undefined,
       series: { lastStart: 10n ** 11n },
       sending: {
@@ -114,7 +116,8 @@ it("opens one round of the series, settles it with the exact fee and opens the n
       args: [at, [price, price]],
     });
     await client.waitForTransactionReceipt({ hash });
-    prices.save({ deployment, roundId: 1n, boundary }, Number(at), ["0x0102", "0x03"], 0);
+    const question = { second: Number(at), feeds: roundTemplates.hour.assets };
+    prices.save({ deployment, roundId: 1n, boundary }, question, ["0x0102", "0x03"], 0);
   }
   // The mock refuses any other amount than the fee, as the real price source does.
   await client.waitForTransactionReceipt({
@@ -143,6 +146,7 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
     deployments: [lowercase],
+    configured: [lowercase],
     pythApiKey: undefined,
     sending: {
       accounts: { organizer, relayer },
@@ -215,5 +219,45 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
   expect(await read(market, "escrowed", [])).toBe(0n);
   expect(log).not.toContain(forecast.salt.slice(2));
   expect(log).not.toContain('"level":"error"');
+  db.close();
+});
+
+it("opens nothing when the node did not show the contract of another market at the start", async () => {
+  const { client } = local;
+  const db = openDatabase();
+  const chain = createChainClient(local.url);
+  const reader = createRoundReader(chain);
+  const logger = createLogger({ stream: { write: () => {} } });
+  const missing: Deployment = { ...deployment, market: `0x${"9".repeat(40)}` };
+  const all = [deployment, missing];
+  const usable = await checkDeployments(
+    { client: chain, logger, deployments: { current: deployment, all } },
+    new AbortController().signal,
+  );
+  expect(usable).toEqual([deployment]);
+  const organizerStep = async (configured: Deployment[]) => {
+    const loops = createLoops({
+      db,
+      client: chain,
+      logger,
+      deployments: usable,
+      configured,
+      pythApiKey: undefined,
+      series: { lastStart: 10n ** 11n },
+      sending: {
+        accounts: { organizer, relayer },
+        market: deployment,
+        maxFeePerGas: 100n * 10n ** 9n,
+      },
+    });
+    await loops.find(({ name }) => name === "organizer")?.step({ holdsLease: () => true });
+    return reader.roundCount(deployment, (await reader.latestBlock()).number);
+  };
+  const { time } = await reader.latestBlock();
+  await client.setNextBlockTimestamp({ timestamp: (time / 3_600n + 2n) * 3_600n - 1_200n });
+  await client.mine({ blocks: 1 });
+
+  expect(await organizerStep(all)).toBe(0n);
+  expect(await organizerStep([deployment])).toBe(1n);
   db.close();
 });
