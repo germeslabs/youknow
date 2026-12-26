@@ -10,11 +10,13 @@ Draft implementation specification. No feature or release evidence is included i
 
 Decide whether the first build can safely enable wallet actions when the agent has terminal, file or UI access. Deliver a reproducible test and a recorded decision.
 
-**Primary paths** `wallet/desktop/`, `wallet/tests/isolation/`
+**Primary paths** `wallet/src/wallet/service/`, `wallet/src/ipc/`, `wallet/desktop/`, `wallet/tests/isolation/`
 
 ## Scope
 
-Use only synthetic markers and a simulated signer. Compare the actual client permissions with the protections for Keychain, source files, the child process, IPC, logs and confirmation UI. Specify the supported installation and execution modes. Treat a direct CDP connection for the same wallet as a separate path to signing.
+Use a minimal test harness with separate TypeScript stdio and Wallet Service processes, a Rust host and a simulated CDP child. Test both IPC boundaries. Only the host and intended child may see credential markers. Only the Wallet Service may receive the child's test signature across the private host channel. Confirm the agent cannot impersonate the service or access its SQLite journal. Repeat on packaged artifacts in W18–W19.
+
+Use only synthetic markers and a simulated signer. Compare the actual client permissions with the protections for the OS store, source files, the child process, IPC, logs and confirmation UI. Specify the supported installation and execution modes. Treat a direct CDP connection for the same wallet as a separate path to signing.
 
 ## Evidence required per environment
 
