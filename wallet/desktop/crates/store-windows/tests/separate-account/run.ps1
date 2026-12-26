@@ -43,7 +43,12 @@ try {
     Invoke-Checked { icacls.exe "$root\same" /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' "${user}:(OI)(CI)M" /T }
     Invoke-Checked { icacls.exe "$root\public" /grant '*S-1-5-32-545:(OI)(CI)M' "NT SERVICE\${service}:(OI)(CI)M" /T }
 
-    Start-Service $service
+    try { Start-Service $service } catch {
+        sc.exe query $service
+        Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application'; StartTime = (Get-Date).AddMinutes(-1); Level = 1, 2, 3 } |
+            Select-Object -First 8 | ForEach-Object { "$($_.ProviderName) $($_.Id): $($_.Message)" }
+        throw
+    }
     Start-Process -Credential $login -WorkingDirectory "$root\public" -FilePath "$root\same\stand.exe" `
         -ArgumentList 'holder', 'same', "$root\same", "$root\public"
 

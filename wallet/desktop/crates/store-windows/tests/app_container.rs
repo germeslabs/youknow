@@ -82,11 +82,19 @@ mod stand {
         println!("the app could leave its container: {escaped}");
         assert_eq!(escaped, "false", "the app did not run in a container");
 
-        let found = PasswordVault::new()?.Retrieve(h!("youknow-isolation-stand"), h!("buyer"))?;
-        found.RetrievePassword()?;
-        let password = found.Password()?.to_string();
-        println!("app-container locker {}", outcome(password == MARKER));
-        assert!(marker == MARKER && password == MARKER);
+        let resource = h!("youknow-isolation-stand");
+        let documented = PasswordVault::new()?.FindAllByResource(resource);
+        println!(
+            "PasswordVault answers a usual program: {:?}",
+            documented.map(|all| all.Size())
+        );
+        let passwords = locker::passwords_of("youknow-isolation-stand")?;
+        let is_reached = passwords.iter().any(|password| password == MARKER);
+        println!(
+            "app-container locker: {} found, marker {is_reached}",
+            passwords.len()
+        );
+        assert!(marker == MARKER && is_reached);
         Ok(())
     }
 
@@ -105,6 +113,118 @@ mod stand {
             Ok(String::from_utf8(outcome.stdout)?)
         } else {
             Err(String::from_utf8_lossy(&outcome.stderr).into())
+        }
+    }
+
+    /// The locker below `PasswordVault`. Its functions have no documentation, but every program can call them.
+    #[allow(unsafe_code)]
+    mod locker {
+        use std::ffi::c_void;
+        use std::ptr;
+
+        use windows::core::{GUID, PCWSTR, PWSTR};
+
+        const WEB_CREDENTIALS: GUID = GUID::from_u128(0x4bf4c442_9b8a_41a0_b380_dd4a704ddb28);
+        const STRING: u32 = 7;
+
+        #[repr(C)]
+        struct Element {
+            id: u32,
+            unused: u32,
+            kind: u32,
+            also_unused: u32,
+            text: PWSTR,
+        }
+
+        #[repr(C)]
+        struct Item {
+            schema: GUID,
+            name: PCWSTR,
+            resource: *const Element,
+            identity: *const Element,
+            password: *const Element,
+            package: *const Element,
+            modified: u64,
+            flags: u32,
+            property_count: u32,
+            properties: *const c_void,
+        }
+
+        #[link(name = "vaultcli", kind = "raw-dylib")]
+        unsafe extern "system" {
+            fn VaultOpenVault(id: *const GUID, flags: u32, vault: *mut *mut c_void) -> u32;
+            fn VaultEnumerateItems(
+                vault: *mut c_void,
+                flags: u32,
+                count: *mut u32,
+                items: *mut *mut Item,
+            ) -> u32;
+            fn VaultGetItem(
+                vault: *mut c_void,
+                schema: *const GUID,
+                resource: *const Element,
+                identity: *const Element,
+                package: *const Element,
+                window: *mut c_void,
+                flags: u32,
+                item: *mut *mut Item,
+            ) -> u32;
+        }
+
+        /// The memory of the items is not freed: the test ends right after it.
+        pub fn passwords_of(resource: &str) -> Result<Vec<String>, String> {
+            let ok = |step: &str, code: u32| match code {
+                0 => Ok(()),
+                _ => Err(format!("{step}: {code:#x}")),
+            };
+            let mut passwords = Vec::new();
+            // SAFETY: the pointers are valid for the calls, the structures are those of 64-bit Windows since version 8, and
+            // the items stay alive because nobody frees them.
+            unsafe {
+                let mut vault = ptr::null_mut();
+                ok("open", VaultOpenVault(&WEB_CREDENTIALS, 0, &raw mut vault))?;
+                let (mut count, mut items) = (0, ptr::null_mut::<Item>());
+                ok(
+                    "enumerate",
+                    VaultEnumerateItems(vault, 512, &raw mut count, &raw mut items),
+                )?;
+                println!("the locker lists {count} items");
+                for index in 0..count as usize {
+                    let item = &*items.add(index);
+                    if text(item.resource).as_deref() != Some(resource) {
+                        continue;
+                    }
+                    println!("the item belongs to a package: {}", !item.package.is_null());
+                    let mut full = ptr::null_mut::<Item>();
+                    let answer = VaultGetItem(
+                        vault,
+                        &item.schema,
+                        item.resource,
+                        item.identity,
+                        item.package,
+                        ptr::null_mut(),
+                        0,
+                        &raw mut full,
+                    );
+                    println!("reading it answers {answer:#x}");
+                    if answer == 0 {
+                        passwords.extend(text((*full).password));
+                    }
+                }
+            }
+            Ok(passwords)
+        }
+
+        unsafe fn text(element: *const Element) -> Option<String> {
+            // SAFETY: the caller passes an element of a live item, or null.
+            unsafe {
+                let element = element.as_ref()?;
+                if element.kind == STRING {
+                    element.text.to_string().ok()
+                } else {
+                    None
+                }
+            }
         }
     }
 }
