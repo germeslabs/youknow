@@ -92,4 +92,7 @@ export const youKnowMarketAbi1 = [
 	{"type":"error","name":"WrongForecastLength","inputs":[]},
 	{"type":"error","name":"ZeroAddress","inputs":[]},
 	{"type":"error","name":"ZeroHash","inputs":[]},
+	{"type":"error","name":"EmptyForecast","inputs":[]},
+	{"type":"error","name":"ReentrancyGuardReentrantCall","inputs":[]},
+	{"type":"error","name":"SafeERC20FailedOperation","inputs":[{"name":"token","type":"address","internalType":"address"}]},
 ] as const;

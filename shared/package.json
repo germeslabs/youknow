@@ -8,7 +8,7 @@
     "./db": "./src/db/index.ts"
   },
   "scripts": {
-    "abi": "node scripts/export-abi.mjs",
+    "abi": "node scripts/abi.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "validate": "pnpm typecheck && pnpm test"
