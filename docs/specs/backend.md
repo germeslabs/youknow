@@ -123,7 +123,8 @@ Checks, in this order. Nothing is stored until all pass:
 4. The same authorization is already stored: return that payment, also after the round start. With another order: 409
    `payments.signature_used`.
 5. The participant already has this entry or purchase in the contract: 200 with `state` `done`, nothing is charged.
-   An entry with another hash: 409 `payments.already_committed`.
+   An entry with another hash: 409 `payments.already_committed`. The node does not know it, but `events` has it: 503
+   `chain.behind`.
 6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
    store the new one. For another forecast: 409 `payments.order_in_progress`.
 7. Payments are accepted now: 503 `payments.paused` when the row `payments_ready` in `worker_status` is missing or older

@@ -219,6 +219,16 @@ it("stores one payment for two signatures of one order that arrive together", as
 	expect(rows()).toHaveLength(1);
 });
 
+it("stores one payment for two purchases with different nonces that arrive together", async () => {
+	const { deps, rows } = setup();
+	const answers = await Promise.all([
+		acceptPayment(deps, buy, signedBuy),
+		acceptPayment(deps, buy, { ...signedBuy, nonce: bytes32("2") }),
+	]);
+	expect(answers[1]).toEqual(answers[0]);
+	expect(rows()).toHaveLength(1);
+});
+
 it("lets a participant pay again after a failure, but not with the old signature", async () => {
 	const { deps, rows, finish } = setup();
 	await acceptPayment(deps, buy, signedBuy);
@@ -326,6 +336,18 @@ it.each([
 		{ validBefore: 1001n },
 		"payments.valid_too_long",
 	],
+	[
+		"one without an end",
+		{},
+		{ validBefore: 2n ** 63n },
+		"payments.valid_too_long",
+	],
+	[
+		"one that never starts",
+		{},
+		{ validAfter: 2n ** 63n },
+		"payments.not_valid_yet",
+	],
 	["a used one", { isNonceUsed: true }, {}, "payments.used"],
 	["an empty wallet", { balance: 4_799_999n }, {}, "payments.too_little_usdc"],
 	["no forecast", { hasEnvelope: false }, {}, "payments.no_forecast"],
@@ -398,10 +420,17 @@ it("asks for no signature when every copy is sold or the entry does not exist", 
 it("asks to repeat when the node is behind and does not know what the worker has seen", async () => {
 	const { db, deps, rows } = setup();
 	const insert = db.prepare(
-		"INSERT INTO events VALUES (84532, ?, 1, 0, ?, 0, ?, '2', ?, NULL, '{}')",
+		"INSERT INTO events VALUES (84532, ?, 1, 0, ?, 0, ?, ?, ?, ?, '{}')",
 	);
-	insert.run(deployment.market, "0x1", "RoundOpened", null);
-	insert.run(deployment.market, "0x2", "ForecastCommitted", "6");
+	const see = (
+		tx: string,
+		name: string,
+		roundId: string,
+		entryId: string | null,
+		account: string | null,
+	) => insert.run(deployment.market, tx, name, roundId, entryId, account);
+	see("0x1", "RoundOpened", "2", null, null);
+	see("0x2", "ForecastCommitted", "2", "6", address("2"));
 	await expect(
 		acceptPayment(
 			deps,
@@ -413,6 +442,19 @@ it("asks to repeat when the node is behind and does not know what the worker has
 		acceptPayment(deps, { ...buy, entryId: 6n }, signedBuy),
 	).rejects.toMatchObject({ code: "chain.behind" });
 	expect(rows()).toEqual([]);
+
+	// The entry and the round are known, but not what this wallet has made. Somebody else's does not matter.
+	const other = { ...signedBuy, from: address("3") };
+	see("0x3", "ForecastBought", "1", "5", wallet);
+	see("0x4", "ForecastCommitted", "1", "7", wallet);
+	for (const attempt of [
+		acceptPayment(deps, buy, signedBuy),
+		acceptPayment(deps, commit, signed),
+	])
+		await expect(attempt).rejects.toMatchObject({ code: "chain.behind" });
+	expect(rows()).toEqual([]);
+	await acceptPayment(deps, buy, other);
+	expect(rows()).toHaveLength(1);
 });
 
 it("waits for the result, and at most 20 seconds", async () => {
