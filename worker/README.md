@@ -1,7 +1,8 @@
 # youknow worker
 
 The background process that will run the market. For now it is a skeleton: four loops start, do nothing and record that
-they are alive. There are no contract calls, prices or transactions yet.
+they are alive. The rules of the transaction queue are written and tested,
+but not connected: there are no contract calls, prices or transactions yet.
 
 Run from the repository root, with Node 24:
 
@@ -20,6 +21,9 @@ pnpm dev:worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
   the lease, or cannot renew it for 25 seconds, exits with code 1.
 - **Heartbeat.** Each loop writes the time of its last completed step to `worker_status`.
+- **Transaction queue**, `src/features/transactions/`: the only way to send from a wallet. It saves the signed bytes
+  before it broadcasts them, sends one transaction at a time and raises the fee of one that is not mined. The rules are
+  in [section 4 of the specification](../docs/specs/worker.md#4-transactions).
 - **Stopping.** On `SIGTERM` or `SIGINT` it starts no new steps, waits up to 25 seconds for those in flight, releases the
   lease and exits.
 - **Log**: one JSON object per line on stdout. Keys from the secret variables are cut out, also the key inside a node address.

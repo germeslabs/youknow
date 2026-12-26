@@ -23,6 +23,13 @@ export function renewLease(db: SqliteDatabase, holder: string, now: number): boo
   return result.changes === 1;
 }
 
+export function holdsLease(db: SqliteDatabase, holder: string): boolean {
+  return (
+    db.prepare("SELECT 1 FROM worker_status WHERE name = 'lease' AND holder = ?").get(holder) !==
+    undefined
+  );
+}
+
 /** Lets the next worker start at once. Does nothing if another worker already has the lease. */
 export function releaseLease(db: SqliteDatabase, holder: string): void {
   db.prepare("DELETE FROM worker_status WHERE name = 'lease' AND holder = ?").run(holder);
