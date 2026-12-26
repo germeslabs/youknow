@@ -99,7 +99,7 @@ to connecting an agent. They have one shape:
 | Page | The number | The chart | The list |
 | --- | --- | --- | --- |
 | Deals | How many copies were bought so far, and when the last one was | All deals since the start | Live: purchases, and payouts above the price, newest first. "Paid to buyers" leaves only the payouts. On sale and Finished are the other two tabs |
-| Sellers | How many sellers beat a coin flip | The seller who was right most often: how their share of right calls moved from round to round against a coin flip, and their mark as large as on a note. Below it a table: the share of all right calls of each seller, how sure they said they were on average, their last ten rounds, the share for each coin, and what they earned or lost | Sellers with too few calls to say anything |
+| Sellers | How many sellers beat a coin flip | The seller who was right most often: the share of right calls, what they earned, and a large flower drawn from their address. Below it a table: the share of all right calls of each seller, how sure they said they were on average, their last ten rounds, the share for each coin, and what they earned or lost | Sellers with too few calls to say anything |
 | Buyers | What buyers got above the price for wrong forecasts | The same sum, growing | Whoever bought last comes first |
 
 **The charts of the page of sellers** take the sellers with at least 30 calls, like the table:

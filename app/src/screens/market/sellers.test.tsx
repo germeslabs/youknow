@@ -108,9 +108,10 @@ it("shows every seller of a small market in the table and in both charts", () =>
 	).toHaveLength(3);
 	expect(screen.getByText(/^3 of 3 promise far too much/)).toBeTruthy();
 	expect(screen.queryByRole("button")).toBeNull();
-	// The best seller was right in rounds 1 to 3: 3 of the first 10 calls, 3 of all 30.
-	expect(screen.getByText(/Right calls so far/).textContent).toMatch(
-		/from 30% to 10%$/,
+	const best = screen.getByText("Right most often").closest("div")
+		?.parentElement as HTMLElement;
+	expect(best.textContent).toMatch(
+		/10%.*, 3 of 30 calls.*80% sure.*30.*Lost0\.51USDC.*Copies sold30Buyers1$/,
 	);
 	expect(
 		screen.getByText(/0 of 3 sellers are our own test agents\.$/),

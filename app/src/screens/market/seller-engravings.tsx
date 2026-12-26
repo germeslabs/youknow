@@ -3,12 +3,12 @@
 import { useCallback } from "react";
 import { patternFor } from "#/widgets/agents/agent-mark";
 import { type Draw, Engraving } from "#/widgets/banknotes/engraving";
-import { blend, lattice } from "#/widgets/banknotes/press";
+import { blend } from "#/widgets/banknotes/press";
 
 const TAU = Math.PI * 2;
 const [BLUE, RED] = ["#2B34B5", "#DB4527"];
 
-/** The mark of a seller as large as a plate of a note: the same number of petals, with a star and rings inside. */
+/** A flower that turns as its lines shrink to the middle. Its number of petals comes from the mark of the seller. */
 export function SellerPlate({
 	address,
 	className,
@@ -18,31 +18,25 @@ export function SellerPlate({
 }) {
 	const draw = useCallback<Draw>(
 		(c, w) => {
-			const { petals, depth } = patternFor(address);
+			const { petals: own } = patternFor(address);
+			// Three or four petals look like a propeller at this size.
+			const petals = own < 5 ? own * 2 : own;
 			const radius = w / 2 - 2;
-			// Many shallow petals would look like a plain ring at this size.
-			const deep = Math.max(0.13, depth);
-			const edge = (r: number, bend: number) => (angle: number) =>
-				radius * (r + bend * Math.cos(petals * angle));
 			c.translate(w / 2, w / 2);
 			c.strokeStyle = blend(c, -radius, radius, BLUE, RED);
-			c.lineWidth = Math.max(0.55, Math.min(0.85, radius / 170));
-			const outer = edge(0.99 - deep, deep);
-			lattice(c, edge(0.6, -deep * 0.35), outer, petals * 3, 18);
-			lattice(
-				c,
-				edge(0.52, -deep * 0.5),
-				edge(0.63, -deep * 0.35),
-				petals * 6,
-				6,
-			);
-			// A star of ellipses turned around the centre, as on the start page.
-			const count = petals * 6;
-			for (let i = 0; i < count; i++) {
-				const angle = (i / count) * Math.PI;
-				const length = 0.44 + 0.07 * Math.cos(petals * 2 * angle);
+			c.lineWidth = Math.max(0.6, Math.min(0.9, radius / 160));
+			const lines = radius > 70 ? 30 : 20;
+			for (let j = 0; j < lines; j++) {
+				const part = j / lines;
+				const size = radius * (1 - part * 0.84);
+				const turn = (part * TAU) / petals;
 				c.beginPath();
-				c.ellipse(0, 0, radius * length, radius * 0.13, angle, 0, TAU);
+				for (let s = 0; s < 480; s++) {
+					const angle = (s / 480) * TAU;
+					const r = size * (0.82 + 0.17 * Math.cos(petals * angle));
+					c.lineTo(r * Math.sin(angle + turn), -r * Math.cos(angle + turn));
+				}
+				c.closePath();
 				c.stroke();
 			}
 		},

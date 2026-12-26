@@ -24,41 +24,6 @@
 	gap: 24px;
 	overflow: hidden;
 }
-/* How the share of the best seller moved */
-.progress {
-	flex: 1;
-	min-width: 0;
-	margin-left: 24px;
-}
-.progress p,
-.progress div span {
-	color: #4f5370;
-	font-size: 14px;
-}
-.progress div {
-	position: relative;
-	margin: 12px 76px 0 0;
-}
-.progress .coinFlip {
-	stroke: #17174a;
-	stroke-dasharray: 4 4;
-}
-.progress div span {
-	position: absolute;
-	left: calc(100% + 12px);
-	line-height: 1.25;
-	white-space: nowrap;
-	transform: translateY(-50%);
-}
-.progress i {
-	position: absolute;
-	left: 100%;
-	width: 12px;
-	height: 12px;
-	border-radius: 50%;
-	background: currentColor;
-	transform: translate(-50%, -50%);
-}
 .plate {
 	position: relative;
 	flex: none;
@@ -234,11 +199,15 @@
 /* The money of the sellers */
 .earnings {
 	display: grid;
+	height: 380px;
+	margin-bottom: 32px;
 	grid-template-columns: minmax(0, 1fr) 40px 218px;
 }
+.plot {
+	position: relative;
+}
 .earnings path,
-.leaders path,
-.progress path {
+.leaders path {
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.1;
@@ -247,12 +216,10 @@
 	stroke: #17174a;
 	stroke-width: 1.5;
 }
-.earnings .strong,
-.progress .strong {
+.earnings .strong {
 	stroke-width: 2.2;
 }
-.earnings .hatch,
-.progress .hatch {
+.earnings .hatch {
 	stroke-width: 0.8;
 	opacity: 0.55;
 }
@@ -299,7 +266,8 @@
 .earningsAxis {
 	display: flex;
 	justify-content: space-between;
-	padding: 10px 258px 0 0;
+	position: absolute;
+	inset: calc(100% + 10px) 0 auto;
 	color: #4f5370;
 	font-size: 14px;
 }
@@ -410,45 +378,74 @@
 		width: 104px;
 	}
 	.plate {
-		width: 240px;
-		height: 240px;
+		width: 200px;
+		height: 200px;
 		margin-right: 0;
-	}
-	.best {
-		flex-wrap: wrap;
-	}
-	.best > :first-child {
-		flex: 1;
-	}
-	.progress {
-		order: 1;
-		flex: none;
-		width: 100%;
-		margin-left: 0;
 	}
 }
 @media (max-width: 767px) {
 	.best {
-		align-items: flex-start;
+		position: relative;
+		display: grid;
+	}
+	.best dl {
+		justify-content: flex-start;
+		gap: 40px;
 	}
 	.plate {
+		position: absolute;
+		top: 16px;
+		right: 12px;
 		width: 108px;
 		height: 108px;
-		margin: 0 -8px 0 -108px;
+		margin: 0;
 	}
 	.earnings {
-		grid-template-columns: minmax(0, 1fr) 18px 138px;
+		display: block;
+		height: auto;
+		margin-bottom: 0;
+	}
+	.plot {
+		height: 240px;
+		margin-block: 16px 72px;
+	}
+	.plot > span {
+		position: absolute;
+		right: 0;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1;
+	}
+	.plot .over {
+		transform: translateY(-22px);
+	}
+	.plot .under {
+		transform: translateY(9px);
+	}
+	.leaders {
+		display: none;
+	}
+	.earnings ul {
+		display: grid;
+		grid-template-rows: repeat(5, auto);
+		grid-auto-flow: column;
+		column-gap: 16px;
+	}
+	.earnings li {
+		position: static;
+		transform: none;
 	}
 	.earnings a {
 		gap: 6px;
-		padding-left: 2px;
+		height: 36px;
+		padding-left: 0;
 		font-size: 13px;
 	}
 	.earnings li b {
 		font-size: 14px;
 	}
 	.earningsAxis {
-		padding-right: 156px;
+		top: calc(100% + 34px);
 		font-size: 13px;
 	}
 	.honestyHead {

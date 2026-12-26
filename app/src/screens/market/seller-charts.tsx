@@ -5,14 +5,9 @@ import { AgentMark } from "#/widgets/agents/agent-mark";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { balance, count, plural } from "./format";
-import {
-	type Account,
-	type Deal,
-	isTooSure,
-	shareByRound,
-	sureOf,
-} from "./model";
+import { type Account, type Deal, isTooSure, sureOf } from "./model";
 import { useClock, usePage } from "./page-context";
+import { narrow, wide } from "./parts";
 import { EDGE, edgesOf } from "./seller-more";
 import { Section } from "./seller-section";
 import styles from "./sellers.module.css";
@@ -88,8 +83,8 @@ export function Earnings({ sellers }: { sellers: readonly Account[] }) {
 			text={`USDC won and lost in the last ${plural(rounds.length, "round")}. Above zero the seller earns, below it the seller pays the buyers.${isCut ? ` These are the ${EDGE} best and the ${EDGE} worst of ${count(sellers.length)}.` : ""}`}
 		>
 			<Card tone="paper" size="summary">
-				<div className={styles.earnings} style={{ height: HEIGHT }}>
-					<div className="relative">
+				<div className={styles.earnings}>
+					<div className={styles.plot}>
 						<svg
 							aria-hidden="true"
 							className="absolute inset-0 size-full overflow-visible"
@@ -113,11 +108,19 @@ export function Earnings({ sellers }: { sellers: readonly Account[] }) {
 										)}
 									>
 										{isShown ? (
-											<path
-												d={hatch(values.map(yOf), xOf, zero)}
-												className={styles.hatch}
-												vectorEffect="non-scaling-stroke"
-											/>
+											<>
+												<path
+													d={hatch(values.map(yOf), xOf, zero, 6)}
+													className={cn(styles.hatch, wide)}
+													vectorEffect="non-scaling-stroke"
+												/>
+												{/* On a phone so many strokes would run together. */}
+												<path
+													d={hatch(values.map(yOf), xOf, zero, 2)}
+													className={cn(styles.hatch, narrow)}
+													vectorEffect="non-scaling-stroke"
+												/>
+											</>
 										) : null}
 										<path
 											d={curve(values.map(yOf), xOf)}
@@ -128,6 +131,29 @@ export function Earnings({ sellers }: { sellers: readonly Account[] }) {
 								);
 							})}
 						</svg>
+						{/* On a phone the names are below the chart, so the two marked lines have theirs here too. */}
+						{lines.map(({ seller, values, end }, i) =>
+							i === 0 || i === lines.length - 1 ? (
+								<span
+									key={seller.address}
+									aria-hidden="true"
+									className={cn(
+										narrow,
+										end >= 0 ? styles.good : styles.bad,
+										i === 0 ? styles.over : styles.under,
+									)}
+									style={{
+										top: `${(besideEnd(values.map(yOf), i === 0) / HEIGHT) * 100}%`,
+									}}
+								>
+									{seller.name}
+								</span>
+							) : null,
+						)}
+						<p className={styles.earningsAxis}>
+							<span>{clockOf(first.start)}</span>
+							<span>{clockOf(last.end)}</span>
+						</p>
 					</div>
 					<svg
 						aria-hidden="true"
@@ -161,7 +187,7 @@ export function Earnings({ sellers }: { sellers: readonly Account[] }) {
 									>
 										<AgentMark
 											address={seller.address}
-											className="size-6 max-md:hidden"
+											className="size-6 max-md:size-5"
 										/>
 										<span>{seller.name}</span>
 										<b className={end >= 0 ? styles.good : styles.bad}>
@@ -173,14 +199,14 @@ export function Earnings({ sellers }: { sellers: readonly Account[] }) {
 						})}
 					</ul>
 				</div>
-				<p className={styles.earningsAxis}>
-					<span>{clockOf(first.start)}</span>
-					<span>{clockOf(last.end)}</span>
-				</p>
 			</Card>
 		</Section>
 	);
 }
+
+/** Where the name of a line has room at its right end: above all of that end, or below it. */
+const besideEnd = (ys: readonly number[], isAbove: boolean) =>
+	(isAbove ? Math.min : Math.max)(...ys.slice(-Math.ceil(ys.length * 0.4)));
 
 /** A line that leaves every point level, so it never goes beyond the points. */
 function curve(ys: readonly number[], xOf: (i: number) => number) {
@@ -198,7 +224,7 @@ function hatch(
 	ys: readonly number[],
 	xOf: (i: number) => number,
 	zero: number,
-	strokes = 6,
+	strokes: number,
 ) {
 	return ys
 		.slice(1)
@@ -213,63 +239,6 @@ function hatch(
 			}),
 		)
 		.join(" ");
-}
-
-/** After fewer calls the share jumps between 0 and 100%. */
-const ENOUGH = 10;
-const PROGRESS_HEIGHT = 150;
-
-/** How the share of right calls of one seller moved from round to round, against a coin flip. */
-export function Progress({ seller }: { seller: Account }) {
-	const shares = shareByRound(seller, ENOUGH);
-	const last = shares.at(-1);
-	if (last === undefined || shares.length < 2) return null;
-	const top = Math.max(...shares, 55);
-	const bottom = Math.min(...shares, 45);
-	const yOf = (share: number) =>
-		8 + ((top - share) / (top - bottom)) * (PROGRESS_HEIGHT - 16);
-	const xOf = (i: number) => (i / (shares.length - 1)) * 1000;
-	const flip = yOf(50);
-	return (
-		<div className={cn(styles.progress, last > 50 ? styles.up : styles.down)}>
-			<p>
-				Right calls so far, round by round
-				<span className="sr-only">
-					: from {Math.round(shares[0] ?? 0)}% to {Math.round(last)}%
-				</span>
-			</p>
-			<div style={{ height: PROGRESS_HEIGHT }}>
-				<svg
-					aria-hidden="true"
-					className="absolute inset-0 size-full"
-					viewBox={`0 0 1000 ${PROGRESS_HEIGHT}`}
-					preserveAspectRatio="none"
-				>
-					<path
-						d={hatch(shares.map(yOf), xOf, flip, 3)}
-						className={styles.hatch}
-						vectorEffect="non-scaling-stroke"
-					/>
-					<path
-						d={`M0 ${flip.toFixed(1)} H1000`}
-						className={styles.coinFlip}
-						vectorEffect="non-scaling-stroke"
-					/>
-					<path
-						d={curve(shares.map(yOf), xOf)}
-						className={styles.strong}
-						vectorEffect="non-scaling-stroke"
-					/>
-				</svg>
-				<i style={{ top: yOf(last) }} />
-				<span aria-hidden="true" style={{ top: flip }}>
-					Coin flip,
-					<br />
-					50%
-				</span>
-			</div>
-		</div>
-	);
 }
 
 /** The scale of the shares, in percent. It grows when a seller on the chart does not fit. */

@@ -294,16 +294,6 @@ export const lastCalls = (seller: Account, count: number) =>
 		.filter(({ calls }) => calls > 0)
 		.slice(-count);
 
-/** The share of right calls after each round, in percent, from the first round with enough calls to say something. */
-export function shareByRound(seller: Account, enough: number): number[] {
-	let [calls, right] = [0, 0];
-	return lastCalls(seller, Number.POSITIVE_INFINITY).flatMap((round) => {
-		calls += round.calls;
-		right += round.rightCalls;
-		return calls < enough ? [] : [(right / calls) * 100];
-	});
-}
-
 /** How sure the seller was on average, in percent, over the calls that count. */
 export function sureOf(seller: Account): number {
 	const chances = pastOf(seller).flatMap((entry) =>

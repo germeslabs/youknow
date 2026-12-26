@@ -23,7 +23,7 @@ import {
 } from "./model";
 import { usePage } from "./page-context";
 import { callsText, narrow, rightText, wide } from "./parts";
-import { Earnings, Honesty, Progress } from "./seller-charts";
+import { Earnings, Honesty } from "./seller-charts";
 import { Braid, SellerPlate } from "./seller-engravings";
 import { Marked } from "./seller-marked";
 import { useMore } from "./seller-more";
@@ -106,6 +106,7 @@ export function Sellers() {
 /** The seller who was right most often, with the mark as large as on a note. */
 function Best({ seller }: { seller: Account }) {
 	const { linkTo } = usePage().navigation;
+	const earned = earnedBy(seller);
 	return (
 		<Card tone="paper" size="summary" className={cn(styles.best, "mb-3.5")}>
 			<div>
@@ -125,12 +126,29 @@ function Best({ seller }: { seller: Account }) {
 				<MarketFacts
 					items={[
 						["Says", `${Math.round(sureOf(seller))}% sure`],
-						["Copies sold", seller.sold.length],
-						["Earned", `${balance(earnedBy(seller))} USDC`],
+						[
+							"Rounds called",
+							count(lastCalls(seller, Number.POSITIVE_INFINITY).length),
+						],
 					]}
 				/>
 			</div>
-			<Progress seller={seller} />
+			<div>
+				<p>{earned <= -0.005 ? "Lost" : "Earned"}</p>
+				<DisplayText size="summary" className="my-2 block">
+					{earned <= -0.005 ? (-earned).toFixed(2) : balance(earned)}
+				</DisplayText>
+				<p>USDC after all payouts</p>
+				<MarketFacts
+					items={[
+						["Copies sold", count(seller.sold.length)],
+						[
+							"Buyers",
+							count(new Set(seller.sold.map(({ buyer }) => buyer)).size),
+						],
+					]}
+				/>
+			</div>
 			<SellerPlate address={seller.address} className={styles.plate} />
 		</Card>
 	);
