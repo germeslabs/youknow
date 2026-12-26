@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: lease-under-lock
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The first version of #36. The worker now loses its lease after a shorter lock than before.
