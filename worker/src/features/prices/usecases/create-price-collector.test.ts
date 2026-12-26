@@ -139,6 +139,31 @@ it("gets the prices again when a reorganization moves the round or changes its f
   expect(asked).toHaveLength(3);
 });
 
+it("does not wait with new feeds because the old ones had no price", async () => {
+  const { step, stored } = collector();
+  answer = (feeds, second) => ({
+    kind: "prices",
+    data: ["0x01"],
+    prices: feeds.map((feed) => ({
+      feed,
+      price: 1n,
+      publishTime: second + 61,
+      prevPublishTime: second - 1,
+    })),
+  });
+  time = START + 70;
+  await step();
+  expect([...problems]).toEqual(["price_missing: round 1 start"]);
+
+  rounds = [round({ assets: [`0x${"b".repeat(64)}`] })];
+  answer = good;
+  time += 3;
+  await step();
+  expect(asked).toEqual([START, START]);
+  expect(stored()).toHaveLength(1);
+  expect(problems.size).toBe(0);
+});
+
 it("goes on with a round that a reorganization has opened again", async () => {
   const { step } = collector();
   rounds = [round({ status: 2 })];
