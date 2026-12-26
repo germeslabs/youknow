@@ -27,6 +27,11 @@ const configSchema = z.object({
   BASE_SEPOLIA_RPC_URL: z.url({ protocol: /^https?$/ }).default("https://sepolia.base.org"),
   ORGANIZER_PRIVATE_KEY: privateKeySchema.optional(),
   RELAYER_PRIVATE_KEY: privateKeySchema.optional(),
+  PYTH_API_KEY: z
+    .string()
+    .trim()
+    .regex(/^[\x21-\x7e]+$/, "is not a key")
+    .optional(),
   MAX_FEE_GWEI: feeSchema.default(1_000_000_000n),
 });
 
@@ -45,6 +50,8 @@ export type WorkerConfig = {
   rpcUrl: string;
   /** The highest price of gas that the worker may offer, in wei. */
   maxFeePerGas: bigint;
+  /** Not set: the worker gets no prices, and rounds cannot be settled. */
+  pythApiKey?: string;
   /** Not set: the worker sends no transactions. */
   walletKeys?: { organizer: PrivateKey; relayer: PrivateKey };
 };
@@ -76,6 +83,7 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
     logLevel: parsed.data.LOG_LEVEL,
     rpcUrl: parsed.data.BASE_SEPOLIA_RPC_URL,
     maxFeePerGas: parsed.data.MAX_FEE_GWEI,
+    ...(parsed.data.PYTH_API_KEY ? { pythApiKey: parsed.data.PYTH_API_KEY } : {}),
     ...(organizer && relayer ? { walletKeys: { organizer, relayer } } : {}),
   };
 }

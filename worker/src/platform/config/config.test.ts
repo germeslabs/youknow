@@ -21,6 +21,13 @@ it("reads the gas price limit in gwei, also a fraction", () => {
   }
 });
 
+it("reads the Pyth key and refuses one that cannot be sent in a header", () => {
+  const load = (PYTH_API_KEY: string) => loadConfig({ SQLITE_PATH: "app.sqlite", PYTH_API_KEY });
+
+  expect(load(" key ").pythApiKey).toBe("key");
+  expect(() => load("two words")).toThrow("PYTH_API_KEY: is not a key");
+});
+
 it("names every wrong variable at once without showing its value", () => {
   const load = () => loadConfig({ SQLITE_PATH: "", LOG_LEVEL: "pasted-key" });
 
