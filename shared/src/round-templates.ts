@@ -17,7 +17,7 @@ export const roundTemplates = {
 	/** The series: starts on the hour, and leaves 5 minutes for settlement before the next one. */
 	hour: { duration: 55 * 60, revealWindow: 60 * 60, voidDelay: 6 * 60 * 60, assets, benchmark: dollar },
 	/** The round that the jury watches from start to payouts. */
-	demo: { duration: 10 * 60, revealWindow: 10 * 60, voidDelay: 60 * 60, assets, benchmark: dollar },
+	demo: { duration: 5 * 60, revealWindow: 10 * 60, voidDelay: 60 * 60, assets, benchmark: dollar },
 } satisfies Record<string, RoundTemplate>;
 
 export type RoundTemplateName = keyof typeof roundTemplates;

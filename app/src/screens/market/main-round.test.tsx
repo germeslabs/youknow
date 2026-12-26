@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-	act,
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-} from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MarketRound } from "#/features/rounds";
 import { Deals } from "./deals";
@@ -71,40 +65,45 @@ const pageOf = (now: number, symbols = ["BTC", "ETH", "SOL"]) => {
 
 const load = (milliseconds = 0) =>
 	act(() => vi.advanceTimersByTimeAsync(milliseconds));
-const coins = () => screen.getAllByRole<HTMLInputElement>("radio");
-const chosen = () =>
-	coins()
-		.filter(({ checked }) => checked)
-		.map(({ value }) => value);
+/** What the first screen says about a coin: its name and its move. */
+const move = (symbol: string) =>
+	screen
+		.getAllByRole("term")
+		.find(({ textContent }) => textContent === symbol)
+		?.closest("div")?.textContent;
+const chart = () =>
+	screen
+		.queryByRole("heading", { name: "Prices in this round" })
+		?.closest("section");
 
-it("switches the coin and the chart together and keeps the choice when prices change", async () => {
+it("shows every coin and its line, and follows the prices", async () => {
 	render(pageOf(START + 60));
 	await load();
-	expect(chosen()).toEqual(["BTC"]);
-	fireEvent.click(screen.getByRole("radio", { name: "ETH −1.000%" }));
-	expect(chosen()).toEqual(["ETH"]);
-	expect(screen.getByRole("slider", { name: /^Price of ETH/ })).toBeTruthy();
+	expect(move("BTC")).toBe("BTC+1.000%");
+	expect(move("ETH")).toBe("ETH−1.000%");
+	const rows = () =>
+		[...(chart()?.querySelectorAll("li") ?? [])].map((row) => row.textContent);
+	expect(rows()).toEqual(["BTC$101.00+1.000%", "ETH$99.00−1.000%"]);
 	prices = { BTC: [100, 101], ETH: [100, 102] };
 	await load(2_000);
-	expect(screen.getByRole("radio", { name: "ETH +2.000%" })).toBeTruthy();
-	expect(chosen()).toEqual(["ETH"]);
+	expect(move("ETH")).toBe("ETH+2.000%");
+	expect(rows()).toEqual(["ETH$102.00+2.000%", "BTC$101.00+1.000%"]);
 });
 
 it("does not call a missing price a price that stands still", async () => {
 	prices = { BTC: [100, 100] };
 	render(pageOf(START + 60));
 	await load();
-	expect(screen.getByRole("radio", { name: "BTC 0.000%" })).toBeTruthy();
-	expect(screen.getByRole("radio", { name: /SOL.*no price yet/ })).toBeTruthy();
+	expect(move("BTC")).toBe("BTC0.000%");
+	expect(move("SOL")).toBe("SOL…no price yet");
 });
 
-it("shows the first coin when the chosen one is gone", async () => {
-	const { rerender } = render(pageOf(START + 60));
-	fireEvent.click(screen.getByRole("radio", { name: /SOL/ }));
-	rerender(pageOf(START + 60, ["BTC", "ETH"]));
-	expect(chosen()).toEqual(["BTC"]);
-	expect(screen.getByRole("slider", { name: /^Price of BTC/ })).toBeTruthy();
+it("draws no lines before there are prices", async () => {
+	prices = {};
+	render(pageOf(START + 60));
 	await load();
+	expect(chart()).toBeUndefined();
+	expect(screen.getByText(/^Since/)).toBeTruthy();
 });
 
 it("counts down to zero and then says that the result is counted", async () => {

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   canMovePurchase,
   formatReference,
@@ -12,7 +13,6 @@ import {
 import type {
   ApprovalRequest,
   BoundCaller,
-  CdpConnection,
   ChainReader,
   CheckedOrder,
   Clock,
@@ -51,6 +51,20 @@ export const marker = {
   walletSecret: "MARKER-WALLET-SECRET",
 };
 
+/** Safe when checked, unsafe if the serializer consults the original object again. */
+export function changingResult(trap: "toJSON" | "getter") {
+  let reads = 0;
+  const value = {
+    get state() {
+      reads += 1;
+      return reads === 1 ? "ready" : marker.keySecret;
+    },
+  };
+  if (trap === "toJSON")
+    Object.defineProperty(value, "toJSON", { value: () => ({ state: marker.keySecret }) });
+  return { value: value as { state: "ready" }, reads: () => reads };
+}
+
 export const connectionId = "c0".repeat(16);
 export const profileKey: ProfileKey = {
   installationId: "install-1",
@@ -85,6 +99,46 @@ export const fakeBind =
       ? ok<BoundCaller>({ connectionId, client: "codex", profile: profileKey })
       : refuse("unbound");
 
+/** A stand-in for the host-built call. No provider tool, typed data or signing text crosses the test channel. */
+export const fakeSignCall = (requestId: string) => ({
+  jsonrpc: "2.0" as const,
+  id: 1,
+  method: "tools/call",
+  params: { name: "test_sign", arguments: { requestId } },
+});
+
+/** Shared by the service interface and the wire tests. The fake CLI only knows tools/list and one synthetic call. */
+export function fakeCdpGate<Request extends { requestId: string }>() {
+  const approvals = new Map<string, Request>();
+  return {
+    approve: (request: Request) => approvals.set(request.requestId, structuredClone(request)),
+    withdraw: (requestId?: string) => {
+      if (requestId === undefined) approvals.clear();
+      else approvals.delete(requestId);
+    },
+    open: (request?: Request) => {
+      if (request) {
+        const approved = approvals.get(request.requestId);
+        approvals.delete(request.requestId);
+        if (!isDeepStrictEqual(approved, request)) return undefined;
+      }
+      const allowed = request && fakeSignCall(request.requestId);
+      let closed = false;
+      return {
+        allows: (message: Record<string, unknown>) => {
+          if (closed) return false;
+          if (!allowed && message.method === "tools/list") return true;
+          closed = true;
+          return allowed !== undefined && isDeepStrictEqual(message, allowed);
+        },
+        close: () => {
+          closed = true;
+        },
+      };
+    },
+  };
+}
+
 /**
  * The native host without a window, a store or a CLI. It keeps the rule that matters most: an approval opens one signing
  * connection, and only for the same request. `answer` plays the CLI.
@@ -98,32 +152,23 @@ export function fakeNativeHost({
   isIsolated?: boolean;
   answer?: (message: Record<string, unknown>) => Record<string, unknown> | undefined;
 } = {}): NativeHost & { lock: (isLocked: boolean) => void; opened: string[] } {
-  const approvals = new Map<string, string>();
-  const asText = (request: ApprovalRequest) =>
-    JSON.stringify(request, (_, value: unknown) =>
-      typeof value === "bigint" ? String(value) : value,
-    );
+  const gate = fakeCdpGate<ApprovalRequest>();
   const opened: string[] = [];
   let active: { profile: ProfileKey; address: `0x${string}` } | undefined;
   let staged: ProfileKey | undefined;
   let isLocked = false;
   let count = 0;
 
-  function connect(): CdpConnection {
-    let isOpen = true;
-    return {
-      exchange: async (message) => (isOpen ? ok(answer(message)) : refuse("provider_unavailable")),
-      close: () => {
-        isOpen = false;
-      },
-    };
-  }
+  const matches = (current: ProfileKey | undefined, key: ProfileKey) =>
+    current?.installationId === key.installationId &&
+    current.profileId === key.profileId &&
+    current.generation === key.generation;
 
   return {
     opened,
     lock: (value) => {
       isLocked = value;
-      approvals.clear();
+      gate.withdraw();
     },
     publishView: async () => ok(undefined),
     showWindow: async () => ok(undefined),
@@ -138,39 +183,52 @@ export function fakeNativeHost({
     },
     commitCredentials: async (key, address) => {
       if (isLocked) return refuse("wallet_locked");
-      if (staged?.profileId !== key.profileId || staged.generation !== key.generation)
-        return refuse("unbound");
-      active = { profile: key, address };
+      if (!matches(staged, key)) return refuse("unbound");
+      gate.withdraw();
+      active = { profile: { ...key }, address };
       staged = undefined;
       return ok(undefined);
     },
-    eraseCredentials: async () => {
+    removeBindings: async () => ok(undefined),
+    eraseCredentials: async (key) => {
       if (isLocked) return refuse("delete_pending");
-      active = undefined;
-      staged = undefined;
+      if (matches(active?.profile, key)) {
+        gate.withdraw();
+        active = undefined;
+      }
+      if (matches(staged, key)) staged = undefined;
       return ok(undefined);
     },
     requestApproval: async (request, signal) => {
       if (signal.aborted) return refuse("cancelled");
       if (isLocked) return refuse("wallet_locked");
+      if (!matches(active?.profile, request.caller.profile)) return refuse("unbound");
       if (owner === "decline") return refuse("consent_declined");
-      approvals.set(request.requestId, asText(request));
+      gate.approve(request);
       return ok({ expiresAt: request.deadline });
     },
     withdrawApprovals: async (scope) => {
-      if (scope.scope === "request") approvals.delete(scope.requestId);
-      else approvals.clear();
+      gate.withdraw(scope.scope === "request" ? scope.requestId : undefined);
       return ok(undefined);
     },
     openCdp: async (purpose) => {
       if (isLocked) return refuse("wallet_locked");
-      if (purpose.kind === "sign") {
-        const approved = approvals.get(purpose.request.requestId);
-        approvals.delete(purpose.request.requestId);
-        if (approved !== asText(purpose.request)) return refuse("cancelled");
+      const request = purpose.kind === "sign" ? purpose.request : undefined;
+      if (request && !matches(active?.profile, request.caller.profile)) {
+        gate.withdraw(request.requestId);
+        return refuse("unbound");
       }
+      const connection = gate.open(request);
+      if (!connection) return refuse("cancelled");
       opened.push(purpose.kind);
-      return ok(connect());
+      return ok({
+        exchange: async (message) => {
+          if (request && (isLocked || !matches(active?.profile, request.caller.profile)))
+            connection.close();
+          return connection.allows(message) ? ok(answer(message)) : refuse("provider_unavailable");
+        },
+        close: connection.close,
+      });
     },
   };
 }
@@ -359,6 +417,8 @@ export function fakeWalletProvider(): WalletProvider & { signatures: string[] } 
   };
 }
 
+const sameHex = (one: string, other: string) => one.toLowerCase() === other.toLowerCase();
+
 export function fakeOperationStore(
   clock: Clock = fakeClock(snapshot.head.time),
 ): OperationStore & { breakStorage: () => void } {
@@ -379,7 +439,7 @@ export function fakeOperationStore(
       const holder = [...operations.values()].find(
         (operation) =>
           holdsReservation(operation.state) &&
-          operation.buyer === payer &&
+          sameHex(operation.buyer, payer) &&
           formatReference(operation.entry) === formatReference(wanted),
       );
       if (holder) {
@@ -407,9 +467,10 @@ export function fakeOperationStore(
       if (operation?.state !== "reserved") return refuse("not_found");
       const isTaken = [...operations.values()].some(
         (other) =>
-          other.buyer === operation.buyer &&
+          sameHex(other.buyer, operation.buyer) &&
           holdsReservation(other.state) &&
-          other.payment?.nonce === payment.nonce,
+          other.payment !== undefined &&
+          sameHex(other.payment.nonce, payment.nonce),
       );
       return isTaken ? refuse("order_mismatch") : save({ ...operation, payment, state: "checked" });
     },
@@ -429,6 +490,13 @@ export function fakeOperationStore(
       if (isBroken) return refuse("storage_unavailable");
       if (!operation?.payment || !mayHaveCharged(operation.state) || settled.has(operation.state))
         return refuse("internal");
+      if (
+        !sameHex(operation.buyer, evidence.buyer) ||
+        formatReference(operation.entry) !== formatReference(evidence.entry) ||
+        operation.entry.chainId !== evidence.head.chainId ||
+        !sameHex(operation.payment.nonce, evidence.nonce)
+      )
+        return refuse("order_mismatch");
       const settlement = settle(operation.payment, evidence);
       if (settlement.state === "pending_verification") return ok({ operation, settlement });
       const { state, txHash } = settlement;
@@ -467,7 +535,9 @@ function settle(
   if (authorization.state === "transferred") {
     const { txHash } = authorization;
     const isSame =
-      recorded?.seller === payment.seller && recorded.commitHash === payment.commitHash;
+      recorded &&
+      sameHex(recorded.seller, payment.seller) &&
+      sameHex(recorded.commitHash, payment.commitHash);
     if (isAccounted && purchase.state === "bought" && isSame) return { state: "verified", txHash };
     return isSafe
       ? { state: "conflict", txHash, reason: isSame ? "no_matching_purchase" : "another_forecast" }

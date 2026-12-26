@@ -30,6 +30,9 @@ it("links to each group on the page and to its standalone demo", () => {
 	expect(
 		screen.getByRole("link", { name: "Landing examples" }).getAttribute("href"),
 	).toBe("/ui-kit/landing");
+	expect(
+		screen.getByRole("link", { name: "Market examples" }).getAttribute("href"),
+	).toBe("/ui-kit/market");
 	const index = screen.getByRole("navigation", { name: "Component groups" });
 	const links = within(index).getAllByRole("link");
 	expect(links).toHaveLength(8);
