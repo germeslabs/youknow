@@ -93,6 +93,7 @@ const groups = [
 			"SortableHeader",
 			"StackedBar",
 			"ChartLegend",
+			"ColumnChart",
 			"Countdown",
 			"ProgressBar",
 			"CodeBlock",
