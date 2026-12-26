@@ -350,6 +350,16 @@ it("says which part a deletion has left", async () => {
   expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", remaining: null });
 });
 
+it("finishes a deletion after a restart, when the store names no keys any more", async () => {
+  const host = await startHost({ credential_state: "delete_pending" });
+  expect(host.views.at(-1)?.state).toBe("delete_pending");
+  host.table.credential_state = { active: null, staged: null };
+  expect(await host.press({ kind: "delete" })).toMatchObject({ ok: true });
+  await settle();
+  expect(host.count("erase_credentials")).toBe(1);
+  expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", problem: null });
+});
+
 it("does not use keys that are being deleted", async () => {
   const usdcBalance = vi.fn<WalletProvider["usdcBalance"]>(async () => ok(1n));
   const host = await startHost(

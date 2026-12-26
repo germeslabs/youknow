@@ -58,6 +58,8 @@ export function createProfile(
   let epoch = 0;
   const bound = new WeakMap<BoundCaller, number>();
 
+  /** Stands for the profile while no generation of it is known. */
+  const unknown: ProfileKey = { installationId, profileId: PROFILE_ID, generation: 1 };
   const generation = () => (staged ?? active?.profile)?.generation ?? 0;
 
   function view(): View {
@@ -192,7 +194,9 @@ export function createProfile(
   }
 
   async function erase(): Promise<void> {
-    const profiles = [active?.profile, staged].filter((one) => one !== undefined);
+    const known = [active?.profile, staged].filter((one) => one !== undefined);
+    // After a restart the store no longer names what it has begun to delete. It deletes the whole profile anyway.
+    const profiles = known.length > 0 ? known : [unknown];
     invalidate();
     begin("delete_pending");
     for (const profile of profiles) {
@@ -234,7 +238,8 @@ export function createProfile(
         run(load());
         break;
       case "delete":
-        if (!active && !staged) return refuse("wallet_not_configured");
+        if (!active && !staged && state !== "delete_pending")
+          return refuse("wallet_not_configured");
         run(erase());
         break;
       case "disconnect":
@@ -266,7 +271,7 @@ export function createProfile(
     ): Result<BoundCaller> => {
       if (wanted.installationId !== installationId || wanted.profileId !== PROFILE_ID)
         return refuse("unbound");
-      const profile = active?.profile ?? { installationId, profileId: PROFILE_ID, generation: 1 };
+      const profile = active?.profile ?? unknown;
       const caller = { ...from, profile };
       bound.set(caller, epoch);
       return ok(caller);
