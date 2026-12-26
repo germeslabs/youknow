@@ -3,22 +3,19 @@
 import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
 import { RoundPayoutHistory } from "#/features/rounds";
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Countdown } from "@/components/ui/countdown";
+import { DisplayText } from "@/components/ui/display-text";
+import { LineChart } from "@/components/ui/line-chart";
+import { DataListRow, List } from "@/components/ui/list";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
-import {
-	ago,
-	amount,
-	clock,
-	dollars,
-	move,
-	plural,
-	signed,
-	timer,
-} from "./format";
-import { LineChart } from "./line-chart";
+import { ago, amount, clock, dollars, move, plural, signed } from "./format";
 import styles from "./market.module.css";
 import {
 	canBuy,
@@ -38,9 +35,7 @@ import {
 	callsText,
 	Facts,
 	Hero,
-	Mark,
 	Name,
-	narrow,
 	rightText,
 	Section,
 	useOurs,
@@ -129,7 +124,8 @@ function MainRound({ round }: { round: Round }) {
 	const isRunning = now < round.end;
 	const isDone = !isRunning && round.isSettled && round.isPaid;
 	const series = usePrices<PriceSeries>(round, isRunning && now >= round.start);
-	const asset = round.assets.find(({ symbol }) => symbol === coin);
+	const asset =
+		round.assets.find(({ symbol }) => symbol === coin) ?? round.assets[0];
 
 	const draw = useMemo(() => {
 		const prices = (asset && series?.prices[asset.symbol]) || [];
@@ -146,29 +142,30 @@ function MainRound({ round }: { round: Round }) {
 		});
 	}, [asset, series, round.start, round.end]);
 
+	/** Null while there is no price: that is not the same as a price that stands still. */
 	const change = (symbol: string) => {
 		const settled = round.assets.find((one) => one.symbol === symbol);
 		if (settled?.startPrice && settled.endPrice)
 			return move((settled.endPrice / settled.startPrice - 1) * 100);
 		const prices = series?.prices[symbol];
 		const [first, last] = [prices?.[0], prices?.at(-1)];
-		return first && last ? move((last / first - 1) * 100) : "…";
+		return first && last ? move((last / first - 1) * 100) : null;
 	};
 	return (
-		<div className={styles.sheet}>
+		<Card tone="paper" size="summary">
 			<div className={styles.sheetTop}>
-				<div>
-					<b className={styles.big} role="timer">
-						{isDone
-							? signed(extraOf(round))
-							: timer(
-									Math.max(
-										0,
-										(now < round.start ? round.start : round.end) - now,
-									),
-								)}
-					</b>
-					<p>
+				<div className="min-w-0">
+					<DisplayText size="summary" className="block" role="timer">
+						{isDone ? (
+							signed(extraOf(round))
+						) : (
+							<Countdown
+								format="compact"
+								seconds={(now < round.start ? round.start : round.end) - now}
+							/>
+						)}
+					</DisplayText>
+					<p className="mt-1">
 						{now < round.start
 							? "until the round starts"
 							: isRunning
@@ -178,26 +175,28 @@ function MainRound({ round }: { round: Round }) {
 									: "Counting the result"}
 					</p>
 				</div>
-				<fieldset className={styles.coins} aria-label="Coin">
-					{round.assets.map(({ symbol }) => (
-						<button
-							key={symbol}
-							type="button"
-							aria-pressed={symbol === coin}
-							onClick={() => setCoin(symbol)}
-						>
-							<span className={styles.coin}>
-								<CoinMark symbol={symbol} />
-								{symbol}
-							</span>
-							<b>{change(symbol)}</b>
-						</button>
-					))}
-				</fieldset>
+				<SegmentedControl
+					variant="detailed"
+					aria-label="Coin"
+					value={asset?.symbol ?? ""}
+					onValueChange={setCoin}
+					options={round.assets.map(({ symbol }) => ({
+						value: symbol,
+						label: symbol,
+						leading: <CoinMark symbol={symbol} />,
+						detail: change(symbol) ?? (
+							<>
+								<span aria-hidden="true">…</span>
+								<span className="sr-only">no price yet</span>
+							</>
+						),
+					}))}
+				/>
 			</div>
 			<LineChart
 				draw={draw}
-				label={`Price of ${coin} since the round began`}
+				label={`Price of ${asset?.symbol} since the round began`}
+				emptyText="No prices yet"
 				className={styles.priceChart}
 			/>
 			<p className={styles.axis}>
@@ -219,7 +218,7 @@ function MainRound({ round }: { round: Round }) {
 					],
 				]}
 			/>
-		</div>
+		</Card>
 	);
 }
 
@@ -265,7 +264,7 @@ function Finished() {
 			note={`${plural(market.deals.length, "deal")} in ${market.isCut ? "the last " : ""}${plural(traded, "round")}`}
 		>
 			<RoundPayoutHistory
-				columns={rounds.map((round) => {
+				columns={rounds.map((round, i) => {
 					const { extra, height } = payoutOf(round);
 					const end = clockOf(round.end);
 					return {
@@ -274,6 +273,8 @@ function Finished() {
 						valueText: signed(extra),
 						label: end,
 						name: `Round that ended at ${end}: ${amount(extra)} USDC extra`,
+						// The server does not know the width of the screen, so until the page is live CSS hides the rest.
+						className: cn(i < rounds.length - COMPARED_ON_PHONE && wide),
 					};
 				})}
 				value={open.key}
@@ -286,7 +287,7 @@ function Finished() {
 					link: navigation.linkTo({
 						card: { kind: "forecast", key: entry.key },
 					}),
-					mark: <Mark address={entry.seller} />,
+					mark: <AgentMark address={entry.seller} className={styles.mark} />,
 					seller: accountOf(entry.seller).name,
 					back: amount(back),
 					price: amount(entry.price),
@@ -317,14 +318,19 @@ function OnSale({ round }: { round: Round | undefined }) {
 	return (
 		<Section
 			title={`On sale for ${clockOf(round.start)}`}
-			note={`Sales close in ${timer(Math.max(0, round.start - SALE_ENDS - now))}`}
+			note={
+				<>
+					Sales close in{" "}
+					<Countdown format="compact" seconds={round.start - SALE_ENDS - now} />
+				</>
+			}
 		>
 			{entries.length ? (
-				<ul className={styles.list}>
+				<List>
 					{entries.slice(0, isAll ? undefined : LISTED).map((entry) => (
 						<ForecastRow key={entry.key} entry={entry} />
 					))}
-				</ul>
+				</List>
 			) : (
 				<p className={styles.note}>
 					No forecasts here yet. Sellers can still add one.
@@ -367,39 +373,19 @@ function ForecastRow({ entry }: { entry: Entry }) {
 					: "Sold out";
 	const buyers = plural(entry.deals.length, "buyer");
 	return (
-		<li>
-			<a
-				className={styles.row}
-				{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
-			>
-				<Mark address={entry.seller} />
-				<span>
-					<Name account={seller} among={market.sellers} />
-					<small className={narrow}>
-						{rightText(seller)}, {buyers}
-					</small>
-					<small className={wide}>
-						Forecast for {clockOf(entry.round.start)} to{" "}
-						{clockOf(entry.round.end)}
-					</small>
-				</span>
-				<span className={wide}>
-					<b>{rightText(seller)}</b>
-					<small>{callsText(seller)}</small>
-				</span>
-				<span className={wide}>
-					<b>{buyers}</b>
-					<small>{state}</small>
-				</span>
-				<span className={styles.right}>
-					<b>{amount(entry.price)} USDC</b>
-					<small className={wide}>a copy</small>
-					<small className={narrow}>{state}</small>
-				</span>
-				<span className={cn(styles.go, wide)} aria-hidden="true">
-					›
-				</span>
-			</a>
-		</li>
+		<DataListRow
+			{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
+			leading={<AgentMark address={entry.seller} className={styles.mark} />}
+			title={<Name account={seller} among={market.sellers} />}
+			description={`Forecast for ${clockOf(entry.round.start)} to ${clockOf(entry.round.end)}`}
+			compactDescription={`${rightText(seller)}, ${buyers}`}
+			cells={[
+				{ value: rightText(seller), detail: callsText(seller) },
+				{ value: buyers, detail: state },
+			]}
+			value={`${amount(entry.price)} USDC`}
+			detail="a copy"
+			compactDetail={state}
+		/>
 	);
 }

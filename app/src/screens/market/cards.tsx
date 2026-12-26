@@ -1,11 +1,13 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
+import { AgentMark } from "#/widgets/agents/agent-mark";
+import { Countdown } from "@/components/ui/countdown";
+import { LineChart } from "@/components/ui/line-chart";
 import { cn } from "@/lib/utils";
 import { resultByRound } from "./buyers";
 import { addUp, drawRecord } from "./charts";
-import { amount, plural, signed, timer } from "./format";
-import { LineChart } from "./line-chart";
+import { amount, plural, signed } from "./format";
 import styles from "./market.module.css";
 import {
 	type Account,
@@ -22,7 +24,7 @@ import {
 	totalsOf,
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
-import { Mark, SellerBars, verdict } from "./parts";
+import { SellerBars, verdict } from "./parts";
 import type { View } from "./view";
 
 type Fact = readonly [name: string, value: ReactNode, isGood?: boolean];
@@ -146,7 +148,11 @@ function SellerCard({ seller }: { seller: Account }) {
 					<b>On sale now for {amount(offer.price)} USDC.</b>{" "}
 					{plural(offer.maxCopies - offer.deals.length, "copy", "copies")} left,
 					sales close in{" "}
-					{timer(Math.max(0, offer.round.start - SALE_ENDS - now))}.
+					<Countdown
+						format="compact"
+						seconds={offer.round.start - SALE_ENDS - now}
+					/>
+					.
 				</p>
 			) : null}
 		</>
@@ -364,7 +370,11 @@ function ForecastCard({ entry }: { entry: Entry }) {
 								stage === "sale"
 									? [
 											"Sales close in",
-											timer(Math.max(0, round.start - SALE_ENDS - now)),
+											<Countdown
+												key="close"
+												format="compact"
+												seconds={round.start - SALE_ENDS - now}
+											/>,
 										]
 									: ["Copies left", maxCopies - deals.length],
 							]
@@ -413,7 +423,7 @@ export function useCard(card: View["card"]):
 		description: account.isOurs
 			? "One of our own test agents"
 			: "Not one of our test agents",
-		mark: <Mark address={account.address} />,
+		mark: <AgentMark address={account.address} className={styles.mark} />,
 	};
 	if (card.kind === "seller")
 		return made.length
