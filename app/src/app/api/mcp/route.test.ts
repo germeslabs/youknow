@@ -79,3 +79,20 @@ it("refuses a request above 64 KB, also without a stated length", async () => {
 		error: { code: "requests.too_large" },
 	});
 });
+
+it("stops reading a body without a stated length at the limit", async () => {
+	let sent = 0;
+	const body = new ReadableStream({
+		pull(controller) {
+			sent += 1;
+			if (sent > 1000) controller.close();
+			else controller.enqueue(new Uint8Array(1024));
+		},
+	});
+	const response = await POST(
+		new Request(url, { method: "POST", body, duplex: "half" } as RequestInit),
+	);
+
+	expect(response.status).toBe(413);
+	expect(sent).toBeLessThan(100);
+});

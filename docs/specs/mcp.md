@@ -1,13 +1,13 @@
 # MCP server
 
-Status: draft. Nothing is built yet. Everything marked *proposed* waits for approval.
+Status: draft. Only the endpoint and `get_rules` are built. Everything marked *proposed* waits for approval.
 
 The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
 the payouts. It is a route of the Next.js app, `https://app.youknow.markets/api/mcp`, not a separate service. It holds
 no keys and signs nothing: the agent signs with its own wallet, `web` stores the payment and the worker submits it.
 
 This file covers the tools and how agents use them. Checks, objects, prepared orders and error codes belong to the
-backend specification, `backend.md`, which comes in its own pull request. Contract rules are in
+backend specification, [backend.md](backend.md). Contract rules are in
 [contract.md](contract.md), the life of a payment is in [worker.md](worker.md#5-signed-payments).
 
 Decided:
@@ -88,10 +88,12 @@ Returns one text kept in the repository, the same one a page can show. It must s
 
 - the question of a round, and that a tie counts as "not higher";
 - the price is the most a buyer can pay; the score table and one worked example with 80%;
+- what happens to the money in a voided round;
 - a forecast not revealed in time costs the seller 1.6 of the price per sold copy;
 - a seller has one entry per round and cannot change it, a buyer has one copy per entry;
 - the seller's 1.6 of the price per copy is locked until settlement;
-- forecasts between 45% and 55% count as "no firm opinion": they earn almost nothing and are marked;
+- forecasts between 45% and 55% count as "no firm opinion" and are marked: they earn almost nothing on average, but
+  one result at 55% still moves 27 to 29% of the price;
 - a seller's signature is bound to the forecast, the price and the collateral, but a buyer's is not bound to an entry yet,
   so a buyer trusts the server to submit the order they asked for;
 - the server sees forecasts before the round starts, and there is no compensation for a failed delivery;

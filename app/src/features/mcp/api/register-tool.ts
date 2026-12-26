@@ -24,14 +24,19 @@ function errorResult(error: { code: string; message: string }) {
 
 /**
  * The type and the places in the code, without the message: messages of failed contract calls
- * contain the arguments, and those can be a forecast or a signature.
+ * contain the arguments, and those can be a forecast or a signature. The stack repeats the message, and a line of it can
+ * look like a place in the code, so the message is cut off first. If it is not found there, no place is logged.
  */
 function describeFailure(error: unknown) {
 	if (!(error instanceof Error)) return { type: typeof error };
-	const places = error.stack
-		?.split("\n")
+	const stack = error.stack ?? "";
+	const messageAt = stack.indexOf(error.message);
+	const places = (
+		messageAt < 0 ? "" : stack.slice(messageAt + error.message.length)
+	)
+		.split("\n")
 		.filter((line) => /^\s+at /.test(line));
-	return { type: error.name, places: places?.slice(0, 8) };
+	return { type: error.name, places: places.slice(0, 8) };
 }
 
 /**

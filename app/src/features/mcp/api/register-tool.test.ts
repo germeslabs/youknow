@@ -78,7 +78,7 @@ it.each([
 	[
 		"an unexpected error",
 		({ salt }: { salt: string }) => {
-			throw new Error(`reveal(${salt}) reverted\nargs: ${salt}`);
+			throw new Error(`reveal(${salt}) reverted\n    at ${salt} (${salt}:1:1)`);
 		},
 	],
 	[
