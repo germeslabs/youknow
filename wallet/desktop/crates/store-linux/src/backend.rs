@@ -35,8 +35,8 @@ impl Backend {
             _ => return Err(StoreError::Unavailable),
         };
         let process = Path::new("/proc").join(process.to_string());
-        let is_known = fs::read_link(process.join("exe"))
-            .is_ok_and(|program| program == Path::new(GNOME_KEYRING));
+        let is_known =
+            fs::read_link(process.join("exe")).is_ok_and(|program| is_gnome_keyring(&program));
         if !is_known {
             return Err(StoreError::Unavailable);
         }
@@ -70,6 +70,13 @@ impl Backend {
             .and_then(|mut file| file.read_exact(&mut start))
             .is_ok_and(|()| &start == ENCRYPTED_KEYRING)
     }
+}
+
+/// After an update of the package the old program goes on until the next login, and Linux adds a note to its path. Only root
+/// could make a file with that name.
+fn is_gnome_keyring(program: &Path) -> bool {
+    let path = program.to_str();
+    path.is_some_and(|path| path.strip_suffix(" (deleted)").unwrap_or(path) == GNOME_KEYRING)
 }
 
 /// Found the same way as the service itself finds it.
@@ -131,6 +138,15 @@ mod tests {
             assert_eq!(name(wrong), None, "{wrong}");
         }
         assert_eq!(file_name("/"), None);
+    }
+
+    #[test]
+    fn knows_the_service_also_after_an_update() {
+        let is_known = |path: &str| is_gnome_keyring(Path::new(path));
+        assert!(is_known("/usr/bin/gnome-keyring-daemon"));
+        assert!(is_known("/usr/bin/gnome-keyring-daemon (deleted)"));
+        assert!(!is_known("/tmp/gnome-keyring-daemon"));
+        assert!(!is_known("/tmp/usr/bin/gnome-keyring-daemon (deleted)"));
     }
 
     #[test]

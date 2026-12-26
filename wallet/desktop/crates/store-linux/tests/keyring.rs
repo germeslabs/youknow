@@ -4,6 +4,7 @@
 
 mod support;
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -18,7 +19,9 @@ use youknow_wallet_import::vault::{Vault, VaultError};
 use youknow_wallet_store_linux::SecretServiceStore;
 use zbus::fdo::DBusProxy;
 use zbus::names::BusName;
-use zbus::{Connection, ObjectPath, Proxy, connection::Builder};
+use zbus::{
+    Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Proxy, Variant, connection::Builder,
+};
 
 const LOGIN: &str = "/org/freedesktop/secrets/collection/login";
 
@@ -46,9 +49,13 @@ impl Desktop {
 
     /// Without a password the keyring stays locked, as after an automatic login.
     fn log_in(&mut self, password: Option<&str>) {
+        self.log_in_with("gnome-keyring-daemon", password);
+    }
+
+    fn log_in_with(&mut self, program: &str, password: Option<&str>) {
         self.keyring = None;
         wait_until("the old keyring is gone", || !self.has_keyring());
-        let mut command = self.command("gnome-keyring-daemon");
+        let mut command = self.command(program);
         command.args(["--foreground", "--components=secrets"]);
         if password.is_some() {
             command.arg("--unlock");
@@ -105,6 +112,48 @@ impl Desktop {
             let service = Proxy::new(&bus, "org.freedesktop.secrets", path, interface).await?;
             let login = ObjectPath::try_from(LOGIN)?;
             service.call_method("Lock", &(vec![login],)).await?;
+            Ok(())
+        });
+    }
+
+    /// Creates a second keyring or unlocks it without a prompt. GNOME Keyring has this only for tools and tests.
+    fn master_password(&self, method: &str, keyring: Option<&str>) -> String {
+        self.on_bus(async |bus| {
+            let name = "org.freedesktop.secrets";
+            let path = "/org/freedesktop/secrets";
+            let service = Proxy::new(&bus, name, path, "org.freedesktop.Secret.Service").await?;
+            let (_, session): (OwnedVariant, OwnedObjectPath) = service
+                .call("OpenSession", &("plain", Variant::from("")))
+                .await?;
+            let none: &[u8] = &[];
+            let password: &[u8] = b"the password of the other keyring";
+            let password = (session, none, password, "text/plain");
+            let interface = "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface";
+            let internal = Proxy::new(&bus, name, path, interface).await?;
+            if let Some(keyring) = keyring {
+                let keyring = ObjectPath::try_from(keyring)?;
+                internal.call_method(method, &(keyring, password)).await?;
+                return Ok(String::new());
+            }
+            let label = (
+                "org.freedesktop.Secret.Collection.Label",
+                Variant::from("other"),
+            );
+            let properties = HashMap::from([label]);
+            let made: OwnedObjectPath = internal.call(method, &(properties, password)).await?;
+            Ok(made.to_string())
+        })
+    }
+
+    fn make_default(&self, keyring: &str) {
+        self.on_bus(async |bus| {
+            let path = "/org/freedesktop/secrets";
+            let interface = "org.freedesktop.Secret.Service";
+            let service = Proxy::new(&bus, "org.freedesktop.secrets", path, interface).await?;
+            let keyring = ObjectPath::try_from(keyring)?;
+            service
+                .call_method("SetAlias", &("default", keyring))
+                .await?;
             Ok(())
         });
     }
@@ -252,19 +301,88 @@ fn a_keyring_without_a_password_is_refused() {
     check_blocked_adapter(&desktop.store(), StoreError::Unavailable);
 }
 
+/// The copy does the same work and has the same protected file. Only its place on the disk is different.
 #[test]
 fn another_program_with_the_name_of_the_service_is_refused() {
-    let desktop = Desktop::new();
-    let store = desktop.store();
-    desktop.on_bus(async |bus| {
-        bus.request_name("org.freedesktop.secrets").await?;
-        tokio::task::spawn_blocking(move || {
-            check_blocked_adapter(&store, StoreError::Unavailable);
-        })
-        .await
-        .unwrap();
-        Ok(())
+    let mut desktop = Desktop::unlocked();
+    assert_eq!(desktop.store().probe(), Ok(()));
+    let copy = desktop.home.path().join("gnome-keyring-daemon");
+    fs::copy("/usr/bin/gnome-keyring-daemon", &copy).unwrap();
+    desktop.log_in_with(copy.to_str().unwrap(), Some("the password of the login"));
+    check_blocked_adapter(&desktop.store(), StoreError::Unavailable);
+}
+
+/// The owner can choose another default keyring in "Passwords and Keys".
+#[test]
+fn credentials_in_another_keyring_are_neither_missing_nor_deleted() {
+    let mut desktop = Desktop::unlocked();
+    let marker = Marker::new(7);
+    let generation = desktop.import(&marker);
+    let is_refused = |desktop: &Desktop| {
+        let mut vault = desktop.vault();
+        assert_eq!(desktop.store().probe(), Ok(()));
+        assert_eq!(vault.reopen(), Err(VaultError::StorageUnavailable));
+        assert_eq!(vault.erase(), Err(VaultError::StorageUnavailable));
+        let staged = vault.stage(&marker.secrets());
+        assert_eq!(staged, Err(VaultError::StorageUnavailable));
+    };
+    let other = desktop.master_password("CreateWithMasterPassword", None);
+    desktop.make_default(&other);
+    is_refused(&desktop);
+    desktop.lock();
+    is_refused(&desktop);
+
+    // The service has not opened the old keyring since its start.
+    desktop.log_in(None);
+    desktop.master_password("UnlockWithMasterPassword", Some(&other));
+    is_refused(&desktop);
+
+    desktop.log_in(Some("the password of the login"));
+    desktop.make_default(LOGIN);
+    let read = desktop
+        .vault()
+        .with_buyer_secrets(generation, |secrets| marker.is_same(secrets));
+    assert_eq!(read, Ok(true));
+}
+
+/// Other programs of the user can watch the bus.
+#[test]
+fn no_value_is_readable_on_the_bus() {
+    let desktop = Desktop::unlocked();
+    let log = desktop.home.path().join("bus.log");
+    let watch = Command::new("dbus-monitor")
+        .args(["--address", &desktop.bus.address, "--binary"])
+        .stdout(fs::File::create(&log).unwrap())
+        .spawn();
+    let _watch = Running(watch.expect("these tests need dbus-monitor"));
+    let saw = |wanted: &str| has(&fs::read(&log).unwrap(), wanted.as_bytes());
+    let say = |text: &str| {
+        // The name of an unknown destination passes the bus like any other text.
+        desktop.on_bus(async |bus| {
+            let to = Some("org.freedesktop.DBus");
+            let path = "/org/freedesktop/DBus";
+            let _ = bus
+                .call_method(to, path, to, "NameHasOwner", &format!("a.{text}"))
+                .await;
+            Ok(())
+        });
+    };
+    wait_until("the bus is watched", || {
+        say("begin");
+        saw("a.begin")
     });
+    let marker = Marker::new(7);
+    let generation = desktop.import(&marker);
+    let read = desktop
+        .vault()
+        .with_buyer_secrets(generation, |secrets| marker.is_same(secrets));
+    assert_eq!(read, Ok(true));
+    say("end");
+    wait_until("everything is written down", || saw("a.end"));
+    assert!(saw("wallet-secret"), "the names are not encrypted");
+    for value in [&marker.key_id, &marker.key_secret, &marker.wallet_secret] {
+        assert!(!saw(value));
+    }
 }
 
 /// Whoever writes to the keyring must not be able to choose which of two values we read.

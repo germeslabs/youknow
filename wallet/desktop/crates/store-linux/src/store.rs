@@ -40,7 +40,7 @@ impl SecretServiceStore {
     /// inside one. When the time is up, the connection closes and the service drops what it was asked for.
     fn with_keyring<T: Send>(
         &self,
-        work: impl AsyncFnOnce(&Collection<'_>) -> Result<T, Error> + Send,
+        work: impl AsyncFnOnce(&SecretService<'_>, &Collection<'_>) -> Result<T, Error> + Send,
     ) -> Result<T, StoreError> {
         let run = || {
             let runtime = runtime::Builder::new_current_thread()
@@ -62,7 +62,7 @@ impl SecretServiceStore {
 
     async fn open<T>(
         &self,
-        work: impl AsyncFnOnce(&Collection<'_>) -> Result<T, Error>,
+        work: impl AsyncFnOnce(&SecretService<'_>, &Collection<'_>) -> Result<T, Error>,
     ) -> Result<T, StoreError> {
         let bus = zbus::connection::Builder::address(self.bus.as_str())
             .build()
@@ -78,18 +78,18 @@ impl SecretServiceStore {
             return Err(StoreError::Unavailable);
         }
         keyring.ensure_unlocked().await.map_err(meaning)?;
-        work(&keyring).await.map_err(meaning)
+        work(&service, &keyring).await.map_err(meaning)
     }
 }
 
 impl SecretItems for SecretServiceStore {
     fn probe(&self) -> Result<(), StoreError> {
-        self.with_keyring(async |_| Ok(()))
+        self.with_keyring(async |_, _| Ok(()))
     }
 
     fn put(&self, name: &ItemName, value: &Secret) -> Result<(), StoreError> {
-        self.with_keyring(async |keyring| {
-            only_one(keyring.search_items(attributes(name)).await?)?;
+        self.with_keyring(async |service, keyring| {
+            only_one(find(service, keyring, name).await?)?;
             let label = format!("{LABEL}: {}", name.as_str());
             let kind = "application/octet-stream";
             keyring
@@ -100,27 +100,49 @@ impl SecretItems for SecretServiceStore {
     }
 
     fn get(&self, name: &ItemName) -> Result<Option<Secret>, StoreError> {
-        self.with_keyring(async |keyring| {
-            match only_one(keyring.search_items(attributes(name)).await?)? {
+        self.with_keyring(async |service, keyring| {
+            match only_one(find(service, keyring, name).await?)? {
                 Some(item) => Ok(Some(Secret::new(item.get_secret().await?))),
-                // A keyring that was locked in the meantime can find nothing too.
-                None => keyring.ensure_unlocked().await.map(|()| None),
+                None => Ok(None),
             }
         })
     }
 
     fn delete(&self, name: &ItemName) -> Result<(), StoreError> {
-        self.with_keyring(async |keyring| {
-            for item in keyring.search_items(attributes(name)).await? {
+        self.with_keyring(async |service, keyring| {
+            for item in find(service, keyring, name).await? {
                 item.delete().await?;
             }
-            keyring.ensure_unlocked().await
+            Ok(())
         })
     }
 }
 
 fn attributes(name: &ItemName) -> HashMap<&str, &str> {
     HashMap::from([("xdg:schema", SCHEMA), ("name", name.as_str())])
+}
+
+/// Looks into every keyring, also a locked one. The owner may have made another keyring the default since the import. Then
+/// the store must not look empty, and a deletion must not report success while the credentials are still there.
+async fn find<'a>(
+    service: &'a SecretService<'_>,
+    keyring: &Collection<'_>,
+    name: &ItemName,
+) -> Result<Vec<Item<'a>>, Error> {
+    // Without the schema: GNOME Keyring does not match it in a keyring that has not been open since the login.
+    let by_name = HashMap::from([("name", name.as_str())]);
+    let found = service.search_items(by_name).await?;
+    let items: Vec<_> = found.unlocked.into_iter().chain(found.locked).collect();
+    let is_here = |item: &Item<'_>| {
+        let parent = item.item_path.as_str().rsplit_once('/');
+        parent.is_some_and(|(parent, _)| parent == keyring.collection_path.as_str())
+    };
+    if !items.iter().all(is_here) {
+        return Err(Error::NoResult);
+    }
+    // It may have been locked in the meantime.
+    keyring.ensure_unlocked().await?;
+    Ok(items)
 }
 
 /// We never make two items with one name. If somebody else did, nobody knows which one is right.
