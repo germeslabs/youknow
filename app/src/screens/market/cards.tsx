@@ -1,21 +1,25 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
-import { MarketFacts } from "#/features/rounds";
+import {
+	ForecastCalls,
+	ForecastStatus,
+	type ForecastStatusProps,
+	MarketFacts,
+	PurchaseHistory,
+} from "#/features/rounds";
 import { Countdown } from "@/components/ui/countdown";
 import { LineChart } from "@/components/ui/line-chart";
-import { cn } from "@/lib/utils";
-import { resultByRound } from "./buyers";
+import { buyerHistory, resultByRound, resultsOf } from "./buyer-results";
 import { addUp, drawRecord } from "./charts";
+import { type ForecastState, forecastState } from "./forecast-state";
 import { amount, plural, signed } from "./format";
 import styles from "./market.module.css";
 import {
 	type Account,
-	bySeller,
 	callsOf,
 	canBuy,
 	type Entry,
-	entryStage,
 	isGain,
 	paidExtra,
 	pastOf,
@@ -149,16 +153,15 @@ function SellerCard({ seller }: { seller: Account }) {
 function BuyerRecord({ buyer }: { buyer: Account }) {
 	const { market } = usePage();
 	const clockOf = useClock();
-	const closed = buyer.bought.filter(({ back }) => back !== null);
-	const results = resultByRound(market.rounds, new Set(closed));
+	const results = resultByRound(market.rounds, buyer.bought);
 	const [first, last] = [results[0]?.round, results.at(-1)?.round];
 	if (!first || !last) return null;
-	const { gain } = totalsOf(closed);
+	const { gain, paid, back } = resultsOf(buyer.bought);
 	return (
 		<RecordChart
 			value={signed(gain)}
 			title={`USDC ${gain >= 0 ? "more" : "less"} than paid`}
-			text={`${amount(sum(closed, ({ back }) => back ?? 0))} back of ${amount(sum(closed, ({ price }) => price))}`}
+			text={`${amount(back)} back of ${amount(paid)}`}
 			steps={addUp(
 				results.map(({ round, gain }) => ({
 					gain,
@@ -177,25 +180,20 @@ function BuyerRecord({ buyer }: { buyer: Account }) {
 function BuyerCard({ buyer }: { buyer: Account }) {
 	const accountOf = useAccounts();
 	const clockOf = useClock();
-	const newest = [...buyer.bought].sort((one, other) => other.time - one.time);
-	const closed = newest.filter(({ back }) => back !== null);
-	const { deals, extra, gain } = totalsOf(closed);
-	const sellers = bySeller(closed).sort(
-		(one, other) => other.deals - one.deals || other.gain - one.gain,
-	);
-	const waiting = newest.length - closed.length;
+	const { results, sellers, waiting, latest } = buyerHistory(buyer);
+	const { deals, extra, gain, average } = results;
 	return (
 		<>
 			<BuyerRecord buyer={buyer} />
 			<MarketFacts
 				variant="card"
 				items={[
-					["Bought", newest.length],
+					["Bought", buyer.bought.length],
 					["Paid extra", `${extra} of ${deals}`],
 					[
 						"Average, USDC",
-						deals ? signed(gain / deals) : "…",
-						deals > 0 && isGain(gain),
+						average === null ? "…" : signed(average),
+						isGain(gain),
 					],
 				]}
 			/>
@@ -208,89 +206,40 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 					<SellerBars rows={sellers.slice(0, 5)} isNarrow />
 				</div>
 			) : null}
-			<div className={styles.stack}>
-				<b>
-					{closed.length
-						? `Last finished purchases${waiting ? `, ${waiting} more ${waiting === 1 ? "is" : "are"} waiting` : ""}`
-						: "Purchases"}
-				</b>
-				<ul className={styles.purchases}>
-					{(closed.length ? closed : newest).slice(0, 3).map((deal) => (
-						<li key={deal.entry.key}>
-							<span className={styles.muted}>{clockOf(deal.time)}</span>
-							<span>from {accountOf(deal.entry.seller).name}</span>
-							<span>
-								{deal.back === null ? (
-									`${amount(deal.price)} paid, not finished`
-								) : (
-									<>
-										<b className={cn(paidExtra(deal) && styles.good)}>
-											{amount(deal.back)} back
-										</b>{" "}
-										of {amount(deal.price)}
-									</>
-								)}
-							</span>
-						</li>
-					))}
-				</ul>
-			</div>
+			<PurchaseHistory
+				items={latest.map((deal) => ({
+					id: deal.entry.key,
+					time: clockOf(deal.time),
+					seller: accountOf(deal.entry.seller).name,
+					price: amount(deal.price),
+					back: deal.back === null ? null : amount(deal.back),
+					isExtra: paidExtra(deal),
+				}))}
+				waiting={waiting}
+			/>
 		</>
 	);
 }
 
-/** A single decorative path, shared across renders as the round clock ticks. */
-const payoutLines = Array.from(
-	{ length: 27 },
-	(_, i) =>
-		`M-2 ${68 + i * 3.1} C70 ${130 + i * 1.2} 112 ${-42 + i * 5.8} 170 ${9 + i * 2.8} S236 ${28 - i * 3} 255 ${-35 - i * 3}`,
-).join(" ");
-
-function SellerPayment({ value }: { value: number }) {
-	return (
-		<div className={styles.payout}>
-			<svg aria-hidden="true" viewBox="0 0 230 110" preserveAspectRatio="none">
-				<path d={payoutLines} fill="none" stroke="#459e88" strokeWidth="0.78" />
-			</svg>
-			<div>The seller paid</div>
-			<div className={styles.payoutLine}>
-				<strong>{amount(value)}</strong> <span>USDC</span> per copy
-			</div>
-		</div>
-	);
-}
-
-/** What the seller says stays hidden until it is public. */
-function ForecastOutcome({ entry, isPaid }: { entry: Entry; isPaid: boolean }) {
-	const { now } = usePage();
-	const clockOf = useClock();
-	const { round, price, probs, score } = entry;
-	const panel = (title: string, text: string) => (
-		<div className={cn(styles.panel, isPaid && styles.panelPaid)}>
-			<b>{title}</b>
-			<span>{text}</span>
-		</div>
-	);
-	switch (entryStage(entry, now)) {
+/** The state of a forecast in the words and times of its card. */
+function statusOf(
+	state: ForecastState,
+	{ start, end }: Entry["round"],
+	clockOf: ReturnType<typeof useClock>,
+): ForecastStatusProps {
+	switch (state.kind) {
 		case "sale":
-			return panel("Sealed", `Buyers read it at ${clockOf(round.start)}`);
 		case "shut":
-			return panel("Sealed", `Opens for buyers at ${clockOf(round.start)}`);
-		case "run":
-			return panel("Sealed", `Public after ${clockOf(round.end)}`);
-		case "wait":
-			return panel("Time is up", "Counting the result");
-		case "void":
-			return panel("Cancelled", "The buyers got their money back");
-		case "done": {
-			if (!probs) return panel("Never opened", "So the buyers were paid");
-			const change = Math.abs(price * (score ?? 0));
-			return isGain(-(score ?? 0)) ? (
-				<SellerPayment value={change} />
-			) : (
-				panel("The seller earned", `${amount(change)} USDC a copy`)
-			);
-		}
+			return { kind: state.kind, opensAt: clockOf(start) };
+		case "running":
+			return { kind: "running", publicAt: clockOf(end) };
+		case "result":
+			return {
+				kind: state.isPaidBySeller ? "paid" : "earned",
+				amount: amount(state.change),
+			};
+		default:
+			return { kind: state.kind };
 	}
 }
 
@@ -298,70 +247,39 @@ function ForecastCard({ entry }: { entry: Entry }) {
 	const { now } = usePage();
 	const clockOf = useClock();
 	const seller = useAccounts()(entry.seller);
-	const stage = entryStage(entry, now);
-	const { round, price, probs, score, deals, maxCopies } = entry;
-	const isOver = stage === "done" || stage === "void";
-	const back = stage === "done" ? price * (1 - (score ?? 0)) : price;
-	const isPaid = isGain(back - price);
+	const state = forecastState(entry, now);
+	const { round, price, deals, maxCopies } = entry;
 	const coins = new Intl.ListFormat("en-GB").format(
 		round.assets.map(({ symbol }) => symbol),
 	);
-	const calls = callsOf(entry);
 	return (
 		<>
 			<p className={styles.muted}>
 				Will {coins} rise from {clockOf(round.start)} to {clockOf(round.end)}?
 			</p>
-			<ForecastOutcome entry={entry} isPaid={isPaid} />
-			{stage === "done" && probs ? (
-				<ul className={styles.calls}>
-					{round.assets.map(({ symbol }, i) => {
-						const chance = probs[i] ?? 50;
-						const right = calls[i] ?? null;
-						return (
-							<li key={symbol} className={cn(right && styles.rightCall)}>
-								<b>
-									{symbol} {chance > 50 ? "↑" : chance < 50 ? "↓" : ""}
-								</b>
-								<span>{Math.round(Math.max(chance, 100 - chance))}% sure</span>
-								<small
-									className={cn(
-										right === null
-											? styles.muted
-											: right
-												? styles.good
-												: styles.bad,
-									)}
-								>
-									{right === null ? "No side" : right ? "✓ right" : "✕ wrong"}
-								</small>
-							</li>
-						);
-					})}
-				</ul>
-			) : null}
-			{stage === "done" && probs ? (
-				<p className={styles.note}>{verdict(entry)}</p>
+			<ForecastStatus {...statusOf(state, round, clockOf)} />
+			{state.kind === "result" ? (
+				<ForecastCalls calls={state.calls} verdict={verdict(entry)} />
 			) : null}
 			<MarketFacts
 				variant="card"
 				items={
-					isOver
+					"back" in state
 						? [
 								["Price, USDC", amount(price)],
-								["Came back", amount(back), isPaid],
+								["Came back", amount(state.back), isGain(state.back - price)],
 								["Buyers", deals.length],
 							]
 						: [
 								["Price, USDC", amount(price)],
 								["Buyers", deals.length],
-								stage === "sale"
+								state.kind === "sale"
 									? [
 											"Sales close in",
 											<Countdown
 												key="close"
 												format="compact"
-												seconds={round.start - SALE_ENDS - now}
+												seconds={state.closesIn}
 											/>,
 										]
 									: ["Copies left", maxCopies - deals.length],
