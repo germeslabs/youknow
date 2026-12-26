@@ -78,6 +78,12 @@ function TypographyExamples() {
 						</Text>
 						<DisplayText size="lg">16.00</DisplayText>
 					</div>
+					<div className="grid gap-1">
+						<Text size="sm" tone="muted">
+							The main number of a summary
+						</Text>
+						<DisplayText size="summary">−12.40</DisplayText>
+					</div>
 					<ul className="grid gap-2">
 						{results.map(([round, amount, tone]) => (
 							<li
