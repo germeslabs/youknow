@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { canMoveProfile, type View } from "#/contracts/public";
+import { AskTwice, deleteChoice, disconnectChoice } from "./ask-twice";
 import type { Service } from "./service";
 import { formatUsdc, shortAddress } from "./view";
-import { Act, Fact, Facts } from "./wallet-page";
+import { Fact, Facts } from "./wallet-page";
 
 export function SettingsPage({ view, service }: { view: View; service: Service }) {
   return (
@@ -43,44 +43,18 @@ export function SettingsPage({ view, service }: { view: View; service: Service }
   );
 }
 
-/** Both ask once more, because agents lose the wallet at once. */
 function Removal({ view, service }: { view: View; service: Service }) {
-  const [asked, setAsked] = useState<"disconnect" | "delete">();
   const canDisconnect = view.address !== null && canMoveProfile(view.state, "disabled");
   const canDelete = canMoveProfile(view.state, "delete_pending");
   if (!canDisconnect && !canDelete) return null;
+  const choices = [
+    ...(canDisconnect ? [disconnectChoice] : []),
+    ...(canDelete ? [deleteChoice] : []),
+  ];
   return (
     <>
       <h2>Disconnect or delete</h2>
-      {asked ? (
-        <>
-          <p>
-            {asked === "disconnect"
-              ? "Agents cannot use the wallet until you connect it again here. The keys stay in the credential store of this computer."
-              : "The keys are deleted from this computer. They stay valid at Coinbase until you revoke them there."}{" "}
-            A payment that was already sent is not cancelled.
-          </p>
-          <Act view={view} service={service} action={asked}>
-            {asked === "disconnect" ? "Disconnect the wallet" : "Delete the keys"}
-          </Act>
-          <button type="button" onClick={() => setAsked(undefined)}>
-            Keep the wallet
-          </button>
-        </>
-      ) : (
-        <div className="choices">
-          {canDisconnect && (
-            <button type="button" onClick={() => setAsked("disconnect")}>
-              Disconnect…
-            </button>
-          )}
-          {canDelete && (
-            <button type="button" onClick={() => setAsked("delete")}>
-              Delete…
-            </button>
-          )}
-        </div>
-      )}
+      <AskTwice view={view} service={service} choices={choices} keep="Keep the wallet" />
     </>
   );
 }
