@@ -10,7 +10,15 @@ import { createSender } from "#/features/transactions/usecases/create-sender";
 const market = `0x${"a".repeat(40)}` as const;
 const deployment = { chainId: 1, market, abi: 1 } as Deployment;
 
-it("blocks a claim after five failures although the first was signed before a restart", async () => {
+it("blocks a recovered claim after one mined revert and four refused simulations", async () => {
+  await checkRecovery("refused");
+});
+
+it("never sends a sixth transaction after five mined reverts including the recovered claim", async () => {
+  await checkRecovery("reverted");
+});
+
+async function checkRecovery(laterAttempts: "refused" | "reverted") {
   const db = openDatabase();
   const wallet = `0x${"b".repeat(40)}` as const;
   let time = 1_000_000;
@@ -80,16 +88,19 @@ it("blocks a claim after five failures although the first was signed before a re
   const step = start();
   await step();
   expect(events.at(-1)).toBe("reverted");
-  isRefused = true;
+  expect(mined).toBe(1);
+  isRefused = laterAttempts === "refused";
   const refusals = () => events.filter((event) => event === "rejected before sending").length;
-  while (refusals() < 4) {
+  for (let attempt = 2; attempt <= 5; attempt++) {
     expect(problems).toEqual([]);
-    time += 1_000;
+    time += 600_000;
     await step();
+    expect(mined + refusals()).toBe(attempt);
   }
   expect(problems).toEqual([`claim_blocked payout:${market}:1`]);
   time += 600_000;
   await step();
-  expect(refusals()).toBe(4);
+  expect(refusals()).toBe(isRefused ? 4 : 0);
+  expect(mined).toBe(isRefused ? 1 : 5);
   db.close();
-});
+}
