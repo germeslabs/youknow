@@ -6,6 +6,7 @@ import {
 	validation,
 } from "#/core/errors/app-error";
 import type { IClock } from "#/core/ports/clock";
+import type { CheckNodeKnows } from "#/core/ports/node-check";
 import {
 	MAX_ENVELOPES_PER_ROUND,
 	type StoredEnvelope,
@@ -16,6 +17,7 @@ import type { MarketReader } from "../ports/market-reader";
 type Deps = {
 	findMarket: (chainId: number, market: string) => Deployment | undefined;
 	reader: Pick<MarketReader, "loadRound" | "loadCommitHash">;
+	checkNodeKnows: CheckNodeKnows;
 	store: Pick<EnvelopeStore, "has" | "save">;
 	generateSalt: () => `0x${string}`;
 	clock: IClock;
@@ -32,7 +34,7 @@ export type SubmitEnvelopeInput = Omit<Envelope, "salt"> & {
  * collateral. No message here may contain probabilities or the salt.
  */
 export async function submitEnvelope(
-	{ findMarket, reader, store, generateSalt, clock }: Deps,
+	{ findMarket, reader, checkNodeKnows, store, generateSalt, clock }: Deps,
 	input: SubmitEnvelopeInput,
 ): Promise<StoredEnvelope> {
 	const deployment = findMarket(input.chainId, input.market);
@@ -42,25 +44,34 @@ export async function submitEnvelope(
 	const complete = { ...input, salt: input.salt ?? generateSalt() };
 	const envelope = { ...complete, commitHash: hashForecast(complete) };
 	if (await store.has(envelope)) return envelope;
+	const { chainId, market, roundId, seller } = envelope;
 
-	const round = await reader.loadRound(deployment, envelope.roundId);
-	if (!round)
+	const round = await reader.loadRound(deployment, roundId);
+	if (!round) {
+		await checkNodeKnows({ chainId, market, name: "RoundOpened", roundId });
 		throw notFound(
 			"The market has no such round. If it was opened a moment ago, try again",
 			"envelopes.unknown_round",
 		);
+	}
 	if (envelope.probs.length !== round.assets.length)
 		throw validation(
 			`This round needs exactly ${round.assets.length} probabilities, one for each asset`,
 			"envelopes.wrong_length",
 		);
 
-	const hasEntry = async () =>
-		(await reader.loadCommitHash(
-			deployment,
-			envelope.roundId,
-			envelope.seller,
-		)) === envelope.commitHash;
+	const hasEntry = async () => {
+		const committed = await reader.loadCommitHash(deployment, roundId, seller);
+		if (!committed)
+			await checkNodeKnows({
+				chainId,
+				market,
+				name: "ForecastCommitted",
+				roundId,
+				account: seller,
+			});
+		return committed === envelope.commitHash;
+	};
 
 	if (round.now >= round.start && !(await hasEntry()))
 		throw conflict(

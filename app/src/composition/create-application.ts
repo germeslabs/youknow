@@ -26,6 +26,7 @@ import {
 	waitForPayment,
 } from "#/features/payments/usecases/get-payment";
 import {
+	checkSale,
 	prepareOrder,
 	submitOrder,
 } from "#/features/payments/usecases/prepare-order";
@@ -42,6 +43,7 @@ import {
 	readRound,
 } from "#/features/rounds/usecases/read-rounds";
 import type { ChainClient } from "#/platform/chain/client";
+import { createNodeCheck } from "#/platform/chain/node-check";
 import { createRateLimit } from "#/platform/http/rate-limit";
 import type { SqliteDatabase } from "#/platform/sqlite/client";
 
@@ -61,9 +63,11 @@ export function createApplication(deps: ApplicationDeps) {
 		deps;
 	const findMarket = (chainId: number, market: string) =>
 		findDeployment(deployments, chainId, market);
+	const checkNodeKnows = createNodeCheck(db);
 	const envelopes = {
 		findMarket,
 		reader: createViemMarketReader(chain),
+		checkNodeKnows,
 		store: createSqliteEnvelopeStore(db),
 		generateSalt,
 		clock,
@@ -72,6 +76,7 @@ export function createApplication(deps: ApplicationDeps) {
 	const payments = {
 		findMarket,
 		reader: createPaymentReader(chain),
+		checkNodeKnows,
 		hasEnvelope: envelopes.store.hasForEntry,
 		canSendPayments: createWorkerStatus(db, clock).canSendPayments,
 		store: createSqlitePaymentStore(db),
@@ -117,6 +122,11 @@ export function createApplication(deps: ApplicationDeps) {
 		/** For MCP: the agent signs the order and sends back only its id and the signature. */
 		prepareOrder: (order: Order, wallet: `0x${string}`) =>
 			prepareOrder(payments, order, wallet),
+		/** Before `submitEnvelope`: refuses a sale that could not be paid for. */
+		checkSale: (
+			order: Parameters<typeof checkSale>[1],
+			wallet: `0x${string}`,
+		) => checkSale(payments, order, wallet),
 		submitOrder: (orderId: string, signature: `0x${string}`) =>
 			submitOrder(payments, orderId, signature),
 		/** The order without its signature, to know which market and round a payment is for. */

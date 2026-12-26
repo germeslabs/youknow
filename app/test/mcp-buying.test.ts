@@ -2,6 +2,7 @@ import { hashForecast } from "@youknow/shared";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
 	agent,
+	deployment,
 	entry,
 	START,
 	sold,
@@ -107,6 +108,39 @@ it("asks the agent to look again when the entry changed before the payment", asy
 		signature: await agent.signTypedData(typedData),
 	});
 	expect(error.code).toBe("payments.order_changed");
+	expect(payments()).toEqual([]);
+});
+
+it("does not finish an order that sells a forecast", async () => {
+	const { call, application, payments } = await startWithForecast();
+	const place = {
+		chainId: deployment.chainId,
+		market: deployment.market,
+		roundId: 1n,
+	};
+	const seller = buyer.toLowerCase() as `0x${string}`;
+	const { commitHash } = await application.submitEnvelope({
+		...place,
+		seller,
+		probs: [6200, 4900],
+	});
+	const { orderId, typedData } = await application.prepareOrder(
+		{
+			kind: "commit",
+			...place,
+			commitHash,
+			price: 1_000_000n,
+			collateral: 1_600_000n,
+		},
+		seller,
+	);
+
+	const { error } = await call("prepare_buy", {
+		orderId,
+		signature: await agent.signTypedData(typedData as never),
+	});
+	expect(error.code).toBe("request.wrong_order");
+	expect(error.message).toContain("prepare_commit");
 	expect(payments()).toEqual([]);
 });
 

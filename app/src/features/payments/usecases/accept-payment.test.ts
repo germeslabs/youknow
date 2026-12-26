@@ -1,6 +1,7 @@
 import type { Deployment } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { expect, it } from "vitest";
+import { createNodeCheck } from "#/platform/chain/node-check";
 import { createSqlitePaymentStore } from "../adapters/sqlite-payment-store";
 import type { Authorization, BuyOrder, CommitOrder } from "../domain/order";
 import type { MarketReader } from "../ports/market-reader";
@@ -94,6 +95,7 @@ function setup(
 		findMarket: (_: number, market: string) =>
 			market === deployment.market ? deployment : undefined,
 		reader,
+		checkNodeKnows: createNodeCheck(db),
 		hasEnvelope: async (question: unknown) => {
 			envelopeQuestions.push(question);
 			return options.hasEnvelope ?? true;
@@ -353,6 +355,22 @@ it("asks for no signature when every copy is sold or the entry does not exist", 
 	await expect(
 		quoteOrder(setup().deps, { ...buy, entryId: 6n }),
 	).rejects.toMatchObject({ code: "payments.unknown_entry" });
+});
+
+it("asks to repeat when the node is behind and does not know what the worker has seen", async () => {
+	const { db, deps, rows } = setup();
+	const insert = db.prepare(
+		"INSERT INTO events VALUES (84532, ?, 1, 0, ?, 0, ?, '2', ?, NULL, '{}')",
+	);
+	insert.run(deployment.market, "0x1", "RoundOpened", null);
+	insert.run(deployment.market, "0x2", "ForecastCommitted", "6");
+	await expect(
+		acceptPayment(deps, { ...commit, roundId: 2n }, signed),
+	).rejects.toMatchObject({ kind: "unavailable", code: "chain.behind" });
+	await expect(
+		acceptPayment(deps, { ...buy, entryId: 6n }, signedBuy),
+	).rejects.toMatchObject({ code: "chain.behind" });
+	expect(rows()).toEqual([]);
 });
 
 it("waits for the result, and at most 20 seconds", async () => {

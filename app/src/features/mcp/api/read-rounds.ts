@@ -71,7 +71,9 @@ const entryOutput = z.object({
 		.string()
 		.describe("The most a buyer pays, in USDC base units (6 decimals)"),
 	copiesLeft: z.number(),
-	isForSale: z.boolean(),
+	isForSale: z
+		.boolean()
+		.describe("Sales end 30 seconds before the round starts"),
 	envelopeReady: z
 		.boolean()
 		.describe("False: this server has no forecast to deliver"),

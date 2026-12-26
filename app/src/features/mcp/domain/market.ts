@@ -1,5 +1,11 @@
 import type { ClaimCall, ClaimData } from "./claim";
-import type { EntryData, Page, Position, RoundData, RoundPhase } from "./round";
+import type {
+	Page,
+	Position,
+	RoundData,
+	RoundEntries,
+	RoundPhase,
+} from "./round";
 
 type Hex = `0x${string}`;
 
@@ -73,11 +79,7 @@ export type McpMarket = {
 		round: Reference,
 		cursor: Position | undefined,
 	) => Promise<Page & RoundData & { entries: EntryData[] }>;
-	/** `call` is there for money that is ready and not paid yet. */
-	listClaims: (
-		account: Hex,
-		cursor: Position | undefined,
-	) => Promise<Page & { items: (ClaimData & { call?: ClaimCall })[] }>;
+	) => Promise<Page & RoundData & RoundEntries>;
 	describePurchase: (entry: Reference, buyer: Hex) => Promise<Purchase>;
 	describeRound: (round: Reference, seller: Hex) => Promise<RoundForSeller>;
 	prepareBuy: (entry: Reference, buyer: Hex) => Promise<OrderToSign>;
@@ -89,8 +91,12 @@ export type McpMarket = {
 		price: bigint;
 		collateral: bigint;
 	}) => Promise<OrderToSign & { salt: Hex; commitHash: Hex }>;
-	/** Waits up to 20 seconds. A repeat is safe and returns the same payment. */
-	submitOrder: (orderId: string, signature: Hex) => Promise<PaymentResult>;
+	/** Refuses an order of the other kind. Waits up to 20 seconds. A repeat is safe and returns the same payment. */
+	submitOrder: (
+		kind: "commit" | "buy",
+		orderId: string,
+		signature: Hex,
+	) => Promise<PaymentResult>;
 	openForecast: (request: {
 		entry: Reference;
 		buyer: Hex;

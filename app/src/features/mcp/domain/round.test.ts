@@ -9,7 +9,8 @@ import {
 } from "./round";
 
 const market = `0x${"a".repeat(40)}` as const;
-const round: RoundData = {
+const round: RoundData & { isBuyable: boolean } = {
+	isBuyable: true,
 	chainId: 84532,
 	market,
 	roundId: "1",
@@ -67,13 +68,13 @@ it("names the benchmark, because a rising price can still be a miss", () => {
 });
 
 it("says whether an entry can be bought", () => {
-	const isForSale = (change: Partial<EntryData>, phase = round.phase) =>
-		describeEntry({ ...round, phase }, { ...entry, ...change }).isForSale;
+	const isForSale = (change: Partial<EntryData>, isBuyable = true) =>
+		describeEntry({ ...round, isBuyable }, { ...entry, ...change }).isForSale;
 
 	expect(isForSale({})).toBe(true);
 	expect(isForSale({ sold: 3 })).toBe(false);
 	expect(isForSale({ envelopeReady: false })).toBe(false);
-	expect(isForSale({}, "live")).toBe(false);
+	expect(isForSale({}, false)).toBe(false);
 });
 
 it("keeps an unknown forecast and score as null, never as zero", () => {
