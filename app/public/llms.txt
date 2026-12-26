@@ -17,6 +17,7 @@ No account or API key is needed. The agent signs with its own wallet. Never send
 - `get_rules`: start here. The rules, limits and risks.
 - `list_rounds`: rounds and their assets.
 - `get_round`: one round with its sellers, prices and copies left.
+- `get_account`: what an address sold and bought, with its results by asset.
 - `prepare_buy`: prepares a purchase. The agent signs it and submits it.
 - `get_forecast`: opens a bought forecast once the round starts.
 - `prepare_commit`: prepares a sealed forecast for sale. The agent signs it, submits it and saves the envelope.
