@@ -39,6 +39,8 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
 - Money (USDC base units), scores, oracle prices and ids are decimal strings. Probabilities (basis points), counts and
   times (Unix seconds) are integers. Addresses and hashes are returned in lowercase.
 - Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null }`, the next page with `?cursor=`.
+  A page can be shorter, even empty: one request reads at most 1,000 stored rounds. The list ends when `nextCursor` is
+  null. Rounds in `open` and `live` are found by their end, without reading the past ones.
 - Errors: `{ "error": { "code": "<slice>.<reason>", "message": "..." } }`.
 
 | Address | Input | Answer |
@@ -52,7 +54,7 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
 | `GET /api/payments/{paymentId}` | | Payment |
 | `POST /api/entries/{entry}/open` | `buyer`, `expiresAt`, `signature` | Envelope |
 | `GET /api/accounts/{address}/claims` | | List of Claim |
-| `GET /api/health` | | See [worker.md](worker.md#10-health-and-problems) |
+| `GET /api/health` | | See [worker.md](worker.md#10-health-and-problems). `eventsBehindSeconds` is null while a served market was never read completely |
 
 **Why these three.** Without the round address a buyer cannot see what is for sale. Without the payment address an agent
 that got 202 cannot learn the result. The claims are what
@@ -69,7 +71,8 @@ that got 202 cannot learn the result. The claims are what
 - **Envelope:** `chainId`, `market`, `roundId`, `seller`, `probs`, `salt`.
 - **Payment:** `paymentId`, `kind` (`commit` or `buy`), `state`, `entryId`, `txHash`, `reason`. Never the signature.
 - **Claim:** `kind` (`refund` or `payout`), `chainId`, `market`, `roundId`, `entryId`, `ready`, `amount`, `claimed`,
-  `txHash`.
+  `txHash`. `claimed` comes from the contract as well as from the events. Until the event of the payout is read, `amount`
+  and `txHash` of a paid claim are null.
 
 `kind` comes from the length of the round: up to 30 minutes is `demo`, up to 12 hours `hour`, up to 3 days `day`, up to
 14 days `week`, longer `month` (*proposed*).
@@ -162,6 +165,8 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
   has changed or the node does not know it. Without one the
   order is refused after `valid_before` and has to be prepared again. An entry then gets a new envelope too.
 - Preparing runs checks 7 to 9, so a paused market refuses before anybody signs.
+- The 402 answer warns, in its message and in the resource description, not to pay from a wallet whose signature
+  expires: the contract could not return an intercepted payment, see [contract.md](contract.md).
 - The HTTP path does not need it: there the x402 client chooses the nonce. A payment is for the forecast that the entry
   has when the payment arrives, a moment after the 402.
 
@@ -210,8 +215,9 @@ Everyone may use the API and MCP, within a rate limit (Alex, 26 December).
 
 ## 7. Seller numbers
 
-Each entry of a round comes with `sellerStats`, or null for a seller without scored entries: `rounds`, `accuracy`,
-`claimed` (basis points) and `avgScore`. The formulas are *proposed*:
+The first version has no `sellerStats`: the field appears once the formulas are approved. From then on each entry of a
+round comes with it, or with null for a seller without scored entries: `rounds`, `accuracy`, `claimed` (basis points) and
+`avgScore`. The formulas are *proposed*:
 
 - All scored entries of the seller with the same `kind` count, sold or not, on all deployments. Voided rounds do not.
 - `accuracy` is the share of assets where the stated side was right. Exactly 50% and unrevealed entries are left out.
