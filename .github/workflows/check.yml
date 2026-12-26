@@ -26,15 +26,7 @@ jobs:
         with:
           fetch-depth: 2 # the merge commit of the pull request and its parents
       - id: paths
-        shell: bash # stops at the first error, also inside a pipe
-        run: |
-          files=$(git diff -z --name-only --no-renames HEAD^1 HEAD | tr '\0' '\n')
-          echo "$files"
-          affects() { if grep -qE "$2" <<<"$files"; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"; }
-          affects contracts '^(\.github/|\.gitmodules$|contracts/|shared/scripts/|shared/src/abi/|shared/src/deployments\.json$)'
-          affects worker-chain '^(\.github/|\.gitmodules$|\.nvmrc$|package\.json$|pnpm-|contracts/|shared/|worker/)'
-          affects site-image '^(\.github/|deploy/|package\.json$|pnpm-|[^/]+/package\.json$|app/next\.config\.)'
-          affects worker-image '^(\.github/|package\.json$|pnpm-|shared/|worker/)'
+        run: bash .github/scripts/check-paths.sh
   # The ruleset for main requires this job, so it always runs and depends on no other job: GitHub counts a skipped
   # required job as passed.
   quality:
@@ -46,12 +38,13 @@ jobs:
           fetch-depth: 2
       - name: Look for changes outside the documentation
         id: code
-        if: github.event_name == 'pull_request'
-        shell: bash
-        run: |
-          files=$(git diff -z --name-only --no-renames HEAD^1 HEAD | tr '\0' '\n')
-          if grep -qvE '^(docs/|\.claude/|LICENSE$)|\.md$' <<<"$files"; then changed=true; else changed=false; fi
-          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+        # Only against main. A pull request stacked on another branch can be moved to main without a new run, and then
+        # its green check would also cover code of that branch that was never validated.
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: bash .github/scripts/check-paths.sh
+      - name: Test the pull request path rules
+        if: steps.code.outputs.changed != 'false'
+        run: bash .github/scripts/test-check-paths.sh
       - uses: pnpm/action-setup@v4
         if: steps.code.outputs.changed != 'false'
       - uses: actions/setup-node@v4
