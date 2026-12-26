@@ -57,7 +57,9 @@ const pageOutput = {
 	asOf: z
 		.int()
 		.nullable()
-		.describe("The data is complete up to this time. Null: not read yet"),
+		.describe(
+			"Data across all served markets is complete up to this time. Null if any market has yet to finish its first read",
+		),
 	nextCursor: z
 		.string()
 		.nullable()
@@ -145,7 +147,7 @@ const entryOutput = z.object({
 			avgScorePercent: z
 				.number()
 				.describe(
-					"Percent of the price that a buyer of all these forecasts paid on average. Below zero the buyer was compensated. High means informative forecasts, not a profit for the buyer. The most is 85.6. Sellers who are right as often as they say, at 60, 70 and 80%, average 6, 18 and 38. Guessing at the same confidence averages -4, -14 and -32",
+					"Mean forecast score in percent. Each counted forecast has equal weight regardless of price or copies sold, including unsold forecasts. A negative mean does not imply that a buyer received more USDC than they paid. The maximum is 85.6. Sellers who are right as often as they say, at 60, 70 and 80%, average 6, 18 and 38. Guessing at the same confidence averages -4, -14 and -32",
 				),
 		})
 		.nullable()

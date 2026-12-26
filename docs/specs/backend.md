@@ -24,8 +24,9 @@ the forecast here first, otherwise nobody can buy the entry through us and the w
 1. A node error or timeout is answered with 503 `chain.unavailable`. It never becomes "not found" or "no purchase".
 2. A node can be behind. If the contract does not know a round, entry or purchase that `events` has, the answer is 503
    `chain.behind`, and the caller may repeat the same request.
-3. Answers with rounds and entries have `asOf`: the time in the chain up to which they are complete, or null when nothing
-   was read yet. When the worker stops, it stays behind, so nobody takes old data for new.
+3. Answers with rounds and entries report the earliest `asOf` across all markets we serve, or null if any market has
+   yet to finish its first read. Even a single entry includes seller history from all those markets. Each market's own
+   progress determines whether a missing reveal counts against the seller.
 4. Reading a round needs only the time of the latest block from the node, kept for 2 seconds. Many readers then do not use
    up the limits of the public node.
 5. An old deployment works like the current one, with its own ABI version. With no deployments, lists are empty.
@@ -287,9 +288,11 @@ with equal prices "not higher" is right.
 - `accuracy` and `claimed` can be faked with one wallet: a seller of unsold forecasts can reveal only the right ones.
   `unrevealedRounds` and `avgScore` show it. Three random forecasts of 80% that are never revealed for each right one
   give an accuracy of 100% and a mean of −98.6%.
-- `avgScore` is the share of the price that a buyer of every one of these forecasts paid on average. Below zero the
-  buyer was compensated. High over many rounds means informative forecasts, not a profit for the buyer. The most is
-  85.6%. For a seller who always states the same probability:
+- `avgScore` gives every counted forecast the same weight regardless of price or copies sold, including unsold forecasts.
+  A negative mean can still leave a buyer paying money overall. For example, a score of +85.6% on a 10 USDC forecast
+  and −150.4% on a 1 USDC forecast average −32.4%. A buyer of one copy of each pays 8.56 USDC on the first and
+  receives 1.504 USDC in compensation on the second, for a net cost of 7.056 USDC. The maximum score is 85.6%.
+  For a seller who always states the same probability:
 
   | Stated | Right as often as stated | Right half of the time |
   | --- | --- | --- |

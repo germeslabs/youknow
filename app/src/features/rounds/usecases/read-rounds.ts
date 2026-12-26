@@ -34,7 +34,7 @@ export type ReadRoundsDeps = {
 	}) => Promise<boolean>;
 };
 
-/** `asOf` is the time in the chain up to which the data is complete. Null when nothing was read yet. */
+/** Seller history spans all served markets. `asOf` is null until each has completed a first read. */
 type AsOf = { asOf: number | null };
 /** The block time that the phases were computed with. Null when there is no market to ask about. */
 type Now = { now: number | null };
@@ -111,10 +111,10 @@ export async function readRound(
 	Round & { entries: EntryWithSeller[] } & Paged & AsOf & { now: number }
 > {
 	const { store, loadNow } = deps;
-	const market = servedMarket(deps, id);
+	requireServedMarket(deps.markets, id);
 	// Before the data: while we wait for the node, the worker can store new events.
 	const now = await loadNow();
-	const asOf = await completeUpTo(store, [market]);
+	const asOf = await completeUpTo(store, deps.markets);
 	const record = await store.getRound(id.chainId, id.market, id.roundId);
 	if (!record)
 		throw notFound(
@@ -145,9 +145,9 @@ export async function readEntry(
 	id: { chainId: number; market: Hex; entryId: bigint },
 ): Promise<EntryWithSeller & AsOf> {
 	const { store, loadNow } = deps;
-	const market = servedMarket(deps, id);
+	requireServedMarket(deps.markets, id);
 	const now = await loadNow();
-	const asOf = await completeUpTo(store, [market]);
+	const asOf = await completeUpTo(store, deps.markets);
 	const entry = await store.getEntry(id.chainId, id.market, id.entryId);
 	if (!entry)
 		throw notFound(
@@ -252,9 +252,9 @@ export function isServed(
 	);
 }
 
-function servedMarket({ markets }: ReadRoundsDeps, market: Market): Market {
-	if (isServed(markets, market)) return market;
-	throw notFound("We do not serve this market", "rounds.unknown_market");
+function requireServedMarket(markets: readonly Market[], market: Market): void {
+	if (!isServed(markets, market))
+		throw notFound("We do not serve this market", "rounds.unknown_market");
 }
 
 /** Read before the data: what is stored in between only makes the answer newer than it says. */
