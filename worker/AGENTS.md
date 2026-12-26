@@ -36,4 +36,4 @@ Product code goes into `src/features/<slice>/`, with the same layers inside as i
    viem puts the whole request into it.
 9. The relayer has one queue. Add its actions to the list in `composition/loops.ts`: the order there is the priority.
 
-Run `pnpm validate` before finishing, and `pnpm test:chain` after a change to the queue or its chain adapter.
+Run `pnpm validate` before finishing, and `pnpm test:chain` after a change to the queue, the event reader or a chain adapter.
