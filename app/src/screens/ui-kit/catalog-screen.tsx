@@ -43,6 +43,7 @@ const groups = [
 			"Heading",
 			"Text",
 			"DisplayText",
+			"MoneyAmount",
 			"Label",
 			"Link",
 			"Code",
@@ -138,6 +139,9 @@ function CatalogScreen() {
 			title="Components"
 			description="Try the shared UI components in one place."
 		>
+			<Link href="/ui-kit/landing" className="justify-self-start font-medium">
+				Landing examples <Icon name="arrow-up-right" className="inline" />
+			</Link>
 			<nav
 				id="groups"
 				aria-label="Component groups"

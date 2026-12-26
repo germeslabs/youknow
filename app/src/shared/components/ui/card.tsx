@@ -17,6 +17,7 @@ const cardVariants = cva(
 			},
 			size: {
 				default: "gap-4 p-[18px] md:p-[22px]",
+				roomy: "gap-4 p-4 md:p-7",
 				sm: "gap-3 px-4 py-3.5",
 			},
 		},

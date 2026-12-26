@@ -1,12 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-	// Let a future React page at / take precedence over the temporary prototype.
-	rewrites() {
-		return [{ source: "/", destination: "/prototype.html" }];
-	},
 	headers() {
-		return ["/", "/prototype.html", "/journey.html"].map((source) => ({
+		return ["/prototype.html", "/journey.html"].map((source) => ({
 			source,
 			headers: [
 				{ key: "X-Robots-Tag", value: "noindex" },

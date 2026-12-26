@@ -9,7 +9,8 @@ does, where its data comes from and in which order to build it. How it looks is 
   top moves time. `prototype.html?s=<step>` opens one step, the step ids are in brackets below.
 - [`docs/design/journey.html`](../design/journey.html): the map of all steps, with the reason for each one.
 
-Until the React pages are ready, the site serves the prototype at `/` and `/prototype.html`. Choose **Journey map**
+The start page `/` is a React page, described in section 2. The other pages are not ready, so the site serves the
+prototype at `/prototype.html`. Choose **Journey map**
 in the prototype controls to open `/journey.html`. The map links back to individual steps, for example
 `/prototype.html?s=b1`. All data is invented. Wallets, payments and agent actions are simulated.
 
@@ -17,6 +18,11 @@ The React page at `/ui-kit/` shows all shared UI components together, grouped by
 page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components stay out of the catalog. The examples
 use invented data and send nothing. Their market and forecast links open the prototype. Only the copy actions write
 to the clipboard.
+
+The separate demo at `/ui-kit/landing` shows the start page widgets. Switch the note between blank, sealed, opened,
+never opened and cancelled. Only the opened example shows the forecast and the two coupons. The confidence slider
+uses the same amounts and paper colours as the start page. Both agent dialogs share the selector and command.
+Only the guided demo adds a wallet checklist and a task preview. It never connects a wallet or sends a task.
 
 For offline review, download both files into one folder and open them in a browser.
 
@@ -45,7 +51,7 @@ shorter ones of its own, such as `/app` and `/connect`.
 
 | Address | Page | Steps in the prototype |
 | --- | --- | --- |
-| `/` | Landing | `g1` |
+| `/` | Landing. In React, see below | `g1` |
 | `/market` | Forecasts on sale, running and finished; search and filters | `g2`, `g3`, `g6`, `m1`; later `g7` |
 | `/f/{entry}` | One forecast, from sale to result. After the result it is open to everybody | `b1`, `e3`, `b5`, `b9`, `b6`, `b10`, `r1` to `r6`, `g8` |
 | `/make` | Make a forecast for the next round, in three steps | `s1`, `s9`, `s10`, `s8`, `s2`, `s3`; later `s11` |
@@ -53,6 +59,18 @@ shorter ones of its own, such as `/app` and `/connect`.
 | `/me` | My deals: the wallets, the total, active deals, then history. The same for the wallet of an agent | `x6`, `x8`, `x9` |
 | `/agent` | Connect an agent and add the address of its wallet | `a1`, `a2`, `a6`, `a7` |
 | `/seller/{address}` | All results of a seller. A list of sellers comes with `sellerStats` | `g5` |
+
+**The landing.** Its only action is a button "Connect your agent". It opens a window with the agents to choose from and the
+text that connects each of them: a command, a setting or the address of [the MCP server](mcp.md). The window has no other
+steps and asks for nothing. The header repeats the button only while no other one is on the screen. The page shows one
+invented forecast, and its amounts are counted with the function that scores like the contract. A slider sets how sure its
+seller is, from 51 to 80%, and shows what the seller earns when all three calls are right and pays when all three are wrong.
+It links to no page that does not exist yet.
+
+**Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
+`/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The
+prototype and the UI kit send `noindex`. `/llms.txt` has the same facts for agents: when an MCP tool or a money rule
+changes, change it too.
 
 Everything except your own deals works without a wallet. A wallet is asked for at the moment of buying or selling, and
 afterwards the person is back where they were. Without a wallet `/me` offers the wallets at once and shows what will be
@@ -231,9 +249,9 @@ To make this cheap later, read the coins from the round from the start and never
 
 The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
 
-The landing is loud: a very large note, a fan of notes, big type. Inside the app the same note is quieter: one note on a
-page, thin guilloche borders, white cards, and no coloured pages. Every page is 1200 pixels wide at most, with the same left
-edge, so nothing jumps between pages.
+The landing is loud: a very large note, a ring that grows into a star with the seller's risk, big type. Inside the app the same
+note is quieter: one note on a page, thin guilloche borders, white cards, and no coloured pages. Every page is 1200 pixels
+wide at most, with the same left edge, so nothing jumps between pages.
 
 | Name | Value | Use |
 | --- | --- | --- |
@@ -252,8 +270,8 @@ edge, so nothing jumps between pages.
 - Every page has one main button. On a phone it is reachable without scrolling back up, and the menu is at the bottom.
 - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
   opened it, and nothing scrolls sideways from 320 pixels.
-- Words: "deposit", not "collateral" or "stake"; "sealed" and "opened", not "commit" and "reveal"; "comes back", not
-  "refund". No contract terms in the interface.
+- Words: "deposit", not "collateral" or "stake"; "sealed" and "opened", not "commit" and "reveal"; "refund" only for the
+  price that the buyer paid, "comes back" for everything together. No contract terms in the interface.
 
 ## 7. Where the prototype is ahead of the backend
 

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
 	Client,
 	StreamableHTTPClientTransport,
@@ -67,6 +68,14 @@ it("describes every tool", async () => {
 		"prepare_commit",
 		"prepare_claim",
 	]);
+	const llms = readFileSync(
+		new URL("../../../../public/llms.txt", import.meta.url),
+		"utf8",
+	);
+	expect(
+		[...llms.matchAll(/^- `(\w+)`:/gm)].map((match) => match[1]).sort(),
+		"the tools in llms.txt",
+	).toEqual(tools.map((tool) => tool.name).sort());
 	for (const tool of tools) {
 		expect(tool.description, tool.name).toBeTruthy();
 		expect(tool.outputSchema, tool.name).toBeDefined();
