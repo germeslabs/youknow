@@ -59,6 +59,16 @@ const schema = `
 		updated_at INTEGER NOT NULL
 	) STRICT;
 
+	-- Problems of the worker. A row is open while resolved_at is empty. The site shows only the codes of open ones, because
+	-- its health page is public: subject can hold addresses. Times are milliseconds since 1970.
+	CREATE TABLE IF NOT EXISTS worker_problems (
+		code TEXT NOT NULL,
+		subject TEXT NOT NULL,
+		since INTEGER NOT NULL,
+		resolved_at INTEGER,
+		PRIMARY KEY (code, subject)
+	) STRICT;
+
 	-- Events of the market contracts. Only the worker writes them, and it can read them again from the chain.
 	-- round_id and entry_id are decimal strings, so sort by block_number and log_index.
 	-- account is the seller, buyer or authorizer. data holds all arguments as JSON, integers as decimal strings.
