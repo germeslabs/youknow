@@ -120,7 +120,7 @@ A seller's signed payment is bound to the commit it was signed for (section 9), 
 
 `constructor(address usdc, address priceSource, address relayer)`. The deployer becomes the organizer.
 
-The organizer is `msg.sender` of the constructor and can never be changed, so the organizer wallet must deploy the market directly, with a plain `new YouKnowMarket(...)`. A deployment through a factory makes the factory the organizer, and then nobody can open a round. In a Foundry broadcast, `new YouKnowMarket{salt: ...}(...)` does exactly that: it goes through the CREATE2 factory `0x4e59b44847b379578588920cA78FbF26c0B4956C`. The deployment script checks that `organizer()` is the organizer wallet before it writes any address to `shared/`.
+The organizer is `msg.sender` of the constructor and can never be changed, so the organizer wallet must deploy the market directly, with a plain `new YouKnowMarket(...)`. A deployment through a factory makes the factory the organizer, and then nobody can open a round. In a Foundry broadcast, `new YouKnowMarket{salt: ...}(...)` does exactly that: it goes through the CREATE2 factory `0x4e59b44847b379578588920cA78FbF26c0B4956C`. The deployment script takes the organizer's address separately from the key and sends nothing if they do not match. `organizer()` is read back from the network before any address is written to `shared/`.
 
 ### Write
 
@@ -341,7 +341,9 @@ Also:
 - A start price published at or after the round's end is rejected, also for the benchmark.
 - Both payment paths in one round balance to zero after reveal, after the deadline and after a void.
 - A returned payment never touches market money. The same authorization cannot be returned twice, even when another intercepted payment of the same amount is on the contract.
-- The signed paths also pass on a Base Sepolia fork with the real USDC.
+- The Pyth adapter accepts a price published exactly 60 seconds after the requested one and rejects one published a second later. It rejects a price that is not the first, a missing feed, and any fee but the exact one.
+- The signed paths also pass on a Base Sepolia fork with the real USDC, and a whole round passes there with the real Pyth contract and real signed prices.
+- The deployment script refuses another chain, a key that is not the organizer's, and one wallet for both roles.
 
 ## 13. Delivery stages
 
@@ -352,4 +354,4 @@ Each stage is a separate pull request.
 3. Rounds, commits and purchases with `approve`.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
 5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path. With every function in place, the market is declared as `contract YouKnowMarket is IYouKnowMarket`, so the compiler checks the complete interface, including return types.
-6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
+6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. After the deployment, the addresses of the market, USDC and the price source, the ABI version and the deployment block are recorded in `shared/src/deployments.json`. The organizer and the relayer are read from the contract.

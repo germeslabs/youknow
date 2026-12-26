@@ -11,7 +11,7 @@ type Node = Pick<ChainClient, "getChainId" | "getCode">;
  * Returns the deployments the worker can work with. Reading events from a wrong address gives no error, only an empty
  * list, so this makes sure that the node serves the right chain and that the contracts exist. Throws when the chain or
  * the current deployment is wrong. Any other deployment without a contract is logged and left out: it must not stop the
- * work on the current one. Waits while the node does not answer.
+ * work on the current one. `createDeploymentSearch` looks for it again. Waits while the node does not answer.
  */
 export async function checkDeployments(
   deps: { client: Node; logger: Logger; deployments: Deployments; pauseMs?: number },
@@ -43,6 +43,39 @@ export async function checkDeployments(
     pause = Math.min(pause * 2, MAX_PAUSE_MS);
   }
   return [];
+}
+
+/**
+ * Returns a step that looks again for the contracts that were not there at the start, and adds a found one to `found`.
+ * One answer of a node that is behind must not leave the rounds of a market unfinished until the next restart.
+ */
+export function createDeploymentSearch(deps: {
+  client: Pick<Node, "getCode">;
+  logger: Logger;
+  all: Deployment[];
+  /** Read by the other loops in every step, so they go on with a new deployment at once. */
+  found: Deployment[];
+}): () => Promise<void> {
+  const { client, logger, all, found } = deps;
+  return async () => {
+    // Each on its own: a failing answer about one market must not keep the others out.
+    const results = await Promise.allSettled(
+      all
+        .filter((deployment) => !found.includes(deployment))
+        .map(async (deployment) => {
+          const { market } = deployment;
+          if (!(await client.getCode({ address: market }))) return;
+          found.push(deployment);
+          logger.info({ market }, "found the contract that was missing at the start");
+        }),
+    );
+    const errors = results.flatMap((result) =>
+      result.status === "rejected" ? [result.reason as unknown] : [],
+    );
+    if (errors.length > 0) {
+      throw new AggregateError(errors, "Some missing contracts could not be looked up");
+    }
+  };
 }
 
 type NodeAnswer = { wrongChain?: string; existing: Set<Deployment> };

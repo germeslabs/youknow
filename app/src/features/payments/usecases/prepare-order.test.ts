@@ -55,6 +55,7 @@ function setup() {
 		getCode: async () => undefined,
 	} as unknown as ChainClient);
 	let ids = 0;
+	const nonces: `0x${string}`[] = [];
 	const deps = {
 		findMarket: () => deployment,
 		reader: {
@@ -75,11 +76,13 @@ function setup() {
 		store: createSqlitePaymentStore(db),
 		orders: createSqliteOrderStore(db),
 		generateId: (prefix?: string) => `${prefix}_${++ids}`,
-		generateNonce: () => `0x${String(++ids).padStart(64, "0")}` as const,
+		generateNonce: () =>
+			nonces.shift() ?? (`0x${String(++ids).padStart(64, "0")}` as const),
 		clock: { now: () => new Date(0) },
 	};
 	return {
 		chain,
+		nonces,
 		prepare: (order: Order, from = wallet) => prepareOrder(deps, order, from),
 		submit: (orderId: string, signature: `0x${string}`) =>
 			submitOrder(deps, orderId, signature),
@@ -120,6 +123,14 @@ it.each([
 	expect(payments()).toMatchObject([
 		{ ...row, from_address: wallet, round_id: "1", valid_before: 800 },
 	]);
+});
+
+it("never gives a purchase a nonce that looks like one of an entry", async () => {
+	const { prepare, nonces } = setup();
+	const good = `0x${"3".repeat(64)}` as const;
+	nonces.push(commitNonce(commit), good);
+	const { authorization } = await prepare(buy);
+	expect(authorization.nonce).toBe(good);
 });
 
 it("returns the payment after the order has expired and the round has started", async () => {

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
-import { checkDeployments } from "./check-deployments";
+import { checkDeployments, createDeploymentSearch } from "./check-deployments";
 
 const logger = createLogger({ stream: { write: () => {} } });
 const deployment = {
@@ -64,6 +64,37 @@ it("leaves out any other deployment without a contract, and says so", async () =
   );
   expect(usable).toEqual([deployment]);
   expect(lines.join()).toContain(old.market);
+});
+
+it("adds a missing deployment once while the node keeps failing about another one", async () => {
+  const client = { getCode: vi.fn() };
+  const failing = { ...deployment, market: "0x00000000000000000000000000000000000000ee" } as const;
+  client.getCode.mockImplementation(async ({ address }) => {
+    if (address === failing.market) throw new Error("timeout");
+    return "0x60";
+  });
+  const found = [deployment];
+  const all = [failing, old, deployment];
+  const search = createDeploymentSearch({ client, logger, all, found });
+  await expect(search()).rejects.toThrow("could not be looked up");
+  await expect(search()).rejects.toThrow("could not be looked up");
+  expect(found).toEqual([deployment, old]);
+});
+
+it("adds a missing deployment as soon as the node shows its contract", async () => {
+  const client = node();
+  const found = [deployment];
+  const search = createDeploymentSearch({ client, logger, all: [old, deployment], found });
+  client.getCode.mockResolvedValueOnce(undefined);
+  await search();
+  expect(found).toEqual([deployment]);
+
+  client.getCode.mockRejectedValueOnce(new Error("timeout"));
+  await expect(search()).rejects.toThrow("could not be looked up");
+  await search();
+  await search();
+  expect(found).toEqual([deployment, old]);
+  expect(client.getCode).toHaveBeenCalledTimes(3);
 });
 
 it("waits for a node that does not answer", async () => {

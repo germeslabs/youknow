@@ -1,0 +1,118 @@
+import { type Deployment, EntryStatus, RoundStatus } from "@youknow/shared";
+import { isClaimKey, payOut, refund, type RoundAction } from "../domain/action";
+import { revealDeadline } from "../domain/reveal";
+import type { ClaimAnswer, ClaimReader } from "../ports/claims";
+import type { ClosedEntry, EntryLook } from "./create-entry-look";
+
+/** Then somebody cannot be paid at all, for example because USDC has blocked the address. */
+const FAILURES_TO_BLOCK = 5;
+
+/**
+ * Chooses the next refund or payout, the oldest round first. Nobody has to ask for their money. Must be asked last of
+ * everything that uses the same look at the entries.
+ */
+export function createClaims(deps: {
+  entries: EntryLook;
+  reader: ClaimReader;
+  reportProblem: (
+    code: "claim_blocked",
+    subject: string,
+    isOpen: boolean,
+    details?: Record<string, unknown>,
+  ) => void;
+  /** Called when one market fails and the work goes on with the others. */
+  onError: (error: unknown, subject: string) => void;
+}) {
+  const { entries, reader, reportProblem, onError } = deps;
+  /** How often a contract has refused each claim, before or after sending. Starts again after a restart. */
+  const failures = new Map<string, number>();
+  /** The nonces that are in `failures`. */
+  const reverted = new Set<number>();
+  const isBlocked = ({ key }: RoundAction) => (failures.get(key) ?? 0) >= FAILURES_TO_BLOCK;
+
+  async function chooseAction(state: {
+    block: { number: bigint; timestampMs: number };
+    isDelayed: (actionKey: string) => boolean;
+  }): Promise<RoundAction | undefined> {
+    const { block, isDelayed } = state;
+    const time = BigInt(Math.floor(block.timestampMs / 1_000));
+    const found = (await entries.look(block)).filter((item) => mayClaim(item, time));
+
+    const ready: { action: RoundAction; end: bigint; isRefund: boolean }[] = [];
+    for (const [deployment, items] of Map.groupBy(found, (item) => item.deployment)) {
+      try {
+        const questions = items.map(({ entry }) => ({
+          entryId: entry.id,
+          buyers: entry.sold > 0n ? reader.buyersOf(deployment, entry.id) : [],
+        }));
+        const answers = await reader.claimable(deployment, questions, block.number);
+        for (const [index, item] of items.entries()) {
+          const answer = answers[index];
+          if (!answer) throw new Error("the contract gave fewer answers than questions");
+          const { end } = item.round;
+          for (const { action, isRefund } of claimsOf(deployment, answer)) {
+            ready.push({ action, end, isRefund });
+          }
+          if (isFinished(item, answer)) entries.finish(item);
+        }
+      } catch (error) {
+        onError(error, deployment.market);
+      }
+    }
+
+    const next = ready
+      .toSorted((a, b) => Number(a.end - b.end) || Number(b.isRefund) - Number(a.isRefund))
+      .find(({ action }) => !isBlocked(action) && !isDelayed(action.key));
+    entries.setIdle(next === undefined);
+    if (!next) return undefined;
+    const { key } = next.action;
+    return { ...next.action, onRejected: ({ reason }) => countFailure(key, reason) };
+  }
+
+  /**
+   * Takes every mined failure of the wallet. The key comes from the database, so it also counts a claim that was signed
+   * before a restart. A nonce counts once, although a chain reorganization can bring it back.
+   */
+  function onReverted({ actionKey, nonce }: { actionKey: string; nonce: number }): void {
+    if (!isClaimKey(actionKey) || reverted.has(nonce)) return;
+    reverted.add(nonce);
+    countFailure(actionKey, "mined, but reverted");
+  }
+
+  return { chooseAction, onReverted };
+
+  function claimsOf(deployment: Deployment, { entryId, refunds, isPayoutReady }: ClaimAnswer) {
+    const claims = refunds
+      .filter(({ state }) => state === "ready")
+      .map(({ buyer }) => ({ action: refund(deployment, entryId, buyer), isRefund: true }));
+    if (isPayoutReady) claims.push({ action: payOut(deployment, entryId), isRefund: false });
+    return claims;
+  }
+
+  function countFailure(key: string, reason: string): void {
+    const count = (failures.get(key) ?? 0) + 1;
+    failures.set(key, count);
+    if (count >= FAILURES_TO_BLOCK) reportProblem("claim_blocked", key, true, { reason });
+  }
+
+  /** Paid out, scored and refunded to every buyer. A claim that nobody can receive counts as done. */
+  function isFinished({ deployment, entry, round }: ClosedEntry, answer: ClaimAnswer): boolean {
+    const hasScore = entry.status !== EntryStatus.Committed || round.status === RoundStatus.Voided;
+    const isPaidOut = entry.payoutClaimed || isBlocked(payOut(deployment, entry.id));
+    const done = answer.refunds.filter(
+      ({ buyer, state }) => state === "refunded" || isBlocked(refund(deployment, entry.id, buyer)),
+    );
+    // Fewer buyers than copies: the event reader will find the rest.
+    return hasScore && isPaidOut && BigInt(done.length) >= entry.sold;
+  }
+}
+
+/** Saves the questions about sold entries that wait for their reveal: nothing of them can be claimed yet. */
+function mayClaim({ entry, round }: ClosedEntry, time: bigint): boolean {
+  return (
+    round.status === RoundStatus.Voided ||
+    entry.status !== EntryStatus.Committed ||
+    entry.sold === 0n ||
+    time >= revealDeadline(round)
+  );
+}
