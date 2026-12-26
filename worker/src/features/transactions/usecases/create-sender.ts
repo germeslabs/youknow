@@ -249,9 +249,8 @@ export function createSender(deps: {
     nodeIsCurrent();
     // An earlier transaction is gone, and without it this one can never be mined, whatever the fee.
     if (count < nonce) return waitForDropped(count);
-    nothingIsDropped();
-
     if (count > nonce) {
+      nothingIsDropped();
       // The receipt of one of the attempts may come late. After that, the nonce went to somebody else's transaction.
       if (!hasLasted("nonce used", timing.foreignMs)) return;
       if (!close({ nonce, actionKey, outcome: "superseded", blockNumber: block.number })) return;
@@ -260,6 +259,8 @@ export function createSender(deps: {
       return;
     }
     if (await isDoneElsewhere(actionKey, nonce)) return reportGap(nonce);
+    // Only here is it certain. Clearing a gap that is still there would report it again at every step.
+    nothingIsDropped();
 
     if (sending?.nonce !== nonce) {
       // Nobody knows any more whether it is urgent, so it is.
