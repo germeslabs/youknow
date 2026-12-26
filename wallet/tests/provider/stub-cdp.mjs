@@ -33,6 +33,8 @@ function inspectStart() {
   // The system adds the first one on macOS, and SystemRoot is ours on Windows.
   const allowed = [...expected, "__CF_USER_TEXT_ENCODING", "SystemRoot"];
   if (expected.some((name) => !process.env[name])) return "environment-incomplete";
+  if (process.env.CDP_URL !== "https://api.cdp.coinbase.com/platform/v2")
+    return "address-of-coinbase";
   const names = Object.keys(process.env);
   if (process.platform !== "win32" && names.some((name) => !allowed.includes(name)))
     return "environment-inherited";

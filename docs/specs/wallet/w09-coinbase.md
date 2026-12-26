@@ -91,10 +91,12 @@ project is the same. `describeWallet` makes the answer of `get_wallet`.
   `Consent` and the installed paths of Node and the CLI. W18 packages the CLI.
 - `createSigner` gets `toTypedData` of `src/security` (W11) from whoever puts the service together.
 - The local tool `get_wallet` comes with W05 (#194). The choice of the address in the window waits for the Wallet Service.
-- On Linux a program of the same user can read the environment of a running child, and the API key is there while a read
-  runs. **While a signature runs, the Wallet Secret is there too**, so signing must stay off until this is closed. W02 measured it (#205) and found two ways out: a separate system user, or a runtime that users can start but not
-  read. Both need the installer of W18, and the owners have not chosen yet. The CLI takes a key only from the
-  environment, a file or the keychain.
+- On Linux and macOS a program of the same user can read the environment of a running child, and the API key is there
+  while a read runs. **While a signature runs, the Wallet Secret is there too.** Deleting the variable inside the child
+  does not help on macOS: the system keeps the first copy. Windows is not measured, so it counts as open too. Signing must
+  stay off on all three systems until this is closed on each of them. W02 (#205) found two ways out on Linux: a separate
+  system user, or a runtime that users can start but not read. Both need the installer of W18, and the owners have not
+  chosen yet. The CLI takes a key only from the environment, a file or the keychain.
 - An owner can have a login of the Coinbase CLI of their own. The process of the wallet does not see it, but an agent can
   start that CLI itself and sign. The wallet cannot close this way. W02 looks for such a login before it allows signing.
 - A real key is not tested, and no request was sent to Coinbase.
