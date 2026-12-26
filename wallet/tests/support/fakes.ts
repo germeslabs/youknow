@@ -144,6 +144,7 @@ export function fakeNativeHost({
       staged = undefined;
       return ok(undefined);
     },
+    removeBindings: async () => ok(undefined),
     eraseCredentials: async () => {
       if (isLocked) return refuse("delete_pending");
       active = undefined;
