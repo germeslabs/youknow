@@ -5,6 +5,8 @@ import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-rou
 import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
 import type { LoadPricesFn } from "#/features/rounds/ports/prices";
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
+import { createEntryLook } from "#/features/rounds/usecases/create-entry-look";
+import { createRevealWatch } from "#/features/rounds/usecases/create-reveal-watch";
 import { createReveals } from "#/features/rounds/usecases/create-reveals";
 import type { ChainClient } from "#/platform/chain/client";
 import { findMarketMistakes } from "#/platform/chain/check-market";
@@ -48,14 +50,19 @@ export function createRounds(deps: {
     onError,
     now: Date.now,
   });
+  const createLook = () => createEntryLook({ reader, deployments, onError, now: Date.now });
+  const forecasts = createSqliteForecasts(db);
   const reveals = createReveals({
-    reader,
-    forecasts: createSqliteForecasts(db),
-    deployments,
-    reportProblem: createProblemLog(logger),
+    entries: createLook(),
+    forecasts,
     onSkipped: (subject, reason) => logger.warn({ subject, reason }, "cannot reveal a forecast"),
     onError,
-    now: Date.now,
   });
-  return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all };
+  const watchReveals = createRevealWatch({
+    reader,
+    entries: createLook(),
+    forecasts,
+    reportProblem: createProblemLog(logger),
+  });
+  return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all, watchReveals };
 }
