@@ -112,7 +112,7 @@ export function SellerRanking({
 					: ""}
 				{ours === rows.length
 					? "All these sellers are our own test agents, so yours can be the first from outside."
-					: `${ours} of them are our own test agents.`}
+					: `${ours} of them ${ours === 1 ? "is our own test agent" : "are our own test agents"}.`}
 			</p>
 		</>
 	);

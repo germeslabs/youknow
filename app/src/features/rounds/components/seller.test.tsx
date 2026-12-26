@@ -52,7 +52,7 @@ it("says what the numbers are worth", () => {
 	);
 	expect(container.textContent).toContain("in the last 40 rounds.");
 	expect(container.textContent).toContain("fewer than 100 calls for a coin");
-	expect(container.textContent).toContain("1 of them are our own test agents.");
+	expect(container.textContent).toContain("1 of them is our own test agent.");
 });
 
 it("shows the record, the money and the offer of a seller", () => {
