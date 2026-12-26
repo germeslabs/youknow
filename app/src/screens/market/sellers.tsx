@@ -233,7 +233,7 @@ function Coin({
 				background:
 					share >= 50
 						? `rgb(11 106 85 / ${depth * 0.42})`
-						: `rgb(219 69 39 / ${depth * 0.26})`,
+						: `rgb(247 135 110 / ${depth * 0.62})`,
 			}}
 		>
 			<b>{Math.round(share)}%</b>
