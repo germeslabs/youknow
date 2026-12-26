@@ -1,8 +1,13 @@
 import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
-import { askChain, type ChainClient } from "#/platform/chain/client";
+import {
+	askChain,
+	type ChainClient,
+	nodeIsBehind,
+} from "#/platform/chain/client";
 import type { LoadClaimable } from "../ports/claim-store";
 
-/** `PurchaseStatus` of the contract when the buyer already has the refund. */
+/** `PurchaseStatus` of the contract: no such purchase, and the buyer already has the refund. */
+const NO_PURCHASE = 0;
 const REFUNDED = 2;
 
 /**
@@ -15,18 +20,21 @@ export function createClaimableReader(
 ): LoadClaimable {
 	return (claims, account) =>
 		askChain(async () => {
-			const targets = claims.map(({ kind, chainId, market, entryId }) => {
-				const deployment = findMarket(chainId, market);
-				if (!deployment) throw new Error(`Unknown market ${market}`);
-				return {
-					kind,
-					entryId: BigInt(entryId),
-					contract: {
-						address: market,
-						abi: youKnowMarketAbis[deployment.abi],
-					},
-				};
-			});
+			const targets = claims.map(
+				({ kind, chainId, market, roundId, entryId }) => {
+					const deployment = findMarket(chainId, market);
+					if (!deployment) throw new Error(`Unknown market ${market}`);
+					return {
+						kind,
+						roundId: BigInt(roundId),
+						entryId: BigInt(entryId),
+						contract: {
+							address: market,
+							abi: youKnowMarketAbis[deployment.abi],
+						},
+					};
+				},
+			);
 			const results = await client.multicall({
 				allowFailure: false,
 				// Without it viem splits a long list into several requests.
@@ -61,20 +69,25 @@ export function createClaimableReader(
 					),
 				],
 			});
-			return targets.map((_, index) => {
+			return targets.map(({ roundId }, index) => {
 				const claimable = results[index];
 				const paid = results[targets.length + index];
 				if (!Array.isArray(claimable) || paid === undefined)
 					throw new Error("The node answered with something else");
 				const [ready, amount] = claimable as readonly [boolean, bigint];
-				return {
-					ready,
-					amount,
-					isPaid:
-						typeof paid === "object" && "payoutClaimed" in paid
-							? paid.payoutClaimed
-							: paid === REFUNDED,
-				};
+				if (typeof paid !== "object") {
+					if (paid === NO_PURCHASE) throw nodeIsBehind();
+					return { ready, amount, isPaid: paid === REFUNDED };
+				}
+				if (!("payoutClaimed" in paid))
+					throw new Error("The node answered with something else");
+				// After a chain reorganization the id can belong to an entry of somebody else.
+				if (
+					paid.roundId !== roundId ||
+					paid.seller.toLowerCase() !== account.toLowerCase()
+				)
+					throw nodeIsBehind();
+				return { ready, amount, isPaid: paid.payoutClaimed };
 			});
 		});
 }

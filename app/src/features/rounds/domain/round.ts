@@ -157,7 +157,7 @@ export function toEntry(
 		price: committed.price,
 		collateral: committed.collateral,
 		sold: record.sold,
-		maxCopies: committed.maxCopies,
+		maxCopies: Number(committed.maxCopies),
 		envelopeReady,
 		state,
 		/** As they are scored: the contract clips them to 20-80%. */

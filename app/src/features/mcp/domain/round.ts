@@ -45,7 +45,7 @@ export type EntryData = {
 	commitHash: Hex;
 	price: string;
 	sold: number;
-	maxCopies: string;
+	maxCopies: number;
 	/** Whether the server has the forecast and can deliver it. */
 	envelopeReady: boolean;
 	state: string;
@@ -110,7 +110,7 @@ export function describeEntry(
 	round: RoundData & Pick<RoundEntries, "isBuyable">,
 	entry: EntryData,
 ) {
-	const copiesLeft = Math.max(Number(entry.maxCopies) - entry.sold, 0);
+	const copiesLeft = Math.max(entry.maxCopies - entry.sold, 0);
 	const forecast: AssetForecast[] | null =
 		entry.probs &&
 		describeForecast(
