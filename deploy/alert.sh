@@ -28,8 +28,10 @@ elif curl -fsS -m 10 -o /dev/null "$URL" 2>/dev/null; then
   fi
   rm -f "$STATE/down-since"
 else
-  [[ -s "$STATE/down-since" ]] || echo "$now" >"$STATE/down-since"
-  if ((now - $(cat "$STATE/down-since") >= SILENT_SECONDS)) && [[ ! -e "$STATE/alerted" ]]; then
+  # On a full disk the time cannot be saved. Then report at once: a repeated message is better than none.
+  [[ -s "$STATE/down-since" ]] || echo "$now" 2>/dev/null >"$STATE/down-since" || true
+  since=$(cat "$STATE/down-since" 2>/dev/null || true)
+  if ((now - ${since:-0} >= SILENT_SECONDS)) && [[ ! -e "$STATE/alerted" ]]; then
     # Marked only after a successful send, so a failed message is tried again in a minute.
     send "youknow: the site has not answered for 3 minutes. See deploy/README.md, section Check." && touch "$STATE/alerted"
   fi

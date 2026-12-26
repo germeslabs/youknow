@@ -71,21 +71,23 @@ The `backup` container copies the database every 10 minutes into the `youknow_ba
 
 ```bash
 docker compose logs --tail 5 backup
-docker compose exec backup ls -l /backups
+docker compose exec -T backup ls -l /backups </dev/null
 ```
 
-To restore, put the chosen file name into `COPY`. This replaces the current database, so the first step saves it as one more copy. Leftover `-wal` and `-shm` files must go, they can bring back later changes.
+To restore, give the file name of a copy:
 
 ```bash
 cd ~/projects/youknow/deploy
-COPY=app-....sqlite
-docker compose --profile worker stop web worker
-docker compose exec backup node /backup.mjs --once
-docker compose exec backup sh -c 'test -f "/backups/$1" && rm -f /data/app.sqlite-wal /data/app.sqlite-shm && cp "/backups/$1" /data/app.sqlite' sh "$COPY"
-docker compose start web
+./restore.sh app-....sqlite
 ```
 
-Then start the worker, if it is enabled: `docker compose start worker`.
+The script stops the containers, saves the current database files unchanged in `/backups/before-restore-<time>`, puts the copy in place and starts `web` and `backup` again. Start the worker yourself after checking the result: `docker compose start worker`.
+
+After a change to `backup.mjs` or to the `backup` part of `compose.yaml`:
+
+```bash
+docker compose up -d --no-deps --force-recreate backup
+```
 
 ## Alerts
 
