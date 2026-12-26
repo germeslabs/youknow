@@ -7,6 +7,7 @@ import {
 	submitEnvelope,
 } from "#/features/envelopes/usecases/submit-envelope";
 import type { ChainClient } from "#/platform/chain/client";
+import { createNodeCheck } from "#/platform/chain/node-check";
 import type { SqliteDatabase } from "#/platform/sqlite/client";
 
 export type ApplicationDeps = {
@@ -24,6 +25,7 @@ export function createApplication(deps: ApplicationDeps) {
 		findMarket: (chainId: number, market: string) =>
 			findDeployment(deployments, chainId, market),
 		reader: createViemMarketReader(chain),
+		checkNodeKnows: createNodeCheck(db),
 		store: createSqliteEnvelopeStore(db),
 		generateSalt,
 		clock,
