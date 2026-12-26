@@ -108,6 +108,11 @@ not moved to a later time. The command waits for the result and prints the numbe
 failure. The delay is at least 30 seconds and at most 30 days, the limit of the contract. On a deployment whose contract
 the worker has not found yet, the request waits, because nobody would collect the prices of the round.
 
+While the market of a request cannot be read, the request stays `queued`, also after its start: an earlier process may
+have opened the round, and a failed reading does not prove that it does not exist. The next successful reading finishes
+it, with the number of the round or with the missed start. Until then the command says that the outcome is unknown.
+Nothing is ever opened after the start.
+
 ### What the worker does at each stage
 
 | The contract shows | Action | Wallet | Safe to repeat because |
