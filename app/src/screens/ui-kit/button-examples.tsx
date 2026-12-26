@@ -69,15 +69,8 @@ function Example({
 function ExampleLink({
 	href,
 	children,
-	disabled,
 	...props
 }: ComponentProps<typeof Button> & { href: string }) {
-	if (disabled)
-		return (
-			<Button {...props} disabled>
-				{children}
-			</Button>
-		);
 	return (
 		<Button {...props} asChild>
 			<a href={href}>{children}</a>
