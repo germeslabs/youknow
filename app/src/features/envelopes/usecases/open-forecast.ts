@@ -5,6 +5,7 @@ import {
 	notFound,
 	unauthorized,
 } from "#/core/errors/app-error";
+import type { CheckNodeKnows } from "#/core/ports/node-check";
 import type { OpenRequest } from "../domain/envelope";
 import type { EnvelopeStore } from "../ports/envelope-store";
 import type { MarketReader } from "../ports/market-reader";
@@ -15,6 +16,7 @@ const MAX_REQUEST_SECONDS = 300;
 type Deps = {
 	findMarket: (chainId: number, market: string) => Deployment | undefined;
 	reader: Pick<MarketReader, "loadPurchase" | "isSignedByBuyer">;
+	checkNodeKnows: CheckNodeKnows;
 	store: Pick<EnvelopeStore, "loadForEntry">;
 	logError: (message: string) => void;
 };
@@ -24,7 +26,7 @@ type Deps = {
  * order of the checks matters: only the buyer learns whether they bought.
  */
 export async function openForecast(
-	{ findMarket, reader, store, logError }: Deps,
+	{ findMarket, reader, checkNodeKnows, store, logError }: Deps,
 	request: OpenRequest,
 ): Promise<Envelope> {
 	const { chainId, market, entryId, buyer, expiresAt } = request;
@@ -32,8 +34,15 @@ export async function openForecast(
 	if (!deployment)
 		throw notFound("We do not serve this market", "envelopes.unknown_market");
 	const purchase = await reader.loadPurchase(deployment, entryId, buyer);
-	if (!purchase)
+	if (!purchase) {
+		await checkNodeKnows({
+			chainId,
+			market,
+			name: "ForecastCommitted",
+			entryId,
+		});
 		throw notFound("The market has no such entry", "envelopes.unknown_entry");
+	}
 
 	const secondsLeft = expiresAt - Number(purchase.now);
 	if (secondsLeft < 0)
@@ -48,8 +57,16 @@ export async function openForecast(
 			"The signature does not belong to the buyer or is for another text",
 			"envelopes.bad_signature",
 		);
-	if (!purchase.hasBought)
+	if (!purchase.hasBought) {
+		await checkNodeKnows({
+			chainId,
+			market,
+			name: "ForecastBought",
+			entryId,
+			account: buyer,
+		});
 		throw forbidden("You have not bought this entry", "envelopes.not_bought");
+	}
 	if (purchase.now < purchase.start)
 		throw conflict(
 			`The forecast opens when the round starts, at ${purchase.start}. Repeat then`,
