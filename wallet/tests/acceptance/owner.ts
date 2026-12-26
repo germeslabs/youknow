@@ -53,6 +53,8 @@ export function createOwner() {
     USERPROFILE: home,
     APPDATA: roaming,
     LOCALAPPDATA: local,
+    // On Windows Codex does not look at the variables above for its folder.
+    CODEX_HOME: codex,
     NO_PROXY: "127.0.0.1,localhost",
     // Neither updates nor statistics.
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",

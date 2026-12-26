@@ -78,7 +78,8 @@ export function agentClients(
           "--config",
           'model_provider="acceptance"',
           "--config",
-          'model="acceptance"',
+          // A name that Codex knows, so that it offers and shortens as for this model. No request leaves the computer.
+          'model="gpt-5.5"',
           prompt,
         ]),
     },

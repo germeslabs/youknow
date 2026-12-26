@@ -17,18 +17,28 @@ export type Call = {
 
 /** What is needed of a request in the format of Anthropic (`messages`) or of OpenAI (`input`). */
 const text = z.union([z.string(), z.array(z.looseObject({ text: z.string().optional() }))]);
-const offered = z.looseObject({ name: z.string().optional(), tools: z.array(z.any()).optional() });
+const offered = z.looseObject({
+  type: z.string().optional(),
+  name: z.string().optional(),
+  tools: z.array(z.any()).optional(),
+});
 const requestSchema = z.looseObject({
   tools: z.array(offered).optional(),
   messages: z.array(z.looseObject({ content: z.union([z.string(), z.array(z.any())]) })).optional(),
   input: z
-    .array(z.looseObject({ type: z.string().optional(), output: text.optional() }))
+    .array(
+      z.looseObject({
+        type: z.string().optional(),
+        tools: z.array(offered).optional(),
+        output: text.optional(),
+      }),
+    )
     .optional(),
 });
 type Request = z.infer<typeof requestSchema>;
 type Block = { type?: string; tool_use_id?: string; content?: unknown };
 /** Marks our own calls of the search for tools, whose answers are no answers of the wallet. */
-const searching = "searching";
+const searching = "acceptance_search";
 
 const joined = (value: z.infer<typeof text>) =>
   typeof value === "string" ? value : value.map((part) => part.text ?? "").join("\n");
@@ -45,22 +55,30 @@ function resultsOf({ messages, input }: Request): string[] {
 
 type Tool = { name: string; namespace?: string };
 /** Codex groups the tools of a server under its name, Claude Code writes that name before each tool. */
-function walletTools({ tools = [] }: Request): Map<string, Tool> {
+function walletTools({ tools = [], input = [] }: Request): Map<string, Tool> {
   const prefix = "mcp__youknow__";
   return new Map(
-    tools.flatMap(({ name = "", tools: inner }): [string, Tool][] => {
-      if (name.startsWith(prefix)) return [[name.slice(prefix.length), { name }]];
-      if (name !== "mcp__youknow" || !inner) return [];
-      const names = inner.map((tool) => offered.parse(tool).name ?? "");
-      return names.map((own) => [own, { name: own, namespace: name }]);
-    }),
+    // Codex adds the tools that a search has found to the conversation.
+    [...tools, ...input.flatMap((item) => item.tools ?? [])].flatMap(
+      ({ name = "", tools: inner }): [string, Tool][] => {
+        if (name.startsWith(prefix)) return [[name.slice(prefix.length), { name }]];
+        if (name !== "mcp__youknow" || !inner) return [];
+        const names = inner.map((tool) => offered.parse(tool).name ?? "");
+        return names.map((own) => [own, { name: own, namespace: name }]);
+      },
+    ),
   );
 }
-/** Claude Code can name the tools of a server first and describe them only after a search, as here. */
+/** Both clients may only name the server first and describe its tools after a search, as they do here. */
 const search = { name: "ToolSearch" };
-const mustSearch = (request: Request) =>
-  request.tools?.some(({ name }) => name === search.name) &&
-  JSON.stringify(request).includes("mcp__youknow__");
+const mustSearch = (request: Request) => {
+  const written = JSON.stringify(request);
+  return (
+    request.tools?.some(({ name, type }) => name === search.name || type === "tool_search") &&
+    written.includes("mcp__youknow") &&
+    !written.includes(searching)
+  );
+};
 
 /** The events of one answer: a call of a tool or the last words. */
 const anthropic = (id: string, tool: Tool | undefined, input: object) => [
@@ -100,21 +118,30 @@ const anthropic = (id: string, tool: Tool | undefined, input: object) => [
   { type: "message_stop" },
 ];
 const openai = (id: string, tool: Tool | undefined, input: object) => {
-  const item = tool
-    ? {
-        type: "function_call",
-        id: `fc_${id}`,
-        call_id: `call_${id}`,
-        name: tool.name,
-        ...(tool.namespace && { namespace: tool.namespace }),
-        arguments: JSON.stringify(input),
-      }
-    : {
-        type: "message",
-        id: `msg_${id}`,
-        role: "assistant",
-        content: [{ type: "output_text", text: "Finished." }],
-      };
+  const found = tool === search && {
+    type: "tool_search_call",
+    call_id: `call_${id}`,
+    execution: "client",
+    status: "completed",
+    arguments: input,
+  };
+  const item =
+    found ||
+    (tool
+      ? {
+          type: "function_call",
+          id: `fc_${id}`,
+          call_id: `call_${id}`,
+          name: tool.name,
+          ...(tool.namespace && { namespace: tool.namespace }),
+          arguments: JSON.stringify(input),
+        }
+      : {
+          type: "message",
+          id: `msg_${id}`,
+          role: "assistant",
+          content: [{ type: "output_text", text: "Finished." }],
+        });
   const usage = { input_tokens: 1, output_tokens: 1, total_tokens: 2 };
   return [
     { type: "response.created", response: { id } },
@@ -153,7 +180,7 @@ export async function startModel() {
     } else if (mustSearch(data)) {
       id = `${searching}_${count}`;
       tool = search;
-      input = { query: "+youknow", max_results: 50 };
+      input = data.input ? { query: "youknow", limit: 50 } : { query: "+youknow", max_results: 50 };
     }
     // Else the client asks for something of its own, such as a title of the session.
     const write = data.input ? openai : anthropic;
