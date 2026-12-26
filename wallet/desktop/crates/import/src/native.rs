@@ -7,6 +7,7 @@ use std::future::Future;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::task::spawn_blocking;
@@ -56,6 +57,9 @@ struct Inner<S> {
     dialogs: Box<dyn Dialogs>,
     /// Held while the owner chooses files.
     choosing: tokio::sync::Mutex<()>,
+    /// How often a deletion was asked for. An import that began before the last one saves nothing. Changed and compared
+    /// only while the store is locked, so that the two cannot pass each other.
+    deletions: Arc<AtomicU64>,
 }
 
 impl<S> Clone for StoredCredentials<S> {
@@ -66,6 +70,8 @@ impl<S> Clone for StoredCredentials<S> {
 
 type Outcome<T> = Result<T, ErrorCode>;
 
+const DELETED_MEANWHILE: &str = "Nothing was imported: the wallet was deleted while you chose the files. Start the import again if you want it.";
+
 impl<S: SecretItems + Send + 'static> StoredCredentials<S> {
     /// Does not touch the store.
     pub fn new(installation_id: Name, store: S, dialogs: Box<dyn Dialogs>) -> Self {
@@ -74,6 +80,7 @@ impl<S: SecretItems + Send + 'static> StoredCredentials<S> {
             store: Mutex::new(store),
             dialogs,
             choosing: tokio::sync::Mutex::default(),
+            deletions: Arc::default(),
         }))
     }
 
@@ -162,7 +169,13 @@ impl<S: SecretItems + Send + 'static> StoredCredentials<S> {
             return Err(ErrorCode::OperationInProgress);
         };
         // The owner should not look for files when they cannot be stored.
-        self.with_vault(profile_id, |vault| vault.probe()).await?;
+        let deletions = Arc::clone(&self.0.deletions);
+        let begun = self
+            .with_vault(profile_id, move |vault| {
+                vault.probe()?;
+                Ok(deletions.load(Ordering::SeqCst))
+            })
+            .await?;
         let secrets = match self.choose_secrets().await? {
             Ok(secrets) => secrets,
             Err(problem) => {
@@ -172,9 +185,20 @@ impl<S: SecretItems + Send + 'static> StoredCredentials<S> {
                 return Err(ErrorCode::InvalidRequest);
             }
         };
-        let generation = self
-            .with_vault(profile_id, move |vault| vault.stage(&secrets))
+        let deletions = Arc::clone(&self.0.deletions);
+        let staged = self
+            .with_vault(profile_id, move |vault| {
+                if deletions.load(Ordering::SeqCst) == begun {
+                    vault.stage(&secrets).map(Some)
+                } else {
+                    Ok(None)
+                }
+            })
             .await?;
+        let Some(generation) = staged else {
+            self.0.dialogs.tell(DELETED_MEANWHILE.to_owned());
+            return Err(ErrorCode::Cancelled);
+        };
         self.0.dialogs.tell(ORIGINAL_FILES_WARNING.to_owned());
         self.key(profile_id, generation)
     }
@@ -230,7 +254,9 @@ impl<S: SecretItems + Send + 'static> Credentials for StoredCredentials<S> {
     fn erase<'a>(&'a self, profile: &'a ProfileKey) -> Reply<'a, ()> {
         Box::pin(async move {
             let generation = self.generation_of(profile)?;
+            let deletions = Arc::clone(&self.0.deletions);
             self.with_vault(&profile.profile_id, move |vault| {
+                deletions.fetch_add(1, Ordering::SeqCst);
                 vault.erase_generation(generation)
             })
             .await
