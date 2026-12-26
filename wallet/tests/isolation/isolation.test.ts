@@ -4,11 +4,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { ok, refuse } from "#/contracts/public";
-import type { PlatformGuard } from "#/contracts/service";
 import { fakeWalletProvider, profileKey } from "../support/fakes.ts";
 import { checks, type Outcome, type Outcomes, type Target } from "./checks.ts";
 import { decide, type IsolationRecord, readinessFor } from "./decision.ts";
-import { brokenRules, type GuardHarness, guardContract } from "./guard-contract.ts";
+import {
+  brokenRules,
+  type GuardHarness,
+  guardContract,
+  type PlatformGuard,
+} from "./guard-contract.ts";
 import { createMarker, hashMarker, holdsMarker } from "./marker.ts";
 import { type Ask, findOtherLogin } from "./other-login.ts";
 import { probeFilesAndChannel } from "./probe.ts";

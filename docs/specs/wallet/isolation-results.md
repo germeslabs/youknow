@@ -15,6 +15,7 @@ Two findings on Linux explain why:
   `danger-full-access` gives the same result.
 - **A sandbox with a denied wallet folder stopped every attempt of the probe, but it is a setting of the client.** The agent
   can leave it when a person or an automatic mode agrees, so the wallet cannot rely on it.
+- **No OS credential store separates programs of one user.** Real-desktop tests confirm it on Windows ([W07](https://github.com/germeslabs/youknow/pull/199)) and Linux ([W08](https://github.com/germeslabs/youknow/pull/208)); macOS Keychain is the same by design unless an item is bound to one application. So the store is never by itself a reason to call an environment isolated.
 
 The design of 26 December splits the local wallet into three programs: the agent's stdio MCP, a separate TypeScript Wallet
 Service that owns order checks, policy, the SQLite journal and the signing coordinator, and a small Rust host that holds the
@@ -22,7 +23,9 @@ keys, verifies the owner and starts the CDP child. There are two private channel
 new process whose journal must hold no secret. The probe covers the journal from Linux: it is a file of the same user, so
 without a sandbox the agent reads it, and it must therefore never carry a key or a signature. The two channels and whether the
 agent can impersonate the service are not tested here. They need the Rust host and real sockets with a peer check, which
-belong to W04, W11 and W12 on real machines.
+belong to W04, W11 and W12 on real machines. The service-to-host channel is `wallet/src/ipc/host`; W01's import-boundary test
+already forbids the agent and the window from importing it, and its messages carry no credential, so it does not change the
+probe table.
 
 ## Decision for each environment
 
@@ -139,7 +142,10 @@ Read on 26 December 2026, not tested here.
   The window must say so and offer to delete the file after the import. Deleting does not help if the agent has read it before.
 - **W06 to W08, guards.** Pass `brokenRules` in `guard-contract.ts` with an empty list. A user id, a path of the executable or a file
   mode does not identify the caller: the probe has all three.
-- **W08, Linux.** Secret Service gives an unlocked secret to any process of the session. It cannot be the only protection.
+- **W08, Linux.** Secret Service gives an unlocked secret to any process of the session, now confirmed on a real GNOME keyring
+  by [W08 (PR 208)](https://github.com/germeslabs/youknow/pull/208), the same result the Windows test showed. It cannot be the only
+  protection. W08 ships a polkit action (`markets.youknow.wallet.policy`) for a fresh owner password as the presence check, which
+  is the Linux counterpart of Windows Hello and Touch ID.
 - **W09, provider.** See [Coinbase's child process](#coinbases-child-process). Do not give it a real key on Linux before that change.
 - **W10, policies.** A policy that was correct a moment ago can be detached by whoever has the API key. Read it again right before
   each signature, and treat a leaked API key as a loss of the limits.

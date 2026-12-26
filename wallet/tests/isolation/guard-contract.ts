@@ -1,10 +1,22 @@
 import type { Result } from "#/contracts/public";
-import type { PeerEvidence, PlatformGuard, ProfileKey } from "#/contracts/service";
+import type { ProfileKey, Readiness } from "#/contracts/service";
 
 /**
  * What every guard of a system has to do, W06 for macOS, W07 for Windows and W08 for Linux. The adapter supplies the
  * situations, and `guardContract` holds the rules.
+ *
+ * Since the W01 change of 26 December the guard is native (Rust) and the service never calls it directly: it sees only
+ * `NativeHost.readiness` and `NativeHost.requestApproval`. These types mirror what that guard must do behind those two,
+ * so W06, W07 and W08 can check their Rust adapter against the same rules. Nothing here is imported into product code.
  */
+export type PeerEvidence = { processId: number; userId: string; executable: string | undefined };
+export type PlatformGuard = {
+  verifyPeer: (peer: PeerEvidence, profile: ProfileKey) => Promise<Result<BoundCaller>>;
+  readiness: (caller: BoundCaller) => Promise<Readiness>;
+  verifyOwner: (requestId: string, signal: AbortSignal) => Promise<Result<OwnerPresence>>;
+};
+type BoundCaller = { connectionId: string; client: "codex" | "claude-code"; profile: ProfileKey };
+type OwnerPresence = { requestId: string; expiresAt: bigint };
 export type GuardHarness = {
   guard: PlatformGuard;
   /** The same guard on a computer or in a mode without a positive record. */
