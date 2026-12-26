@@ -383,7 +383,7 @@ habit such as following the last move. Their addresses are in `shared/src/test-w
 - Slices in `app/src/features/`: `envelopes`, `rounds` (rounds, entries, trades, accounts, claims) and `payments` (also orders). They do
   not import each other; `composition/` connects them. Routes stay thin.
 - Functions MCP needs too: list rounds, read a round, submit an envelope, build payment requirements with the data to
-  sign, accept a payment, read its status, open a forecast, list claims.
+  sign, accept a payment, read its status, open a forecast, list claims, read an account.
 - `shared/` gets the forecast hash, the text to sign, the phase, the feeds, our test wallets, and the tables
   `envelopes`, `payments` and `orders`. The worker uses the first two tables.
 - `AppErrorKind` gets the statuses 401, 402, 429 and 503. An unexpected error is logged and gives 500, never an empty

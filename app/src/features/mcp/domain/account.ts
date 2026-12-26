@@ -162,7 +162,7 @@ export function summarizeAccount({
 	sellerStats,
 }: AccountData): string {
 	if (seller.entries === 0 && buyer.purchases === 0)
-		return "This address has not traded here.";
+		return "We know no trades of this address.";
 	const isShort = sellerStats.some(
 		({ rounds, calls }) => Math.min(rounds, calls) < SHORT_HISTORY,
 	);
@@ -173,6 +173,9 @@ export function summarizeAccount({
 			`Sold: entries ${seller.entries}, copies ${seller.copiesSold}, result ${formatResult(BigInt(seller.result))} in ${seller.closedEntries} closed entries.`,
 		buyer.purchases > 0 &&
 			`Bought: ${buyer.purchases} for ${formatUsdc(BigInt(buyer.spent))}. Of ${buyer.closedPurchases} closed purchases ${buyer.compensatedPurchases} paid back more than their price, result ${formatResult(BigInt(buyer.result))}.`,
+		seller.entries > 0 &&
+			sellerStats.length === 0 &&
+			"As a seller it has no history that counts yet, which is not 0%.",
 		isShort &&
 			`As a seller it has fewer than ${SHORT_HISTORY} rounds or calls in some kind of rounds, which proves little.`,
 	]

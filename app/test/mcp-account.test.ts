@@ -1,4 +1,4 @@
-import { feeds, hashForecast } from "@youknow/shared";
+import { feeds, hashForecast, testWalletAddresses } from "@youknow/shared";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
 	agent,
@@ -123,26 +123,80 @@ it("shows a seller by asset and a buyer with the results of their deals", async 
 	});
 });
 
-it("never shows a forecast before its reveal, also not to its buyer", async () => {
-	const { call, chain } = await startWithPurchase();
-	for (const now of [START - 100n, START + 100n, START + 3400n]) {
+it.each([
+	["open", START - 100n],
+	["live", START + 100n],
+	["awaiting", START + 3400n],
+	["reveal", START + 3500n],
+])(
+	"does not show a forecast before its reveal, also not to its buyer: %s",
+	async (phase, now) => {
+		// A new market each time: the block time is kept for two seconds.
+		const { call, chain, addEvent } = await startWithPurchase();
 		chain.now = now;
+		if (phase === "reveal")
+			addEvent("RoundSettled", null, {
+				outcomes: "1",
+				settledAt: String(START + 3400n),
+				revealDeadline: String(START + 7000n),
+				startPrices: ["1", "1", "1"],
+				endPrices: ["2", "1", "1"],
+			});
 		for (const address of [sold.seller, buyer]) {
 			const account = await call("get_account", { address });
 			expect(account.deals).toMatchObject([
-				{ state: "sealed", forecast: null, scorePercent: null, result: null },
+				{
+					phase,
+					state: "sealed",
+					forecast: null,
+					scorePercent: null,
+					result: null,
+				},
 			]);
 			expect(JSON.stringify(account)).not.toContain("6200");
 			expect(JSON.stringify(account)).not.toContain(sold.salt.slice(2));
 		}
-	}
+		const { summary } = await call("get_account", { address: sold.seller });
+		expect(summary).toContain("no history that counts yet");
+	},
+);
+
+it("names our test wallets, as the address and as the seller of a deal", async () => {
+	const { call, addEvent } = await startWithPurchase();
+	const [wallet] = testWalletAddresses;
+	addEvent(
+		"ForecastCommitted",
+		"6",
+		{
+			seller: wallet,
+			commitHash: hashForecast(sold),
+			price: "1000000",
+			collateral: "1600000",
+			maxCopies: "1",
+		},
+		wallet,
+	);
+	addEvent("ForecastBought", "6", { price: "1000000" }, buyer);
+	addEvent("RefundClaimed", "6", { amount: "2600000" }, buyer);
+	const account = await call("get_account", { address: wallet });
+	expect(account.testWallet).toBe("youknow test seller");
+	expect(account.summary).toContain("one of our own test wallets");
+	const bought = await call("get_account", { address: buyer });
+	expect(bought).toMatchObject({
+		testWallet: null,
+		bought: { compensation: "1600000", compensatedPurchases: 1 },
+		deals: [
+			{ testWallet: "youknow test seller", copiesSold: 1, result: "1600000" },
+			{ testWallet: null, copiesSold: 1 },
+		],
+	});
 });
 
 it("says when an address never traded, and when that may not be true", async () => {
 	const { call, chain, catchUp } = await startWithPurchase();
 	const address = `0x${"9".repeat(40)}`;
 	expect(await call("get_account", { address })).toMatchObject({
-		summary: "This address has not traded here.",
+		summary: "We know no trades of this address.",
 		deals: [],
 		sellerStats: [],
 	});

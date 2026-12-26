@@ -131,8 +131,8 @@ can be asked about: everything in it is public in the chain.
 2. `boughtFrom` has at most 50 sellers, and `deals` 50 entries and purchases on a page. Only the deals change with `cursor`.
 3. A forecast is null until its reveal, also for its buyer, who opens it with `get_forecast`: nobody proves here that
    the address is theirs.
-4. The summary says when the address is one of our test wallets, never traded, or has fewer than 30 rounds or calls as a
-   seller in some kind of rounds.
+4. The summary says when the address is one of our test wallets, when we know no trades of it, and when a seller has no
+   history that counts or fewer than 30 rounds or calls in some kind of rounds.
 5. `get_round` has no numbers by asset: with 50 entries on a page the answer would be too long.
 
 ### `prepare_buy`
