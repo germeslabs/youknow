@@ -1,16 +1,23 @@
 import { defineConfig } from "tsdown";
-import { boundaryPlugin, targets } from "./tooling/boundaries.ts";
+import { boundaryPlugin, type Target, targets } from "./tooling/boundaries.ts";
 
 /**
- * One program for each target, so that nothing is shared between them by accident. The page of the window is built with
- * the desktop app and uses the same plugin. Every dependency is bundled: the installed app has no node_modules.
+ * One separate build for each program, so that nothing is shared between them by accident. The page of the window is built
+ * with the desktop app and uses the same plugin. Every dependency is bundled: the installed app has no node_modules.
  */
-export default defineConfig({
-  entry: { agent: "src/server/main.ts" },
-  platform: "node",
+const program = (entry: Record<string, string>, target: Target) => ({
+  entry,
+  platform: "node" as const,
   fixedExtension: false,
   dts: false,
   sourcemap: true,
-  deps: { alwaysBundle: [/.*/], onlyBundle: false },
-  plugins: [boundaryPlugin(import.meta.dirname, targets.agent)],
+  // The builds run side by side, and one must not delete the file of the other.
+  clean: false,
+  deps: { alwaysBundle: [/.*/], onlyBundle: false as const },
+  plugins: [boundaryPlugin(import.meta.dirname, target)],
 });
+
+export default defineConfig([
+  program({ agent: "src/server/main.ts" }, targets.agent),
+  program({ service: "src/wallet/service/main.ts" }, targets.service),
+]);

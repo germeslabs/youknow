@@ -1,7 +1,8 @@
 "use client";
 
 import { type Draw, Engraving } from "#/widgets/banknotes/engraving";
-import { band, blend, type Ctx, rosette } from "#/widgets/banknotes/press";
+import { band, blend, rosette } from "#/widgets/banknotes/press";
+import type { Ctx } from "@/lib/canvas";
 
 const [blue, red, ink, wrong, ground] = [
 	"#2B34B5",

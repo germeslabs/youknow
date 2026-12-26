@@ -4,8 +4,8 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 /**
- * What the two untrusted programs may be made of. A list of what is allowed, not of what is forbidden: a new privileged
- * folder is then out of reach from its first day. Adding a line here is a security decision.
+ * What each program may be made of. A list of what is allowed, not of what is forbidden: a new privileged folder is then
+ * out of reach of the untrusted ones from its first day. Adding a line here is a security decision.
  */
 export type Target = {
   name: string;
@@ -13,6 +13,8 @@ export type Target = {
   roots: readonly string[];
   /** Files and folders of the package, relative to it. */
   folders: readonly string[];
+  /** Parts of `folders` that are out of reach after all. */
+  except: readonly string[];
   /** Package names, or a scope that ends with `/`. */
   packages: readonly string[];
   builtins: readonly string[];
@@ -26,6 +28,7 @@ export const targets = {
     name: "agent",
     roots: ["src/server", "src/tools", "src/market/public", ...publicFolders],
     folders: ["src/server", "src/tools", "src/market/public", ...publicFolders],
+    except: ["src/ipc/host"],
     packages: ["@modelcontextprotocol/", "@youknow/shared", "zod"],
     builtins: [
       "net",
@@ -44,8 +47,43 @@ export const targets = {
     name: "webview",
     roots: ["desktop/src"],
     folders: ["desktop/src", "src/contracts/public"],
+    except: [],
     packages: ["react", "react-dom", "@tauri-apps/api", "zod"],
     builtins: [],
+  },
+  /**
+   * The trusted wallet service. It has no credentials, so it needs no child process: the native host starts the CLI. It
+   * shares no server or tool code with the agent.
+   */
+  service: {
+    name: "service",
+    roots: [
+      "src/wallet",
+      "src/security",
+      "src/market/service",
+      "src/contracts/service",
+      "src/ipc/host",
+    ],
+    folders: ["src/wallet", "src/security", "src/market", "src/contracts", "src/ipc", "src/config"],
+    except: [],
+    packages: ["@modelcontextprotocol/client", "@youknow/shared", "viem", "zod"],
+    builtins: [
+      "assert",
+      "buffer",
+      "crypto",
+      "events",
+      "fs",
+      "fs/promises",
+      "os",
+      "path",
+      "process",
+      "sqlite",
+      "stream",
+      "timers",
+      "timers/promises",
+      "url",
+      "util",
+    ],
   },
 } as const satisfies Record<string, Target>;
 
@@ -59,7 +97,10 @@ export function findViolations(packageRoot: string, target: Target): string[] {
   const options = readOptions(root);
   const violations: string[] = [];
   const seen = new Set<string>();
-  const queue = target.roots.flatMap((folder) => listSources(join(root, folder)));
+  const isOwn = (path: string) => isInside(path, target.folders) && !isInside(path, target.except);
+  const queue = target.roots
+    .flatMap((folder) => listSources(join(root, folder)))
+    .filter((file) => isOwn(toPosix(relative(root, file))));
 
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
     if (seen.has(file)) continue;
@@ -80,7 +121,7 @@ export function findViolations(packageRoot: string, target: Target): string[] {
         ?.resolvedFileName;
       const path = found && toPosix(relative(root, realpathSync(found)));
       if (path !== undefined && !path.startsWith("../") && !path.includes("node_modules/")) {
-        if (!isInside(path, target.folders)) report(path);
+        if (!isOwn(path)) report(path);
         else queue.push(join(root, path));
       } else if (wanted.startsWith(".") || wanted.startsWith("#") || wanted.startsWith("/")) {
         // Outside the package, or not found. Styles and pictures of the page are no code.
@@ -114,8 +155,8 @@ export function findBundledViolations(
     if (path.includes("node_modules/")) continue;
     const isShared =
       path.startsWith("../shared/src/") && isAllowedPackage("@youknow/shared", target.packages);
-    if (!isShared && !isInside(path, target.folders))
-      violations.push(`${target.name}: the bundle contains ${path}`);
+    const isOwn = isInside(path, target.folders) && !isInside(path, target.except);
+    if (!isShared && !isOwn) violations.push(`${target.name}: the bundle contains ${path}`);
   }
   return violations.toSorted();
 }

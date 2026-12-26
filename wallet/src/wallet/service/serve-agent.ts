@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { refuse, type Result } from "#/contracts/public";
-import type { BoundCaller, PeerEvidence, PlatformGuard, WalletService } from "#/contracts/service";
+import type { BoundCaller, WalletService } from "#/contracts/service";
 import {
   anyVersionSchema,
   type Connection,
@@ -18,12 +18,18 @@ import {
 const MAX_REQUESTS = 10_000;
 
 /**
- * How the service end of the channel behaves. A reference for the service in Rust and a peer for tests, NOT the product:
- * the trusted service is native. It serves one connection.
+ * The service end of the channel of one agent. The native host has verified the process before this connection exists.
+ * `bind` decides whether that process may use the profile it names, and with which generation.
  */
-export function serveReference(
+export function serveAgent(
   connection: Connection,
-  { peer, guard, service }: { peer: PeerEvidence; guard: PlatformGuard; service: WalletService },
+  {
+    bind,
+    service,
+  }: {
+    bind: (wanted: { installationId: string; profileId: string }) => Promise<Result<BoundCaller>>;
+    service: WalletService;
+  },
 ): void {
   const read = createFrameReader();
   const seen = new Set<string>();
@@ -65,8 +71,7 @@ export function serveReference(
   async function handle(request: IpcRequest): Promise<Result<unknown>> {
     if (request.op === "hello") {
       if (bound) return refuse("unbound");
-      const { installationId, profileId } = request.payload;
-      const verified = await guard.verifyPeer(peer, { installationId, profileId, generation: 0 });
+      const verified = await bind(request.payload);
       if (!verified.ok) return verified;
       bound = { session: randomBytes(32).toString("hex"), caller: verified.value };
       return {
