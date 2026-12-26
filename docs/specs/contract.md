@@ -4,8 +4,6 @@ Status: draft, waiting for approval.
 
 The contract, `YouKnowMarket`, runs forecast rounds, holds buyers' payments and sellers' collateral in USDC, scores revealed forecasts against oracle prices and pays both sides.
 
-The rules and the interface below were designed before the hackathon and tested on a prototype contract that is not part of this repository. No code from the prototype is reused: the contract, its tests and its scripts in this repository are written from scratch during the hackathon, from this document.
-
 ## 1. Scope
 
 | Item | Value |
