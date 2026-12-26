@@ -74,6 +74,7 @@ export function createSigningCoordinator({
   chain,
   validator,
   currentProfile,
+  maySpend,
   clock,
   startTimeout = (milliseconds) => AbortSignal.timeout(milliseconds),
 }: {
@@ -84,6 +85,8 @@ export function createSigningCoordinator({
   validator: OrderValidator;
   /** The profile as it is now, or the reason why it cannot be used. */
   currentProfile: (key: ProfileKey) => Result<ReadyProfile>;
+  /** Refuses payments for a while after an import, see W16. An opening is free and does not ask. */
+  maySpend: (key: ProfileKey) => Promise<Result<void>>;
   clock: Clock;
   startTimeout?: StartTimeout;
 }): SigningCoordinator {
@@ -117,6 +120,8 @@ export function createSigningCoordinator({
   ): Promise<Result<{ order: CheckedOrder; scope: PolicyScope }>> {
     const before = await findCaller(caller);
     if (!before.ok) return before;
+    const permission = await maySpend(caller.profile);
+    if (!permission.ok) return permission;
     // The nonce is only a question to the chain here. The validator reads the whole quote.
     const typedData = parseTypedData(quote.typedData);
     if (!typedData.ok) return refuse("order_mismatch");

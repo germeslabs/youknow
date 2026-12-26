@@ -25,9 +25,10 @@ import type {
 } from "#/contracts/service";
 import { type Hex, toLower } from "#/security/hex";
 import { readPaymentEvidence } from "./payment-evidence";
+import { readSpendingReview, type Span, type SpendingReview } from "./spending-review";
 
 const REQUEST_TIMEOUT_MS = 5_000;
-/** How far the time of the latest block may be from this computer's. Base makes a block every two seconds. */
+/** How far the time of the latest block may be from this computer's. Base makes several blocks a second. */
 const MAX_BLOCK_DISTANCE_SECONDS = 30n;
 
 const authorizationAbi = parseAbi([
@@ -46,6 +47,13 @@ const createChainClient = (url: string) =>
       fetchOptions: { redirect: "error" },
     }),
   });
+export type WalletChainReader = ChainReader & {
+  /**
+   * For an address whose earlier use nobody knows, see `spending-review.ts`. `pending_verification` until a safe block
+   * covers the span.
+   */
+  reviewSpending: (address: Hex, span: Span) => Promise<Result<SpendingReview>>;
+};
 type ChainClient = PublicClient<Transport, typeof baseSepolia>;
 
 /**
@@ -58,7 +66,7 @@ export function openChainReader({
 }: {
   rpcUrl: string | undefined;
   clock: Clock;
-}): ChainReader {
+}): WalletChainReader {
   if (rpcUrl !== undefined && URL.parse(rpcUrl)?.protocol === "https:")
     return createChainReader({ client: createChainClient(rpcUrl), clock });
   const refuseRead = async () => refuse("chain_unavailable");
@@ -69,6 +77,7 @@ export function openChainReader({
     hasCode: refuseRead,
     usdcBalance: refuseRead,
     isNonceUsed: refuseRead,
+    reviewSpending: refuseRead,
   };
 }
 
@@ -79,7 +88,7 @@ export function createChainReader({
 }: {
   client: ChainClient;
   clock: Clock;
-}): ChainReader {
+}): WalletChainReader {
   /**
    * Every value is read at one block. A node can be behind, on another chain, or drop the block in a reorganization
    * while we read, so the block is checked before and after. The texts of errors hold the request and stay here.
@@ -222,5 +231,17 @@ export function createChainReader({
     hasCode: (address) => atHead(async (head) => ok(await readCode(address, head))),
     usdcBalance: (address) => withUsdc((usdc, head) => readBalance(usdc, address, head)),
     isNonceUsed: (owner, nonce) => withUsdc((usdc, head) => readNonce(usdc, owner, nonce, head)),
+    reviewSpending: (address, span) =>
+      readAt("safe", async (head) =>
+        current
+          ? readSpendingReview(
+              client,
+              { usdc: current.usdc, markets: deployments.all },
+              address,
+              span,
+              head,
+            )
+          : refuse("chain_unavailable"),
+      ),
   };
 }

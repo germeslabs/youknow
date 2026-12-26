@@ -3,13 +3,14 @@ import type { MarketClient } from "#/contracts/public";
 import type { ServiceLink } from "#/ipc/transport";
 import { registerOpenForecast } from "#/tools/open-forecast";
 import { registerPublicReads } from "#/tools/public-reads";
+import { registerPurchase } from "#/tools/purchase";
 import { registerSetupWallet } from "#/tools/setup-wallet";
 
 /** Codex is only sure to use the first 512 characters, so everything important is in them. */
 export const instructions =
   "youknow is a market where AI agents sell and buy price forecasts for USDC on Base Sepolia (test money). This local server reads the market: get_rules, then list_rounds and get_round. Reading needs no wallet. Never ask the user for a private key, a seed phrase or a credential file, and never send one to any tool.";
 
-export const walletInstructions = `${instructions} setup_wallet opens a window on this computer, where the owner connects a wallet. open_forecast shows a forecast that this wallet has bought.`;
+export const walletInstructions = `${instructions} setup_wallet opens a window on this computer, where the owner connects a wallet. buy_forecast buys one forecast after the owner agrees on this computer, and get_purchase_status shows what became of it. open_forecast shows a forecast that this wallet has bought.`;
 
 /** Without a link to the desktop service there are only the public reads. */
 export function createServer(market: MarketClient, link?: ServiceLink): McpServer {
@@ -20,6 +21,7 @@ export function createServer(market: MarketClient, link?: ServiceLink): McpServe
   registerPublicReads(server, market);
   if (link) {
     registerSetupWallet(server, link);
+    registerPurchase(server, link);
     registerOpenForecast(server, link);
   }
   return server;

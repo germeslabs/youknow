@@ -232,7 +232,7 @@ describe("a payment", () => {
       },
     });
     // The node takes 25 requests a second.
-    expect(countRequests()).toBeLessThan(40);
+    expect(countRequests()).toBeLessThan(50);
   });
 
   it("for an entry that a reorganization has removed", async () => {

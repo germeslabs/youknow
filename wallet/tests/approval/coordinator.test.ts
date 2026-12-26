@@ -40,6 +40,11 @@ const changes: { name: string; change: (world: World) => void; code: string }[] 
 
 const orderChanges: typeof changes = [
   {
+    name: "payments wait after an import",
+    change: (world) => (world.spending = refuse("pending_verification")),
+    code: "pending_verification",
+  },
+  {
     name: "the owner lowered the limit",
     change: (world) => (world.profile = { ...world.profile, maxPrice: 49_999n }),
     code: "price_too_high",
