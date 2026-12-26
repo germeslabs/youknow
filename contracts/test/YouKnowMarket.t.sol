@@ -482,6 +482,18 @@ contract YouKnowMarketTest is Test, IYouKnowMarketTypes {
         assertEq(hash, 0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275);
     }
 
+    /// The test vector from the specification, for a market at a fixed address on Base Sepolia.
+    function test_Read_CommitNonceMatchesTheSpecification() public {
+        address fixedAddress = 0x2222222222222222222222222222222222222222;
+        vm.etch(fixedAddress, address(market).code);
+        vm.chainId(84532);
+        bytes32 nonce = YouKnowMarket(fixedAddress)
+            .commitNonceOf(
+                1, 0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275, 10_000_000, 16_000_000
+            );
+        assertEq(nonce, 0xcd71e99d1542f2320f79aa2b9d9c26e039c9754d530d85a7fdb6cdea5c3d6ccf);
+    }
+
     function test_Read_CommitHashDependsOnTheSeller() public view {
         uint16[] memory probs = new uint16[](1);
         probs[0] = 6_000;

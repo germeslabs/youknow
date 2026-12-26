@@ -134,7 +134,9 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
         address seller = vm.addr(draft.key);
         bytes32 hash = market.commitHashOf(draft.roundId, seller, draft.probs, draft.salt);
         if (signed) {
-            Authorization memory auth = _authorize(draft.key, draft.collateral, draft.start);
+            // A signed commit is paid by an authorization whose nonce names the commit.
+            bytes32 nonce = market.commitNonceOf(draft.roundId, hash, draft.price, draft.collateral);
+            Authorization memory auth = _sign(draft.key, draft.collateral, draft.start, nonce);
             vm.prank(relayer);
             try market.commitForecastWithAuthorization(
                 draft.roundId, hash, draft.price, draft.collateral, auth
@@ -360,9 +362,17 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
         }
     }
 
+    /// @dev An authorization with a nonce nobody used before, as a buyer's client makes it.
     function _authorize(uint256 key, uint256 value, uint64 validBefore) internal returns (Authorization memory) {
+        return _sign(key, value, validBefore, bytes32(++_nonce));
+    }
+
+    function _sign(uint256 key, uint256 value, uint64 validBefore, bytes32 nonce)
+        internal
+        view
+        returns (Authorization memory)
+    {
         address from = vm.addr(key);
-        bytes32 nonce = bytes32(++_nonce);
         bytes32 structHash = keccak256(
             abi.encode(TRANSFER_TYPEHASH, from, address(market), value, uint256(0), uint256(validBefore), nonce)
         );

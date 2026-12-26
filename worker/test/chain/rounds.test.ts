@@ -292,6 +292,17 @@ it("learns from the contract why it refuses the prices of a round", async () => 
   expect(await attempt(0n)).toBe("BadOraclePrice");
   await setPrice(start, 1n);
   expect(await attempt(0n)).toBeUndefined();
+  // The feed was silent for the whole round, and one price would count for both ends.
+  await send(priceSource, "setPrices", [
+    start,
+    [{ price: 1n, expo: -8, publishTime: start + 480n }],
+  ]);
+  expect(await attempt(0n)).toBe("BadOraclePrice");
+  await send(priceSource, "setPrices", [
+    start,
+    [{ price: 1n, expo: -8, publishTime: start + 479n }],
+  ]);
+  expect(await attempt(0n)).toBeUndefined();
   await send(priceSource, "setFee", [5n]);
   expect(await attempt(1n)).toBe("InsufficientFee");
 });

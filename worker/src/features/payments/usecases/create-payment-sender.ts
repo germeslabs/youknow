@@ -13,6 +13,8 @@ import type { AccountedResolver } from "./create-accounted-resolver";
 
 /** Below this the relayer sends no payments. A missed reveal costs a seller the collateral, a payment costs nobody. */
 const RESERVED_BALANCE = 500_000_000_000_000n;
+/** These depend only on the signed payment itself, so another block cannot change them. */
+const FINAL_REJECTIONS = new Set(["NonceNotForThisCommit", "NonceReservedForCommits"]);
 /** How often to check the balance without a payment. The site waits for a minute. */
 const READY_REFRESH_MS = 15_000;
 /** An older block does not show that a rejection was final. */
@@ -111,7 +113,7 @@ export function createPaymentSender(deps: {
       doneErrors: [],
       urgent: true,
       onRejected: (rejection) => {
-        if (!rejections.has(id)) {
+        if (!rejections.has(id) && !FINAL_REJECTIONS.has(rejection.reason)) {
           rejections.set(id, rejection.blockNumber);
         } else if (store.fail(id, `rejected: ${rejection.reason}`)) {
           rejections.delete(id);
