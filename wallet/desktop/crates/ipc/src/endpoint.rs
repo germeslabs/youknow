@@ -129,10 +129,14 @@ impl Listener {
     /// The next program of this user. Others are turned away here.
     pub async fn accept(&self) -> Peer {
         loop {
-            let Ok(stream) = self.0.accept().await else {
-                // For example, too many open files. Do not spin.
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                continue;
+            let stream = match self.0.accept().await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    // For example, too many open files. Do not spin.
+                    eprintln!("An agent could not connect: {error}");
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    continue;
+                }
             };
             if let Some(peer) = Peer::of_this_user(stream) {
                 return peer;

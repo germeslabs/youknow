@@ -77,6 +77,8 @@ export function createProfile(
       problem: problem ?? null,
       remaining,
       areKeysDamaged: isDamaged,
+      // Without the journal nothing can have been bought.
+      unresolved: [],
       setupAskedBy,
       request: null,
       isSimulated: false,

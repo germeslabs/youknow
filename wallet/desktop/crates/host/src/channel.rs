@@ -1,9 +1,9 @@
 use crate::{
     credential::has_credential,
-    native::{Client, Native, Readiness, Unready},
+    native::{Client, Native, Readiness, Reply, Unready},
     operations::{
-        Answer, CdpPurpose, HostRequest, Incoming, Scope, ServiceRequest, read, write_answer,
-        write_request,
+        Answer, CdpPurpose, HostRequest, Incoming, ProfileKey, Scope, ServiceRequest, read,
+        write_answer, write_request,
     },
 };
 use serde_json::{Value, json};
@@ -66,10 +66,7 @@ impl Service {
     pub async fn ask(&self, request: ServiceRequest) -> Result<Option<ProfileState>, WireError> {
         if let ServiceRequest::Invalidate { profile_id, .. } = &request {
             // Void also when the service is slow or gone.
-            let profile_id = profile_id.clone();
-            self.native
-                .approvals
-                .withdraw(Scope::Profile { profile_id });
+            self.withdraw_profile(profile_id);
         }
         let channel = self.channel().ok_or(ErrorCode::ServiceUnavailable)?;
         match channel.ask(request).await? {
@@ -182,6 +179,50 @@ impl Service {
         Some(())
     }
 
+    /// Approvals belong to the credentials of their time. The second call is for one that was given during the work.
+    async fn without_approvals<'a>(
+        &self,
+        profile_id: &Name,
+        work: impl FnOnce() -> Reply<'a, ()>,
+    ) -> Result<(), ErrorCode> {
+        self.withdraw_profile(profile_id);
+        let done = work().await;
+        self.withdraw_profile(profile_id);
+        done
+    }
+    fn withdraw_profile(&self, profile_id: &Name) {
+        let profile_id = profile_id.clone();
+        self.native
+            .approvals
+            .withdraw(Scope::Profile { profile_id });
+    }
+
+    /// Only for the credentials that are active now, whatever the service remembers.
+    async fn check_profile(&self, request: &Value) -> Result<(), ErrorCode> {
+        let profile: ProfileKey = serde_json::from_value(request["caller"]["profile"].clone())
+            .map_err(|_| ErrorCode::Unbound)?;
+        if profile.installation_id != self.installation_id {
+            return Err(ErrorCode::Unbound);
+        }
+        let checked = match self.native.credentials.state(&profile.profile_id).await {
+            Ok(state) if state.is_damaged => Err(ErrorCode::StorageUnavailable),
+            Ok(state)
+                if state
+                    .active
+                    .as_ref()
+                    .is_some_and(|one| one.profile == profile) =>
+            {
+                Ok(())
+            }
+            Ok(_) => Err(ErrorCode::Unbound),
+            Err(error) => Err(error),
+        };
+        if checked.is_err() {
+            self.withdraw_profile(&profile.profile_id);
+        }
+        checked
+    }
+
     async fn work(&self, channel: &Channel, request: HostRequest) -> Result<Value, ErrorCode> {
         let Native {
             platform,
@@ -207,11 +248,13 @@ impl Service {
                 Ok(json!({ "staged": staged }))
             }
             HostRequest::CommitCredentials { profile, address } => {
-                credentials.commit(&profile, &address).await?;
+                let work = || credentials.commit(&profile, &address);
+                self.without_approvals(&profile.profile_id, work).await?;
                 Ok(json!({}))
             }
             HostRequest::EraseCredentials { profile } => {
-                credentials.erase(&profile).await?;
+                let work = || credentials.erase(&profile);
+                self.without_approvals(&profile.profile_id, work).await?;
                 Ok(json!({}))
             }
             HostRequest::RemoveBindings { profile_id } => {
@@ -226,6 +269,7 @@ impl Service {
             HostRequest::OpenCdp(purpose) => {
                 if let CdpPurpose::Sign { request } = &purpose {
                     channel.check_caller(request)?;
+                    self.check_profile(request).await?;
                 }
                 Ok(json!({ "cdpId": cdp.open(purpose).await? }))
             }

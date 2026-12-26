@@ -26,11 +26,31 @@ pub struct View {
     pub remaining: Option<Remaining>,
     /// The stored keys are of no use any more. The owner imports them again or deletes them.
     pub are_keys_damaged: bool,
+    /// Shown before a disconnect or a deletion, which cancel none of them. `None` when the journal cannot be read.
+    pub unresolved: Option<Vec<Unresolved>>,
     /// The agent that has called `setup_wallet`.
     pub setup_asked_by: Option<Asker>,
     /// What waits for the owner. Set by `Screen::announce` and never by the service. The page only shows it: the decision is made in a prompt of the system.
     pub request: Option<PendingRequest>,
     pub is_simulated: bool,
+}
+
+/// A payment that can still be charged, or that a person has to look at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unresolved {
+    pub entry: Reference,
+    pub state: UnresolvedState,
+    pub price: PositiveUsdc,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnresolvedState {
+    Submitted,
+    Queued,
+    Sent,
+    PendingVerification,
+    Conflict,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

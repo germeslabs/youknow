@@ -126,6 +126,16 @@ describe("the page can only ask", () => {
     expect(service.act).toHaveBeenCalledWith(read("blocked-damaged"), { kind });
   });
 
+  it.each([
+    ["ready-unresolved", /check it by hand/],
+    ["ready-unknown-payments", /cannot be read/],
+  ] as const)("shows open payments before a deletion: %s", async (name, text) => {
+    await show(name);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete…" }));
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
   it("has nothing to disconnect or delete before there is a wallet", async () => {
     await show("unconfigured");
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
