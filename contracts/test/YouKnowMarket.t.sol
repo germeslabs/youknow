@@ -512,6 +512,17 @@ contract YouKnowMarketTest is Test, IYouKnowMarketTypes {
         assertEq(YouKnowMarket.maxCopies.selector, IYouKnowMarket.maxCopies.selector);
         assertEq(YouKnowMarket.commitHashOf.selector, IYouKnowMarket.commitHashOf.selector);
         assertEq(YouKnowMarket.sellerShare.selector, IYouKnowMarket.sellerShare.selector);
+        assertEq(YouKnowMarket.settleRound.selector, IYouKnowMarket.settleRound.selector);
+        assertEq(YouKnowMarket.voidRound.selector, IYouKnowMarket.voidRound.selector);
+        assertEq(YouKnowMarket.revealForecast.selector, IYouKnowMarket.revealForecast.selector);
+        assertEq(YouKnowMarket.markUnrevealed.selector, IYouKnowMarket.markUnrevealed.selector);
+        assertEq(YouKnowMarket.claimRefund.selector, IYouKnowMarket.claimRefund.selector);
+        assertEq(YouKnowMarket.claimRefundFor.selector, IYouKnowMarket.claimRefundFor.selector);
+        assertEq(YouKnowMarket.claimPayout.selector, IYouKnowMarket.claimPayout.selector);
+        assertEq(YouKnowMarket.claimPayoutFor.selector, IYouKnowMarket.claimPayoutFor.selector);
+        assertEq(YouKnowMarket.revealDeadline.selector, IYouKnowMarket.revealDeadline.selector);
+        assertEq(YouKnowMarket.claimableRefund.selector, IYouKnowMarket.claimableRefund.selector);
+        assertEq(YouKnowMarket.claimablePayout.selector, IYouKnowMarket.claimablePayout.selector);
 
         // Getters of public state are reached through the interface type.
         IYouKnowMarket viaInterface = IYouKnowMarket(address(market));
