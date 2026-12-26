@@ -57,7 +57,9 @@ Every import has a new generation number, which is never used twice in a profile
 5. `reopen` finishes what was interrupted and checks the active set. It runs after a start and after an unlock.
 6. `erase` turns the profile off, deletes every part and checks that they are gone. Until then the answer is `delete_pending`, also after a restart. The manifest with the last number stays, and W16 decides when it goes.
 
-The service sees this as `SecretStore`, see `wallet/src/contracts/service/secret-store.ts`. Every use reads the store again. A locked store is `wallet_locked`. Refused access, a store that does not work and a missing or damaged part are `storage_unavailable`, and a new import repairs a damaged part. A damaged manifest is never replaced, because it may name credentials that still exist. How the owner gets out of that is open.
+All of it runs in the Rust host. The TypeScript Wallet Service gets only the generation number, the state (`Status`) and the code of an error, never a credential. The two methods that lend credentials are for the code in the host that starts the CDP child. Lending ends when the child has them, so a child that hangs does not block a disconnect.
+
+Every use reads the store again. A locked store is `wallet_locked`. Refused access, a store that does not work and a missing or damaged part are `storage_unavailable`, and a new import repairs a damaged part. A damaged manifest is never replaced, because it may name credentials that still exist. How the owner gets out of that is open.
 
 ### For W06, W07 and W08
 
