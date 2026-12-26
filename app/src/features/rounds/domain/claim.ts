@@ -19,6 +19,7 @@ export type Claim = Omit<ClaimRecord, "position" | "claimed"> & {
 	ready: boolean;
 	/** USDC base units. Null until the contract knows the amount. */
 	amount: string | null;
+	/** The money was paid. For the first seconds only the contract says so: then `amount` and `txHash` are still null. */
 	claimed: boolean;
 	/** The transaction that paid. */
 	txHash: Hex | null;

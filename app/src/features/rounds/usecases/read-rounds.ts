@@ -175,7 +175,7 @@ export async function completeUpTo(
 	const times = await Promise.all(
 		markets.map(({ chainId, market }) => store.getCaughtUpTo(chainId, market)),
 	);
-	return times.reduce((oldest, time) =>
-		oldest === null || time === null ? null : Math.min(oldest, time),
-	);
+	return times.length === 0 || times.includes(null)
+		? null
+		: Math.min(...times.map(Number));
 }
