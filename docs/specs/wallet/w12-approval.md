@@ -35,8 +35,20 @@ three kinds of requests to the host: ask, withdraw and sign.
   uses the approval up in the same step, so there is no separate call to use it up.
 - A changed order is `order_mismatch`. A changed caller, generation, policy or deadline, a repeat and a withdrawn request
   are `cancelled`. Too late is `consent_expired`.
-- Not built yet: the native window, the owner check of each system, the host channel and the process that signs. Until then
-  the only owner check refuses with `isolation_unverified`, and nothing can be signed.
+- The page of the main window announces the first waiting request, and its button opens the consent window. Requests wait in
+  a queue, so the owner decides about one at a time.
+- Rust draws the consent window. It is a web view of its own for the layout only: no script, no React, no permission of
+  Tauri. Rust sees the answer as an attempt to follow one of its two links. A dialog of the system could not show whole
+  addresses in order, and could not be closed at the deadline or after a withdrawal.
+- "Decline" has the focus, so Enter does not pay. A click on "Pay" in the first 0.7 seconds does nothing. Closing the window
+  is no answer: the request goes on waiting until its deadline.
+- After "Pay" the system checks the owner, see `OwnerCheck` in the library. Until W06, W07 and W08 are connected, the only
+  check refuses with `isolation_unverified`, and nothing can be signed.
+- Not built yet: the calls of the host channel and the process that signs. Only Linux was tried with a real window.
+
+To see it, in `wallet/`: `pnpm build:window`, then in `wallet/desktop/`
+`YOUKNOW_WALLET_ASK=pay cargo run -p youknow-wallet-desktop --features simulation,tauri/custom-protocol`, or `open` instead
+of `pay`.
 
 ## Acceptance tests
 

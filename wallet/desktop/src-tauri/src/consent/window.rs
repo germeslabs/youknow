@@ -75,7 +75,7 @@ fn open_page<R: Runtime>(app: &AppHandle<R>, serial: Serial) -> tauri::Result<()
     let url = Url::parse("consent://localhost/").expect("the address is valid");
     let opened = Instant::now();
     let handle = app.clone();
-    let window = WebviewWindowBuilder::new(app, label(serial), WebviewUrl::CustomProtocol(url))
+    let builder = WebviewWindowBuilder::new(app, label(serial), WebviewUrl::CustomProtocol(url))
         .title("Confirm · YouKnow Wallet")
         .inner_size(480.0, 640.0)
         .min_inner_size(400.0, 420.0)
@@ -95,8 +95,14 @@ fn open_page<R: Runtime>(app: &AppHandle<R>, serial: Serial) -> tauri::Result<()
             false
         })
         .on_new_window(|_, _| NewWindowResponse::Deny)
-        .on_download(|_, _| false)
-        .build()?;
+        .on_download(|_, _| false);
+    // On Linux Tauri registers a scheme once for each data folder, but a private window has a context of its own. Every private
+    // window after the first one could not load its page. So all consent windows share one folder. Their page is `no-store`.
+    #[cfg(target_os = "linux")]
+    let builder = builder
+        .incognito(false)
+        .data_directory(app.path().app_cache_dir()?.join("consent"));
+    let window = builder.build()?;
     // The question can have ended while the window was made, and then nobody closes it.
     if app.state::<ConsentDesk>().shown(serial).is_none() {
         window.destroy()?;

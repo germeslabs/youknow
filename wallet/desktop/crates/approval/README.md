@@ -23,11 +23,12 @@ Formats, texts and refusals are in [`approvals.json`](../../../tests/vectors/app
 ## Rules for the caller
 
 - **Signing is off.** `NoOwnerCheck` is the only `OwnerCheck` here, and it approves nothing. A real one comes with W06, W07
-  and W08 after the isolation tests of W02.
+  and W08 after the isolation tests of W02. It gets one line of text, the deadline and a token that closes its dialog.
 - Only the native window gets a `Prompt`. The page and the channels must not reach `approve`.
 - The host calls the withdrawing functions itself when the store locks, a profile changes or a connection ends. It does
   not wait for the service to say so.
-- Close the window and stop the child process at `deadline()`. The library refuses late results, but has no timer.
+- Close the window and stop the child process at `deadline()`. The library refuses late results, but has no timer. For the
+  window `ConsentDesk` in `src-tauri/src/consent.rs` does it.
 
 ## Tests
 

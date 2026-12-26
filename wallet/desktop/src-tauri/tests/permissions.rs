@@ -109,8 +109,12 @@ fn the_page_reaches_its_commands_and_nothing_else() {
 #[test]
 fn another_window_or_page_reaches_nothing() {
     let app = app();
-    let second = window(&app, "second");
-    assert!(invoke(&second, OWN_PAGE, "get_view", json!({})).is_err());
+    for label in ["second", "consent-1"] {
+        let window = window(&app, label);
+        for page in [OWN_PAGE, "consent://localhost/"] {
+            assert!(invoke(&window, page, "get_view", json!({})).is_err());
+        }
+    }
     let main = window(&app, "main");
     assert!(invoke(&main, "https://example.com", "get_view", json!({})).is_err());
 }
