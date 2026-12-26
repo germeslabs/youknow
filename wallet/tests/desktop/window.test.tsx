@@ -46,6 +46,7 @@ describe("each state", () => {
     ["consent-pay", "Codex wants to buy a forecast"],
     ["consent-open", "Claude Code wants to read a forecast"],
     ["blocked", "Purchases are off"],
+    ["blocked-damaged", "The stored keys are damaged"],
     ["disabled", "The wallet is disconnected"],
     ["delete-pending", "Not everything is deleted yet"],
     ["delete-pending-entry", "Not everything is deleted yet"],
@@ -112,6 +113,17 @@ describe("the page can only ask", () => {
     expect(screen.getByText(/already sent is not cancelled/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: confirm })));
     expect(service.act).toHaveBeenCalledWith(read("ready"), { kind });
+  });
+
+  it.each([
+    ["Import again…", "Choose files…", "import"],
+    ["Delete…", "Delete the keys", "delete"],
+  ] as const)("offers a way out of damaged keys with %s", async (button, confirm, kind) => {
+    const { service } = await show("blocked-damaged");
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    expect(service.act).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: confirm })));
+    expect(service.act).toHaveBeenCalledWith(read("blocked-damaged"), { kind });
   });
 
   it("has nothing to disconnect or delete before there is a wallet", async () => {

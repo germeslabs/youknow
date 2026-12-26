@@ -63,6 +63,8 @@ export const viewSchema = z.strictObject({
    * settings of the agent client.
    */
   remaining: z.enum(["credentials", "client_entry"]).nullable(),
+  /** The stored keys are of no use any more. The owner imports them again or deletes them. */
+  areKeysDamaged: z.boolean(),
   setupAskedBy: askerSchema.nullable(),
   /** Set by the host, which alone holds it. The service leaves it out. */
   request: pendingRequestSchema.nullable(),

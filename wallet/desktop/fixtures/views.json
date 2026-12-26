@@ -15,6 +15,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -35,6 +36,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": {
       "client": "claude-code"
     },
@@ -57,6 +59,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": {
       "client": null
     },
@@ -79,6 +82,7 @@
     },
     "problem": "storage_unavailable",
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -99,6 +103,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -128,6 +133,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -148,6 +154,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -168,6 +175,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -188,6 +196,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -208,6 +217,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": {
       "kind": "pay",
@@ -238,6 +248,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": {
       "kind": "open",
@@ -266,6 +277,28 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "blocked-damaged": {
+    "generation": 1,
+    "state": "blocked",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "accounts": [],
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "problem": "storage_unavailable",
+    "remaining": null,
+    "areKeysDamaged": true,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -286,6 +319,7 @@
     },
     "problem": null,
     "remaining": null,
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -306,6 +340,7 @@
     },
     "problem": null,
     "remaining": "credentials",
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true
@@ -326,6 +361,7 @@
     },
     "problem": null,
     "remaining": "client_entry",
+    "areKeysDamaged": false,
     "setupAskedBy": null,
     "request": null,
     "isSimulated": true

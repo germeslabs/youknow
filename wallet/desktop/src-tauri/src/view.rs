@@ -24,6 +24,8 @@ pub struct View {
     pub problem: Option<ErrorCode>,
     /// What the last deletion could not remove.
     pub remaining: Option<Remaining>,
+    /// The stored keys are of no use any more. The owner imports them again or deletes them.
+    pub are_keys_damaged: bool,
     /// The agent that has called `setup_wallet`.
     pub setup_asked_by: Option<Asker>,
     /// What waits for the owner. Set by `Screen::announce` and never by the service. The page only shows it: the decision is made in a prompt of the system.

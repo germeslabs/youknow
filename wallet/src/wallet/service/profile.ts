@@ -45,6 +45,7 @@ export function createProfile(
   let state: ProfileState = "unconfigured";
   let active: { profile: ProfileKey; address: Hex } | undefined;
   let staged: ProfileKey | undefined;
+  let isDamaged = false;
   let accounts: View["accounts"] = [];
   let policy: PolicyScope | undefined;
   let isAddressFound = false;
@@ -75,6 +76,7 @@ export function createProfile(
       checks: { address: isAddressFound, policy: policy !== undefined, signature: false },
       problem: problem ?? null,
       remaining,
+      areKeysDamaged: isDamaged,
       setupAskedBy,
       request: null,
       isSimulated: false,
@@ -113,6 +115,7 @@ export function createProfile(
     invalidate();
     active = undefined;
     staged = undefined;
+    isDamaged = false;
     policy = undefined;
     isAddressFound = false;
     balance = undefined;
@@ -125,9 +128,10 @@ export function createProfile(
       const { code } = stored.error;
       return fail(code, code === "delete_pending" ? code : "blocked");
     }
-    ({ active, staged } = stored.value);
-    if (active) run(verify());
+    ({ active, staged, isDamaged = false } = stored.value);
+    if (active && !isDamaged) run(verify());
     else if (staged) run(readAccounts(staged));
+    else if (isDamaged) fail("storage_unavailable", "blocked");
     else begin("unconfigured");
   }
 
@@ -167,6 +171,7 @@ export function createProfile(
     invalidate();
     active = { profile, address };
     staged = undefined;
+    isDamaged = false;
     accounts = [];
     setupAskedBy = null;
     await verify();
@@ -238,7 +243,7 @@ export function createProfile(
         run(load());
         break;
       case "delete":
-        if (!active && !staged && state !== "delete_pending")
+        if (!active && !staged && state !== "delete_pending" && !isDamaged)
           return refuse("wallet_not_configured");
         run(erase());
         break;
@@ -292,8 +297,9 @@ export function createProfile(
       signal: AbortSignal,
     ): Promise<Result<ToolOutput<"get_wallet">>> => {
       if (isUnknown()) return refuse(problem ?? "storage_unavailable");
-      // Not with keys that are being checked or deleted.
-      const wallet = state === "ready" || state === "blocked" ? active : undefined;
+      // Not with keys that are damaged, being checked or being deleted.
+      const isUsable = !isDamaged && (state === "ready" || state === "blocked");
+      const wallet = isUsable ? active : undefined;
       let units: bigint | undefined;
       if (wallet) {
         const money = await provider.usdcBalance(wallet.profile, wallet.address, limited(signal));
@@ -314,8 +320,9 @@ export function createProfile(
     whyNoMoney: (): ErrorCode => {
       if (isUnknown()) return problem ?? "storage_unavailable";
       switch (state) {
-        case "ready":
         case "blocked":
+          return problem ?? "isolation_unverified";
+        case "ready":
           return "isolation_unverified";
         case "disabled":
           return "wallet_disabled";
