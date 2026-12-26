@@ -249,7 +249,7 @@ An agent signs one USDC `TransferWithAuthorization`, and the relayer submits it 
 - After a successful commit, purchase or deposit, the pair `(from, nonce)` is marked as accounted.
 - The signed commit and purchase reject an authorization whose `validBefore` is later than the round start, with `AuthorizationTooLong`. An authorization that outlives a rejected commit or purchase could still be submitted to USDC by anyone.
 
-**Intercepted payments.** Anyone who sees a signed authorization can submit it to USDC directly. The money then arrives with no entry or purchase. `returnIntercepted` returns it to the signer when all of these hold:
+**Intercepted payments.** Anyone who sees the signed authorization of a commit or a purchase can submit it to USDC directly. The money then arrives with no entry or purchase. `returnIntercepted` returns it to the signer when all of these hold:
 
 - the pair is not accounted yet;
 - USDC reports the authorization as used, through `authorizationState(authorizer, nonce)`;
@@ -352,7 +352,7 @@ Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardRe
 - An address with code, including a wallet with an EIP-7702 delegation, is checked only through EIP-1271. If its code does not support that, the owner sets the limit with a transaction.
 - The contract does not know which agent asked for a purchase. The server checks that the agent belongs to the owner.
 - The day changes at 00:00 UTC. An agent can spend one limit just before midnight and another right after it.
-- There is one relayer, forever. If its key is lost or it runs out of ETH, only the direct path works. Anyone who sees the relayer's pending transaction can also submit the authorization to USDC first and make the signed call fail; the money is then returned by hand.
+- There is one relayer, forever. If its key is lost or it runs out of ETH, only the direct path works. Anyone who sees the relayer's pending transaction can also submit the authorization of a commit or a purchase to USDC first and make the signed call fail; the money is then returned by hand.
 - Returning intercepted money is manual and relies on the organizer's check described in section 9. The organizer is trusted with money above `escrowed`, and with nothing else.
 - A seller who misses the reveal window loses the collateral of all sold copies, even if the forecast was right. Buyers have no reason to reveal, so in practice only the seller or the server does.
 - The whole collateral is locked until settlement or void, including the part above the sold copies.

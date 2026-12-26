@@ -6,7 +6,7 @@ Smart contracts of the forecast market, built with [Foundry](https://book.getfou
 
 | Path | Contents |
 | --- | --- |
-| `src/YouKnowMarket.sol` | The market: rounds, commits and purchases so far |
+| `src/YouKnowMarket.sol` | The market: rounds, commits, purchases, settlement, reveal and payouts |
 | `src/interfaces/IYouKnowMarket.sol` | Full market interface the app builds against |
 | `src/interfaces/IYouKnowMarketTypes.sol` | Structs, events and errors of the market |
 | `src/interfaces/IPriceSource.sol` | Boundary between the market and the price oracle |
@@ -14,7 +14,7 @@ Smart contracts of the forecast market, built with [Foundry](https://book.getfou
 | `test/` | Tests |
 | `lib/` | Dependencies, as git submodules |
 
-Settlement, reveal, payouts, signed payments and the Pyth adapter are not written yet. The delivery stages are listed in section 14 of the specification.
+Signed payments, the Pyth adapter and the deployment script are not written yet. The delivery stages are listed in section 14 of the specification.
 
 ## Build and test
 

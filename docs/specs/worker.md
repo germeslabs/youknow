@@ -335,7 +335,8 @@ owner. The worker cannot check that.
 these differences:
 
 - The owner signs USDC's `ReceiveWithAuthorization`, not `TransferWithAuthorization`. Only the market can submit it, so
-  a deposit cannot be intercepted, and the check for `intercepted` in rule 7 is not needed.
+  a deposit cannot be intercepted, and the check for `intercepted` in rule 7 is not needed. `web` rejects a deposit with
+  a zero nonce, because the event of a direct `deposit` carries zero.
 - There is no round and no forecast to check. `validBefore` must not have passed, and `web` rejects a deposit that
   expires more than 10 minutes ahead.
 - The relayer pays the gas, so `web` accepts a deposit of at least 1 USDC, at most 20 a day from one owner, and none
