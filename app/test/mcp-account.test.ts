@@ -209,6 +209,77 @@ it("says when an address never traded, and when that may not be true", async () 
 	).toContain("40 hexadecimal digits");
 });
 
+it("keeps a penalty pending until our data reaches the reveal deadline", async () => {
+	const deadline = START + 7000n;
+	for (const [asOf, state, scorePercent] of [
+		[deadline - 8n, "sealed", null],
+		[deadline, "unrevealed", -160],
+	] as const) {
+		const { call, chain, addEvent, catchUp } = await startWithPurchase();
+		addEvent("RoundSettled", null, {
+			outcomes: "1",
+			settledAt: String(START + 3400n),
+			revealDeadline: String(deadline),
+			startPrices: ["1", "1", "1"],
+			endPrices: ["2", "1", "1"],
+		});
+		chain.now = deadline + 2n;
+		catchUp(asOf);
+		for (const address of [sold.seller, buyer]) {
+			const account = await call("get_account", { address });
+			expect(account.warning).toBeUndefined();
+			expect(account.deals).toMatchObject([
+				{ phase: "closed", state, scorePercent },
+			]);
+			expect(account.summary.includes("pending")).toBe(state === "sealed");
+		}
+		const { entries } = await call("get_round", { round });
+		expect(entries).toMatchObject([{ state, scorePercent }]);
+	}
+});
+
+it("says what an asset was compared with", async () => {
+	const { call, addEvent, chain } = await startMarket();
+	const [eth, , btc] = feeds;
+	addEvent("RoundOpened", null, {
+		start: String(START),
+		end: String(START + 3300n),
+		revealWindow: "3600",
+		voidDelay: "21600",
+		benchmark: btc?.id,
+		assets: [eth?.id],
+	});
+	const committed = {
+		seller: sold.seller,
+		commitHash: hashForecast(sold),
+		price: "1000000",
+		collateral: "4800000",
+		maxCopies: "3",
+	};
+	addEvent("ForecastCommitted", "5", committed, sold.seller);
+	addEvent("RoundSettled", null, {
+		outcomes: "0",
+		settledAt: String(START + 3400n),
+		revealDeadline: String(START + 7000n),
+		startPrices: ["100", "100"],
+		endPrices: ["105", "110"],
+	});
+	addEvent("ForecastRevealed", "5", { probs: ["6200"], score: "0" });
+	chain.now = START + 3500n;
+	const { deals } = await call("get_account", { address: sold.seller });
+	expect(deals).toMatchObject([
+		{ benchmark: "BTC", forecast: [{ asset: "ETH", endedHigher: false }] },
+	]);
+});
+
+it("names a test wallet that has not traded", async () => {
+	const { call } = await startWithPurchase();
+	const [address] = testWalletAddresses;
+	const { summary } = await call("get_account", { address });
+	expect(summary).toContain("one of our own test wallets");
+	expect(summary).toContain("We know no trades of this address.");
+});
+
 it("gives every deal once over several pages, and the totals on each", async () => {
 	const { call, addEvent } = await startWithPurchase();
 	for (let id = 6; id < 66; id++) {

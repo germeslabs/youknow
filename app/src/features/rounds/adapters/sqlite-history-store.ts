@@ -230,7 +230,13 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 						const entry = reader.getEntry(chainId, market, entryId);
 						if (!entry)
 							throw new Error(`A deal is stored without its entry ${entryId}`);
-						return { ...deal, round, entry, envelopeReady: hasEnvelope(entry) };
+						return {
+							...deal,
+							round,
+							entry,
+							envelopeReady: hasEnvelope(entry),
+							asOf: reader.getCaughtUpTo(chainId, market),
+						};
 					});
 				const past = markets.flatMap((market) => {
 					const asOf = reader.getCaughtUpTo(market.chainId, market.market);

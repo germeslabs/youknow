@@ -2,6 +2,7 @@ import { type AssetForecast, assetName, describeForecast } from "./forecast";
 import { formatReference } from "./market";
 import { formatResult, formatUsdc } from "./money";
 import {
+	benchmarkName,
 	describeSellerStats,
 	type EntryData,
 	type RoundData,
@@ -104,6 +105,7 @@ function describeDeal({
 		round: formatReference({ ...round, id: BigInt(round.roundId) }),
 		kind: round.kind,
 		phase: round.phase,
+		benchmark: benchmarkName(round.benchmark),
 		entry: formatReference({ ...entry, id: BigInt(entry.entryId) }),
 		seller: entry.seller,
 		testWallet: entry.testWallet,
@@ -160,15 +162,20 @@ export function summarizeAccount({
 	testWallet,
 	totals: { seller, buyer },
 	sellerStats,
+	deals,
 }: AccountData): string {
-	if (seller.entries === 0 && buyer.purchases === 0)
-		return "We know no trades of this address.";
 	const isShort = sellerStats.some(
 		({ rounds, calls }) => Math.min(rounds, calls) < SHORT_HISTORY,
 	);
+	const pending = deals.filter(
+		({ round, entry }) => round.phase === "closed" && entry.state === "sealed",
+	).length;
 	return [
 		testWallet &&
 			"This is one of our own test wallets, and a script makes its trades.",
+		seller.entries === 0 &&
+			buyer.purchases === 0 &&
+			"We know no trades of this address.",
 		seller.entries > 0 &&
 			`Sold: entries ${seller.entries}, copies ${seller.copiesSold}, result ${formatResult(BigInt(seller.result))} in ${seller.closedEntries} closed entries.`,
 		buyer.purchases > 0 &&
@@ -178,6 +185,8 @@ export function summarizeAccount({
 			"As a seller it has no history that counts yet, which is not 0%.",
 		isShort &&
 			`As a seller it has fewer than ${SHORT_HISTORY} rounds or calls in some kind of rounds, which proves little.`,
+		pending > 0 &&
+			`The outcome of ${pending} deals here is pending: the reveal deadline has passed, but our data does not reach it yet. Ask again in a minute.`,
 	]
 		.filter(Boolean)
 		.join(" ");

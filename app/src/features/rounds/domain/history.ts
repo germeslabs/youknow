@@ -106,6 +106,8 @@ export type AccountRecord = {
 		entry: EntryRecord;
 		/** Whether the server can deliver the forecast. */
 		envelopeReady: boolean;
+		/** The time up to which the market of the deal is complete. */
+		asOf: number | null;
 	})[];
 	/** The newest entries as a seller. `asOf` is about the market of the entry. */
 	past: {

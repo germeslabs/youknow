@@ -32,31 +32,24 @@ export type PastEntry = KnownEntry & {
 /** An entry with the copies that other addresses bought. */
 export type SellerEntryRecord = EntryRecord & { soldToOthers: number };
 
-/** The entry, or none when its state is not certain yet. `asOf` is the time up to which its market is complete. */
-export function toKnownEntries(
+/** `asOf` is the time up to which the market of the entry is complete. */
+export function toKnownEntry(
 	record: EntryRecord,
 	round: Round,
-	asOf: number,
-): KnownEntry[] {
-	const entry = toEntry(record, round.phase, false);
-	// The reveal can be in the chain already and not in our data yet. A seller must not get −160% for our delay.
-	const isUncertain =
-		entry.state === "unrevealed" &&
-		!record.isMarkedUnrevealed &&
-		asOf < (round.revealDeadline ?? 0);
-	return isUncertain ? [] : [{ round, entry }];
+	asOf: number | null,
+): KnownEntry {
+	return { round, entry: toEntry(record, round, asOf, false) };
 }
 
-export function toPastEntries(
+export function toPastEntry(
 	record: SellerEntryRecord,
 	round: Round,
-	asOf: number,
-): PastEntry[] {
-	const { soldToOthers } = record;
-	return toKnownEntries(record, round, asOf).map((known) => ({
-		...known,
-		soldToOthers,
-	}));
+	asOf: number | null,
+): PastEntry {
+	return {
+		...toKnownEntry(record, round, asOf),
+		soldToOthers: record.soldToOthers,
+	};
 }
 
 /** What is known about a seller from rounds of one kind. The formulas are in docs/specs/backend.md, section 7. */
@@ -86,12 +79,8 @@ function selectCounted<Known extends KnownEntry>(
 		const { round, entry } = known;
 		if (round.kind !== kind || round.phase === "voided") return [];
 		if (entry.state !== "revealed" && entry.state !== "unrevealed") return [];
-		// A reveal without a result: the worker missed the event of the settlement.
-		if (
-			entry.state === "revealed" &&
-			round.assets.some(({ up }) => up === null)
-		)
-			return [];
+		// A round without a result: the worker missed the event of the settlement.
+		if (round.assets.some(({ up }) => up === null)) return [];
 		const forecasts = round.assets.map(({ feedId, symbol, up }, index) => ({
 			feedId,
 			symbol,

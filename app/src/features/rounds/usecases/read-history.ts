@@ -17,8 +17,8 @@ import {
 	type BoughtStats,
 	type SellerStats,
 	toBoughtStats,
-	toKnownEntries,
-	toPastEntries,
+	toKnownEntry,
+	toPastEntry,
 	toSellerStats,
 } from "../domain/seller-stats";
 import type { HistoryStore } from "../ports/history-store";
@@ -101,7 +101,7 @@ export async function readAccount(
 	): Deal => {
 		const round = toRound(deal.round, now);
 		const entry = {
-			...toEntry(deal.entry, round.phase, deal.envelopeReady),
+			...toEntry(deal.entry, round, deal.asOf, deal.envelopeReady),
 			testWallet: findTestWallet(deal.entry.committed.seller) ?? null,
 		};
 		return { side, time, txHash, result, paidTx, round, entry };
@@ -109,14 +109,14 @@ export async function readAccount(
 	const pastEntries =
 		now === null
 			? []
-			: past.flatMap(({ record, round, asOf }) =>
-					toPastEntries(record, toRound(round, now), asOf ?? 0),
+			: past.map(({ record, round, asOf }) =>
+					toPastEntry(record, toRound(round, now), asOf),
 				);
 	const purchases =
 		now === null
 			? []
-			: pastPurchases.flatMap(({ record, round, asOf }) =>
-					toKnownEntries(record, toRound(round, now), asOf ?? 0),
+			: pastPurchases.map(({ record, round, asOf }) =>
+					toKnownEntry(record, toRound(round, now), asOf),
 				);
 	return {
 		address,

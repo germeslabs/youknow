@@ -97,6 +97,10 @@ export function describeDelay({
 	return undefined;
 }
 
+/** What the assets are compared with: the US dollar, or another asset. */
+export const benchmarkName = (benchmark: Hex) =>
+	/^0x0+$/.test(benchmark) ? "USD" : assetName(benchmark);
+
 export function describeRound(round: RoundData) {
 	return {
 		round: formatReference({ ...round, id: BigInt(round.roundId) }),
@@ -105,9 +109,7 @@ export function describeRound(round: RoundData) {
 		start: round.start,
 		end: round.end,
 		revealDeadline: round.revealDeadline,
-		benchmark: /^0x0+$/.test(round.benchmark)
-			? "USD"
-			: assetName(round.benchmark),
+		benchmark: benchmarkName(round.benchmark),
 		assets: round.assets.map(({ feedId, expo, startPrice, endPrice, up }) => ({
 			asset: assetName(feedId),
 			startPrice: formatPrice(startPrice, expo),

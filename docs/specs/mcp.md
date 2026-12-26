@@ -132,8 +132,10 @@ can be asked about: everything in it is public in the chain.
 3. A forecast is null until its reveal, also for its buyer, who opens it with `get_forecast`: nobody proves here that
    the address is theirs.
 4. The summary says when the address is one of our test wallets, when we know no trades of it, and when a seller has no
-   history that counts or fewer than 30 rounds or calls in some kind of rounds.
-5. `get_round` has no numbers by asset: with 50 entries on a page the answer would be too long.
+   history that counts or fewer than 30 rounds or calls in some kind of rounds. It also says how many deals on the page
+   are pending: closed, but `sealed` because our data does not reach the reveal deadline yet.
+5. Each deal has the `benchmark` of its round, because `endedHigher` is relative to it.
+6. `get_round` has no numbers by asset: with 50 entries on a page the answer would be too long.
 
 ### `prepare_buy`
 

@@ -17,7 +17,7 @@ import {
 } from "../domain/round";
 import {
 	type SellerStats,
-	toPastEntries,
+	toPastEntry,
 	toSellerStats,
 } from "../domain/seller-stats";
 import type { RoundStore } from "../ports/round-store";
@@ -127,6 +127,8 @@ export async function readRound(
 			"rounds.unknown_round",
 		);
 	const round = toRound(record, now);
+	// Before the entries, like `asOf`. Another market can be behind this one.
+	const marketAsOf = await completeUpTo(store, [record]);
 	const records = await store.listEntries(record, {
 		after: cursor,
 		limit: PAGE_SIZE + 1,
@@ -136,7 +138,9 @@ export async function readRound(
 	return {
 		...round,
 		entries: await Promise.all(
-			page.map((entry) => describeEntry(deps, entry, round.phase, loadStats)),
+			page.map((entry) =>
+				describeEntry(deps, entry, round, marketAsOf, loadStats),
+			),
 		),
 		nextCursor:
 			records.length > PAGE_SIZE ? (page.at(-1)?.position ?? null) : null,
@@ -153,6 +157,7 @@ export async function readEntry(
 	requireServedMarket(deps.markets, id);
 	const now = await loadNow();
 	const asOf = await completeUpTo(store, deps.markets);
+	const marketAsOf = await completeUpTo(store, [id]);
 	const entry = await store.getEntry(id.chainId, id.market, id.entryId);
 	if (!entry)
 		throw notFound(
@@ -166,15 +171,19 @@ export async function readEntry(
 	);
 	if (!record)
 		throw new Error(`Entry ${entry.entryId} is stored without its round`);
-	const { phase, kind } = toRound(record, now);
-	const loadStats = createStatsReader(deps, kind, now);
-	return { ...(await describeEntry(deps, entry, phase, loadStats)), asOf };
+	const round = toRound(record, now);
+	const loadStats = createStatsReader(deps, round.kind, now);
+	return {
+		...(await describeEntry(deps, entry, round, marketAsOf, loadStats)),
+		asOf,
+	};
 }
 
 async function describeEntry(
 	{ hasEnvelope }: ReadRoundsDeps,
 	record: EntryRecord,
-	phase: RoundPhase,
+	round: Round,
+	asOf: number | null,
 	loadStats: (seller: Hex) => Promise<SellerStats | null>,
 ): Promise<EntryWithSeller> {
 	const { chainId, market, roundId, committed } = record;
@@ -187,7 +196,7 @@ async function describeEntry(
 	});
 	const { seller } = committed;
 	return {
-		...toEntry(record, phase, envelopeReady),
+		...toEntry(record, round, asOf, envelopeReady),
 		sellerStats: await loadStats(seller),
 		testWallet: findTestWallet(seller) ?? null,
 	};
@@ -214,12 +223,12 @@ function createStatsReader(
 	};
 	const loadMarket = async (market: Market, seller: Hex) => {
 		// Before the entries: what is stored in between only makes them newer.
-		const asOf = (await completeUpTo(store, [market])) ?? 0;
+		const asOf = await completeUpTo(store, [market]);
 		const records = await store.listSellerEntries(market, seller, MAX_HISTORY);
 		const past = await Promise.all(
 			records.map(async (record) => {
 				const round = await loadRound(record);
-				return round ? toPastEntries(record, round, asOf) : [];
+				return round ? [toPastEntry(record, round, asOf)] : [];
 			}),
 		);
 		return past.flat();

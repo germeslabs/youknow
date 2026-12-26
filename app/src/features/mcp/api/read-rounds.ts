@@ -89,7 +89,11 @@ const entryOutput = z.object({
 	envelopeReady: z
 		.boolean()
 		.describe("False: this server has no forecast to deliver"),
-	state: z.string().describe("sealed, revealed, unrevealed or voided"),
+	state: z
+		.string()
+		.describe(
+			"sealed, revealed, unrevealed or voided. sealed in a closed round: the outcome is pending until our data reaches the reveal deadline",
+		),
 	commitHash: z.string(),
 	forecast: z
 		.array(

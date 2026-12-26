@@ -134,18 +134,28 @@ const output = z.object({
 				round: z.string().describe("Pass it unchanged to get_round"),
 				kind: kindField,
 				phase: z.enum(roundPhases),
+				benchmark: z
+					.string()
+					.describe("What the assets are compared with: USD or another asset"),
 				entry: z.string(),
 				seller: z.string(),
 				testWallet: testWalletField.describe("About the seller"),
 				price: z.string().describe("Of one copy, in USDC base units"),
 				copiesSold: z.int().describe("Of this entry, to all buyers"),
-				state: z.string().describe("sealed, revealed, unrevealed or voided"),
+				state: z
+					.string()
+					.describe(
+						"sealed, revealed, unrevealed or voided. sealed in a closed round: the outcome is pending until our data reaches the reveal deadline",
+					),
 				forecast: z
 					.array(
 						z.object({
 							asset: z.string(),
 							probability: z.int().describe("Basis points for higher"),
-							endedHigher: z.boolean().nullable(),
+							endedHigher: z
+								.boolean()
+								.nullable()
+								.describe("Against the benchmark"),
 						}),
 					)
 					.nullable()

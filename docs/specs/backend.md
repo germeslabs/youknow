@@ -131,7 +131,8 @@ that got 202 cannot learn the result. The claims are what
 | `voided` | `Voided` |
 
 An entry is `sealed`, `revealed`, `unrevealed` or `voided`. In a `closed` round an entry without a score is already
-`unrevealed` with −160%, even if `markUnrevealed` has not been called yet.
+`unrevealed` with −160%, even if `markUnrevealed` has not been called yet. If nobody has marked it and our data of its
+market is not complete up to the reveal deadline, it stays `sealed` without a score: the reveal can be in the chain already.
 
 ## 3. Accepting a forecast
 

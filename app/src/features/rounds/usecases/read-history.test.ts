@@ -429,6 +429,21 @@ it("shows how the bought forecasts did by asset", async () => {
 	expect(pastPurchases).toHaveLength(3);
 });
 
+it("does not count a marked entry of a round without a result", async () => {
+	const { deps, open, commit, buy, settle, add } = setup();
+	open(1);
+	commit(1, 1, seller, 1);
+	buy(1, 1, buyer);
+	add("MarkedUnrevealed", 1, 1, seller);
+	const read = async () => [
+		(await readAccount(deps, seller)).sellerStats.length,
+		(await readAccount(deps, buyer)).boughtStats.length,
+	];
+	expect(await read()).toEqual([0, 0]);
+	settle(1);
+	expect(await read()).toEqual([1, 1]);
+});
+
 it("counts the newest 200 purchases by asset, and no miss that only our delay explains", async () => {
 	const { deps, open, commit, buy, settle, add } = setup();
 	open(1);
