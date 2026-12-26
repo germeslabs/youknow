@@ -29,8 +29,9 @@ export function createSenderStep(deps: {
   chooseAction: ChooseActionFn;
   /** Changes of other tables that belong to the same database transaction as the rows of the queue. */
   hooks?: TransactionHooks;
+  onReverted?: Parameters<typeof createSender>[0]["onReverted"];
 }): (context: StepContext) => Promise<void> {
-  const { db, client, logger, sending, account, chooseAction, hooks } = deps;
+  const { db, client, logger, sending, account, chooseAction, hooks, onReverted } = deps;
   const { chainId, abi } = sending.market;
   let holdsLease = () => false;
 
@@ -45,6 +46,7 @@ export function createSenderStep(deps: {
     }),
     problems: createLogProblems(logger),
     chooseAction,
+    ...(onReverted ? { onReverted } : {}),
     maxFeePerGas: sending.maxFeePerGas,
     now: Date.now,
     sleep: async (ms) => {

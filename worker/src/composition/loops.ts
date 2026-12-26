@@ -151,9 +151,10 @@ function createSenderLoops(deps: {
           rounds.urgentReveals,
           payments.chooseAction,
           rounds.reveals,
-          rounds.claims,
+          rounds.claims.chooseAction,
         ]),
         hooks: payments.hooks,
+        onReverted: rounds.claims.onReverted,
       }),
     },
   ];

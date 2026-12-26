@@ -50,9 +50,15 @@ export function createSender(deps: {
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   onEvent: SenderEvent;
+  /**
+   * A transaction was mined and failed, although its simulation had passed. Also called for one that an earlier process
+   * has signed, and again when a reorganization brings the same nonce back.
+   */
+  onReverted?: (transaction: { actionKey: string; nonce: number }) => void;
   timing?: Partial<typeof defaultTiming>;
 }): () => Promise<void> {
-  const { chain, store, problems, chooseAction, maxFeePerGas, now, sleep, onEvent } = deps;
+  const { chain, store, problems, chooseAction, maxFeePerGas, now, sleep, onEvent, onReverted } =
+    deps;
   const timing = { ...defaultTiming, ...deps.timing };
   const wallet = chain.address;
   const failures = new Map<string, { count: number; until: number }>();
@@ -61,7 +67,6 @@ export function createSender(deps: {
     | {
         nonce: number;
         urgent: boolean;
-        onReverted?: Action["onReverted"];
         raises: number;
         broadcastAt: number;
         attemptAt: number;
@@ -245,8 +250,7 @@ export function createSender(deps: {
     const signed = await ask(chain.sign(transaction));
     const attempt: Attempt = { ...signed, nonce, actionKey: key };
     if (!save(attempt)) return;
-    const { onReverted } = action;
-    sending = { nonce, urgent, onReverted, raises: 0, broadcastAt: now(), attemptAt: now() };
+    sending = { nonce, urgent, raises: 0, broadcastAt: now(), attemptAt: now() };
     onEvent("sending", { action: key, nonce, hash: attempt.hash });
     await broadcast(attempt);
     await waitForReceipt([attempt]);
@@ -365,7 +369,7 @@ export function createSender(deps: {
       if (receipt.succeeded) succeed(actionKey);
       else {
         fail(actionKey, known?.urgent ?? true);
-        known?.onReverted?.();
+        onReverted?.({ actionKey, nonce });
       }
       return true;
     }
