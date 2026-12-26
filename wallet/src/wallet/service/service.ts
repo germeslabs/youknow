@@ -21,6 +21,8 @@ export type Purchases = Pick<WalletService, MoneyTools> & {
   resume: () => Promise<void>;
   /** The agent is gone, so its open questions to the owner and unused approvals are void. */
   disconnected: (connectionId: string) => void;
+  /** Another wallet, a lock or a deletion: every approval is void, and what is not submitted has to stop. */
+  invalidated: () => void;
   close: () => void;
 };
 
@@ -90,8 +92,14 @@ export function startService(host: Connection, parts: ServiceParts, onEnd: () =>
     const native = createNativeHost(channel);
     const provider = parts.provider(native);
     const policies = parts.policies(provider);
-    const profile = createProfile(installationId, { host: native, provider, policies });
-    const purchases = parts.purchases({ host: native, provider, policies, profile });
+    const profile = createProfile(installationId, {
+      host: native,
+      provider,
+      policies,
+      onInvalid: () => purchases?.invalidated(),
+    });
+    let purchases: Purchases | undefined = undefined;
+    purchases = parts.purchases({ host: native, provider, policies, profile });
     await profile.load();
     await purchases.resume();
     const service = withCurrentProfile(profile, {

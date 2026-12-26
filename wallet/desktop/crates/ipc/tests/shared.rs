@@ -99,9 +99,18 @@ fn codes_and_states_are_those_of_typescript() {
     }
 }
 
+/// The temporary folder of macOS is so long that the path of a socket in it does not fit.
+fn short_home() -> tempfile::TempDir {
+    if cfg!(unix) {
+        tempfile::tempdir_in("/tmp").unwrap()
+    } else {
+        tempfile::tempdir().unwrap()
+    }
+}
+
 #[tokio::test]
 async fn one_wallet_for_one_installation() {
-    let home = tempfile::tempdir().unwrap();
+    let home = short_home();
     let endpoint = Endpoint::new(home.path(), &Name::random());
     let _listener = endpoint.bind().unwrap();
     assert!(matches!(endpoint.bind(), Err(BindError::AlreadyRunning)));
@@ -114,7 +123,7 @@ mod unix {
 
     #[tokio::test]
     async fn starts_after_a_crash() {
-        let home = tempfile::tempdir().unwrap();
+        let home = short_home();
         let endpoint = Endpoint::new(home.path(), &Name::random());
         let run = home.path().join(".youknow/run");
         std::fs::create_dir_all(&run).unwrap();
@@ -129,7 +138,7 @@ mod unix {
 
     #[tokio::test]
     async fn refuses_a_folder_that_others_can_reach() {
-        let home = tempfile::tempdir().unwrap();
+        let home = short_home();
         let endpoint = Endpoint::new(home.path(), &Name::random());
         drop(endpoint.bind().unwrap());
         let run = home.path().join(".youknow/run");
