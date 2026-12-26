@@ -73,4 +73,4 @@ git mv worker/src/main.ts docs/example.md
 git commit -qm rename
 check "changed worker-chain worker-image"
 check "changed worker-chain worker-image" $'worker/notes.md\nexample.ts'
-check "$all" contracts/src/Other.sol worker/src/other.ts deploy/compose.yaml
+check "changed contracts worker-chain site-image worker-image" contracts/src/Other.sol worker/src/other.ts deploy/compose.yaml
