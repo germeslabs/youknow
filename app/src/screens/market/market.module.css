@@ -269,49 +269,12 @@
 	align-items: baseline;
 	gap: 6px 28px;
 }
-.list {
-	border-top: 1.5px solid #17174a;
-}
-.list li {
-	border-bottom: 1px solid #d3dbd9;
-}
-.row {
-	display: grid;
-	grid-template-columns:
-		44px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr)
-		16px;
-	gap: 16px;
-	align-items: center;
-	min-height: 70px;
-	padding: 10px 0;
-}
-.rowShort {
-	grid-template-columns:
-		44px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.9fr)
-		16px;
-}
-.row:hover {
-	background: linear-gradient(
-		90deg,
-		transparent,
-		rgb(23 23 74 / 0.06) 8% 92%,
-		transparent
-	);
-}
-.row > span:not(.mark, .go) {
-	display: grid;
-}
-.row small,
 .bars small,
 .tiles small {
 	color: #4f5370;
 }
 .right {
 	text-align: right;
-}
-.go {
-	color: #4f5370;
-	font-size: 20px;
 }
 .mark {
 	position: relative;
@@ -374,26 +337,6 @@
 }
 .bars small {
 	font-size: 14px;
-}
-/* The whole width is every deal. */
-.track {
-	height: 18px;
-	background: rgb(23 23 74 / 0.06);
-}
-.track i {
-	--blend: linear-gradient(90deg, #2b34b5, #c8607a);
-	display: block;
-	height: 18px;
-	background: var(--blend);
-}
-.track i {
-	mask:
-		linear-gradient(black, black) right / 2.25px 100% no-repeat,
-		repeating-linear-gradient(
-			135deg,
-			rgb(0 0 0 / 0.6) 0 1px,
-			transparent 1px 5.6px
-		);
 }
 
 /* How each seller did */
@@ -813,12 +756,6 @@
 		gap: 34px;
 		padding-block: 30px 48px;
 	}
-	.row,
-	.rowShort {
-		grid-template-columns: 40px minmax(0, 1fr) auto;
-		gap: 12px;
-		min-height: 74px;
-	}
 	.mark {
 		width: 40px;
 		height: 40px;
@@ -833,9 +770,6 @@
 	}
 	.bars.barsNarrow a {
 		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
-	}
-	.track {
-		display: none;
 	}
 	.bars .mark {
 		width: 32px;
