@@ -103,20 +103,20 @@ function expectOpens(link: HTMLElement, path: string) {
 	expect(window.location.pathname).toBe(path);
 }
 
-it("opens a forecast on sale and lists the rest after Show all", () => {
+it("opens a forecast on sale and lists the rest on demand", () => {
 	// The prices of the chart are not asked for.
 	vi.stubGlobal("fetch", () => new Promise(() => {}));
 	render(
-		<Page forecasts={7}>
+		<Page forecasts={12}>
 			<Deals />
 		</Page>,
 	);
 	const rows = () => screen.getAllByRole("link", { name: /Forecast for/ });
-	expect(rows()).toHaveLength(5);
+	expect(rows()).toHaveLength(10);
 	const row = rowOf(/^Bull ?Ours .* 1 buyer 3 of 4 left 0\.05 USDC a copy/);
 	expect(rows()[0]).toBe(row);
-	fireEvent.click(screen.getByRole("button", { name: "Show all 7" }));
-	expect(rows()).toHaveLength(7);
+	fireEvent.click(screen.getByRole("button", { name: "Show 2 more" }));
+	expect(rows()).toHaveLength(12);
 	expectOpens(row, "/deals/forecast-1-000000");
 });
 
@@ -126,7 +126,8 @@ it("opens a buyer from any part of the row", () => {
 			<Buyers />
 		</Page>,
 	);
-	const row = rowOf(/1 forecast bought 0 of 0 paid extra 0\.00 USDC/);
+	const row = within(screen.getByRole("table")).getByRole("link");
+	expect(row.closest("tr")?.textContent).toMatch(/^0x0000…0099…1………$/);
 	expectOpens(row, `/deals/buyer-${buyer}`);
 });
 

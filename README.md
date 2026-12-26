@@ -82,6 +82,7 @@ The court market is a separate contract with its own [command-line script](contr
 | `contracts/` | Smart contracts (Foundry) |
 | `shared/` | Code and data used by the other parts: ABIs, addresses, database tables, common functions |
 | `deploy/` | Docker image of the site, Compose file and server setup |
+| `site/` | Presentation site, https://youknow.markets |
 | `docs/` | Project documentation |
 | `docs/court-cases/` | Deals judged by a Kleros court on Gnosis mainnet: files, transactions, results |
 | `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
@@ -104,6 +105,9 @@ The Next.js code in `app/` started from `next-starter`, a generic template that 
 hackathon. It covers the folder structure, tooling, UI primitives and a health endpoint, and has no product logic. The tooling, logger and polling loop
 in `worker/` started from `latest-node-boilerplate`, another generic template of the same kind. The product is built on
 top of them during the event.
+
+The presentation site in `site/` was first published on 25 December 2026, before the hackathon, and was updated during it.
+It explains the idea and has no product code.
 
 ## License
 

@@ -4,11 +4,13 @@
 //! gets a `View` and may press a few buttons, see `capabilities/main.json`.
 
 mod clients;
+mod dialogs;
 mod screen;
 mod settings;
 mod view;
 
 pub use clients::{Offers, ShownClient, Written};
+pub use dialogs::SystemDialogs;
 pub use screen::{Screen, Window};
 pub use settings::Settings;
 pub use view::{Account, Asker, Outcome, PendingRequest, View};
