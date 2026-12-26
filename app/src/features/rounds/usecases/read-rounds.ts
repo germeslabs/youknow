@@ -1,0 +1,168 @@
+import type { Deployment, RoundPhase } from "@youknow/shared";
+import { notFound } from "#/core/errors/app-error";
+import {
+	type Entry,
+	type EntryRecord,
+	type Position,
+	phaseOf,
+	type Round,
+	type RoundRecord,
+	toEntry,
+	toRound,
+} from "../domain/round";
+import type { RoundStore } from "../ports/round-store";
+
+type Hex = `0x${string}`;
+
+export type ReadRoundsDeps = {
+	markets: readonly Pick<Deployment, "chainId" | "market">[];
+	store: RoundStore;
+	/** Time of the latest block: the contract compares with the same time. */
+	loadNow: () => Promise<bigint>;
+	/** Whether the server can deliver the forecast of an entry. */
+	hasEnvelope: (entry: {
+		chainId: number;
+		market: Hex;
+		roundId: bigint;
+		seller: Hex;
+		commitHash: Hex;
+	}) => Promise<boolean>;
+};
+
+/** `asOf` is the time in the chain up to which the data is complete. Null when nothing was read yet. */
+type AsOf = { asOf: number | null };
+type Paged = { nextCursor: Position | null };
+
+export const PAGE_SIZE = 50;
+
+export async function listRounds(
+	{ markets, store, loadNow }: ReadRoundsDeps,
+	filter: {
+		phases?: readonly RoundPhase[] | undefined;
+		symbol?: string | undefined;
+		cursor?: Position | undefined;
+	},
+): Promise<{ items: Round[] } & Paged & AsOf> {
+	if (markets.length === 0) return { items: [], nextCursor: null, asOf: null };
+	const asOf = await completeUpTo(store, markets);
+	const now = await loadNow();
+	const items: Round[] = [];
+	let after = filter.cursor;
+	while (true) {
+		const records = await store.listRounds({ after, limit: PAGE_SIZE });
+		for (const record of records) {
+			const round = toRound(record, now);
+			const isWanted =
+				isServed(markets, record) &&
+				(!filter.phases || filter.phases.includes(round.phase)) &&
+				(!filter.symbol ||
+					round.assets.some(({ symbol }) => symbol === filter.symbol));
+			if (!isWanted) continue;
+			// One more than a page exists, so there is a next page.
+			if (items.length === PAGE_SIZE)
+				return { items, nextCursor: after ?? null, asOf };
+			items.push(round);
+			after = record.position;
+		}
+		if (records.length < PAGE_SIZE) return { items, nextCursor: null, asOf };
+		after = records.at(-1)?.position;
+	}
+}
+
+export async function readRound(
+	deps: ReadRoundsDeps,
+	id: { chainId: number; market: Hex; roundId: bigint },
+	cursor?: Position,
+): Promise<Round & { entries: Entry[] } & Paged & AsOf> {
+	const { store, loadNow } = deps;
+	const asOf = await completeUpTo(store, [servedMarket(deps, id)]);
+	const record = await store.getRound(id.chainId, id.market, id.roundId);
+	if (!record)
+		throw notFound(
+			"There is no such round. A new one appears about 10 seconds after it was opened",
+			"rounds.unknown_round",
+		);
+	const round = toRound(record, await loadNow());
+	const records = await store.listEntries(record, {
+		after: cursor,
+		limit: PAGE_SIZE + 1,
+	});
+	const page = records.slice(0, PAGE_SIZE);
+	return {
+		...round,
+		entries: await Promise.all(
+			page.map((entry) => describeEntry(deps, entry, round.phase)),
+		),
+		nextCursor:
+			records.length > PAGE_SIZE ? (page.at(-1)?.position ?? null) : null,
+		asOf,
+	};
+}
+
+export async function readEntry(
+	deps: ReadRoundsDeps,
+	id: { chainId: number; market: Hex; entryId: bigint },
+): Promise<Entry & AsOf> {
+	const { store, loadNow } = deps;
+	const asOf = await completeUpTo(store, [servedMarket(deps, id)]);
+	const entry = await store.getEntry(id.chainId, id.market, id.entryId);
+	if (!entry)
+		throw notFound(
+			"There is no such entry. A new one appears about 10 seconds after it was made",
+			"rounds.unknown_entry",
+		);
+	const round = await store.getRound(
+		id.chainId,
+		id.market,
+		BigInt(entry.roundId),
+	);
+	if (!round)
+		throw new Error(`Entry ${entry.entryId} is stored without its round`);
+	const phase = phaseOf(round, await loadNow());
+	return { ...(await describeEntry(deps, entry, phase)), asOf };
+}
+
+async function describeEntry(
+	{ hasEnvelope }: ReadRoundsDeps,
+	record: EntryRecord,
+	phase: RoundPhase,
+): Promise<Entry> {
+	const { chainId, market, roundId, committed } = record;
+	const envelopeReady = await hasEnvelope({
+		chainId,
+		market,
+		roundId: BigInt(roundId),
+		seller: committed.seller,
+		commitHash: committed.commitHash,
+	});
+	return toEntry(record, phase, envelopeReady);
+}
+
+type Market = Pick<Deployment, "chainId" | "market">;
+
+export function isServed(
+	markets: readonly Market[],
+	{ chainId, market }: Pick<RoundRecord, "chainId" | "market">,
+): boolean {
+	return markets.some(
+		(served) => served.chainId === chainId && served.market === market,
+	);
+}
+
+function servedMarket({ markets }: ReadRoundsDeps, market: Market): Market {
+	if (isServed(markets, market)) return market;
+	throw notFound("We do not serve this market", "rounds.unknown_market");
+}
+
+/** Read before the data: what is stored in between only makes the answer newer than it says. */
+export async function completeUpTo(
+	store: Pick<RoundStore, "getCaughtUpTo">,
+	markets: readonly Market[],
+): Promise<number | null> {
+	const times = await Promise.all(
+		markets.map(({ chainId, market }) => store.getCaughtUpTo(chainId, market)),
+	);
+	return times.reduce((oldest, time) =>
+		oldest === null || time === null ? null : Math.min(oldest, time),
+	);
+}

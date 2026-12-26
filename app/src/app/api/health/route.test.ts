@@ -1,25 +1,47 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openDatabase } from "@youknow/shared/db";
 import { afterEach, expect, it, vi } from "vitest";
 import { GET } from "./route";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+	vi.unstubAllEnvs();
+	vi.useRealTimers();
+});
 
 it("reports that a variable is set without exposing its value", async () => {
 	vi.stubEnv("DEPLOY_CHECK", "some-value");
 
-	expect(await GET().json()).toEqual({ status: "ok", deployCheck: true });
+	expect(await GET().json()).toMatchObject({
+		status: "ok",
+		deployCheck: true,
+	});
 });
 
-it("answers when the database can be read", async () => {
+it("shows how long the slowest loop is silent and how far events are behind", async () => {
+	const path = join(mkdtempSync(join(tmpdir(), "health-")), "app.sqlite");
 	vi.stubEnv("DATA_STORE", "sqlite");
-	vi.stubEnv(
-		"SQLITE_PATH",
-		join(mkdtempSync(join(tmpdir(), "health-")), "app.sqlite"),
-	);
+	vi.stubEnv("SQLITE_PATH", path);
+	vi.useFakeTimers({ now: 1_000_000 });
 
-	expect(await GET().json()).toMatchObject({ status: "ok" });
+	expect(await GET().json()).toEqual({
+		status: "ok",
+		deployCheck: false,
+		workerSilentSeconds: null,
+		eventsBehindSeconds: null,
+	});
+
+	const db = openDatabase(path);
+	db.exec(`INSERT INTO worker_status (name, updated_at)
+		VALUES ('lease', 1000), ('relayer', 990000), ('events', 940000)`);
+	db.exec("INSERT INTO cursors VALUES (84532, '0x', 1, 700)");
+	db.close();
+	expect(await GET().json()).toMatchObject({
+		status: "ok",
+		workerSilentSeconds: 60,
+		eventsBehindSeconds: 300,
+	});
 });
 
 it("fails when the database cannot be read", () => {
