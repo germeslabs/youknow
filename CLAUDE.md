@@ -14,6 +14,7 @@ Everything in this repository is in English: code, comments, documentation, comm
 - `shared/`: only what the contracts, the app and the worker must agree on, such as ABIs, deployed addresses, database tables and common functions.
 - `deploy/`: server setup and deployment files.
 - `docs/specs/`: specifications. Read the relevant one before changing code, and update it in the same pull request when behavior changes.
+- `docs/design/`: the prototype of the site and the journey map, described in `docs/specs/site.md`. Large generated HTML files: open them in a browser, do not read them whole.
 
 Remove a folder's `.gitkeep` when you add its first real file.
 
