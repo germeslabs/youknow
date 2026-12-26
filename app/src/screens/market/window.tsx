@@ -80,19 +80,21 @@ export function CardWindow({ mcpAddress }: { mcpAddress: string }) {
 				}
 				description={view.isConnecting ? undefined : card?.description}
 				mark={view.isConnecting ? undefined : card?.mark}
-				className="gap-5 md:top-0 md:right-0 md:bottom-0 md:left-auto md:h-dvh md:max-h-none md:w-[480px] md:max-w-full md:translate-none md:rounded-none md:px-7 md:data-[state=open]:slide-in-from-right-8"
+				placement="right"
+				back={
+					hasBack ? (
+						<Button
+							variant="link"
+							size="sm"
+							className="-mt-2 justify-self-start"
+							onClick={back}
+						>
+							<Icon name="arrow-left" />
+							Back
+						</Button>
+					) : null
+				}
 			>
-				{hasBack ? (
-					<Button
-						variant="link"
-						size="sm"
-						className="-order-1 -mt-2 -mb-3 justify-self-start"
-						onClick={back}
-					>
-						<Icon name="arrow-left" />
-						Back
-					</Button>
-				) : null}
 				{view.isConnecting ? (
 					<Connect mcpAddress={mcpAddress} />
 				) : (

@@ -1,6 +1,6 @@
 # W01 · Define package boundaries, contracts and CI
 
-Draft implementation specification. No feature or release evidence is included in this document.
+Implementation specification. What is built is in [local-contract.md](local-contract.md).
 
 **Ready for acceptance after** [Layout PR 143](https://github.com/germeslabs/youknow/pull/143)
 

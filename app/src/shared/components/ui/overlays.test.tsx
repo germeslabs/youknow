@@ -6,6 +6,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -53,6 +54,70 @@ it("names a dialog, closes it with Escape and returns the focus", async () => {
 	expect(screen.queryByRole("dialog")).toBeNull();
 	await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
+
+function RightPanel() {
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<button type="button" onClick={() => setOpen(true)}>
+				Open
+			</button>
+			<Dialog open={open} onOpenChange={setOpen}>
+				<DialogContent
+					placement="right"
+					title="Meridian"
+					description="A seller"
+					back={<button type="button">Back</button>}
+				>
+					<button type="button">Ask</button>
+				</DialogContent>
+			</Dialog>
+		</>
+	);
+}
+
+function openRightPanel() {
+	render(<RightPanel />);
+	const opener = screen.getByRole("button", { name: "Open" });
+	opener.focus();
+	fireEvent.click(opener);
+	return { opener, panel: screen.getByRole("dialog", { name: "Meridian" }) };
+}
+
+it("describes a panel on the right and keeps Tab inside it", () => {
+	const { panel } = openRightPanel();
+	const description = panel.getAttribute("aria-describedby") ?? "";
+	expect(document.getElementById(description)?.textContent).toBe("A seller");
+	const buttons = within(panel).getAllByRole("button");
+	expect(
+		buttons.map((button) => button.ariaLabel ?? button.textContent),
+	).toEqual(["Back", "Close", "Ask"]);
+	const [first, , last] = buttons;
+	last?.focus();
+	fireEvent.keyDown(panel, { key: "Tab" });
+	expect(document.activeElement).toBe(first);
+	fireEvent.keyDown(panel, { key: "Tab", shiftKey: true });
+	expect(document.activeElement).toBe(last);
+});
+
+it.each(["Escape", "Close", "a press outside"])(
+	"closes a panel on the right with %s and returns the focus",
+	async (way) => {
+		const { opener, panel } = openRightPanel();
+		if (way === "Escape") fireEvent.keyDown(panel, { key: "Escape" });
+		else if (way === "Close")
+			fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		else {
+			// Radix listens for a press only after the one that opened the window.
+			await new Promise((resolve) => setTimeout(resolve));
+			const overlay = document.querySelector("[data-slot=dialog-overlay]");
+			fireEvent.pointerDown(overlay as Element);
+			fireEvent.click(overlay as Element);
+		}
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(document.activeElement).toBe(opener));
+	},
+);
 
 function renderQuestion() {
 	const confirm = vi.fn();
