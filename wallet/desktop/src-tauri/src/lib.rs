@@ -5,12 +5,14 @@
 
 mod clients;
 mod consent;
+mod dialogs;
 mod screen;
 mod settings;
 mod view;
 
 pub use clients::{Offers, ShownClient, Written};
 pub use consent::{ConsentDesk, ConsentScreen, Decision, Serial, serve_page};
+pub use dialogs::SystemDialogs;
 pub use screen::{Screen, Window};
 pub use settings::Settings;
 pub use view::{Account, Asker, Outcome, PendingRequest, View};
