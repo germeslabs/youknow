@@ -77,7 +77,9 @@ export function createRounds(deps: {
     now: Date.now,
   });
   // Not the look of the relayer: the two loops run at the same time and pause at different moments.
-  const marks = createMarks({ entries: createLook() });
+  const marks = createMarks({
+    entries: createEntryLook({ reader, deployments, onError, now: Date.now }),
+  });
   return {
     organizer,
     marks,
