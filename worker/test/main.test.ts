@@ -1,15 +1,13 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { text } from "node:stream/consumers";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deployments, youKnowMarketAbis } from "@youknow/shared";
-import { decodeFunctionData, encodeAbiParameters, type Hex } from "viem";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { startStubNode } from "./stub-node";
 
 /** Runs the built file, the same one that goes into the image. */
 const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
@@ -18,43 +16,13 @@ let node: Server;
 
 beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), "youknow-worker-"));
-  node = startNode();
+  node = startStubNode(0, "127.0.0.1");
   await once(node, "listening");
 });
 afterEach(() => {
   node.close();
   rmSync(folder, { recursive: true });
 });
-
-/**
- * The built file has the real deployments.json inside and checks its markets at the start. This node says that they are
- * all there, so the test needs no network, whatever the file lists. It refuses every other question, and the loops only
- * log that.
- */
-function startNode() {
-  const answer = (method: string, params: { to: Hex; data: Hex }[]): Hex | undefined => {
-    if (method === "eth_chainId") {
-      return `0x${(deployments.current?.chainId ?? 84532).toString(16)}`;
-    }
-    if (method === "eth_getCode") return "0x01";
-    const call = params[0];
-    const market = deployments.all.find((deployment) => deployment.market === call?.to);
-    if (method !== "eth_call" || !call || !market) return undefined;
-    const { functionName } = decodeFunctionData({
-      abi: youKnowMarketAbis[market.abi],
-      data: call.data,
-    });
-    if (functionName !== "usdc" && functionName !== "priceSource") return undefined;
-    return encodeAbiParameters([{ type: "address" }], [market[functionName]]);
-  };
-  return createServer(async (request, response) => {
-    const { id, method, params } = JSON.parse(await text(request));
-    const result = answer(method, params ?? []);
-    const error = { code: -32601, message: "not in this test" };
-    response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({ jsonrpc: "2.0", id, ...(result ? { result } : { error }) }));
-  }).listen(0, "127.0.0.1");
-}
 
 function start(env: Record<string, string>) {
   // An empty working directory: the file must not need node_modules.

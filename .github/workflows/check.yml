@@ -73,9 +73,13 @@ jobs:
         if: needs.changes.outputs.worker-image != 'false'
       - name: The worker starts in its container and stops cleanly
         if: needs.changes.outputs.worker-image != 'false'
+        # The network is closed, so a public node that is down cannot fail this check: a failure stops the site's deployment.
         run: |
-          docker run -d --name worker --init -v data:/data -e SQLITE_PATH=/data/app.sqlite worker
-          timeout 30 sh -c 'until docker logs worker | grep "worker started"; do sleep 1; done'
+          docker network create --internal closed
+          docker run -d --name node --init --network closed -v "$PWD:/repo:ro" worker node /repo/worker/test/stub-node.ts
+          docker run -d --name worker --init --network closed -v data:/data -e SQLITE_PATH=/data/app.sqlite \
+            -e BASE_SEPOLIA_RPC_URL=http://node:8545 worker
+          timeout 30 sh -c 'until docker logs worker | grep "worker started"; do sleep 1; done' || { docker logs node; docker logs worker; exit 1; }
           docker stop -t 40 worker
           docker logs worker
           test "$(docker inspect -f '{{.State.ExitCode}}' worker)" = 0

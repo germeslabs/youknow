@@ -1,6 +1,6 @@
 # Worker: reading events
 
-Status: approved. Built, except for the events of a real deployment: there is none yet.
+Status: approved. Built. The market is deployed, but the worker has not read its events yet.
 
 The event reader is one of the four loops of the worker. It copies the events of the market contract into the database,
 where the site, the API and the MCP server read lists and history. The worker itself needs it for one thing: the list of
