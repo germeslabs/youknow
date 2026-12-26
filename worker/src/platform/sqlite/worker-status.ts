@@ -35,6 +35,14 @@ export function releaseLease(db: SqliteDatabase, holder: string): void {
   db.prepare("DELETE FROM worker_status WHERE name = 'lease' AND holder = ?").run(holder);
 }
 
+/** Deletes the rows of loops that do not run in this worker. Otherwise they would look like loops that hang. */
+export function forgetOtherLoops(db: SqliteDatabase, loops: string[]): void {
+  const names = JSON.stringify(["lease", ...loops]);
+  db.prepare("DELETE FROM worker_status WHERE name NOT IN (SELECT value FROM json_each(?))").run(
+    names,
+  );
+}
+
 /** Records that a loop has completed a step. */
 export function saveStep(db: SqliteDatabase, loop: string, now: number): void {
   db.prepare(

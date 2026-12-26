@@ -1,7 +1,7 @@
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
-import { LEASE_MS, renewLease, takeLease } from "#/platform/sqlite/worker-status";
+import { LEASE_MS, renewLease, saveStep, takeLease } from "#/platform/sqlite/worker-status";
 import { runWorker } from "./run-worker";
 
 const timing = { leaseRetryMs: 1, leaseRenewMs: 1, stopTimeoutMs: 1_000 };
@@ -37,6 +37,16 @@ it("keeps the other loops running when one fails, and records only completed ste
   stop.abort();
   expect(await worker).toBe("stopped");
   expect(rows()).toEqual(["healthy"]);
+});
+
+it("deletes the rows of loops that do not run, so that they do not look like hanging ones", async () => {
+  saveStep(db, "relayer", 1);
+  const stop = new AbortController();
+  const worker = runWorker({ db, logger, loops: [loop("events")], timing }, stop.signal);
+
+  await vi.waitFor(() => expect(rows()).toEqual(["events", "lease"]));
+  stop.abort();
+  await worker;
 });
 
 it("holds the lease until the step in flight has finished", async () => {

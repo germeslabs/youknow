@@ -4,6 +4,7 @@ import type { SqliteDatabase } from "@youknow/shared/db";
 import type { Logger } from "#/platform/logging/logger";
 import { startLoop } from "#/platform/runtime/loop";
 import {
+  forgetOtherLoops,
   holdsLease,
   releaseLease,
   renewLease,
@@ -55,6 +56,11 @@ export async function runWorker(
     release();
     return "stopped";
   }
+
+  forgetOtherLoops(
+    db,
+    loops.map((loop) => loop.name),
+  );
 
   const leaseLost = new AbortController();
   let renewedAt = now();
