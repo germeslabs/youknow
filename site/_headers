@@ -1,0 +1,4 @@
+/earnings.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache, max-age=0
+  Content-Type: application/json; charset=utf-8

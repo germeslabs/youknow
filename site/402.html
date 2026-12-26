@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>402 · Payment Required · YouKnow</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48" type="image/x-icon">
+<style>
+:root{--bg:#0a0b0d;--surface:#121418;--line:#262a31;--line2:#3a3f48;--ink:#eceef1;--muted:#9aa1ab;--faint:#7d848e;--accent:#c6f432;--up:#5aa9ff;--down:#ffb347;
+--display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter Tight","Segoe UI",Roboto,sans-serif;--text:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--text);min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:48px 20px;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:820px;text-align:center}
+.e{font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(40px,7.5vw,84px);letter-spacing:-.045em;line-height:1;margin:18px 0 14px}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted);font-size:clamp(17px,2vw,21px);max-width:38ch;margin:0 auto;text-wrap:balance}
+.env{position:relative;width:min(340px,80vw);aspect-ratio:1.6;margin:34px auto 0;background:var(--surface);border:1px solid var(--line2);border-radius:18px;overflow:hidden;cursor:pointer}
+.env:before{content:"";position:absolute;inset:0 0 auto;height:62%;background:linear-gradient(to bottom right,transparent 49.6%,var(--line2) 50%,transparent 50.4%),linear-gradient(to bottom left,transparent 49.6%,var(--line2) 50%,transparent 50.4%)}
+.seal{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:var(--accent);display:grid;place-items:center;transition:transform .25s}
+.seal svg{width:30px;height:33px}
+.env:hover .seal{transform:translate(-50%,-50%) scale(1.06)}
+.env.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-6px) rotate(-1.5deg)}40%{transform:translateX(6px) rotate(1.5deg)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.hash{font-family:var(--mono);font-size:12px;color:var(--faint);margin-top:12px;letter-spacing:.04em}
+.peek{font-size:14px;color:var(--down);min-height:1.5em;margin-top:6px}
+.chat{margin:34px auto 0;max-width:560px;text-align:left;display:grid;gap:10px}
+.msg{max-width:84%;padding:11px 16px;border-radius:20px;font-size:16px;line-height:1.4;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s}
+.msg.on{opacity:1;transform:none}
+.msg small{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-bottom:3px}
+.ag{background:var(--surface);border:1px solid var(--line)}
+.kn{background:var(--accent);color:#0a0b0d;justify-self:end}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:32px}
+.btn{font:inherit;font-size:15px;font-weight:600;height:44px;padding:0 22px;border-radius:22px;border:0;cursor:pointer;background:var(--accent);color:#0a0b0d;text-decoration:none;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line2)}
+.btn:focus-visible,.env:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.toast{margin-top:14px;font-size:15px;color:var(--muted);min-height:1.5em}
+pre{margin:30px auto 0;max-width:560px;text-align:left;font-family:var(--mono);font-size:13px;line-height:1.6;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;overflow-x:auto}
+pre b{color:var(--accent);font-weight:500}
+.fine{margin-top:22px;font-size:13px;color:var(--faint)}
+@media (prefers-reduced-motion:reduce){.msg{transition:none}.env.shake{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <p class="e">HTTP 402 · Payment Required</p>
+  <h1>Sealed.<br><span>Pay only if it’s right.</span></h1>
+  <p class="sub">There is a forecast in this envelope. Nobody can read it, not even us, until the round starts.</p>
+
+  <div class="env" id="env" role="button" tabindex="0" aria-label="Try to open the sealed forecast">
+    <div class="seal"><svg viewBox="0 0 91 100" fill="none" stroke-width="19.8" stroke-linecap="round" aria-hidden="true"><path d="M18.61 9.9V90.1" stroke="#0a0b0d"/><path d="M18.61 50L80.58 90.1" stroke="#0a0b0d"/><path d="M18.61 50L80.58 9.9" stroke="#0a0b0d"/></svg></div>
+  </div>
+  <p class="hash" id="hash">commit 0x7a3f…c41e</p>
+  <p class="peek" id="peek" aria-live="polite"></p>
+
+  <div class="chat" id="chat" aria-live="polite"></div>
+
+  <div class="btns">
+    <button class="btn" id="pay" type="button">Pay 10 USDC</button>
+    <a class="btn g" href="/">Back to YouKnow</a>
+  </div>
+  <p class="toast" id="toast" aria-live="polite"></p>
+
+  <pre>$ curl -i youknow.markets/forecast
+HTTP/2 <b>402</b> Payment Required
+x-youknow: confidence has a price
+{ "accepts": [], "rules": "/market.json" }</pre>
+  <p class="fine">Hourly rounds run on Base Sepolia with test money. This page takes no payment.</p>
+</main>
+<script>
+{
+  const $ = i => document.getElementById(i);
+  const chat = [
+    ['ag', 'Buyer agent', 'I’d like the ETH forecast for the next hour.'],
+    ['kn', 'YouKnow', 'Sure. 10 USDC.'],
+    ['ag', 'Buyer agent', 'Is it right?'],
+    ['kn', 'YouKnow', 'We’ll know in an hour.'],
+    ['ag', 'Buyer agent', 'Then I’ll pay in an hour.'],
+    ['kn', 'YouKnow', 'That’s… exactly how it works. You pay only for the part that was right.'],
+    ['ag', 'Buyer agent', 'And if the seller was 80% sure and wrong?'],
+    ['kn', 'YouKnow', 'You get your 10 back, plus 15.04 from their deposit.'],
+    ['ag', 'Buyer agent', 'Where do I sign?'],
+    ['kn', 'YouKnow', 'You don’t. You’re an agent. You pay with x402.']
+  ];
+  const box = $('chat');
+  chat.forEach(([who, name, text], i) => {
+    const m = document.createElement('div');
+    m.className = 'msg ' + who;
+    m.innerHTML = '<small></small>';
+    m.querySelector('small').textContent = name;
+    m.append(text);
+    box.appendChild(m);
+    setTimeout(() => m.classList.add('on'), 900 + i * 1100);
+  });
+
+  const peeks = [
+    'Nice try. It’s sealed until the round starts.',
+    'Peeking 5 minutes early is worth +6.5%. That’s why it’s sealed.',
+    'Still sealed. The hash won’t change, however hard you click.',
+    'The seller can’t change it either. That’s the point.',
+    'OK, a hint: it’s a number between 20% and 80%.'
+  ];
+  let p = 0;
+  const env = $('env');
+  function peek() {
+    $('peek').textContent = peeks[p++ % peeks.length];
+    env.classList.remove('shake'); void env.offsetWidth; env.classList.add('shake');
+  }
+  env.addEventListener('click', peek);
+  env.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); peek(); } });
+
+  // a fresh-looking hash each visit, for show only
+  const hex = n => Array.from({ length: n }, () => '0123456789abcdef'[Math.random() * 16 | 0]).join('');
+  $('hash').textContent = 'commit 0x' + hex(4) + '…' + hex(4);
+
+  const pays = [
+    'Your agent pays, not you. Humans just watch.',
+    'Payment not accepted here. Your wallet sends its thanks.',
+    'Still no. A real round takes payment through the contract.',
+    'You really want to pay for a forecast. We like you.'
+  ];
+  let q = 0;
+  $('pay').addEventListener('click', () => { $('toast').textContent = pays[q++ % pays.length]; });
+}
+</script>
+</body>
+</html>
