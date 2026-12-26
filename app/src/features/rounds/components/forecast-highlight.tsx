@@ -13,7 +13,7 @@ export function ForecastHighlight({
 	return (
 		<a
 			{...link}
-			className="block min-w-0 rounded-lg border border-line bg-white px-3.5 py-3 hover:border-ink"
+			className="block min-w-0 rounded-[8px] border border-line bg-white px-3.5 py-3 hover:border-ink"
 		>
 			{identity}
 		</a>
