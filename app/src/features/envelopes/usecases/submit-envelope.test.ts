@@ -1,6 +1,7 @@
 import { type Deployment, hashForecast } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { expect, it } from "vitest";
+import { createNodeCheck } from "#/platform/chain/node-check";
 import { createSqliteEnvelopeStore } from "../adapters/sqlite-envelope-store";
 import { MAX_ENVELOPES_PER_ROUND } from "../domain/envelope";
 import { type SubmitEnvelopeInput, submitEnvelope } from "./submit-envelope";
@@ -39,6 +40,7 @@ function setup(options: { now?: bigint; committed?: `0x${string}` } = {}) {
 					: undefined,
 			loadCommitHash: async () => options.committed,
 		},
+		checkNodeKnows: createNodeCheck(db),
 		store: createSqliteEnvelopeStore(db),
 		generateSalt: () => bytes32(String(++salts)),
 		clock: { now: () => new Date(0) },
@@ -46,6 +48,13 @@ function setup(options: { now?: bigint; committed?: `0x${string}` } = {}) {
 	return {
 		submit: (change: Partial<SubmitEnvelopeInput> = {}) =>
 			submitEnvelope(deps, { ...input, ...change }),
+		/** What the worker has read from the contract. */
+		seen: (name: string, roundId: string, account: string | null = null) =>
+			db
+				.prepare(
+					"INSERT INTO events VALUES (84532, ?, 1, 0, ?, 0, ?, ?, NULL, ?, '{}')",
+				)
+				.run(deployment.market, name, name, roundId, account),
 		rows: () => db.prepare("SELECT * FROM envelopes").all(),
 		fill: () => {
 			const insert = db.prepare(
@@ -94,6 +103,27 @@ it.each([
 ])("refuses %s", async (_, change, code) => {
 	const { submit, rows } = setup();
 	await expect(submit(change)).rejects.toMatchObject({ code });
+	expect(rows()).toHaveLength(0);
+});
+
+it("asks to repeat when the node is behind and does not know a round that the worker has seen", async () => {
+	const { submit, seen, rows } = setup();
+	seen("RoundOpened", "2");
+	await expect(submit({ roundId: 2n })).rejects.toMatchObject({
+		kind: "unavailable",
+		code: "chain.behind",
+	});
+	await expect(submit({ roundId: 3n })).rejects.toMatchObject({
+		kind: "not_found",
+		code: "envelopes.unknown_round",
+	});
+	expect(rows()).toHaveLength(0);
+});
+
+it("asks to repeat when the node does not know the entry of a late forecast yet", async () => {
+	const { submit, seen, rows } = setup({ now: 100n });
+	seen("ForecastCommitted", "1", input.seller);
+	await expect(submit()).rejects.toMatchObject({ code: "chain.behind" });
 	expect(rows()).toHaveLength(0);
 });
 
