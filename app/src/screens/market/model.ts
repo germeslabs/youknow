@@ -53,6 +53,10 @@ export type Account = {
 	coins: Map<string, { calls: number; rightCalls: number }>;
 };
 
+/** Only a list that also has somebody else marks our own agents. */
+export const hasOutside = (accounts: readonly Account[]) =>
+	accounts.some(({ isOurs }) => !isOurs);
+
 export type Market = {
 	/** The time of the data, in seconds since 1970. */
 	now: number;
@@ -274,6 +278,25 @@ export function bySeller(deals: readonly Deal[]) {
 /** The finished forecasts of a seller, oldest first. */
 export const pastOf = ({ entries }: Account) =>
 	entries.filter(({ score, round }) => score !== null && !round.isVoided);
+
+/** How sure the seller was on average, in percent, over the calls that count. */
+export function sureOf(seller: Account): number {
+	const chances = pastOf(seller).flatMap((entry) =>
+		callsOf(entry).flatMap((right, i) =>
+			right === null ? [] : (entry.probs?.[i] ?? []),
+		),
+	);
+	return (
+		sum(chances, (chance) => Math.max(chance, 100 - chance)) /
+		(chances.length || 1)
+	);
+}
+
+/** So many percent between what a seller says and how often it is right are not bad luck any more. */
+const TOO_SURE = 15;
+
+export const isTooSure = ({ share }: Account, sure: number) =>
+	sure - share >= TOO_SURE;
 
 /** What the buyers of a round got on top of their prices, in USDC. */
 export const extraOf = ({ deals }: Round) =>
