@@ -184,34 +184,36 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 	);
 }
 
-/** One mark for each of the last rounds with a call, the newest on the right. */
+/** How the last rounds with a call went, as one bar that nobody has to count. */
 function Form({ seller, className }: { seller: Account; className?: string }) {
 	const rounds = pastOf(seller)
-		.map((entry) => ({
-			key: entry.key,
-			calls: callsOf(entry).filter((right) => right !== null),
-		}))
-		.filter(({ calls }) => calls.length > 0)
-		.slice(-LAST)
-		.map(({ key, calls }) => ({
-			key,
-			look: calls.every(Boolean)
-				? styles.allRight
-				: calls.some(Boolean)
-					? styles.someRight
-					: styles.noneRight,
-		}));
-	const count = (look: string | undefined) =>
-		rounds.filter((round) => round.look === look).length;
+		.map((entry) => callsOf(entry).filter((right) => right !== null))
+		.filter((calls) => calls.length > 0)
+		.slice(-LAST);
+	const all = rounds.filter((calls) => calls.every(Boolean)).length;
+	const none = rounds.filter((calls) => !calls.some(Boolean)).length;
+	const parts = [
+		{ name: "all right", count: all, look: styles.allRight },
+		{
+			name: "partly right",
+			count: rounds.length - all - none,
+			look: styles.someRight,
+		},
+		{ name: "all wrong", count: none, look: styles.noneRight },
+	];
 	return (
 		<span
 			role="img"
-			aria-label={`Last ${plural(rounds.length, "round")}: ${count(styles.allRight)} all right, ${count(styles.someRight)} partly right, ${count(styles.noneRight)} all wrong`}
+			aria-label={`Last ${plural(rounds.length, "round")}: ${parts.map(({ name, count }) => `${count} ${name}`).join(", ")}`}
 			className={cn(styles.form, className)}
 		>
-			{rounds.map(({ key, look }) => (
-				<i key={key} className={look} />
-			))}
+			{parts.map(({ name, count, look }) =>
+				count ? (
+					<i key={name} className={look} style={{ flexGrow: count }}>
+						{count}
+					</i>
+				) : null,
+			)}
 		</span>
 	);
 }

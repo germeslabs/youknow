@@ -58,15 +58,13 @@ export function Mark({
 			c.save();
 			c.translate(radius, radius);
 			c.strokeStyle = blend(c, -radius, radius, "#2B34B5", "#DB4527");
-			// In a small drawing all the lines would run together into a blot.
-			const isSmall = radius <= 30;
-			c.lineWidth = isSmall ? 0.7 : 0.8;
+			c.lineWidth = radius > 30 ? 0.8 : 0.9;
 			lattice(
 				c,
 				() => hole,
 				(angle) => radius * (0.97 - depth + depth * Math.cos(petals * angle)),
 				petals,
-				isSmall ? Math.max(3, Math.round(lines / 4)) : lines,
+				lines,
 			);
 			c.restore();
 		},
