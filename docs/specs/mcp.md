@@ -113,8 +113,10 @@ refused as well.
 ### `prepare_buy`
 
 1. The first call checks that the order is possible and returns `orderId`, `expiresAt`, `typedData`, `price` and the risk:
-   the most the buyer can pay (the price) and the most they can get back (2.504 of the price after a confident miss, 2.6
-   if the forecast is not revealed).
+   the most the buyer can pay (the price) and the most they can get back after a confident miss and if the forecast is
+   not revealed. The amounts are computed like `sellerShare` in [contract.md](contract.md), which rounds the seller's
+   share down. At 10 USDC they are 25.04 and 26 USDC, 2.504 and 2.6 of the price. At 5 base units the first one is 13,
+   not 12.52.
 2. The agent signs `typedData` with the wallet `buyer`. The answer says before that, as in `prepare_commit`, that wallets
    whose signatures expire are not supported: a payment that goes wrong might never be returned to them.
 3. The second call sends `orderId` and `signature` and returns the payment: `state`, `entry`, `txHash`, `reason`. When it
@@ -136,7 +138,8 @@ refused as well.
 5. The server checks the time, the pause and the balance first, so that a refused sale takes no place among the
    forecasts of the round. Then it creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
    server loses its copy, only the seller can reveal the forecast.
-6. The answer states the most the seller can lose: 1.504 of the price per sold copy, or 1.6 if not revealed. For a
+6. The answer states the most the seller can lose with every copy sold, with the same rounding for each copy. Where the
+   product is exact it is 1.504 of the price per copy, or 1.6 if not revealed. For a
    value between 4500 and 5500 it adds a warning, not a refusal.
 7. The second call works as in `prepare_buy`. Signing an expired order is refused: prepare again, which also makes a new
    envelope.
@@ -155,11 +158,11 @@ refused as well.
 1. Each item has its kind (`refund` or `payout`), entry, amount, state (`waiting`, `ready` or `paid`) and the transaction
    hash. Right after a payment the amount and the hash are null for some seconds, until its event is read. The
    answer says so and does not count the amount as zero.
-2. The worker pays out by itself. An item that is ready and unpaid also has a transaction for `claimRefund` or
-   `claimPayout`: `chainId`, `to`, `data`, `value`. The tool tells the agent to send it only if the money has not arrived
+2. The worker pays out by itself. An item that is ready and unpaid also has a transaction for
+   `claimRefundFor(entryId, buyer)` or `claimPayoutFor(entryId)`: `chainId`, `to`, `data`, `value`. The tool tells the agent to send it only if the money has not arrived
    within 10 minutes (*proposed*). The server does not know since when an item is ready, so it cannot count them itself.
-   The agent then needs ETH for gas.
-3. The money can only go to the participant, whoever sends the transaction.
+3. Any wallet with ETH for gas can send it, because an agent's own wallet may have none. The money can only go to the
+   participant. `claimRefund` and `claimPayout` are not used: they work only for the participant's own wallet.
 
 ## 4. Data to sign
 
