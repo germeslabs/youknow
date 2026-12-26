@@ -2,9 +2,9 @@
 
 The Next.js app: site, API and MCP. The background worker is a separate application in [`worker/`](../worker/README.md).
 
-**What is here now started from a generic template, written before the hackathon** and copied from the private
-`next-starter` repository: a home page, `GET /api/health` and the building blocks below. The first product code, written
-during the event, is the MCP server in `src/features/mcp/`.
+**It started from a generic template, written before the hackathon** and copied from the private `next-starter`
+repository: a home page, `GET /api/health` and the building blocks below. The product code in `src/features/` is written
+during the event, by [backend.md](../docs/specs/backend.md) and [mcp.md](../docs/specs/mcp.md).
 
 Run from the repository root, with Node 24:
 
@@ -28,7 +28,7 @@ src/
   shared/         Domain-neutral UI primitives (shadcn/ui) and `cn`
 ```
 
-Product code goes into `src/features/<slice>/` and `src/screens/`, created with the first feature. See
+Product code goes into `src/features/<slice>/` and `src/screens/`. See
 [AGENTS.md](./AGENTS.md) for the layers, the import rules and how to add a slice.
 
 ## Configuration
@@ -37,13 +37,15 @@ Product code goes into `src/features/<slice>/` and `src/screens/`, created with 
 | ------------- | ----------------- | ----------------------------------------------------------- |
 | `DATA_STORE`  | `in-memory`       | `in-memory` (lost on restart, one process only) or `sqlite` |
 | `SQLITE_PATH` | `data/app.sqlite` | Needs a persistent disk, so not for serverless hosting      |
+| `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` | Node of the blockchain. Must not contain a paid key |
 | `DEPLOY_CHECK` | none | Any value makes `GET /api/health` answer `"deployCheck": true`; shows that the server sees its variables |
 
-`DATA_STORE` and `SQLITE_PATH` are validated, but nothing stores data yet.
+With `in-memory` the API has an empty database of its own: it shows no rounds, because the worker writes them to the file.
 
 ## MCP server
 
-`/api/mcp` is the MCP server for trading agents. So far it has one tool, `get_rules`. To connect:
+`/api/mcp` is the MCP server for trading agents. Its tools are described in
+[mcp.md](../docs/specs/mcp.md). To connect:
 
 ```sh
 claude mcp add --transport http youknow https://app.youknow.markets/api/mcp
