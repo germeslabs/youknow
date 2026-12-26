@@ -38,6 +38,7 @@ If the same user can reach credentials or approve with agent automation, mark th
 - **Policy.** Before every call the adapter also checks that Windows can keep generic credentials after a sign-out. A policy that forbids it is an error, never an empty store.
 - **Size.** A credential has at most 2560 bytes. The bytes are stored as they are, and a longer value is refused before the call.
 - **Owner check.** It uses `RequestVerificationForWindowAsync`, which needs Windows 11. No Windows Hello, a policy against it or a busy device is `isolation_unverified`. There is no weaker way instead. A cancelled dialog or too many failed attempts is `consent_declined`.
+  The adapter checks the session, cancellation and deadline before opening the dialog, on each poll and after receiving the answer. A lock observed while waiting invalidates the request even if the user unlocks the desktop later. A lock shorter than the polling interval can go unnoticed.
 
 Atomic imports, readback and partial writes belong to the vault of W05, and the tests of both crates cover them.
 
