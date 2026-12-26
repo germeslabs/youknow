@@ -1,5 +1,5 @@
 import { type Deployment, EntryStatus, RoundStatus } from "@youknow/shared";
-import { payOut, refund, type RoundAction } from "../domain/action";
+import { isClaimKey, payOut, refund, type RoundAction } from "../domain/action";
 import { revealDeadline } from "../domain/reveal";
 import type { ClaimAnswer, ClaimReader } from "../ports/claims";
 import type { ClosedEntry, EntryLook } from "./create-entry-look";
@@ -26,9 +26,11 @@ export function createClaims(deps: {
   const { entries, reader, reportProblem, onError } = deps;
   /** How often a contract has refused each claim, before or after sending. Starts again after a restart. */
   const failures = new Map<string, number>();
+  /** The nonces that are in `failures`. */
+  const reverted = new Set<number>();
   const isBlocked = ({ key }: RoundAction) => (failures.get(key) ?? 0) >= FAILURES_TO_BLOCK;
 
-  return async function chooseAction(state: {
+  async function chooseAction(state: {
     block: { number: bigint; timestampMs: number };
     isDelayed: (actionKey: string) => boolean;
   }): Promise<RoundAction | undefined> {
@@ -64,12 +66,20 @@ export function createClaims(deps: {
     entries.setIdle(next === undefined);
     if (!next) return undefined;
     const { key } = next.action;
-    return {
-      ...next.action,
-      onRejected: ({ reason }: { reason: string }) => countFailure(key, reason),
-      onReverted: () => countFailure(key, "mined, but reverted"),
-    };
-  };
+    return { ...next.action, onRejected: ({ reason }) => countFailure(key, reason) };
+  }
+
+  /**
+   * Takes every mined failure of the wallet. The key comes from the database, so it also counts a claim that was signed
+   * before a restart. A nonce counts once, although a chain reorganization can bring it back.
+   */
+  function onReverted({ actionKey, nonce }: { actionKey: string; nonce: number }): void {
+    if (!isClaimKey(actionKey) || reverted.has(nonce)) return;
+    reverted.add(nonce);
+    countFailure(actionKey, "mined, but reverted");
+  }
+
+  return { chooseAction, onReverted };
 
   function claimsOf(deployment: Deployment, { entryId, refunds, isPayoutReady }: ClaimAnswer) {
     const claims = refunds
