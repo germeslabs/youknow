@@ -1,0 +1,14 @@
+.git
+.github
+contracts
+deploy
+docs
+**/node_modules
+**/.next
+**/.env*
+**/*.env
+**/keystore
+**/keystores
+**/*.pem
+**/*.key
+**/*.sqlite*
