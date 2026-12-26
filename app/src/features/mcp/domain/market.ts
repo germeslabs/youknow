@@ -56,8 +56,12 @@ export type McpMarket = {
 	checkRate: (headers: Headers, kind: "read" | "write") => void;
 	describePurchase: (entry: Reference, buyer: Hex) => Promise<Purchase>;
 	prepareBuy: (entry: Reference, buyer: Hex) => Promise<OrderToSign>;
-	/** Waits up to 20 seconds. A repeat is safe and returns the same payment. */
-	submitOrder: (orderId: string, signature: Hex) => Promise<PaymentResult>;
+	/** Refuses an order of the other kind. Waits up to 20 seconds. A repeat is safe and returns the same payment. */
+	submitOrder: (
+		kind: "commit" | "buy",
+		orderId: string,
+		signature: Hex,
+	) => Promise<PaymentResult>;
 	openForecast: (request: {
 		entry: Reference;
 		buyer: Hex;

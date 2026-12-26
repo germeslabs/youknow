@@ -51,7 +51,7 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 			if (picked.step === 2) {
 				const { orderId, signature } = picked.fields;
 				return describePayment(
-					await market.submitOrder(orderId, toHex(signature)),
+					await market.submitOrder("buy", orderId, toHex(signature)),
 				);
 			}
 
