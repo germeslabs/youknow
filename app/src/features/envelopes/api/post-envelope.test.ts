@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { tooMany } from "#/core/errors/app-error";
 import { postEnvelope } from "./post-envelope";
 
 const commitHash = `0x${"4".repeat(64)}` as const;
@@ -15,13 +16,14 @@ const post = (value: unknown) =>
 		method: "POST",
 		body: typeof value === "string" ? value : JSON.stringify(value),
 	});
-const submit = vi.fn(async (input) => ({ ...input, commitHash }));
+const submitEnvelope = vi.fn(async (input) => ({ ...input, commitHash }));
+const deps = { checkRate: () => {}, submitEnvelope };
 
 it("answers with the hash only", async () => {
-	const response = await postEnvelope(submit, post(body));
+	const response = await postEnvelope(deps, post(body));
 	expect(response.status).toBe(200);
 	expect(await response.json()).toEqual({ commitHash });
-	expect(submit).toHaveBeenCalledWith({
+	expect(submitEnvelope).toHaveBeenCalledWith({
 		...body,
 		market: body.market.toLowerCase(),
 		roundId: 1n,
@@ -35,7 +37,7 @@ it.each([
 	["a missing salt", { salt: undefined }, "salt"],
 	["a short salt", { salt: "0xfeedbeef" }, "salt"],
 ])("names the wrong field without its value: %s", async (_, change, field) => {
-	const response = await postEnvelope(submit, post({ ...body, ...change }));
+	const response = await postEnvelope(deps, post({ ...body, ...change }));
 	const text = await response.text();
 	expect(response.status).toBe(400);
 	expect(text).toContain(field);
@@ -43,7 +45,7 @@ it.each([
 });
 
 it("refuses a body that is not JSON", async () => {
-	expect((await postEnvelope(submit, post("{"))).status).toBe(400);
+	expect((await postEnvelope(deps, post("{"))).status).toBe(400);
 });
 
 it("does not show or log an unexpected error with the forecast", async () => {
@@ -51,8 +53,25 @@ it("does not show or log an unexpected error with the forecast", async () => {
 	const broken = async () => {
 		throw new Error("disk is full");
 	};
-	const response = await postEnvelope(broken, post(body));
+	const response = await postEnvelope(
+		{ ...deps, submitEnvelope: broken },
+		post(body),
+	);
 	expect(response.status).toBe(500);
 	expect(await response.text()).not.toContain("disk");
 	expect(log).toHaveBeenCalledOnce();
+});
+
+it("does nothing above the rate limit and says when to come back", async () => {
+	submitEnvelope.mockClear();
+	const checkRate = () => {
+		throw tooMany("Too many requests", "requests.too_many");
+	};
+	const response = await postEnvelope(
+		{ checkRate, submitEnvelope },
+		post(body),
+	);
+	expect(response.status).toBe(429);
+	expect(response.headers.get("Retry-After")).toBe("60");
+	expect(submitEnvelope).not.toHaveBeenCalled();
 });
