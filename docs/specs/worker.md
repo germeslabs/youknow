@@ -1,8 +1,8 @@
 # Worker
 
-Status: approved as a draft. Built so far: the four loops, the lease, the heartbeat, a clean stop and the reading of
-contract events. The transaction queue is written but not connected. The loops for prices, rounds and payments are empty.
-[worker/README.md](../../worker/README.md) says what works now.
+Status: approved as a draft. Built so far: the four loops, the lease, the heartbeat, a clean stop, the reading of
+contract events, and the transaction queue, connected to both wallets. No action is written yet, so the worker sends
+nothing. [worker/README.md](../../worker/README.md) says what works now.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -491,6 +491,8 @@ Rules:
 
 1. Each loop writes the time of its last completed step, also when there was nothing to do. A sender writes it after
    every transaction or retry. A timer must not write it, otherwise a hanging loop looks alive.
+   A fresh row says that the loop runs, not that it has anything to do yet. So a fresh `relayer` row alone does not allow
+   `web` to accept payments: the worker must say separately that it can submit them.
 2. Every network request has a timeout: 10 seconds for the node, 15 for Hermes.
 3. `/api/health` reports the oldest of these times, how far event reading is behind, and the codes of open problems. It
    shows no addresses, keys or error texts, because it is public.
@@ -539,7 +541,7 @@ reverts.
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets. Set both, or neither to only read events |
 | `ROUND_SERIES` | `off` (default) or `hour`. To be added to the example env file with the code |
 | `ROUND_SERIES_LAST_START` | Start of the last round of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required when the series is on |
-| `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default. To be added to the example env file with the code |
+| `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default |
 | `DATA_STORE`, `SQLITE_PATH` | The database. Set in `deploy/compose.yaml` |
 
 Deployments, ABIs, feeds and round templates come from `shared/`; the contract deployment writes the addresses there.

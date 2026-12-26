@@ -41,14 +41,26 @@ export function releaseLease(db: SqliteDatabase, holder: string): void {
   db.prepare("DELETE FROM worker_status WHERE name = 'lease' AND holder = ?").run(holder);
 }
 
-/** Records that a loop has completed a step. */
-export function saveStep(db: SqliteDatabase, loop: string, now: number): void {
+/** Deletes the rows of loops that do not run in this worker. Otherwise they would look like loops that hang. */
+export function forgetOtherLoops(db: SqliteDatabase, loops: string[]): void {
+  const names = JSON.stringify(["lease", ...loops]);
+  db.prepare("DELETE FROM worker_status WHERE name NOT IN (SELECT value FROM json_each(?))").run(
+    names,
+  );
+}
+
+/**
+ * Records that a loop has completed a step. Does nothing when `holder` has lost the lease meanwhile: the next worker may
+ * not run this loop, and would then never touch the row again.
+ */
+export function saveStep(db: SqliteDatabase, holder: string, loop: string, now: number): void {
   withLockTimeout(db, SHORT_LOCK_TIMEOUT_MS, () =>
     db
       .prepare(
-        `INSERT INTO worker_status (name, updated_at) VALUES (?, ?)
+        `INSERT INTO worker_status (name, updated_at)
+         SELECT ?, ? WHERE EXISTS (SELECT 1 FROM worker_status WHERE name = 'lease' AND holder = ?)
          ON CONFLICT (name) DO UPDATE SET updated_at = excluded.updated_at`,
       )
-      .run(loop, now),
+      .run(loop, now, holder),
   );
 }

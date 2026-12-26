@@ -4,6 +4,7 @@ import type { SqliteDatabase } from "@youknow/shared/db";
 import type { Logger } from "#/platform/logging/logger";
 import { startLoop } from "#/platform/runtime/loop";
 import {
+  forgetOtherLoops,
   holdsLease,
   releaseLease,
   renewLease,
@@ -60,6 +61,11 @@ export async function runWorker(
     return "stopped";
   }
 
+  forgetOtherLoops(
+    db,
+    loops.map((loop) => loop.name),
+  );
+
   const leaseLost = new AbortController();
   let renewedAt = now();
   const leaseIsUsable = () => {
@@ -89,7 +95,7 @@ export async function runWorker(
         await step(context);
         // The step is done. Without this the loop would slow down and repeat it because of the heartbeat.
         try {
-          saveStep(db, name, now());
+          saveStep(db, holder, name, now());
         } catch (error) {
           logger.warn({ err: error, loop: name }, "could not write the heartbeat");
         }

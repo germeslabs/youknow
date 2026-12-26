@@ -15,7 +15,7 @@ it("does not block the process for long while the site holds the database", () =
     site.exec("BEGIN IMMEDIATE");
     const startedAt = performance.now();
     expect(() => renewLease(worker, "me", 2_000)).toThrow("locked");
-    expect(() => saveStep(worker, "events", 2_000)).toThrow("locked");
+    expect(() => saveStep(worker, "me", "events", 2_000)).toThrow("locked");
     expect(performance.now() - startedAt).toBeLessThan(2_000);
 
     site.exec("COMMIT");
