@@ -1,7 +1,7 @@
 import type { Deployment } from "@youknow/shared";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { keccak256, toHex } from "viem";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSqliteEventStore } from "#/features/events/adapters/sqlite-event-store";
 import { createViemEventSource } from "#/features/events/adapters/viem-event-source";
 import { createEventReader } from "#/features/events/usecases/create-event-reader";
@@ -38,10 +38,12 @@ afterEach(async () => {
   await local.stop();
 });
 
+const createSource = () => createViemEventSource(createChainClient(local.url), logger);
+
 /** A worker process: a new one knows only what is in the database and on the chain. */
-const startReader = () =>
+const startReader = (source = createSource()) =>
   createEventReader({
-    source: createViemEventSource(createChainClient(local.url), logger),
+    source,
     store: createSqliteEventStore(db),
     deployments: [deployment],
     reportProblem: () => {},
@@ -172,26 +174,21 @@ it("continues after a restart in the middle of a long history, without gaps or r
   await openRound();
   await local.client.mine({ blocks: 4_000 });
   await commit(keccak256("0x01"));
-  const source = createViemEventSource(createChainClient(local.url), logger);
-  let parts = 0;
-  const interrupted = createEventReader({
-    source: {
-      ...source,
-      getEvents: async (...args) => {
-        if (++parts === 2) throw new Error("killed");
-        return source.getEvents(...args);
-      },
-    },
-    store: createSqliteEventStore(db),
-    deployments: [deployment],
-    reportProblem: () => {},
-    onError: () => {},
-    now: Date.now,
-  });
-  await expect(interrupted()).rejects.toThrow("No market could be read");
+  const source = createSource();
+  const getEvents = vi.fn(source.getEvents);
+  const step = startReader({ ...source, getEvents });
+  getEvents
+    .mockImplementationOnce(source.getEvents)
+    .mockImplementationOnce(source.getEvents)
+    .mockRejectedValueOnce(new Error("killed"));
+  await expect(step()).rejects.toThrow("No market could be read");
   expect(stored().map(({ name }) => name)).toEqual(["RoundOpened"]);
+  expect(db.prepare("SELECT block_number FROM cursors").get()?.block_number).toBe(3_000);
 
-  await startReader()();
+  getEvents.mockClear();
+  await startReader({ ...source, getEvents })();
+  // Not from block 1: a start goes back 1,500 blocks from the cursor.
+  expect(getEvents.mock.calls[0]?.[1]).toEqual({ from: 1_501, to: 3_000 });
   expect(stored().map(({ name }) => name)).toEqual(["RoundOpened", "ForecastCommitted"]);
 });
 
