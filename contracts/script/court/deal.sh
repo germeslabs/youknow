@@ -16,6 +16,7 @@ Usage: deal.sh <chiado|gnosis> <step> [arguments]
   answer <yes|no> [evidence /ipfs/CID]
   dispute [evidence /ipfs/CID]
   ruling <0|1|2>                                 Chiado: ruling of the practice court (refused, Yes, No)
+  verify                                         Gnosis: publish the source of the market in the explorer
   court-step                                     Gnosis: make the next court step if the court is waiting
   claim [seller|buyer]                           pay both sides, or only one
   cancel                                         withdraw an unsold offer
@@ -37,6 +38,10 @@ main_checkout=$(cd "$(git -C "$here" rev-parse --path-format=absolute --git-comm
 env_file=${ENV_FILE:-$main_checkout/contracts/.env}
 [ -f "$env_file" ] || { echo "No wallet file: $env_file" >&2; exit 1; }
 export PATH="$PATH:$HOME/.foundry/bin"
+grep -q -- --start-fresh <<<"$(forge script --help 2>/dev/null)" || {
+  echo "This Foundry is too old or missing. Install the version from CI: foundryup --install 1.11.0" >&2
+  exit 1
+}
 
 read_var() { { grep -m1 "^$1=" "$2" || true; } | cut -d= -f2- | tr -d ' \r"'"'"; }
 
@@ -93,7 +98,8 @@ quiet() {
 }
 
 backup_state() {
-  if [ -s "$state" ]; then cp "$state" "$state.$(date +%Y%m%d-%H%M%S).$$"; fi
+  backup="$state.$(date +%Y%m%d-%H%M%S).$$"
+  cp "$state" "$backup"
 }
 # A repeat while the first transaction still waits could make a second offer or a second market.
 require_no_pending() {
@@ -109,11 +115,14 @@ require_evidence() {
   if [ -z "$1" ]; then echo "Note: no evidence is attached."; return; fi
   require_link "$1"
   if [ "$network" = gnosis ]; then
-    # A question, not a refusal: the gateway may be down while the 15-minute window is open.
-    if ! curl -fsS -m 15 -o /dev/null "https://cdn.kleros.link$1"; then
-      local reply=
-      read -r -p "The evidence does not open: $1. Type anyway to use it: " reply || true
+    local result=0 reply=
+    node "$here/check-case-file.mjs" evidence "$1" || result=$?
+    if [ $result -eq 2 ]; then
+      # A question, not a refusal: the gateway may be down while the 15-minute window is open.
+      read -r -p "The evidence could not be checked. Type anyway to use it: " reply || true
       [ "$reply" = anyway ] || { echo "Not sent."; exit 1; }
+    elif [ $result -ne 0 ]; then
+      exit 1
     fi
   fi
 }
@@ -128,7 +137,12 @@ send() {
   quiet --sig "$@"
   if [ "$network" = gnosis ]; then
     read -r -p "Real money on Gnosis. Type yes to send \"$step\": " reply
-    [ "$reply" = yes ] || { echo "Not sent."; exit 1; }
+    if [ "$reply" != yes ]; then
+      # Nothing was sent, so a declined offer must not replace the salt of the previous deal.
+      if [ -n "${backup:-}" ]; then cp "$backup" "$state"; fi
+      echo "Not sent."
+      exit 1
+    fi
   fi
   local result=0
   # --start-fresh: without it forge refuses to repeat a step after one failed send.
@@ -174,20 +188,21 @@ case $step in
     require_link "$question"
     [[ $3 =~ ^[0-9]+(\.[0-9]{1,6})?$ ]] || usage
     price=$(cast parse-units "$3" 6)
-    if [ "$network" = gnosis ]; then node "$here/check-question.mjs" "$question"; fi
+    if [ "$network" = gnosis ]; then node "$here/check-case-file.mjs" question "$question"; fi
     quiet --sig "requireSaltFree()"
     load_key SELLER
     require_no_pending "$SELLER_ADDRESS"
-    if [ -n "${SALT:-}" ]; then
-      echo "The previous deal, if there was one, is now reached with DEAL=<id>:"
-      quiet --sig "status()" | grep '^deal' || true
-    fi
+    old_salt=${SALT:-}
+    export SALT="0x$(openssl rand -hex 32)" PROBABILITY="$probability"
+    offer=("offer(string,uint256,uint64,uint64)" "$question" "$price" $((close * 60)) $((answer_in * 60)))
+    # A trial run first: an offer that cannot be made leaves the saved salt alone.
+    quiet --sig "${offer[@]}" >/dev/null
+    if [ -n "$old_salt" ]; then echo "The previous deal, if there was one, is now reached with DEAL=<id>, see deal.sh status."; fi
     backup_state
     # Saved before the offer: without the salt the forecast cannot be revealed and the collateral is lost.
-    set_state SALT "0x$(openssl rand -hex 32)"
-    set_state PROBABILITY "$probability"
-    load_state
-    send SELLER "offer(string,uint256,uint64,uint64)" "$question" "$price" $((close * 60)) $((answer_in * 60))
+    set_state SALT "$SALT"
+    set_state PROBABILITY "$PROBABILITY"
+    send SELLER "${offer[@]}"
     ;;
   buy) send BUYER "buy()" ;;
   answer)
@@ -203,6 +218,22 @@ case $step in
     [[ ${1:-} =~ ^[012]$ ]] || usage
     send BUYER "practiceRuling(uint256)" "$1"
     ;;
+  verify)
+    [ "$network" = gnosis ] && [ -n "${MARKET:-}" ] || { echo "There is no market on Gnosis to verify." >&2; exit 1; }
+    types="constructor(address,address,uint256,uint256,uint256,uint64,uint64,uint64)"
+    values=()
+    for getter in "usdc()(address)" "court()(address)"; do values+=("$(cast call "$MARKET" "$getter" --rpc-url "$rpc")"); done
+    extra=$(cast call "$MARKET" "courtExtraData()(bytes)" --rpc-url "$rpc")
+    values+=("$(cast to-dec "0x${extra:2:64}")" "$(cast to-dec "0x${extra:66:64}")")
+    for getter in "maxPrice()(uint256)" "revealWindow()(uint64)" "disputeWindow()(uint64)" "courtTimeout()(uint64)"; do
+      value=$(cast call "$MARKET" "$getter" --rpc-url "$rpc")
+      values+=("${value%% *}")
+    done
+    echo "Constructor values: ${values[*]}"
+    (cd "$contracts" && forge verify-contract "$MARKET" src/court/CourtMarket.sol:CourtMarket --chain 100 \
+      --constructor-args "$(cast abi-encode "$types" "${values[@]}")" --watch \
+      --verifier blockscout --verifier-url https://gnosis.blockscout.com/api/)
+    ;;
   court-step) send BUYER "courtStep()" ;;
   claim)
     case ${1:-both} in both | seller | buyer) ;; *) usage ;; esac
@@ -212,9 +243,13 @@ case $step in
   upload)
     [ -f "${1:-}" ] || usage
     file=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+    node "$here/check-case-file.mjs" any "$file"
+    node "$here/upload.mjs" "$file" "$BUYER_ADDRESS" "$here/deal.sh" "$network" sign-upload
+    ;;
+  sign-upload) # Called by upload.mjs, so that only Foundry gets the key.
+    [ $# -eq 5 ] || usage
     load_key BUYER
-    node "$here/upload.mjs" "$file" "$BUYER_ADDRESS" \
-      forge script "$here/CourtDeal.s.sol:CourtDeal" --root "$contracts"
+    quiet --sig "signUpload(address,uint256,uint256,uint256,bytes32)" "$@"
     ;;
   *) usage ;;
 esac

@@ -1,13 +1,12 @@
 // Uploads one file to IPFS through the Kleros gateway and prints its /ipfs/ link. Run through deal.sh.
 // The gateway charges 0.01 USDC on Base (x402, version 1). The payment is a transfer signed by `CourtDeal.signUpload`,
-// so the key stays inside Foundry. Usage: node upload.mjs <file> <payer address> <sign command...>
+// which only Foundry runs, so this process never has the key. Usage: node upload.mjs <file> <payer address> <sign command...>
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { createInterface } from "node:readline/promises";
 
-const URL_ = "https://kleros-ipfs-gateway.fly.dev/upload-to-ipfs?operation=evidence";
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 const MAX_UNITS = 20_000n; // 0.02 USDC
 
@@ -18,6 +17,8 @@ const bytes = await readFile(path);
 const content = JSON.parse(bytes.toString("utf8"));
 if (content === null || typeof content !== "object" || Array.isArray(content)) throw new Error("Not a JSON object");
 if (/PRIVATE_KEY|\bsalt\b|mnemonic/i.test(bytes.toString("utf8"))) throw new Error("The file looks like it holds a secret");
+const operation = "question" in content ? "meta-evidence" : "evidence";
+const URL_ = `https://kleros-ipfs-gateway.fly.dev/upload-to-ipfs?operation=${operation}`;
 const send = (headers = {}) => {
   const form = new FormData();
   form.append("file", new Blob([bytes]), basename(path));
@@ -56,7 +57,7 @@ const authorization = {
 const a = authorization;
 const output = execFileSync(
   sign[0],
-  [...sign.slice(1), "--sig", "signUpload(address,uint256,uint256,uint256,bytes32)", a.to, a.value, a.validAfter, a.validBefore, a.nonce],
+  [...sign.slice(1), a.to, a.value, a.validAfter, a.validBefore, a.nonce],
   { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
 );
 const signature = output.match(/SIGNATURE (0x[0-9a-f]{130})/)?.[1];
@@ -69,6 +70,10 @@ if (process.env.DRY_RUN === "1") {
 const response = await send({ "X-PAYMENT": Buffer.from(JSON.stringify(payment)).toString("base64") });
 const text = await response.text();
 if (!response.ok) throw new Error(`Upload failed: ${response.status} ${text.slice(0, 300)}`);
-const cid = JSON.parse(text).cids?.[0];
+const answer = JSON.parse(text);
+const cid = answer.cids?.[0];
+if (answer.inconsistentCids?.length > 0) {
+  console.error(`WARNING: the gateway reports different hashes for this file: ${answer.inconsistentCids.join(", ")}`);
+}
 if (!cid) throw new Error(`No link in the answer: ${text.slice(0, 300)}`);
 console.log(cid.startsWith("/ipfs/") ? cid : `/ipfs/${cid}`);

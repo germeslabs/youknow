@@ -41,6 +41,9 @@ contract CourtDeal is Script {
 
     address internal constant GNOSIS_USDC = 0x2a22f9c3b484c3629090FeED35F17Ff8F88f76F0;
     address internal constant GNOSIS_COURT = 0x9C1dA9A04925bDfDedf0f6421bC7EEa8305F9002;
+    /// @dev The court code this market was reviewed with. The court is an upgradeable proxy (ERC-1967).
+    address internal constant GNOSIS_COURT_CODE = 0x87E1bfEB31Ac4FA857a08471847122ec338F3cF2;
+    bytes32 internal constant IMPLEMENTATION_SLOT = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
     uint256 internal constant SUBCOURT = 21;
     uint256 internal constant JURORS = 3;
     uint256 internal constant MAX_PRICE = 2e6;
@@ -75,6 +78,7 @@ contract CourtDeal is Script {
 
     function deploy() external supportedChain {
         bool live = block.chainid == GNOSIS;
+        _requireKnownCourt();
         address token = live ? GNOSIS_USDC : vm.envAddress("USDC");
         address court = live ? GNOSIS_COURT : vm.envAddress("COURT");
         require(token.code.length != 0 && court.code.length != 0, "CourtDeal: no token or court at the address");
@@ -95,6 +99,7 @@ contract CourtDeal is Script {
         external
         supportedChain
     {
+        _requireKnownCourt();
         CourtMarket market = _market();
         (uint256 key, address seller) = _wallet("SELLER");
         uint256 probability = vm.envUint("PROBABILITY");
@@ -121,6 +126,7 @@ contract CourtDeal is Script {
     }
 
     function buy() external supportedChain {
+        _requireKnownCourt();
         CourtMarket market = _market();
         uint256 id = _dealId(market);
         CourtMarket.Deal memory d = market.getDeal(id);
@@ -135,6 +141,7 @@ contract CourtDeal is Script {
     }
 
     function answer(bool yes, string calldata evidenceURI) external supportedChain {
+        _warnIfCourtChanged();
         CourtMarket market = _market();
         uint256 id = _dealId(market);
         (uint256 key,) = _wallet("SELLER");
@@ -144,6 +151,7 @@ contract CourtDeal is Script {
     }
 
     function dispute(string calldata evidenceURI) external supportedChain {
+        _warnIfCourtChanged();
         CourtMarket market = _market();
         uint256 id = _dealId(market);
         uint256 fee = market.courtFee();
@@ -167,6 +175,7 @@ contract CourtDeal is Script {
     /// @notice Pays every side that still has something to receive, or only the chosen one.
     /// @param side `both`, `seller` or `buyer`. One side alone helps when the other cannot receive its payout.
     function claim(string calldata side) external supportedChain {
+        _warnIfCourtChanged();
         CourtMarket market = _market();
         uint256 id = _dealId(market);
         CourtMarket.Deal memory d = market.getDeal(id);
@@ -206,16 +215,21 @@ contract CourtDeal is Script {
         IKlerosSteps court = IKlerosSteps(address(market.court()));
         (uint256 key, address caller) = _wallet("BUYER");
 
+        (,,, uint8 period,, uint256 draws,,) = court.disputes(disputeId);
+        bool needsJurors = period == 0 && draws < JURORS;
+
         bytes[4] memory steps = [
             abi.encodeCall(court.executeRuling, (disputeId)),
             abi.encodeCall(court.passPeriod, (disputeId)),
-            abi.encodeCall(court.passPhase, ()),
-            abi.encodeCall(court.drawJurors, (disputeId, 100))
+            abi.encodeCall(court.drawJurors, (disputeId, 100)),
+            abi.encodeCall(court.passPhase, ())
         ];
-        string[4] memory names = ["executeRuling", "passPeriod", "passPhase", "drawJurors"];
+        string[4] memory names = ["executeRuling", "passPeriod", "drawJurors", "passPhase"];
         for (uint256 i; i < 4; ++i) {
-            // Drawing succeeds and does nothing when every seat is taken.
-            if (i == 3 && (court.phase() != 2 || court.disputesWithoutJurors() == 0)) continue;
+            // Jurors before the phase: a phase that ends without our draw costs another cycle. When our seats
+            // are taken, the phase of the court does not matter to this case.
+            if (i >= 2 && !needsJurors) break;
+            if (i == 2 && court.phase() != 2) continue;
             uint256 snapshot = vm.snapshotState();
             vm.prank(caller);
             (bool possible,) = address(court).call(steps[i]);
@@ -239,6 +253,7 @@ contract CourtDeal is Script {
         view
     {
         require(value <= 20_000, "CourtDeal: an upload costs too much");
+        require(validBefore <= vm.unixTime() / 1000 + 1 hours, "CourtDeal: the payment is valid for too long");
         (uint256 key, address from) = _wallet("BUYER");
         bytes32 domain = keccak256(
             abi.encode(
@@ -322,6 +337,21 @@ contract CourtDeal is Script {
     }
 
     // ------------------------------------------------------------- Helpers
+
+    function _courtChanged() private view returns (bool) {
+        if (block.chainid != GNOSIS) return false;
+        return address(uint160(uint256(vm.load(GNOSIS_COURT, IMPLEMENTATION_SLOT)))) != GNOSIS_COURT_CODE;
+    }
+
+    /// @dev An upgrade can change the fee and the rules, so nobody puts new money in until it is reviewed.
+    function _requireKnownCourt() private view {
+        require(!_courtChanged(), "CourtDeal: Kleros has upgraded the court, review it before new deals");
+    }
+
+    /// @dev Only a warning for the steps that have a deadline or return money.
+    function _warnIfCourtChanged() private view {
+        if (_courtChanged()) console.log("WARNING: Kleros has upgraded the court since it was reviewed");
+    }
 
     function _market() private view returns (CourtMarket market) {
         market = CourtMarket(vm.envAddress("MARKET"));

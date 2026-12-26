@@ -7,8 +7,11 @@ Runs one `CourtMarket` deal step by step. The rules are in [`docs/specs/court-ma
 | `deal.sh` | The command to run. Without arguments it lists the steps |
 | `CourtDeal.s.sol` | Foundry script with the steps, their checks and the transactions |
 | `upload.mjs` | Pays for and uploads a file to IPFS |
-| `check-question.mjs` | Checks the fields of a question file before an offer on Gnosis |
+| `check-case-file.mjs` | Checks the fields of a question or an evidence file |
 | `question.example.json` | Example of a question file. The block number and the time are chosen again for every deal |
+| `evidence.example.json` | Example of an evidence file. Fill in the `<placeholders>`. `fileURI` with an `/ipfs/` link may be added for an attachment |
+
+Foundry 1.11.0 is needed, the version CI uses: `foundryup --install 1.11.0`. Older versions may not have `--start-fresh`.
 
 The wallets are read from `contracts/.env` of the main checkout: `SELLER_ADDRESS`, `SELLER_PRIVATE_KEY`, `BUYER_ADDRESS`, `BUYER_PRIVATE_KEY`, and optionally `GNOSIS_RPC_URL` and `CHIADO_RPC_URL`. The key is never printed and must match its address.
 
@@ -31,5 +34,15 @@ Five minutes after the offer, and within the next 15:
 ## Gnosis
 
 The same steps with real money, without `practice` and `ruling`: the jurors decide. Every step shows what it does and asks before sending. `court-step` moves the case forward when the Kleros service does not.
+
+After `deploy`, publish the source code so that buyers and jurors can read it, and record the address in `shared/court-deployments.json`, never in `shared/deployments.json`:
+
+```bash
+./deal.sh gnosis verify
+```
+
+Prepare the evidence files before the windows open: write them like `evidence.example.json`, upload each with `upload` and keep the links. A file is checked before the upload and again by its link.
+
+The court is upgradeable. `deploy`, `offer` and `buy` stop if its code is not the reviewed one. `answer`, `dispute` and `claim` only warn, because they have deadlines or return money.
 
 If a step fails or is not confirmed, run `status` first. A step that did not happen can be repeated.
