@@ -23,9 +23,6 @@ export const dollars = (value: number) =>
 export const plural = (count: number, one: string, many = `${one}s`) =>
 	`${count} ${count === 1 ? one : many}`;
 
-export const timer = (seconds: number) =>
-	`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
 export function ago(seconds: number): string {
 	if (seconds < 5) return "just now";
 	if (seconds < 60) return `${seconds} sec ago`;

@@ -97,12 +97,6 @@
 	margin-top: 20px;
 	font-size: 14px;
 }
-.sheet {
-	padding: 30px 32px;
-	border-radius: 12px;
-	background: #ddf3ea;
-	filter: drop-shadow(0 6px 16px rgb(10 14 50 / 0.07));
-}
 .sheetTop {
 	display: flex;
 	justify-content: space-between;
@@ -112,52 +106,19 @@
 .big {
 	display: block;
 	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 58px;
+	font-size: 42px;
 	line-height: 1;
 	letter-spacing: -0.035em;
 	font-variant-numeric: lining-nums tabular-nums;
 	white-space: nowrap;
 }
-.root .big,
 .record .big {
 	font-weight: 500;
-}
-.big + p {
-	margin-top: 4px;
-}
-.coins {
-	display: flex;
-	gap: 8px;
-}
-.coins button {
-	min-width: 122px;
-	padding: 10px 14px;
-	border-radius: 6px;
-	text-align: left;
-	font-weight: 600;
-	cursor: pointer;
-}
-.coins button:hover {
-	background: rgb(23 23 74 / 0.04);
-}
-.coins button[aria-pressed="true"] {
-	background: rgb(23 23 74 / 0.08);
 }
 .coin {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-}
-.coins b {
-	display: block;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 21px;
-	line-height: 1.35;
-	letter-spacing: -0.02em;
-	white-space: nowrap;
-}
-.root .coins b {
-	font-weight: 500;
 }
 .axis {
 	display: flex;
@@ -168,19 +129,6 @@
 }
 .axisNarrow {
 	padding-right: 52px;
-}
-.facts {
-	display: flex;
-	gap: 16px 56px;
-	margin-top: 24px;
-}
-.facts dt {
-	color: #26304f;
-	font-size: 14px;
-}
-.facts dd {
-	font-size: 18px;
-	font-weight: 600;
 }
 
 /* Charts */
@@ -244,49 +192,12 @@
 	align-items: baseline;
 	gap: 6px 28px;
 }
-.list {
-	border-top: 1.5px solid #17174a;
-}
-.list li {
-	border-bottom: 1px solid #d3dbd9;
-}
-.row {
-	display: grid;
-	grid-template-columns:
-		44px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr)
-		16px;
-	gap: 16px;
-	align-items: center;
-	min-height: 70px;
-	padding: 10px 0;
-}
-.rowShort {
-	grid-template-columns:
-		44px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.9fr)
-		16px;
-}
-.row:hover {
-	background: linear-gradient(
-		90deg,
-		transparent,
-		rgb(23 23 74 / 0.06) 8% 92%,
-		transparent
-	);
-}
-.row > span:not(.mark, .go) {
-	display: grid;
-}
-.row small,
 .bars small,
 .tiles small {
 	color: #4f5370;
 }
 .right {
 	text-align: right;
-}
-.go {
-	color: #4f5370;
-	font-size: 20px;
 }
 .mark {
 	position: relative;
@@ -349,26 +260,6 @@
 }
 .bars small {
 	font-size: 14px;
-}
-/* The whole width is every deal. */
-.track {
-	height: 18px;
-	background: rgb(23 23 74 / 0.06);
-}
-.track i {
-	--blend: linear-gradient(90deg, #2b34b5, #c8607a);
-	display: block;
-	height: 18px;
-	background: var(--blend);
-}
-.track i {
-	mask:
-		linear-gradient(black, black) right / 2.25px 100% no-repeat,
-		repeating-linear-gradient(
-			135deg,
-			rgb(0 0 0 / 0.6) 0 1px,
-			transparent 1px 5.6px
-		);
 }
 
 /* How each seller did */
@@ -557,9 +448,6 @@
 	gap: 16px;
 	padding: 0 20px;
 }
-.recordTop .big {
-	font-size: 42px;
-}
 .recordTop p {
 	margin: 0;
 }
@@ -745,27 +633,10 @@
 		margin-top: 8px;
 		font-size: 16px;
 	}
-	.sheet {
-		padding: 20px 16px;
-	}
 	.sheetTop {
 		flex-direction: column;
 		align-items: stretch;
 		gap: 14px;
-	}
-	.big {
-		font-size: 46px;
-	}
-	.coins {
-		gap: 6px;
-	}
-	.coins button {
-		flex: 1;
-		min-width: 0;
-		padding: 8px 9px;
-	}
-	.coins b {
-		font-size: 17px;
 	}
 	.priceChart {
 		height: 220px;
@@ -780,30 +651,9 @@
 	.axisNarrow {
 		padding-right: 52px;
 	}
-	.facts {
-		justify-content: space-between;
-		gap: 12px;
-		margin-top: 18px;
-	}
-	.facts dt {
-		font-size: 13px;
-	}
-	.facts dd {
-		font-size: 16px;
-	}
-	.factsFour {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-	}
 	.page {
 		gap: 34px;
 		padding-block: 30px 48px;
-	}
-	.row,
-	.rowShort {
-		grid-template-columns: 40px minmax(0, 1fr) auto;
-		gap: 12px;
-		min-height: 74px;
 	}
 	.mark {
 		width: 40px;
@@ -819,9 +669,6 @@
 	}
 	.bars.barsNarrow a {
 		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
-	}
-	.track {
-		display: none;
 	}
 	.bars .mark {
 		width: 32px;
