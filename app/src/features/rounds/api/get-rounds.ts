@@ -9,6 +9,7 @@ import {
 } from "#/platform/http/parse";
 import type { CheckRate } from "#/platform/http/rate-limit";
 import type { MarketStats, Trade } from "../domain/history";
+import type { MarketSnapshot } from "../domain/market";
 import type { Entry, Position, Round } from "../domain/round";
 import type { Account } from "../usecases/read-history";
 
@@ -37,6 +38,7 @@ export type RoundsDeps = {
 	) => Promise<{ items: Trade[] } & Paged>;
 	readAccount: (address: Hex, cursor?: Position) => Promise<Account & Paged>;
 	readStats: () => Promise<MarketStats>;
+	readMarket: (endsAfter?: number) => Promise<MarketSnapshot>;
 };
 
 const phases = [
@@ -64,6 +66,13 @@ const listQuery = z.object({
 		.optional(),
 	asset: z.enum(feeds.map(({ symbol }) => symbol)).optional(),
 	cursor: cursorSchema,
+});
+const marketQuery = z.object({
+	endsAfter: z
+		.string()
+		.regex(/^\d{1,10}$/)
+		.transform(Number)
+		.optional(),
 });
 const roundQuery = z.object({ cursor: cursorSchema });
 const market = { chainId: chainIdSchema, market: addressSchema };
@@ -138,6 +147,15 @@ export function getStats(
 	request: Request,
 ): Promise<Response> {
 	return answer(checkRate, request, readStats);
+}
+
+export function getMarket(
+	{ checkRate, readMarket }: Pick<RoundsDeps, "checkRate" | "readMarket">,
+	request: Request,
+): Promise<Response> {
+	return answer(checkRate, request, async () =>
+		readMarket(parseInput(marketQuery, queryOf(request)).endsAfter),
+	);
 }
 
 async function answer(

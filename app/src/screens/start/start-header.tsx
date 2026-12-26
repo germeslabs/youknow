@@ -58,7 +58,7 @@ export function StartHeader({
 	action,
 	className,
 }: {
-	/** The button that opens "Connect your agent". */
+	/** The button that opens "Connect your agent". Only for a phone: on a wider screen the buttons of the page stick here. */
 	action: ReactNode;
 	className?: string;
 }) {
@@ -82,7 +82,7 @@ export function StartHeader({
 				>
 					<Logo label="youknow, to the top" />
 				</a>
-				<nav aria-label="On this page" className="hidden gap-7 md:flex">
+				<nav aria-label="On this page" className="hidden gap-7 lg:flex">
 					{sections.map(([href, name]) => (
 						<a
 							key={href}
@@ -95,7 +95,7 @@ export function StartHeader({
 				</nav>
 				<div
 					className={cn(
-						"ml-auto transition-[opacity,visibility]",
+						"ml-auto transition-[opacity,visibility] md:hidden",
 						inSight && "invisible opacity-0",
 					)}
 				>

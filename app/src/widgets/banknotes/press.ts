@@ -89,7 +89,7 @@ function plateFor({ id, tier }: Mark) {
 }
 
 /** A closed lattice between two edges: m sine curves, evenly spaced, that touch both edges. */
-function lattice(c: Ctx, lo: Radius, hi: Radius, w: number, m: number) {
+export function lattice(c: Ctx, lo: Radius, hi: Radius, w: number, m: number) {
 	const steps = Math.max(240, w * 18);
 	for (let j = 0; j < m; j++) {
 		c.beginPath();
