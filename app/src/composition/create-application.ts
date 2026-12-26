@@ -39,10 +39,11 @@ export function createApplication(deps: ApplicationDeps) {
 		deps;
 	const findMarket = (chainId: number, market: string) =>
 		findDeployment(deployments, chainId, market);
+	const checkNodeKnows = createNodeCheck(db);
 	const envelopes = {
 		findMarket,
 		reader: createViemMarketReader(chain),
-		checkNodeKnows: createNodeCheck(db),
+		checkNodeKnows,
 		store: createSqliteEnvelopeStore(db),
 		generateSalt,
 		clock,
@@ -50,6 +51,7 @@ export function createApplication(deps: ApplicationDeps) {
 	const payments = {
 		findMarket,
 		reader: createPaymentReader(chain),
+		checkNodeKnows,
 		hasEnvelope: envelopes.store.hasForEntry,
 		canSendPayments: createWorkerStatus(db, clock).canSendPayments,
 		store: createSqlitePaymentStore(db),

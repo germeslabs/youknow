@@ -5,6 +5,7 @@ import {
 	unavailable,
 	validation,
 } from "#/core/errors/app-error";
+import type { CheckNodeKnows } from "#/core/ports/node-check";
 import {
 	hasValidCollateral,
 	hasValidPrice,
@@ -23,6 +24,7 @@ import type {
 export type QuoteDeps = {
 	findMarket: (chainId: number, market: string) => Deployment | undefined;
 	reader: MarketReader;
+	checkNodeKnows: CheckNodeKnows;
 	hasEnvelope: FindEnvelope;
 	/** Whether the worker is there to send payments. */
 	canSendPayments: () => boolean;
@@ -46,7 +48,11 @@ export function servedMarket(
 
 /** Checks the order itself and reads what it costs. Says nothing yet about whether it can still be made. */
 export async function loadOrder(
-	{ findMarket, reader }: Pick<QuoteDeps, "findMarket" | "reader">,
+	{
+		findMarket,
+		reader,
+		checkNodeKnows,
+	}: Pick<QuoteDeps, "findMarket" | "reader" | "checkNodeKnows">,
 	order: Order,
 ): Promise<LoadedOrder> {
 	const deployment = servedMarket({ findMarket }, order);
@@ -65,18 +71,29 @@ export async function loadOrder(
 		order.kind === "buy"
 			? await reader.loadEntry(deployment, order.entryId)
 			: undefined;
-	if (order.kind === "buy" && !entry)
+	const { chainId, market } = order;
+	if (order.kind === "buy" && !entry) {
+		const { entryId } = order;
+		await checkNodeKnows({
+			chainId,
+			market,
+			name: "ForecastCommitted",
+			entryId,
+		});
 		throw notFound(
 			"The market has no such entry. If it was made a moment ago, try again",
 			"payments.unknown_entry",
 		);
+	}
 	const roundId = order.kind === "buy" ? (entry?.roundId ?? 0n) : order.roundId;
 	const round = await reader.loadRound(deployment, roundId);
-	if (!round)
+	if (!round) {
+		await checkNodeKnows({ chainId, market, name: "RoundOpened", roundId });
 		throw notFound(
 			"The market has no such round. If it was opened a moment ago, try again",
 			"payments.unknown_round",
 		);
+	}
 	const price = order.kind === "buy" ? (entry?.price ?? 0n) : order.price;
 	return {
 		deployment,
