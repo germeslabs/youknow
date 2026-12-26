@@ -47,21 +47,17 @@ export function ConnectButton({
 	card = null,
 	size,
 	className,
-	isMain = true,
 }: {
 	/** The card that the window opens over. */
 	card?: View["card"];
 	size?: "sm";
 	className?: string;
-	/** The header hides its own button while a main one is on the screen. */
-	isMain?: boolean;
 }) {
 	const { linkTo } = usePage().navigation;
 	return (
 		<Button
 			asChild
 			{...(size && { size })}
-			{...(isMain && { "data-main-action": true })}
 			className={cn("font-semibold", className)}
 		>
 			<a {...linkTo({ card, isConnecting: true })}>Connect my agent</a>
@@ -69,7 +65,7 @@ export function ConnectButton({
 	);
 }
 
-/** The green top of a page: what the numbers say, and the action. */
+/** The headline and the chart below the sticky market header. */
 export function Hero({
 	title,
 	text,
@@ -83,16 +79,10 @@ export function Hero({
 		<section className={styles.hero}>
 			<div className={styles.width}>
 				<div className={styles.intro}>
-					<div>
-						<Heading level={1} className={styles.title}>
-							{title}
-						</Heading>
-						<p>{text}</p>
-					</div>
-					<div className={styles.action}>
-						<ConnectButton size="sm" />
-						<small>One command, no wallet needed to look</small>
-					</div>
+					<Heading level={1} className={styles.title}>
+						{title}
+					</Heading>
+					<p>{text}</p>
 				</div>
 				{children}
 			</div>
