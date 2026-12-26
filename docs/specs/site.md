@@ -13,6 +13,10 @@ Until the React pages are ready, the site serves the prototype at `/` and `/prot
 in the prototype controls to open `/journey.html`. The map links back to individual steps, for example
 `/prototype.html?s=b1`. All data is invented. Wallets, payments and agent actions are simulated.
 
+The React page at [`/ui-kit/buttons`](../../app/src/app/ui-kit/buttons/page.tsx) shows button variants, icon actions,
+grouped choices and clipboard feedback. Its market and forecast links open the prototype. Only the copy action writes
+to the clipboard. Select **Simulate denied access** to try the failure state without writing anything.
+
 For offline review, download both files into one folder and open them in a browser.
 
 The code follows [`app/AGENTS.md`](../../app/AGENTS.md): pages read through the use cases of [backend.md](backend.md), and
