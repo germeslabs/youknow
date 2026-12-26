@@ -44,9 +44,8 @@ try {
     Invoke-Checked { icacls.exe "$root\public" /grant '*S-1-5-32-545:(OI)(CI)M' "NT SERVICE\${service}:(OI)(CI)M" /T }
 
     try { Start-Service $service } catch {
-        sc.exe query $service
-        Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application'; StartTime = (Get-Date).AddMinutes(-1); Level = 1, 2, 3 } |
-            Select-Object -First 8 | ForEach-Object { "$($_.ProviderName) $($_.Id): $($_.Message)" }
+        Get-ChildItem "$root\public\*.error" | Get-Content
+        icacls.exe $root "$root\service" "$root\public"
         throw
     }
     Start-Process -Credential $login -WorkingDirectory "$root\public" -FilePath "$root\same\stand.exe" `

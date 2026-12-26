@@ -62,8 +62,16 @@ public static class Stand
     {
         readonly string[] args;
         Process child;
-        public Holder(string[] args) { this.args = args; }
-        protected override void OnStart(string[] ignored) { child = Hold(args); }
+        public Holder(string[] args) { this.args = args; ServiceName = "YouKnowIsolationStand"; }
+        protected override void OnStart(string[] ignored)
+        {
+            try { child = Hold(args); }
+            catch (Exception error)
+            {
+                File.WriteAllText(Path.Combine(args[3], "service.error"), error.ToString());
+                throw;
+            }
+        }
         protected override void OnStop() { child.Kill(); }
     }
 
