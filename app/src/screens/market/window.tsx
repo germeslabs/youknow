@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { Agent } from "#/widgets/ai-agents/agents";
 import { AgentSetup } from "#/widgets/ai-agents/connect-agent";
-import { Button } from "@/components/ui/button";
+import { CardWindow } from "#/widgets/market/card-window";
 import { CodeBlock } from "@/components/ui/code-block";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useCard } from "./cards";
 import { amount } from "./format";
@@ -55,60 +53,38 @@ function Connect({ mcpAddress }: { mcpAddress: string }) {
 	);
 }
 
-/** One window for a card and for connecting an agent: from the right, on a phone from the bottom. */
-export function CardWindow({ mcpAddress }: { mcpAddress: string }) {
+/** What is inside the window: a card or how to connect an agent. The address of the page decides. */
+export function MarketWindow({ mcpAddress }: { mcpAddress: string }) {
 	const { navigation } = usePage();
 	const { view, back, close } = navigation;
 	const card = useCard(view.card);
-	const content = useRef<HTMLDivElement>(null);
-	const key = `${view.card?.key}/${view.isConnecting}`;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another card starts at its top.
-	useEffect(() => {
-		if (content.current) content.current.scrollTop = 0;
-	}, [key]);
-	const isOpen = view.isConnecting || view.card !== null;
-	const hasBack =
-		view.card !== null && (view.isConnecting || navigation.isDeep());
+	const { isConnecting } = view;
+	const hasBack = view.card !== null && (isConnecting || navigation.isDeep());
 	return (
-		<Dialog open={isOpen} onOpenChange={(open) => open || close()}>
-			<DialogContent
-				ref={content}
-				title={
-					view.isConnecting
-						? "Connect my agent"
-						: (card?.title ?? "Nothing is here")
-				}
-				description={view.isConnecting ? undefined : card?.description}
-				mark={view.isConnecting ? undefined : card?.mark}
-				placement="right"
-				back={
-					hasBack ? (
-						<Button
-							variant="link"
-							size="sm"
-							className="-mt-2 justify-self-start"
-							onClick={back}
-						>
-							<Icon name="arrow-left" />
-							Back
-						</Button>
-					) : null
-				}
-			>
-				{view.isConnecting ? (
-					<Connect mcpAddress={mcpAddress} />
-				) : (
-					<>
-						{card?.content ?? (
-							<p>
-								We do not have this one. It can be too old, or the address is
-								wrong.
-							</p>
-						)}
-						<ConnectButton card={view.card} className="w-full" />
-					</>
-				)}
-			</DialogContent>
-		</Dialog>
+		<CardWindow
+			view={`${view.card?.key}/${isConnecting}`}
+			isOpen={isConnecting || view.card !== null}
+			title={
+				isConnecting ? "Connect my agent" : (card?.title ?? "Nothing is here")
+			}
+			identity={isConnecting ? undefined : card?.identity}
+			footer={
+				isConnecting ? null : (
+					<ConnectButton card={view.card} className="w-full" />
+				)
+			}
+			onBack={hasBack ? back : undefined}
+			onClose={close}
+		>
+			{isConnecting ? (
+				<Connect mcpAddress={mcpAddress} />
+			) : (
+				(card?.content ?? (
+					<p>
+						We do not have this one. It can be too old, or the address is wrong.
+					</p>
+				))
+			)}
+		</CardWindow>
 	);
 }
