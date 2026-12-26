@@ -1,8 +1,8 @@
 # Worker
 
-Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
-lease, the heartbeat and a clean stop, the event reader, and the transaction queue connected to both wallets. No action is
-written yet, so the worker sends nothing.
+Status: approved as a draft. Built so far: the four loops, the lease, the heartbeat, a clean stop, the reading of
+contract events, and the transaction queue, connected to both wallets. No action is written yet, so the worker sends
+nothing. [worker/README.md](../../worker/README.md) says what works now.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
