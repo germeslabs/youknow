@@ -107,7 +107,8 @@ still not beat such a benchmark.
 **Deferred: `sellerStats`.** Until the formulas are approved the field is absent, which says nothing about the seller. Later
 `sellerStats` holds `rounds`, `accuracy`, `claimed` and `avgScore`; the formulas are *proposed* in the backend
 specification. A seller without scored entries has null and the summary says "no history", never 0%. An entry with
-`envelopeReady: false` is shown as not for sale.
+`envelopeReady: false` is shown as not for sale, and so is every entry from 30 seconds before the start, when an order is
+refused as well.
 
 ### `prepare_buy`
 
@@ -132,7 +133,8 @@ specification. A seller without scored entries has null and the summary says "no
    within the contract rules. The planned wallet policy signs at most 5 USDC at a time, so more copies need a higher
    wallet limit.
 4. `seller` must be the wallet that signs. The hash contains it, and a forecast for another address can never be revealed.
-5. The server creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
+5. The server checks the time, the pause and the balance first, so that a refused sale takes no place among the
+   forecasts of the round. Then it creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
    server loses its copy, only the seller can reveal the forecast.
 6. The answer states the most the seller can lose: 1.504 of the price per sold copy, or 1.6 if not revealed. For a
    value between 4500 and 5500 it adds a warning, not a refusal.
@@ -150,7 +152,8 @@ specification. A seller without scored entries has null and the summary says "no
 
 ### `prepare_claim`
 
-1. Each item has its kind (`refund` or `payout`), entry, amount, whether it is ready and paid, and the transaction hash.
+1. Each item has its kind (`refund` or `payout`), entry, amount, state (`waiting`, `ready` or `paid`) and the transaction
+   hash. Right after a payment an item can be `waiting` for some seconds, until its event is read. The answer says so.
 2. The worker pays out by itself. An item that is ready and unpaid also has a transaction for `claimRefund` or
    `claimPayout`: `chainId`, `to`, `data`, `value`. The tool tells the agent to send it only if the money has not arrived
    within 10 minutes (*proposed*). The server does not know since when an item is ready, so it cannot count them itself.
@@ -174,6 +177,7 @@ made this way has not been tested with our server. Nothing here depends on that 
 | `prepare_buy`, first call | A new unsigned order. Nothing is charged or reserved |
 | `prepare_commit`, first call | A new envelope, salt and order every time |
 | Second call, same `orderId` and `signature` | The same payment, one charge, also after the order has expired |
+| Second call with an order of the other tool | Refused, nothing is charged |
 | Second call for an entry or purchase that already exists | The existing result, nothing is charged |
 
 `prepare_commit` never says that the same forecast was prepared before. The `seller` field is not proven at that point,
