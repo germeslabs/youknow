@@ -56,7 +56,12 @@ const pageOutput = {
 		.int()
 		.nullable()
 		.describe("The data is complete up to this time. Null: not read yet"),
-	nextCursor: z.string().nullable().describe("For the next page, if any"),
+	nextCursor: z
+		.string()
+		.nullable()
+		.describe(
+			"For the next page. The list ends only when it is null, even if this page is short or empty",
+		),
 };
 
 const listOutput = z.object({
