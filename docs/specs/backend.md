@@ -88,9 +88,9 @@ An entry is `sealed`, `revealed`, `unrevealed` or `voided`. In a `closed` round 
    is not a `uint16`. A probability outside 2000-8000 is accepted, because the contract clips it.
 3. The same envelope again gives the same answer and changes nothing. A stored envelope is never changed or deleted.
 4. After the round start, only an envelope whose hash, round and seller match an entry in the contract is accepted.
-5. No signature is asked for, so a round keeps at most 1,000 envelopes without an entry (*proposed*). Above that, only
-   envelopes of existing entries are accepted, the others get 429. The rate limit in section 6 makes it harder to fill
-   this limit on purpose, but does not prevent it.
+5. No signature is asked for, so a round has a limit of 1,000 envelopes (*proposed*). Above it, only envelopes of
+   existing entries are accepted, the others get 429. The rate limit in section 6 makes it harder to fill this limit on
+   purpose, but does not prevent it.
 6. For an agent that sends no salt through MCP, the server creates 32 random bytes and returns them. Every such call
    makes a new envelope with a new salt. It never returns or mentions an earlier one: otherwise a stranger could find
    somebody's forecast by trying values.
