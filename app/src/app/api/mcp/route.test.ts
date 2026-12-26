@@ -84,6 +84,25 @@ it("refuses an argument the tool does not have", async () => {
 	expect(JSON.stringify(result.content)).toContain("rond");
 });
 
+it("refuses plain text, which a page of another site could send", async () => {
+	const response = await POST(
+		new Request(url, {
+			method: "POST",
+			headers: {
+				"content-type": "text/plain",
+				accept: "application/json, text/event-stream",
+			},
+			body: JSON.stringify({
+				jsonrpc: "2.0",
+				id: 1,
+				method: "tools/call",
+				params: { name: "get_rules", arguments: {} },
+			}),
+		}),
+	);
+	expect(response.status).toBe(415);
+});
+
 it("refuses a request above 64 KB, also without a stated length", async () => {
 	const body = "x".repeat(64 * 1024 + 1);
 	const response = await POST(new Request(url, { method: "POST", body }));

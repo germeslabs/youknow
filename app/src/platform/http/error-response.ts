@@ -10,6 +10,7 @@ const statusByKind: Record<AppErrorKind, number> = {
 	forbidden: 403,
 	not_found: 404,
 	conflict: 409,
+	wrong_type: 415,
 	too_many: 429,
 	unavailable: 503,
 };

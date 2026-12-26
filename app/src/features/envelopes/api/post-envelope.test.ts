@@ -11,9 +11,10 @@ const body = {
 	probs: [6200, 4500],
 	salt: `0x${"2".repeat(64)}`,
 };
-const post = (value: unknown) =>
+const post = (value: unknown, headers: Record<string, string> = {}) =>
 	new Request("http://localhost/api/envelopes", {
 		method: "POST",
+		headers: { "content-type": "application/json", ...headers },
 		body: typeof value === "string" ? value : JSON.stringify(value),
 	});
 const submitEnvelope = vi.fn(async (input) => ({ ...input, commitHash }));
@@ -47,6 +48,20 @@ it.each([
 it("refuses a body that is not JSON", async () => {
 	expect((await postEnvelope(deps, post("{"))).status).toBe(400);
 });
+
+it.each([
+	["plain text", { "content-type": "text/plain" }, 415],
+	["a page of another site", { origin: "https://evil.example" }, 403],
+])(
+	"does not store a forecast sent as or from %s",
+	async (_, headers, status) => {
+		submitEnvelope.mockClear();
+		const response = await postEnvelope(deps, post(body, headers));
+		expect(response.status).toBe(status);
+		expect(await response.text()).not.toMatch(/6200|evil/);
+		expect(submitEnvelope).not.toHaveBeenCalled();
+	},
+);
 
 it("does not show or log an unexpected error with the forecast", async () => {
 	const log = vi.spyOn(console, "error").mockImplementation(() => {});
