@@ -31,7 +31,7 @@ not decide who may pay.
 
 **Result so far: Linux stays reads-only.** The Secret Service gives an unlocked keyring to every program of the same user. A
 test reads a stored Wallet Secret with `secret-tool`. Encryption, our item names and the owner's password do not change that.
-A separate system user does, see [below](#a-separate-system-user). Until the wallet runs that way and W02 accepts it, `Readiness` has no value that allows a payment, so no code can return one.
+A separate system user does, see [below](#a-separate-system-user). The wallet is not built that way, so `Readiness` has no value that allows a payment, so no code can return one.
 
 ### The store
 
@@ -98,11 +98,14 @@ Root, or for the D-Bus name the keeper, did all of the reads in the same run, so
 instead of the app, the owner sees the same question and agrees, and the agent leaves with the secret. So a keyring behind
 polkit is no solution.
 
-What it means for the design:
+**Decided on 2026-12-27: the wallet only reads the market.** Such a service is a design in
+[PR 217](https://github.com/germeslabs/youknow/pull/217) and is not built, so signing stays off on Linux.
+
+What it would mean for the design:
 
 - The keeper has to check the order, run the policies, hold the journal and start the CDP child. An agent can speak in the
   place of any program of the user, so an order that only a user's program has checked is not checked. The TypeScript Wallet
-  Service has to run under the system user too. W01 has to decide this.
+  Service has to run under the system user too.
 - The keeper owns the polkit action, so the prompt can show the price and the round. The prompt is then the approval, and a
   window of the user is only a display.
 - The package has to add the user, the service, the D-Bus rule and the polkit action. That needs an administrator (W18).
