@@ -7,8 +7,16 @@ export type EventStore = {
   loadCursor: (
     deployment: Deployment,
   ) => { blockNumber: number; caughtUpTo: number | null } | undefined;
-  /** Replaces the stored events of the range and moves the cursor to its end, never back. All of it or nothing. */
-  replaceEvents: (deployment: Deployment, range: BlockRange, events: MarketEvent[]) => void;
+  /**
+   * Replaces the stored events of the range and moves the cursor to its end, never back. All of it or nothing. Throws
+   * when the cursor is no longer at `expectedCursor`: somebody deleted the rows, and the history must be read again.
+   */
+  replaceEvents: (
+    deployment: Deployment,
+    range: BlockRange,
+    events: MarketEvent[],
+    expectedCursor: number | undefined,
+  ) => void;
   /** Records that everything up to a block of this time is stored. Never moves back. */
   saveCaughtUp: (deployment: Deployment, time: number) => void;
 };

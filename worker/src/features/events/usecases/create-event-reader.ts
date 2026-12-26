@@ -32,13 +32,15 @@ export function createEventReader(deps: {
     const cursor = store.loadCursor(deployment);
     const isRereadDue = startedAt - (rereadAt.get(deployment) ?? -Infinity) >= REREAD_EVERY_MS;
     const next = cursor ? cursor.blockNumber + 1 : deployment.deployBlock;
+    let cursorBlock = cursor?.blockNumber;
     let from = isRereadDue ? Math.max(next - BLOCKS_PER_PART, deployment.deployBlock) : next;
 
     while (from <= latest.number) {
       if (now() - startedAt >= LAST_PART_STARTS_MS) return;
       const range = { from, to: Math.min(from + BLOCKS_PER_PART - 1, latest.number) };
       const events = await source.getEvents(deployment, range);
-      store.replaceEvents(deployment, range, events);
+      store.replaceEvents(deployment, range, events, cursorBlock);
+      cursorBlock = Math.max(cursorBlock ?? 0, range.to);
       // Not before the part is saved: a failed attempt must be repeated. And not after the later parts: they are new
       // blocks, and a slow node would never get past the old ones.
       if (isRereadDue) rereadAt.set(deployment, startedAt);

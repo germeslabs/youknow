@@ -201,6 +201,24 @@ it("builds the same rows again after they are deleted", async () => {
   expect(db.prepare("SELECT * FROM events").all()).toEqual(rows);
 });
 
+it("starts over when the rows are deleted while it waits for the node", async () => {
+  chain.events = [bought(1_010, "a"), bought(1_120, "b")];
+  const step = createStep();
+  await step();
+  pass(10);
+  const read = source.getEvents.getMockImplementation()!;
+  source.getEvents.mockImplementationOnce(async (...args) => {
+    db.exec("DELETE FROM events; DELETE FROM cursors");
+    return read(...args);
+  });
+
+  await expect(step()).rejects.toThrow("No market could be read");
+  expect(stored()).toEqual([]);
+  await step();
+
+  expect(stored()).toEqual(["a@1010", "b@1120"]);
+});
+
 it("reads the other deployments when one fails, and reports the failure without failing the step", async () => {
   const broken = deployment("b");
   const read = source.getEvents.getMockImplementation()!;

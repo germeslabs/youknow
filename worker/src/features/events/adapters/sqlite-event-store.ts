@@ -32,8 +32,12 @@ export function createSqliteEventStore(db: SqliteDatabase): EventStore {
         caughtUpTo: row.caught_up_to === null ? null : Number(row.caught_up_to),
       };
     },
-    replaceEvents: ({ chainId, market }, { from, to }, events) =>
+    replaceEvents: ({ chainId, market }, { from, to }, events, expectedCursor) =>
       inTransaction(db, () => {
+        const cursor = selectCursor.get(chainId, market)?.block_number;
+        if (cursor !== expectedCursor) {
+          throw new Error("The cursor was changed from outside, starting over from what is stored");
+        }
         deleteEvents.run(chainId, market, from, to);
         for (const event of events) {
           insertEvent.run(

@@ -1,6 +1,6 @@
 # Worker: reading events
 
-Status: approved by Alex. The code comes in separate pull requests.
+Status: approved. Built, except for the events of a real deployment: there is none yet.
 
 The event reader is one of the four loops of the worker. It copies the events of the market contract into the database,
 where the site, the API and the MCP server read lists and history. The worker itself needs it for one thing: the list of
@@ -49,7 +49,9 @@ For each deployment:
    The end of a request is always a number: the node then answers with an error if it has not seen that block.
 4. Save each part in one database transaction, only after all its requests succeeded: delete the events of this
    deployment stored for these blocks, insert the ones just read, move the cursor. An insert replaces a row with the same
-   key: a reorganization can move a transaction to a later block. The cursor never moves back.
+   key: a reorganization can move a transaction to a later block. The cursor never moves back. The transaction
+   first checks that the cursor is still where this step left it. If not, somebody deleted the rows: nothing is saved, and
+   the next step starts over.
 5. Start no new part later than 9 seconds after the start of the step. The next step continues from the cursor. With a
    10-second timeout and a 5-second wait for a locked database, the step still ends within 25 seconds.
 
@@ -88,7 +90,7 @@ rejected, and 400 requests, 8 at a time, took 7 seconds without an error. A day 
 5. The latest block can be lower than the cursor, because different nodes stand behind one address. Then nothing after
    the cursor is read, and nothing above the latest block is deleted.
 6. Before the first step the worker checks that the node reports the chain of the deployments and that every market
-   address has code. It exits with a clear message if the chain is wrong or `current` has no code. An older deployment
+   address has code. It exits with a clear message if the chain is wrong or `current` has no code. Any other deployment
    without code is logged as an error and not read, so that it does not stop the work on the current one. If the node does
    not answer, the worker keeps trying.
 
@@ -146,12 +148,13 @@ An address with a key inside must not be set before the change that keeps every 
 - [ ] On Anvil, after a chain reorganization the removed event disappears and the new one is stored.
 - [ ] A worker killed during a long catch-up continues from the cursor, with no event missing or stored twice.
 - [ ] After all rows of `events` and `cursors` are deleted, the same rows come back.
+- [ ] When the rows are deleted in the middle of a step, the whole history still comes back.
 - [ ] An error in one of the requests of a part changes neither the events nor the cursor.
 - [ ] After a failed re-read the next step starts 1,500 blocks back again.
 - [ ] An event that a reorganization moved to a later block is stored once, with the new block.
 - [ ] With one failing deployment among several, the others are read, the failure is in the log and the heartbeat is written.
 - [ ] A node that is behind the cursor removes nothing above its latest block.
 - [ ] With an empty list of deployments the worker starts and contacts no node.
-- [ ] A wrong chain or a `current` address without code stops the worker with a clear message. An older deployment without
+- [ ] A wrong chain or a `current` address without code stops the worker with a clear message. Any other deployment without
   code does not.
 - [ ] On Base Sepolia, the events of the first trial round match a block explorer.
