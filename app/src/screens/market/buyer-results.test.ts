@@ -173,3 +173,22 @@ it("lists the buyer with the best result first", () => {
 		buyer,
 	]);
 });
+
+it("compares five sellers and lists three purchases", () => {
+	const sellers = [2, 5, 6, 7, 8, 9].map(address);
+	const market = marketOf(
+		sellers.flatMap((seller) => times(10, { back: 0.15, seller })),
+	);
+	expect(generousSellers(market)).toHaveLength(5);
+	expect(buyerHistory(accountOf(market, buyer)).latest).toHaveLength(3);
+});
+
+it("puts the seller with the most purchases first in a card, then the better result", () => {
+	const market = marketOf([
+		{ back: 0.05, seller: other },
+		{ back: 0.15, seller: bear },
+		...times(2, { back: 0.05 }),
+	]);
+	const { sellers } = buyerHistory(accountOf(market, buyer));
+	expect(sellers.map(({ seller }) => seller)).toEqual([bull, bear, other]);
+});
