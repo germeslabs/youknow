@@ -1,5 +1,12 @@
-import type { McpMarket } from "#/features/mcp/domain/market";
+import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
 import type { Application } from "./create-application";
+
+type Prepared = Awaited<ReturnType<Application["prepareOrder"]>>;
+
+function toOrderToSign(prepared: Prepared): OrderToSign {
+	const { orderId, price, authorization, typedData } = prepared;
+	return { orderId, price, expiresAt: authorization.validBefore, typedData };
+}
 
 /** Gives the MCP tools the functions of the other slices. The application is asked for at the first call, not at the build. */
 export function createMcpMarket(getApplication: () => Application): McpMarket {
@@ -12,18 +19,33 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				entryId: id,
 				buyer,
 			}),
-		prepareBuy: async ({ chainId, market, id }, buyer) => {
-			const { orderId, price, authorization, typedData } =
+		describeRound: ({ chainId, market, id }, seller) =>
+			getApplication().describeRound({ chainId, market, roundId: id, seller }),
+		prepareBuy: async ({ chainId, market, id }, buyer) =>
+			toOrderToSign(
 				await getApplication().prepareOrder(
 					{ kind: "buy", chainId, market, entryId: id },
 					buyer,
-				);
-			return {
-				orderId,
-				price,
-				expiresAt: authorization.validBefore,
-				typedData,
+				),
+			),
+		prepareCommit: async ({ round, seller, probs, price, collateral }) => {
+			const application = getApplication();
+			const place = {
+				chainId: round.chainId,
+				market: round.market,
+				roundId: round.id,
 			};
+			// First the envelope: an order for a forecast that we do not have is refused.
+			const { salt, commitHash } = await application.submitEnvelope({
+				...place,
+				seller,
+				probs: [...probs],
+			});
+			const prepared = await application.prepareOrder(
+				{ kind: "commit", ...place, commitHash, price, collateral },
+				seller,
+			);
+			return { ...toOrderToSign(prepared), salt, commitHash };
 		},
 		submitOrder: async (orderId, signature) => {
 			const application = getApplication();

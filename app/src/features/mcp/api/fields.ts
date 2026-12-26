@@ -40,31 +40,38 @@ export const toHex = (text: string) => text.toLowerCase() as `0x${string}`;
 
 /**
  * A tool with two steps takes all fields of exactly one of them. JSON Schema can say this only with `oneOf`, which many
- * clients do not support, so the check is here. The error names fields and never repeats a value.
+ * clients do not support, so the check is here. The first step may also have `optional` fields. The error names fields
+ * and never repeats a value.
  */
 export function pickStep<
 	Input extends object,
 	First extends keyof Input & string,
 	Second extends keyof Input & string,
+	Optional extends keyof Input & string = never,
 >(
 	input: Input,
 	first: readonly First[],
 	second: readonly Second[],
+	optional: readonly Optional[] = [],
 ):
-	| { step: 1; fields: Required<Pick<Input, First>> }
+	| { step: 1; fields: Required<Pick<Input, First>> & Pick<Input, Optional> }
 	| { step: 2; fields: Required<Pick<Input, Second>> } {
 	const given = Object.keys(input).filter(
 		(key) => input[key as keyof Input] !== undefined,
 	);
-	const matches = (fields: readonly string[]) =>
-		fields.length === given.length &&
-		fields.every((field) => given.includes(field));
-	if (matches(first))
-		return { step: 1, fields: input as Required<Pick<Input, First>> };
-	if (matches(second))
+	const matches = (needed: readonly string[], allowed: readonly string[]) =>
+		needed.every((field) => given.includes(field)) &&
+		given.every((field) => needed.includes(field) || allowed.includes(field));
+	if (matches(first, optional))
+		return {
+			step: 1,
+			fields: input as Required<Pick<Input, First>> & Pick<Input, Optional>,
+		};
+	if (matches(second, []))
 		return { step: 2, fields: input as Required<Pick<Input, Second>> };
+	const extra = optional.length ? ` (optional: ${optional.join(", ")})` : "";
 	throw validation(
-		`Send either ${first.join(", ")} to start, or ${second.join(", ")} to finish. You sent: ${given.join(", ") || "nothing"}`,
+		`Send either ${first.join(", ")}${extra} to start, or ${second.join(", ")} to finish. You sent: ${given.join(", ") || "nothing"}`,
 		"request.wrong_fields",
 	);
 }

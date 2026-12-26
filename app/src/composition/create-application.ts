@@ -8,6 +8,7 @@ import type {
 	PurchaseRequest,
 } from "#/features/envelopes/domain/envelope";
 import { describePurchase } from "#/features/envelopes/usecases/describe-purchase";
+import { describeRound } from "#/features/envelopes/usecases/describe-round";
 import { openForecast } from "#/features/envelopes/usecases/open-forecast";
 import {
 	type SubmitEnvelopeInput,
@@ -75,6 +76,8 @@ export function createApplication(deps: ApplicationDeps) {
 		checkRate: createRateLimit(clock),
 		submitEnvelope: (input: SubmitEnvelopeInput) =>
 			submitEnvelope(envelopes, input),
+		describeRound: (request: Parameters<typeof describeRound>[1]) =>
+			describeRound(envelopes, request),
 		describePurchase: (request: PurchaseRequest) =>
 			describePurchase(envelopes, request),
 		openForecast: (request: OpenRequest) => openForecast(envelopes, request),

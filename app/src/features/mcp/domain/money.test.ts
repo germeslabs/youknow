@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatTime, formatUsdc, largestRefunds } from "./money";
+import { collateralFor, formatTime, formatUsdc, largestRefunds } from "./money";
 
 it("computes the refunds of contract.md", () => {
 	expect(largestRefunds(10_000_000n)).toEqual({
@@ -11,6 +11,11 @@ it("computes the refunds of contract.md", () => {
 it("rounds in favour of the buyer, like the contract", () => {
 	// The seller's share is floor(5 * -1.504) = -8.
 	expect(largestRefunds(5n).afterMiss).toBe(13n);
+});
+
+it("locks 1.6 of the price for every copy", () => {
+	expect(collateralFor(1_000_000n, 3)).toBe(4_800_000n);
+	expect(collateralFor(5n, 1)).toBe(8n);
 });
 
 it.each([

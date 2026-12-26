@@ -145,6 +145,7 @@ export async function startMarket() {
 
 	const db = openDatabase();
 	db.prepare("INSERT INTO worker_status VALUES ('relayer', NULL, ?)").run(0);
+	const envelopes = () => db.prepare("SELECT * FROM envelopes").all();
 	const payments = () => db.prepare("SELECT * FROM payments").all();
 	const application = createApplication({
 		db,
@@ -166,6 +167,7 @@ export async function startMarket() {
 	return {
 		chain,
 		application,
+		envelopes,
 		payments,
 		/** The answer of a tool, or `{ error }`. */
 		call: async (name: string, args: Record<string, unknown>) => {

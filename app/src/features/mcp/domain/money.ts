@@ -1,5 +1,7 @@
 import {
 	assetScore,
+	COLLATERAL_DEN,
+	COLLATERAL_NUM,
 	MAX_PROBABILITY,
 	SCORE_SCALE,
 	UNREVEALED_SCORE,
@@ -18,6 +20,11 @@ export function largestRefunds(price: bigint) {
 		afterMiss: refundOf(price, assetScore(MAX_PROBABILITY, false)),
 		ifNotRevealed: refundOf(price, UNREVEALED_SCORE),
 	};
+}
+
+/** What a seller locks to sell this many copies. The price is a multiple of 5, so nothing is rounded. */
+export function collateralFor(price: bigint, copies: number): bigint {
+	return (price * COLLATERAL_NUM * BigInt(copies)) / COLLATERAL_DEN;
 }
 
 /** USDC base units as an amount: 1500000 becomes "1.5 USDC". */

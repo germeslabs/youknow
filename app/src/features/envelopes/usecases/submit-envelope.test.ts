@@ -35,7 +35,11 @@ function setup(options: { now?: bigint; committed?: `0x${string}` } = {}) {
 		reader: {
 			loadRound: async (_: Deployment, roundId: bigint) =>
 				roundId === 1n
-					? { start: 100n, now: options.now ?? 50n, assetCount: 2 }
+					? {
+							start: 100n,
+							now: options.now ?? 50n,
+							assets: [bytes32("a"), bytes32("b")],
+						}
 					: undefined,
 			loadCommitHash: async () => options.committed,
 		},
