@@ -1,6 +1,6 @@
 # youknow app
 
-The Next.js app: site, API and MCP. The background worker will live next to it in `worker/`.
+The Next.js app: site, API and MCP. The background worker is a separate application in [`worker/`](../worker/README.md).
 
 **What is here now started from a generic template, written before the hackathon** and copied from the private
 `next-starter` repository. It has no product logic: a home page, `GET /api/health` and the building blocks below.
@@ -42,7 +42,7 @@ Product code goes into `src/features/<slice>/` and `src/screens/`, created with 
 
 ## Commands
 
-Run these in `app/`. `pnpm validate` in the repository root checks `shared/` as well.
+Run these in `app/`. `pnpm validate` in the repository root checks `shared/` and `worker/` as well.
 
 ```sh
 pnpm check       # Biome: format, imports, lint (check:fix to apply)

@@ -1,6 +1,7 @@
 packages:
   - app
   - shared
+  - worker
 
 onlyBuiltDependencies:
   - esbuild

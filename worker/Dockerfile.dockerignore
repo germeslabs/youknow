@@ -1,0 +1,16 @@
+# Only what the image needs. Everything else, env files and keys included, stays out.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!shared
+!worker
+**/node_modules
+**/dist
+**/.env*
+**/*.env
+**/keystore
+**/keystores
+**/*.pem
+**/*.key
+**/*.sqlite*

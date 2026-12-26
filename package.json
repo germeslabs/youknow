@@ -7,8 +7,9 @@
     "dev": "pnpm --filter @youknow/app dev",
     "build": "pnpm --filter @youknow/app build",
     "start": "pnpm --filter @youknow/app start",
+    "dev:worker": "pnpm --filter @youknow/worker dev",
     "test": "pnpm -r test",
-    "validate": "pnpm --filter @youknow/shared validate && pnpm --filter @youknow/app validate"
+    "validate": "pnpm --filter @youknow/shared validate && pnpm --filter @youknow/app validate && pnpm --filter @youknow/worker validate"
   },
   "engines": {
     "node": ">=24 <25"

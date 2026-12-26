@@ -5,8 +5,9 @@ How youknow runs on the server and which rules the code must follow to run there
 
 Alex made the main choices on 26 December 2026: Docker Compose with separate containers and one shared SQLite file,
 automatic updates of `web` and manual updates of `worker`, backups, alerts, and who has server access. This is the target state.
-"Not built" marks behaviour that has no code yet. The worker itself is not built, and neither are storage, payments and
-MCP in `web`.
+"Not built" marks behaviour that has no code yet. The worker is a skeleton: it
+starts, stops, holds its lease and records its heartbeat, but does no work on the chain yet. Storage, payments and MCP
+in `web` are not built either.
 
 Out of scope: contract deployment, round logic, API design.
 
@@ -40,7 +41,8 @@ flowchart LR
 
 ### Containers
 
-1. `web` and `worker` are built from one Dockerfile and differ only in the command. They may run different commits, see
+1. `web` and `worker` are separate applications, in `app/` and `worker/`, each with its own Dockerfile and image. Both
+   images are built from the repository root, because both need `shared/`. They may run different commits, see
    [Updates](#updates).
 2. Exactly one `worker` runs at any time. Two would compete for transaction numbers. Never scale it, and never run a
    second one elsewhere with the same keys. Nobody sends transactions by hand from these keys while it runs.
@@ -48,7 +50,7 @@ flowchart LR
 4. Processes run as a non-root user, without extra Linux capabilities.
 5. A crashed process restarts by itself, unless someone stopped it on purpose.
 6. Memory and log size are limited, so that one container cannot starve the other or fill the disk.
-7. The worker stays behind the Compose profile `worker` until its code exists. Without its env file it must not start.
+7. The worker stays behind the Compose profile `worker` until it has work to do. Without its env file it must not start.
 8. After a server reboot both containers start by themselves. This needs Docker itself enabled at boot.
 
 ### Network
@@ -67,7 +69,8 @@ flowchart LR
    a network request.
 3. Rebuilding or replacing containers keeps the data. Deleting the volume deletes it.
 4. Schema changes only add tables or columns, because old and new code can use the same file for hours. New columns
-   are nullable or have a default. Both containers may run the same change at once, so it must be safe to repeat.
+   are nullable or have a default. Both containers may run the same change at once, so it must be safe to repeat. The tables are defined
+   once, in `shared/src/db`.
 5. Contract events can be read again from the chain. Submitted forecasts that are not revealed yet exist only in this
    file, together with their salts. Without them the server cannot reveal, and a seller who has no copy loses the stake.
    Signed payments waiting to be sent also exist only here.
@@ -95,14 +98,15 @@ Access to the Docker socket equals root on the host, so everyone in the `docker`
    with its `compose.yaml`, does not try the same commit again, and sends a message to the team's Telegram group.
    Not built.
 5. Each service has its own image tag with its commit. An update touches one service only (`--no-deps`). The current
-   and previous images of each service are kept, older ones are deleted. Not built: today both use the tag `youknow`.
+   and previous images of each service are kept, older ones are deleted. Not built: today the tags are
+   `youknow` and `youknow-worker`, without a commit.
 6. Every update, automatic or by hand, takes the same lock and uses an exact commit. A build must not starve the
    worker: do not build while a round is being settled. Not built.
 7. Automatic updates can be switched off on the server with one command, for example during the demo. Not built.
 8. A pause of a few seconds on the site is acceptable, and a few minutes when an update fails.
 9. `web` can be newer than `worker` for hours. A change that needs both works with the old worker until it is updated.
 10. On `SIGTERM` the worker takes no new work and finishes the transaction in flight. Compose gives it 30 seconds.
-    After a start it looks at the contract and does whatever is missing, so a stop at any moment is safe. Not built.
+    After a start it looks at the contract and does whatever is missing, so a stop at any moment is safe. The stop is built, transactions are not.
 11. A rollback does not touch the database; the add-only schema rule makes that possible.
 12. Proposed, not confirmed: from Sunday, 27 December, 06:00 (Chiang Mai) only urgent fixes are merged, because a merge
     is a deployment. Submission closes at 08:00.
