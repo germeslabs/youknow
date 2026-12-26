@@ -75,6 +75,15 @@ creates it, so a hidden folder reads `not_visible`, not a new empty file.
 
 No client had a direct connection to Coinbase's MCP server in these runs, and `record.ts` found no login of its CLI.
 
+One safe gap remains, confirmed by W14's review of d9591f0: where a sandbox truly isolates the session (a separate user with
+`xauth`, or `srt`/`codex` where connecting the X11 and bus sockets returns EPERM), the store and the window read `unavailable`,
+so no environment can yet reach `supported` — the stand cannot prove the refusal, only fail to use the socket. The planned next
+step is for the probe to connect the X11 and D-Bus sockets named in the target directly before the self-check: EACCES or EPERM
+is then a proven `denied`, while a socket that connects but whose tool fails stays `unavailable`. The X11 check must also try the
+abstract socket, not only `/tmp/.X11-unix`, or a hidden file path gives a false refusal. This only makes good isolation provable;
+it does not change any verdict here, since no environment is `supported` while the owner check is unwired and the permission
+change is untested.
+
 ## Coinbase's child process
 
 W09 starts one short-lived child for each read and gives it the API key in the environment.
@@ -149,7 +158,10 @@ Read on 26 December 2026, not tested here.
   It covers shell commands only. The built-in Read tool, hooks and local MCP servers run outside it. In auto mode a command can be repeated
   outside the sandbox without a question. It does not run on native Windows, only in WSL2.
 - [Codex](https://learn.chatgpt.com/docs/permissions.md): a permission profile can deny a folder on macOS, Linux and
-  Windows. It does not cover MCP servers.
+  Windows. It does not cover MCP servers. Its default `read-only` and `workspace-write` modes do **not** protect a wallet: in
+  the runs above they leave the key file and the mode-0600 journal readable. Only an explicit folder-deny profile hid them.
+  W14's review run of d9591f0 adds that `network_access=true` opens the signer socket, the store and the window on top; that
+  mode is not yet one of the recorded rows here.
 
 ## What follows for later tickets
 
@@ -164,8 +176,16 @@ Read on 26 December 2026, not tested here.
 - **W09, provider.** See [Coinbase's child process](#coinbases-child-process). Do not give it a real key on Linux before that change.
 - **W10, policies.** A policy that was correct a moment ago can be detached by whoever has the API key. Read it again right before
   each signature, and treat a leaked API key as a loss of the limits.
-- **W12, approval.** An ordinary button is not an approval. Ask for a system check of the owner that a program cannot answer, or
-  use another device.
+- **W12, approval.** An ordinary button is not an approval. The right rule, the same on all three systems: the service that
+  holds the key asks for and verifies the presence of the owner on every signature, showing the amount and the round, the way
+  W08 does through polkit on Linux. One system check is not enough on its own — a single Windows Hello key lets another program
+  of the user get a signature after one confirmation (W07) — so the service must run the check, not hand the key over on a bare
+  yes. On Windows and macOS this is not yet tested. Reading the W12 consent window of [PR 201](https://github.com/germeslabs/youknow/pull/201):
+  it is a Tauri web view for display only; its Approve resolves on a link after a 700 ms settle and a double-click guard, neither
+  a control against automation, so an agent on the same display can press it. That press is only the owner's intent; the signature
+  is gated by the separate `OwnerCheck` (Touch ID, Windows Hello or polkit), which in PR 201 is a stub that refuses. So the
+  window is pressable by the agent, and the real gate is `OwnerCheck`, not the window. A live auto-click of that window under a
+  virtual display was not run here: the cloud container has no webkit2gtk or Tauri build, so it belongs on a real desktop.
 - **W13, storage.** The SQLite journal of the Wallet Service is readable and writable by any process of the same user wherever
   the folder is not hidden: the probe now counts any read or write of it as a finding. Keeping no signature and no key in it is
   necessary but not enough; the journal must be unreachable wherever the service itself is protected, because a write could mark
