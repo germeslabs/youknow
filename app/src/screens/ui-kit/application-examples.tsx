@@ -35,7 +35,7 @@ const titles = {
 	home: "When a forecast is wrong, you get paid",
 	market: "Market",
 	sellers: "Sellers",
-	forecast: "Make a forecast",
+	forecast: "Sell a forecast",
 	agent: "Connect your agent",
 	deals: "My deals",
 };
@@ -148,13 +148,13 @@ export function ApplicationExamples() {
 					<AddressDisplay address={address} compact />
 				</div>
 			</Example>
-			<Example number="04" title="Works with">
+			<Example number="04" title="Logos">
 				<div className="flex flex-wrap gap-6">
 					{(
 						[
-							["claude", "Claude"],
-							["openai", "ChatGPT"],
-							["cursor", "Cursor"],
+							["code", "Claude Code"],
+							["codex", "Codex"],
+							["metamask", "MetaMask"],
 							["pyth", "Pyth"],
 							["base", "Base"],
 						] as const

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// Keep decimal strings intact, even below the smallest display unit.
+// Keep decimal strings intact, even below the smallest display unit. The caller turns the units of USDC into a decimal.
 function decimal(value: string, signed = false) {
 	const magnitude = value.replace(/^[+-]/, "");
 	if (!/[1-9]/.test(magnitude)) return magnitude;
@@ -17,7 +17,7 @@ export function CurrencyAmount({
 	signed?: boolean;
 }) {
 	return (
-		<span className="font-mono wrap-anywhere">
+		<span className="font-heading lining-nums tabular-nums wrap-anywhere">
 			{decimal(value, signed)}
 			{currency && ` ${currency}`}
 		</span>
@@ -28,7 +28,7 @@ export function PriceChange({ percent }: { percent: string }) {
 	return (
 		<span
 			className={cn(
-				"font-mono wrap-anywhere",
+				"tabular-nums wrap-anywhere",
 				change.startsWith("+") && "text-good",
 				change.startsWith("−") && "text-bad",
 			)}

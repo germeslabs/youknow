@@ -6,12 +6,13 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
 	AssetPair,
 	IntegrationLogo,
 	PriceChange,
 } from "#/features/product-display";
+import { AppNavigation, WalletBalance } from "#/widgets/application-shell";
 import { ApplicationExamples } from "./application-examples";
 
 afterEach(cleanup);
@@ -22,13 +23,13 @@ it("keeps both menus in sync and opens deals from the wallet", () => {
 	const desktop = menus.at(0);
 	const phone = menus.at(1);
 	if (!desktop || !phone) throw new Error("Missing menus");
-	fireEvent.click(within(phone).getByRole("link", { name: "Forecast" }));
+	fireEvent.click(within(phone).getByRole("link", { name: "Sell" }));
 	expect(
 		within(desktop).getByRole("link", { current: "page" }).textContent,
-	).toBe("Make a forecast");
+	).toBe("Sell a forecast");
 	fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 	expect(document.activeElement).toBe(
-		screen.getByRole("heading", { name: "Make a forecast" }),
+		screen.getByRole("heading", { name: "Sell a forecast" }),
 	);
 	expect(screen.getAllByText("test USDC")).toHaveLength(1);
 	fireEvent.click(
@@ -47,6 +48,31 @@ it("keeps both menus in sync and opens deals from the wallet", () => {
 	expect(screen.queryByRole("link", { current: "page" })).toBeNull();
 	fireEvent.click(screen.getByRole("button", { name: "Open market" }));
 	expect(screen.getByRole("heading", { name: "Market" })).toBeTruthy();
+});
+it("leaves a click for a new tab to the browser", () => {
+	const onNavigate = vi.fn();
+	render(
+		<AppNavigation
+			current="market"
+			hrefs={{ market: "#market", deals: "#deals" }}
+			onNavigate={onNavigate}
+			activeDeals={120}
+		/>,
+	);
+	const deals = screen.getByRole("link", {
+		name: /My deals.*120 active deals/,
+	});
+	expect(deals.textContent).toContain("99+");
+	expect(fireEvent.click(deals, { ctrlKey: true })).toBe(true);
+	expect(onNavigate).not.toHaveBeenCalled();
+	expect(fireEvent.click(deals)).toBe(false);
+	expect(onNavigate).toHaveBeenCalledWith("deals");
+	expect(screen.queryByRole("link", { name: "Sellers" })).toBeNull();
+});
+it("does not show an unknown balance as zero", () => {
+	render(<WalletBalance balance={null} onOpen={() => {}} />);
+	const wallet = screen.getByRole("button", { name: /not known yet/ });
+	expect(wallet.textContent).not.toContain("0");
 });
 it("preserves exact amounts, signs and the full wallet address", () => {
 	render(<ApplicationExamples />);
