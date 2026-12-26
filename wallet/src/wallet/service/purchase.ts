@@ -79,7 +79,7 @@ export type Purchases = Pick<WalletService, "buy_forecast" | "get_purchase_statu
 
 /** After `validBefore` the money can no longer move. The market gets this long to report what it did before. */
 const LAST_REPORT_SECONDS = 60n;
-/** Waits between two calls to the market, in seconds. */
+/** Waits between two calls to the market, or two attempts to save an end, in seconds. */
 const RESEND_AFTER = [1, 2, 4, 8];
 const LONGEST_RESEND_WAIT = 10;
 /** A safe block can be some minutes behind. After these reads only a new question of the agent looks again. */
@@ -176,7 +176,14 @@ export function createPurchases({
       const reason = signed.error.code;
       // Another attempt for this very order may still be running, so the entry stays reserved.
       if (reason === "operation_in_progress" && isAsked) return;
-      await move(ownerStops.includes(reason) ? "cancelled" : "refused", { reason });
+      const end = ownerStops.includes(reason) ? "cancelled" : "refused";
+      // Unsaved, the agent would go on waiting for the owner, and the entry would stay reserved until a restart.
+      for (const seconds of [0, ...RESEND_AFTER]) {
+        if (seconds > 0) await wait(seconds, closed.signal);
+        if (closed.signal.aborted) return;
+        const ended = await move(end, { reason });
+        if (ended.ok || ended.error.code !== "storage_unavailable") return;
+      }
       return;
     }
     await deliver(signed.value, async (to, txHash) => {

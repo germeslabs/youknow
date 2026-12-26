@@ -62,6 +62,8 @@ export function setup() {
     /** What the chain knows about the payment. */
     paid: undefined as Partial<PaymentEvidence> | undefined,
     isChainDown: false,
+    /** So many attempts to save the end of a purchase fail. */
+    lostEnds: 0,
     /** A safe block is this much older. */
     safeLag: 60n,
     /** Runs while the owner looks at the window. */
@@ -155,7 +157,14 @@ export function setup() {
       },
       chain,
       signer,
-      journal,
+      journal: {
+        ...journal,
+        advance: async (...move) => {
+          const isEnd = move[2] === "cancelled" || move[2] === "refused";
+          if (isEnd && world.lostEnds-- > 0) return refuse("storage_unavailable");
+          return journal.advance(...move);
+        },
+      },
       host: {
         readiness: async () =>
           ok(

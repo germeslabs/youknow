@@ -52,8 +52,15 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - The settings have buttons to disconnect and to delete, and both ask once more. `disconnect` is still refused, because it
   has to outlive a restart and nothing stores it before `profile-lifecycle.ts` of W16 is joined. A deletion that is not
   finished says what is left: `remaining` in the view.
+- The page "Agents" connects Codex and Claude Code. The host looks for them and prepares the changes, `Registration::find`.
+  The page shows each entry as it will be written and sends back only the id of a change, so it cannot make one of its own.
+  An id works once, and only until the next look. Writing can wait for a client, so it has a thread of its own. Until W17 is
+  joined the page says that the app could not look for clients.
+- Direct access of a client to a Coinbase wallet is shown before the consent and after it. The entries stay. The page does
+  not turn purchases off: that is for `Platform::readiness`, which allows none yet.
 - The page of the wallet is not part of the site, so `.github/CODEOWNERS` leaves it to the two owners of everything.
 
 Checked by tests: `crates/host` against `host-v1.json` and a service played by hand, `tests/service/` against a host played
-by hand, `tests/native/` with the finished app, its service and real agents. Not checked: the look of the window on macOS
-and Windows, a second user of the same computer, several desktop sessions of one user.
+by hand, `tests/native/` with the finished app, its service and real agents. Not checked: the page "Agents" with real
+clients, the look of the window on macOS and Windows, a second user of the same computer, several desktop sessions of one
+user.

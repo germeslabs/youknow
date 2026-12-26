@@ -16,7 +16,7 @@ export function registerPurchase(server: McpServer, link: ServiceLink): void {
     text: {
       title: "Read the state of a purchase",
       description:
-        "Shows what became of a buy_forecast, by its operationId. verified: bought, and the forecast can be opened from opensAt on. awaiting_consent: the owner has not answered yet. submitted, queued, sent and pending_verification: the result is not known yet, ask again in some seconds and do not pay again. refused, cancelled and not_charged: nothing was bought, reason says why. conflict: money moved without the expected purchase, so give the user txHash and stop.",
+        "Shows what became of a buy_forecast, by its operationId. verified: bought, and the forecast can be opened from opensAt on. awaiting_consent: the owner has not answered yet. submitted, queued, sent and pending_verification: the result is not known yet, ask again in some seconds and do not pay again. refused and cancelled: nothing was bought, reason says why. not_charged: the money was not taken or came back. conflict: money moved without the expected purchase, so give the user txHash and stop.",
     },
     hints: { readOnlyHint: true, idempotentHint: true },
   });

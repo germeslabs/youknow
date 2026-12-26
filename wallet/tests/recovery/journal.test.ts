@@ -206,11 +206,24 @@ test("evidence about another payment is refused", async () => {
     { nonce: hash("12") },
     { buyer: otherBuyer },
     { entry: { ...entry, id: 8n } },
+    { entry: { ...entry, market: otherBuyer } },
+    { entry: { ...entry, chainId: 8453 } },
     { head: { ...expiredUnused.head, chainId: 8453 } },
   ]) {
-    expect(await journal.settle(id, { ...expiredUnused, ...wrong })).toEqual(refused("internal"));
+    expect(await journal.settle(id, { ...expiredUnused, ...wrong })).toEqual(
+      refused("order_mismatch"),
+    );
   }
   expect(await stateOf(journal, id)).toBe("submitted");
+  expect((await reserve(journal)).isNew).toBe(false);
+
+  // The case of the letters is no difference.
+  const same = {
+    ...expiredUnused,
+    buyer: `0x${"B1".repeat(20)}`,
+    nonce: `0x${payment.nonce.slice(2).toUpperCase()}`,
+  } as const;
+  expect(unwrap(await journal.settle(id, same)).operation.state).toBe("not_charged");
 });
 
 test("nothing is settled before it was submitted", async () => {
