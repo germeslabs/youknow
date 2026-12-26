@@ -140,7 +140,11 @@ async function open(entryId: bigint, { address, key }: Participant) {
 const claimsOf = async ({ address }: Participant) =>
 	(await local.application.listClaims(address)).items;
 
-it("sells, delivers, settles and pays a round on the real contract with the real worker", async () => {
+/**
+ * A round from its opening to its end, with two entries and a purchase of each. One forecast is right and one is
+ * confidently wrong. Returns what the buyers got and what everybody has to be paid.
+ */
+async function playRound() {
 	const { application, deployment, send, moveTo, balanceOf } = local;
 	const { chainId, market } = deployment;
 	const start = (await local.now()) + 3_600n;
@@ -189,6 +193,16 @@ it("sells, delivers, settles and pays a round on the real contract with the real
 			probs: down,
 		},
 	];
+	for (const { entryId, envelope, probs } of delivered) {
+		// Compared without printing: a forecast stays out of test output.
+		expect(String(envelope.probs) === String(probs)).toBe(true);
+		const { commitHash } = await application.readEntry({
+			chainId,
+			market,
+			entryId,
+		});
+		expect(hashForecast(envelope)).toBe(commitHash);
+	}
 
 	const end = start + DURATION;
 	for (const [time, price] of [
@@ -199,27 +213,11 @@ it("sells, delivers, settles and pays a round on the real contract with the real
 		await send("prices", "setPrices", [time, assets.map(() => quote)]);
 	}
 	await moveTo(end);
-	await send("market", "settleRound", [ROUND, [], []]);
-	for (const { entryId, envelope, probs } of delivered) {
-		// Compared without printing: a forecast stays out of test output.
-		expect(String(envelope.probs) === String(probs)).toBe(true);
-		const { commitHash } = await application.readEntry({
-			chainId,
-			market,
-			entryId,
-		});
-		expect(hashForecast(envelope)).toBe(commitHash);
-		await send("market", "revealForecast", [
-			entryId,
-			envelope.probs,
-			envelope.salt,
-		]);
-	}
 
 	// By the rules of the market, not by what the contract answers.
 	const fee = (PRICE * assetScore(8_000, true)) / SCORE_SCALE;
 	const compensation = (PRICE * -assetScore(2_000, true)) / SCORE_SCALE;
-	const expected = [
+	const claims = [
 		{ who: good, kind: "payout", entryId: goodEntry, amount: COLLATERAL + fee },
 		{ who: buyer, kind: "refund", entryId: goodEntry, amount: PRICE - fee },
 		{
@@ -235,29 +233,11 @@ it("sells, delivers, settles and pays a round on the real contract with the real
 			amount: PRICE + compensation,
 		},
 	];
-	for (const { who, kind, entryId, amount } of expected) {
-		expect(await claimsOf(who)).toMatchObject([
-			{ kind, ready: true, claimed: false, amount: String(amount) },
-		]);
-		if (kind === "payout") await send("market", "claimPayoutFor", [entryId]);
-		else await send("market", "claimRefundFor", [entryId, who.address]);
-		expect(await balanceOf(who.address)).toBe(amount);
-		// The worker reads the event, and then the site knows the transaction too.
-		await vi.waitFor(
-			async () =>
-				expect(await claimsOf(who)).toMatchObject([
-					{
-						claimed: true,
-						amount: String(amount),
-						txHash: expect.stringMatching(/^0x[0-9a-f]{64}$/),
-					},
-				]),
-			{ timeout: 10_000, interval: 200 },
-		);
-	}
-	expect(await balanceOf(market)).toBe(0n);
+	return { delivered, claims };
+}
 
-	// Only the texts of errors are printed on a failure: the whole log could have what must stay secret.
+/** Only the texts of errors are printed on a failure: the whole log could have what must stay secret. */
+function checkLog(delivered: { envelope: { salt: Hex } }[]) {
 	const log = local.log();
 	const errors = log
 		.split("\n")
@@ -269,4 +249,64 @@ it("sells, delivers, settles and pays a round on the real contract with the real
 	expect(errors).toEqual([]);
 	for (const { envelope } of delivered)
 		expect(log.includes(envelope.salt.slice(2))).toBe(false);
+}
+
+it("sells and delivers forecasts, and the worker reveals them and pays everybody", async () => {
+	const { delivered, claims } = await playRound();
+	await local.send("market", "settleRound", [ROUND, [], []]);
+
+	for (const { who, kind, entryId, amount } of claims) {
+		await vi.waitFor(
+			async () =>
+				expect(await claimsOf(who)).toMatchObject([
+					{
+						kind,
+						entryId: String(entryId),
+						ready: false,
+						claimed: true,
+						amount: String(amount),
+						txHash: expect.stringMatching(/^0x[0-9a-f]{64}$/),
+					},
+				]),
+			{ timeout: 30_000, interval: 200 },
+		);
+		expect(await local.balanceOf(who.address)).toBe(amount);
+	}
+	expect(await local.balanceOf(local.deployment.market)).toBe(0n);
+	checkLog(delivered);
+});
+
+it("shows what everybody can claim when the worker is down, and that it was paid without the worker", async () => {
+	const { delivered, claims } = await playRound();
+	// The site learns from the events who has an entry or a copy, so the worker must have read them all.
+	await vi.waitFor(
+		async () => {
+			for (const { who } of claims) expect(await claimsOf(who)).toHaveLength(1);
+		},
+		{ timeout: 10_000, interval: 200 },
+	);
+	await local.stopWorker();
+	await local.send("market", "settleRound", [ROUND, [], []]);
+	for (const { entryId, envelope } of delivered)
+		await local.send("market", "revealForecast", [
+			entryId,
+			envelope.probs,
+			envelope.salt,
+		]);
+
+	for (const { who, kind, entryId, amount } of claims) {
+		expect(await claimsOf(who)).toMatchObject([
+			{ kind, ready: true, claimed: false, amount: String(amount) },
+		]);
+		if (kind === "payout")
+			await local.send("market", "claimPayoutFor", [entryId]);
+		else await local.send("market", "claimRefundFor", [entryId, who.address]);
+		expect(await local.balanceOf(who.address)).toBe(amount);
+		// Nobody has read the event, so only the contract says that it was paid.
+		expect(await claimsOf(who)).toMatchObject([
+			{ ready: false, claimed: true, amount: null, txHash: null },
+		]);
+	}
+	expect(await local.balanceOf(local.deployment.market)).toBe(0n);
+	checkLog(delivered);
 });

@@ -8,10 +8,12 @@ import { CHAIN_ID, organizer, relayer, startLocalChain } from "./local-chain";
 
 /**
  * A local node with the contracts and the real worker on top, for the chain tests of the site: `app/test/chain/`. The site
- * must not import the worker, so it starts this file as a process and gets the addresses in a message. Everything stops
- * when that process disconnects.
+ * must not import the worker, so it starts this file as a process and gets the addresses in a message. Any message back
+ * stops the worker, but not the node. Everything stops when that process disconnects.
  */
 const stop = new AbortController();
+const disconnected = new Promise<void>((resolve) => process.once("disconnect", resolve));
+process.once("message", () => stop.abort());
 process.once("disconnect", () => stop.abort());
 
 const [, , sqlitePath] = process.argv;
@@ -33,7 +35,6 @@ const deps = {
   client: createChainClient(local.url),
   logger,
   deployments: [market],
-  // Read by the hourly series, which comes with #66.
   configured: [market],
   pythApiKey: undefined,
   sending: { accounts: { organizer, relayer }, market, maxFeePerGas: 100n * 10n ** 9n },
@@ -48,6 +49,8 @@ try {
     .filter(({ name }) => name !== "prices")
     .map((loop) => ({ ...loop, intervalMs: 200 }));
   await runWorker({ db, logger, loops: fast }, stop.signal);
+  if (process.connected) process.send?.("worker stopped");
+  await disconnected;
 } finally {
   clearInterval(mining);
   db.close();

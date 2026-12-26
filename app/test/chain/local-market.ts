@@ -125,6 +125,12 @@ export async function startLocalMarket() {
 			if (!contractAddress) throw new Error("The wallet was not deployed");
 			return contractAddress.toLowerCase() as Hex;
 		},
+		/** The node goes on without the worker. */
+		stopWorker: () =>
+			new Promise<void>((resolve) => {
+				worker.once("message", () => resolve());
+				worker.send("stop");
+			}),
 		stop: async () => {
 			db.close();
 			if (worker.connected) worker.disconnect();
