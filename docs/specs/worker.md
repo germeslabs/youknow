@@ -566,7 +566,7 @@ but the code takes the deployment as a parameter from the start, because a fix i
 
 ## Rejected
 
-The second and the third are team decisions, the others are *proposed*.
+The second, the third and the fourth are team decisions, the others are *proposed*.
 
 | Option | Why not |
 | --- | --- |
