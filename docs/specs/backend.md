@@ -80,7 +80,7 @@ that got 202 cannot learn the result. The claims are what
   deposit of the seller in a `sale`, the price in a `purchase`, what was paid out in a `refund` to the buyer or a `payout` to
   the seller, with the deposit. `asOf` of this list is about the market of the round only, and the whole answer comes
   from one state of the database.
-- **Account:** `address`, `testWallet`, `totals`, `deals`, and `sellerStats`: a list with one element for each `kind` of
+- **Account:** `address`, `testWallet`, `totals`, `boughtFrom`, `deals`, and `sellerStats`: a list with one element for each `kind` of
   rounds that has a history ([section 7](#7-seller-numbers)). An address that never traded has empty lists, not 404.
   - **Deal:** `side` (`sold` or `bought`), `time`, `txHash`, `result`, `paidTx`, `round` and `entry`. The entry has the `testWallet` of its
     seller, but no `sellerStats`: they come with `GET /api/entries/{entry}`. `result` is what
@@ -89,13 +89,21 @@ that got 202 cannot learn the result. The claims are what
     left to pay out and `paidTx` can stay null. A deposit above the smallest one can leave a payout even when all copies
     were sold: at a price of 1 USDC and a deposit of 2 USDC one copy is for sale, and 0.4 USDC comes back.
     So `result` says how a deal ended, and `paidTx` whether money was sent.
-  - The totals, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
+  - The totals, `boughtFrom`, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
   - **`totals.seller`:** `entries`, `copiesSold`, `closedEntries`, `result`.
-  - **`totals.buyer`:** `purchases`, `spent`, `closedPurchases`, `refunded`, `compensation`, `result`. `compensation` is the part
-    of the refunds above the price. Both `result` fields add up only closed deals, but `spent` has all purchases: do not
-    subtract one from the other while deals are open.
+  - **`totals.buyer`:** `purchases`, `spent`, `closedPurchases`, `compensatedPurchases`, `refunded`, `compensation`, `result`,
+    `averageCost`, `sellers`. `compensation` is the part of the refunds above the price, and `compensatedPurchases` counts
+    the purchases that got one. Both `result` fields add up only closed deals, but `spent` has all purchases: do not
+    subtract one from the other while deals are open. `averageCost` is what a closed purchase cost after the refund:
+    `-result / closedPurchases` without the fraction, null while nothing is closed. It is negative when the buyer got back
+    more than they paid. A purchase of a voided round is closed at a cost of 0. `sellers` is how many the account bought from.
+  - **`boughtFrom`:** one element for each seller the account bought from, over all markets, with the most purchases first
+    and at most 50: `seller`, `testWallet` and the fields of `totals.buyer` without `sellers`. It is the same on every
+    page of the deals.
+  - A buyer earns when a forecast was wrong, so these numbers say what forecasts cost, not how good the buyer is.
 - **Stats:** `asOf`, `rounds`, `settledRounds`, and two groups with the same numbers: `entries`, `sellers`, `purchases`, `buyers`, `volume`
-  (the prices of all purchases, before refunds and with voided rounds) and `compensation`. `all` counts everything,
+  (the prices of all purchases, before refunds and with voided rounds), `closedPurchases`, `compensatedPurchases`,
+  `averageCost` and `compensation`, which mean the same as for a buyer. `all` counts everything,
   `withoutTestWallets` leaves out entries of our test wallets and purchases where one of them is on either side. A page
   must not show `all` without saying that it has our own trades. The numbers are counted at most every 10 seconds.
 - **Envelope:** `chainId`, `market`, `roundId`, `seller`, `probs`, `salt`.

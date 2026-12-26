@@ -1,8 +1,10 @@
 import { inSnapshot, type SqliteDatabase } from "@youknow/shared/db";
 import {
-	type AccountTotals,
+	type AccountRecord,
+	averageCost,
 	type DealRecord,
 	newestFirst,
+	type SellerTotals,
 	type TradeRecord,
 } from "../domain/history";
 import { type EntryRecord, earliest, type RoundRecord } from "../domain/round";
@@ -38,6 +40,8 @@ const entryResult =
 /** From the purchase and the refund of one buyer of one entry. `paid` is null before the refund. */
 const purchaseOfGroup = `max(CASE event.name WHEN 'ForecastBought' THEN ${field("price")} END) AS price,
 	max(CASE event.name WHEN 'RefundClaimed' THEN ${field("amount")} END) AS paid`;
+
+const compensated = "count(*) FILTER (WHERE paid > price)";
 
 const mine = "event.chain_id = ?1 AND event.market = ?2 AND event.account = ?3";
 /** The pluses keep SQLite from walking through all events in this order: it takes the index by round or by account. */
@@ -81,13 +85,15 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 	);
 	// One pass over the events of the account, grouped by entry: a join of purchases and refunds can take seconds, depending
 	// on what SQLite knows about the data. An account buys one copy of an entry at most.
-	const buyerTotals = db.prepare(
-		`WITH bought AS MATERIALIZED (SELECT ${purchaseOfGroup}
+	const purchasesBySeller = db.prepare(
+		`WITH bought AS MATERIALIZED (SELECT ${purchaseOfGroup},
+				(SELECT other.account FROM ${sameEntry("ForecastCommitted")}) AS seller
 			FROM events event INDEXED BY events_by_account
 			WHERE event.name IN ('ForecastBought', 'RefundClaimed') AND ${mine}
 			GROUP BY event.entry_id HAVING price IS NOT NULL)
-		SELECT count(*) AS purchases, count(paid) AS closed, ${sum("price")} AS spent, ${sum("paid")} AS refunded,
-			${sum("max(paid - price, 0)")} AS compensation, ${sum("paid - price")} AS result FROM bought`,
+		SELECT seller, count(*) AS purchases, count(paid) AS closed, ${compensated} AS compensated,
+			${sum("price")} AS spent, ${sum("paid")} AS refunded,
+			${sum("max(paid - price, 0)")} AS compensation, ${sum("paid - price")} AS result FROM bought GROUP BY seller`,
 	);
 	const sellerTotals = db.prepare(
 		`WITH made AS MATERIALIZED (SELECT ${field("price")} AS price, ${field("collateral")} AS deposit,
@@ -116,9 +122,12 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 			FROM events event WHERE event.name IN ('ForecastBought', 'RefundClaimed') AND ${served}
 			GROUP BY event.chain_id, event.market, event.entry_id, event.account HAVING price IS NOT NULL)
 		SELECT count(*) AS purchases, count(DISTINCT account) AS buyers, ${sum("price")} AS volume,
-			${sum("max(paid - price, 0)")} AS compensation,
+			count(paid) AS closed, ${compensated} AS compensated,
+			${sum("max(paid - price, 0)")} AS compensation, ${sum("paid - price")} AS result,
 			count(*) ${others} AS other_purchases, count(DISTINCT account) ${others} AS other_buyers,
-			${sum("price", others)} AS other_volume, ${sum("max(paid - price, 0)", others)} AS other_compensation
+			${sum("price", others)} AS other_volume, count(paid) ${others} AS other_closed,
+			count(*) FILTER (WHERE paid > price AND NOT is_test) AS other_compensated,
+			${sum("max(paid - price, 0)", others)} AS other_compensation, ${sum("paid - price", others)} AS other_result
 		FROM bought`,
 	);
 	// The same rule as `hasForEntry` of the envelopes slice, see "An envelope belongs to an entry" in docs/specs/backend.md.
@@ -151,29 +160,36 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 			(row) => toDeal(row),
 		);
 	};
-	const getTotals = (
+	const getSold = (
 		{ chainId, market }: Market,
 		account: string,
-	): AccountTotals => {
-		const seller = sellerTotals.get(chainId, market, account) as Row;
-		const buyer = buyerTotals.get(chainId, market, account) as Row;
+	): SellerTotals => {
+		const row = sellerTotals.get(chainId, market, account) as Row;
 		return {
-			seller: {
-				entries: Number(seller.entries),
-				copiesSold: Number(seller.sold),
-				closedEntries: Number(seller.closed),
-				result: String(seller.result),
-			},
-			buyer: {
-				purchases: Number(buyer.purchases),
-				spent: String(buyer.spent),
-				closedPurchases: Number(buyer.closed),
-				refunded: String(buyer.refunded),
-				compensation: String(buyer.compensation),
-				result: String(buyer.result),
-			},
+			entries: Number(row.entries),
+			copiesSold: Number(row.sold),
+			closedEntries: Number(row.closed),
+			result: String(row.result),
 		};
 	};
+	const listBought = (
+		{ chainId, market }: Market,
+		account: string,
+	): AccountRecord["bought"] =>
+		purchasesBySeller.all(chainId, market, account).map((row) => {
+			if (row.seller === null)
+				throw new Error(`A purchase of ${account} is stored without its entry`);
+			return {
+				seller: row.seller as `0x${string}`,
+				purchases: Number(row.purchases),
+				spent: String(row.spent),
+				closedPurchases: Number(row.closed),
+				compensatedPurchases: Number(row.compensated),
+				refunded: String(row.refunded),
+				compensation: String(row.compensation),
+				result: String(row.result),
+			};
+		});
 	return {
 		readTrades: async ({ chainId, market, roundId }, page) =>
 			inSnapshot(db, () => {
@@ -220,7 +236,8 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 				});
 				return {
 					asOf: loadAsOf(markets),
-					totals: markets.map((market) => getTotals(market, account)),
+					sold: markets.map((market) => getSold(market, account)),
+					bought: markets.flatMap((market) => listBought(market, account)),
 					deals,
 					past,
 				};
@@ -236,14 +253,21 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 				made: countEntries.get(servedMarkets, tests) as Row,
 				bought: countPurchases.get(servedMarkets, tests) as Row,
 			}));
-			const activity = (prefix: "" | "other_") => ({
-				entries: Number(made[`${prefix}entries`]),
-				sellers: Number(made[`${prefix}sellers`]),
-				purchases: Number(bought[`${prefix}purchases`]),
-				buyers: Number(bought[`${prefix}buyers`]),
-				volume: String(bought[`${prefix}volume`]),
-				compensation: String(bought[`${prefix}compensation`]),
-			});
+			const activity = (prefix: "" | "other_") => {
+				const closedPurchases = Number(bought[`${prefix}closed`]);
+				const result = String(bought[`${prefix}result`]);
+				return {
+					entries: Number(made[`${prefix}entries`]),
+					sellers: Number(made[`${prefix}sellers`]),
+					purchases: Number(bought[`${prefix}purchases`]),
+					buyers: Number(bought[`${prefix}buyers`]),
+					volume: String(bought[`${prefix}volume`]),
+					closedPurchases,
+					compensatedPurchases: Number(bought[`${prefix}compensated`]),
+					averageCost: averageCost({ closedPurchases, result }),
+					compensation: String(bought[`${prefix}compensation`]),
+				};
+			};
 			return {
 				asOf,
 				rounds: Number(rounds.opened),
