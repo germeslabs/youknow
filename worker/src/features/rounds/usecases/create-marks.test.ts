@@ -1,7 +1,7 @@
 import type { Deployment } from "@youknow/shared";
 import { expect, it } from "vitest";
 import type { Entry, Round } from "#/platform/chain/read-rounds";
-import type { ClosedEntry } from "./create-entry-look";
+import { type ClosedEntry, createEntryLook } from "./create-entry-look";
 import { createMarks } from "./create-marks";
 
 const deployment = { market: `0x${"a".repeat(40)}`, abi: 1 } as Deployment;
@@ -46,4 +46,37 @@ it("never marks an entry of a voided round or one that has a score", async () =>
   const { at, finished } = marks([item(1n, 1, 3), item(2n, 2, 2), item(3n, 3, 2)]);
   expect(await at(DEADLINE)).toBeUndefined();
   expect(finished).toEqual([1n, 2n, 3n]);
+});
+
+it("marks without a restart after reorganizations have undone the settlement and then the reveal", async () => {
+  let { entry, round } = item(1n, 2, 2);
+  let time = 0;
+  const choose = createMarks({
+    entries: createEntryLook({
+      reader: {
+        latestBlock: () => Promise.reject(new Error("the queue gives the block")),
+        roundCount: async () => 1n,
+        entryCount: async () => 1n,
+        rounds: async (_, ids) => (ids.length > 0 ? [{ ...round, id: 1n }] : []),
+        entries: async (_, ids) => (ids.length > 0 ? [{ ...entry, roundId: 1n }] : []),
+      },
+      deployments: [deployment],
+      onError: () => {},
+      now: () => time * 1_000,
+    }),
+  });
+  const at = (seconds: number) => {
+    time = seconds;
+    const block = { number: BigInt(seconds), timestampMs: seconds * 1_000 };
+    return choose({ block, isDelayed: () => false });
+  };
+
+  expect(await at(10_003)).toBeUndefined();
+  round = { ...round, status: 1 };
+  expect(await at(10_009)).toBeUndefined();
+  round = { ...round, status: 2 };
+  expect(await at(10_306)).toBeUndefined();
+  entry = { ...entry, status: 1 };
+  expect(await at(10_309)).toBeUndefined();
+  expect((await at(DEADLINE))?.key).toBe(key(1));
 });
