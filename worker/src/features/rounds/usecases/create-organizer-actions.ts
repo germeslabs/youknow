@@ -66,8 +66,8 @@ export function createOrganizerActions(deps: {
   /** Since when each market could not be read. */
   const unreadable = new Map<string, number>();
   const notBefore = new Map<string, number>();
-  /** Settlements that were chosen before. If such a round is still open, the settlement has failed. */
-  const tried = new Set<string>();
+  /** When each settlement was chosen last. If such a round is still open, the settlement has failed. */
+  const triedAt = new Map<string, number>();
   /** Failing settlements get at most every second step. With enough of them one is always due, and nothing else would run. */
   let hasJustRetried = false;
 
@@ -86,13 +86,17 @@ export function createOrganizerActions(deps: {
       .filter(({ round }) => round.status === RoundStatus.Open && time >= round.end)
       .toSorted((a, b) => Number(a.round.end - b.round.end));
     const settle = async (isRetry: boolean): Promise<RoundAction | undefined> => {
-      for (const { deployment, round } of ended) {
-        const key = settleKey(deployment, round.id);
-        if (tried.has(key) !== isRetry) continue;
+      // The one that has waited longest since its last attempt goes first. With the oldest round first, a few rounds that
+      // fail for good would take every retry.
+      const candidates = ended
+        .map((item) => ({ ...item, key: settleKey(item.deployment, item.round.id) }))
+        .filter(({ key }) => triedAt.has(key) === isRetry)
+        .toSorted((a, b) => (triedAt.get(a.key) ?? 0) - (triedAt.get(b.key) ?? 0));
+      for (const { deployment, round, key } of candidates) {
         if (isDelayed(key) || now() < (notBefore.get(key) ?? 0)) continue;
         const action = await prepareSettlement(deployment, round, block.number);
         if (!action) continue;
-        tried.add(key);
+        triedAt.set(key, now());
         return action;
       }
       return undefined;
@@ -183,7 +187,7 @@ export function createOrganizerActions(deps: {
       const isClosed = status === RoundStatus.Settled || status === RoundStatus.Voided;
       if (isClosed) {
         voidCheck.forget(deployment, round);
-        tried.delete(settleKey(deployment, round.id));
+        triedAt.delete(settleKey(deployment, round.id));
       }
       if (isFinal(`${deployment.market} ${round.id}`, isClosed, time)) known.set(round.id, round);
     }

@@ -406,6 +406,32 @@ it("gives checks, voiding and opening their turn while many settlements keep fai
   expect(later).toContain(`void:${old.market}:6`);
 });
 
+it("gives every failed settlement its turn, so rounds that never succeed do not hold up the others", async () => {
+  const ids = [1n, 2n, 3n, 4n];
+  rounds.set(
+    old,
+    ids.map((id) => round(id, TEN + Number(id))),
+  );
+  const choose = actions({});
+  // Before the void delay.
+  time = TEN + 2 * HOUR;
+  const pausedUntil = new Map<string, number>();
+  const chosen: string[] = [];
+  for (let step = 0; step < 100; step++) {
+    delayed = new Set([...pausedUntil].filter(([, until]) => time < until).map(([key]) => key));
+    const key = (await choose())?.key;
+    if (key) {
+      chosen.push(key);
+      // The longest pause of the queue after an urgent action has failed.
+      pausedUntil.set(key, time + 15);
+    }
+    time += 3;
+  }
+  const counts = ids.map((id) => chosen.filter((key) => key === settleKey(old, Number(id))).length);
+  expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+  expect(chosen.slice(4, 8)).toEqual(ids.map((id) => settleKey(old, Number(id))));
+});
+
 it("tries a new settlement before the ones that have failed", async () => {
   rounds.set(old, [round(1n, TEN)]);
   const choose = actions({});

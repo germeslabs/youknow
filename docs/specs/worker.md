@@ -221,8 +221,9 @@ Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` o
 The worker makes this check once a minute for each round, one round in a step. The round that has waited longest goes
 first, so slow answers or many overdue rounds make the checks rarer, but every round gets its turn. Only the first
 attempt to settle a round goes ahead of the checks. Repeated attempts come after them, and take at most every second
-step, so that they do not hold up opening and marking either. If the new prices
-are accepted after all, the worker stores them and settles the round.
+step, so that they do not hold up opening and marking either. Of the rounds that are due, the one whose last attempt is
+the oldest goes first, so rounds that never settle do not take the turn of the others. If the new prices are accepted
+after all, the worker stores them and settles the round.
 
 The worker never voids because of a rejected key, a limit, an outage or missing gas. Those can be repaired, and voiding
 would take the compensation from buyers and the fee from sellers. A person decides.
