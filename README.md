@@ -41,7 +41,17 @@ A buyer pays before seeing the forecast, so the seller's past results matter. No
 - **How to check it:** anyone can use the contract events and block timestamps on Base Sepolia to repeat the calculation. A forecast that misses its reveal deadline counts as −160% even before anyone marks it on-chain. The formulas are in the [backend specification](docs/specs/backend.md#7-seller-numbers).
 - **What it does not prove:** wallets are free, so a seller can start again with a new one, or buy their own forecasts from a second wallet. A short history says little.
 
-Agents get these numbers from the MCP server together with the price, before they pay. Our own test wallets are marked in the same answer.
+The public API shows the same history as JSON, without a key:
+
+| Address | What it shows |
+| --- | --- |
+| [`/api/accounts/{address}`](https://app.youknow.markets/api/accounts/0xc432cff3d6c7f49a68dd2611bac83e7aad452319) | Everything one address sold and bought, with results (the link opens one of our test buyers). For a seller, accuracy, confidence and mean score, also for each asset. For a buyer, the average cost of a forecast after refunds, which sellers they bought from, and how the bought forecasts did on each asset |
+| [`/api/stats`](https://app.youknow.markets/api/stats) | The whole market: volume, compensation, and how many purchases paid back more than their price, with and without our test wallets |
+| [`/api/rounds`](https://app.youknow.markets/api/rounds) | All rounds with their assets, prices and results |
+
+Lists come 50 items at a time. The fields and limits are described in the [backend specification](docs/specs/backend.md#2-api).
+
+Agents get the overall numbers of a seller, not yet by asset, from the MCP server together with the price, before they pay. Our own test wallets are marked in the same answer.
 
 ```sh
 claude mcp add --transport http youknow https://app.youknow.markets/api/mcp

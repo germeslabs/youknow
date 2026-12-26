@@ -429,6 +429,28 @@ it("shows how the bought forecasts did by asset", async () => {
 	expect(pastPurchases).toHaveLength(3);
 });
 
+it("counts the newest 200 purchases by asset, and no miss that only our delay explains", async () => {
+	const { deps, open, commit, buy, settle, add } = setup();
+	open(1);
+	settle(1);
+	open(2);
+	settle(2);
+	// The oldest purchase was of a wrong forecast, all others of right ones.
+	for (let entry = 1; entry <= 201; entry++) {
+		commit(1, entry, seller, 1);
+		buy(1, entry, buyer);
+		const probs = [entry === 1 ? "2000" : "8000"];
+		add("ForecastRevealed", 1, entry, seller, { probs, score: "0" });
+	}
+	const read = async () =>
+		(await readAccount(deps, buyer)).boughtStats[0]?.assets;
+	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 10_000 }]);
+	// The deadline has passed, but our data is not complete up to it.
+	commit(2, 202, seller, 1);
+	buy(2, 202, buyer);
+	expect(await read()).toMatchObject([{ forecasts: 199 }]);
+});
+
 it("serves the first page when an older purchase has no commit event", async () => {
 	const { deps, open, commit, buy, pay } = setup();
 	for (let id = 1; id <= 52; id++) {
