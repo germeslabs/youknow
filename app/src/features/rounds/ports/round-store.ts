@@ -5,8 +5,8 @@ export type Page = { after: Position | undefined; limit: number };
 
 /** Rounds and entries as the worker copied them from the contract events, about 10 seconds late. */
 export type RoundStore = {
-	/** Newest first, from all markets in the database. */
-	listRounds: (page: Page) => Promise<RoundRecord[]>;
+	/** Newest first, from all markets in the database. With `endsAfter` only rounds with a later end, past ones are not read. */
+	listRounds: (page: Page, endsAfter?: bigint) => Promise<RoundRecord[]>;
 	getRound: (
 		chainId: number,
 		market: Hex,

@@ -9,11 +9,11 @@ export type ClaimStore = {
 	listClaims: (account: Hex, page: Page) => Promise<ClaimRecord[]>;
 };
 
-/** What the contract would pay now, in the order of the claims. Throws when the node does not answer. */
+/** What the contract would pay now and whether it has already paid, in the order of the claims. Throws when the node does not answer. */
 export type LoadClaimable = (
 	claims: readonly Pick<
 		ClaimRecord,
 		"kind" | "chainId" | "market" | "entryId"
 	>[],
 	account: Hex,
-) => Promise<{ ready: boolean; amount: bigint }[]>;
+) => Promise<{ ready: boolean; amount: bigint; isPaid: boolean }[]>;

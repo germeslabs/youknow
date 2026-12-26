@@ -35,6 +35,12 @@ type Paged = { nextCursor: Position | null };
 
 export const PAGE_SIZE = 50;
 
+/** So many stored rounds one request reads at most. A rare filter then gives a short page and a cursor to go on. */
+const MAX_READ = 1000;
+
+/** A round in these phases has not ended. */
+const RUNNING: readonly RoundPhase[] = ["open", "live"];
+
 export async function listRounds(
 	{ markets, store, loadNow }: ReadRoundsDeps,
 	filter: {
@@ -46,10 +52,16 @@ export async function listRounds(
 	if (markets.length === 0) return { items: [], nextCursor: null, asOf: null };
 	const asOf = await completeUpTo(store, markets);
 	const now = await loadNow();
+	const endsAfter = filter.phases?.every((phase) => RUNNING.includes(phase))
+		? now
+		: undefined;
 	const items: Round[] = [];
 	let after = filter.cursor;
-	while (true) {
-		const records = await store.listRounds({ after, limit: PAGE_SIZE });
+	for (let read = 0; read < MAX_READ; read += PAGE_SIZE) {
+		const records = await store.listRounds(
+			{ after, limit: PAGE_SIZE },
+			endsAfter,
+		);
 		for (const record of records) {
 			const round = toRound(record, now);
 			const isWanted =
@@ -67,6 +79,7 @@ export async function listRounds(
 		if (records.length < PAGE_SIZE) return { items, nextCursor: null, asOf };
 		after = records.at(-1)?.position;
 	}
+	return { items, nextCursor: after ?? null, asOf };
 }
 
 export async function readRound(
@@ -162,7 +175,7 @@ export async function completeUpTo(
 	const times = await Promise.all(
 		markets.map(({ chainId, market }) => store.getCaughtUpTo(chainId, market)),
 	);
-	return times.reduce((oldest, time) =>
-		oldest === null || time === null ? null : Math.min(oldest, time),
-	);
+	return times.length === 0 || times.includes(null)
+		? null
+		: Math.min(...times.map(Number));
 }
