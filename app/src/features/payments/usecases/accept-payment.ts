@@ -4,6 +4,7 @@ import type { GenerateIdFn } from "#/core/ports/id-generator";
 import {
 	type Authorization,
 	type Forecast,
+	hasValidNonce,
 	isSameForecast,
 	type Order,
 	type Quote,
@@ -47,6 +48,13 @@ export async function acceptPayment(
 		);
 
 	if (authorization.to !== deployment.market) throw wrongPayment();
+	if (!hasValidNonce(order, authorization))
+		throw paymentRequired(
+			order.kind === "commit"
+				? "The nonce is not for this entry. Sign commitNonceOf(roundId, commitHash, price, collateral) of the market as the nonce"
+				: "The nonce looks like one of an entry. Sign again with a random one",
+			"payments.wrong_nonce",
+		);
 	// Before anything is said about earlier payments: otherwise a stranger could ask in the name of a participant.
 	if (!(await reader.isSignedBy(deployment, authorization)))
 		throw paymentRequired(
@@ -54,7 +62,7 @@ export async function acceptPayment(
 			"payments.bad_signature",
 		);
 	// Before the contract is asked: a participant gets their payment whatever has happened to the entry since.
-	const repeated = await store.findByNonce(order.chainId, from, nonce);
+	const repeated = await store.findRepeat(order.chainId, authorization);
 	if (repeated) return answerToRepeat(repeated, order);
 
 	const loaded = await loadOrder(deps, order);

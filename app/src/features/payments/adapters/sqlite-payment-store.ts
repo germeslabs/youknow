@@ -1,5 +1,5 @@
 import { inTransaction, type SqliteDatabase } from "@youknow/shared/db";
-import type { Quote } from "../domain/order";
+import type { Authorization, Quote } from "../domain/order";
 import type { StoredPayment } from "../domain/payment";
 import type { PaymentStore } from "../ports/payment-store";
 
@@ -11,8 +11,9 @@ const columns = `id AS paymentId, kind, state, entry_id AS entryId, tx_hash AS t
 
 export function createSqlitePaymentStore(db: SqliteDatabase): PaymentStore {
 	const byId = db.prepare(`SELECT ${columns} FROM payments WHERE id = ?`);
-	const byNonce = db.prepare(
-		`SELECT ${columns} FROM payments WHERE chain_id = ? AND from_address = ? AND nonce = ?`,
+	const repeat = db.prepare(
+		`SELECT ${columns} FROM payments WHERE chain_id = ? AND from_address = ? AND nonce = ?
+		AND (state <> 'failed' OR (valid_after = ? AND valid_before = ?)) ORDER BY state = 'failed', rowid DESC LIMIT 1`,
 	);
 	const activeCommit = db.prepare(
 		`SELECT ${columns} FROM payments WHERE chain_id = ? AND market = ? AND from_address = ? AND kind = 'commit'
@@ -29,8 +30,10 @@ export function createSqlitePaymentStore(db: SqliteDatabase): PaymentStore {
 	);
 
 	const row = (value: unknown) => value as StoredPayment | undefined;
-	const findByNonce = (chainId: number, from: Hex, nonce: Hex) =>
-		row(byNonce.get(chainId, from, nonce));
+	const findRepeat = (
+		chainId: number,
+		{ from, nonce, validAfter, validBefore }: Authorization,
+	) => row(repeat.get(chainId, from, nonce, validAfter, validBefore));
 	const findActive = ({ order, roundId }: Quote, from: Hex) =>
 		row(
 			order.kind === "buy"
@@ -45,15 +48,15 @@ export function createSqlitePaymentStore(db: SqliteDatabase): PaymentStore {
 
 	return {
 		get: async (paymentId) => row(byId.get(paymentId)),
-		findByNonce: async (chainId, from, nonce) =>
-			findByNonce(chainId, from, nonce),
+		findRepeat: async (chainId, authorization) =>
+			findRepeat(chainId, authorization),
 		findActive: async (quote, from) => findActive(quote, from),
 		add: async ({ paymentId, quote, authorization }, createdAt) =>
 			inTransaction(db, () => {
 				const { order } = quote;
 				const { from, nonce } = authorization;
 				const existing =
-					findByNonce(order.chainId, from, nonce) ?? findActive(quote, from);
+					findRepeat(order.chainId, authorization) ?? findActive(quote, from);
 				if (existing) return { added: false, payment: existing };
 				const isCommit = order.kind === "commit";
 				insert.run(

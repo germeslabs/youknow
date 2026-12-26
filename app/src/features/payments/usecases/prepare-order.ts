@@ -1,3 +1,4 @@
+import { commitNonce } from "@youknow/shared";
 import { notFound } from "#/core/errors/app-error";
 import type { Order } from "../domain/order";
 import type { Payment } from "../domain/payment";
@@ -41,7 +42,9 @@ export async function prepareOrder(
 			value: quote.amount,
 			validAfter: 0n,
 			validBefore: quote.validUntil,
-			nonce: deps.generateNonce(),
+			// The contract takes no other nonce for this entry.
+			nonce:
+				order.kind === "commit" ? commitNonce(order) : deps.generateNonce(),
 		},
 	};
 	await checkWallet(deps, loaded, prepared.authorization);

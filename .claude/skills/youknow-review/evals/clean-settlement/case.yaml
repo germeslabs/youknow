@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: clean-settlement
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  #26, merged as it was. A review with an invariant test of 120,000 calls and 25 deliberate errors found no bug.
