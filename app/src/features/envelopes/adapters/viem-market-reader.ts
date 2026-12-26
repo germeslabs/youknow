@@ -1,9 +1,14 @@
 import {
 	type Deployment,
+	EntryStatus,
 	RoundStatus,
 	youKnowMarketAbis,
 } from "@youknow/shared";
-import { askChain, type ChainClient } from "#/platform/chain/client";
+import {
+	askChain,
+	type ChainClient,
+	nodeIsBehind,
+} from "#/platform/chain/client";
 import type { MarketReader } from "../ports/market-reader";
 
 export function createViemMarketReader(client: ChainClient): MarketReader {
@@ -42,6 +47,13 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					functionName: "getEntry",
 					args: [entryId],
 				});
+				// The two reads can reach different servers, and one of them can be behind.
+				if (
+					entry.status === EntryStatus.None ||
+					entry.roundId !== roundId ||
+					entry.seller.toLowerCase() !== seller.toLowerCase()
+				)
+					throw nodeIsBehind();
 				return entry.commitHash;
 			}),
 	};
