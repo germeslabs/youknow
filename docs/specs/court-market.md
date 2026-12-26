@@ -24,7 +24,7 @@ The addresses, subcourt, juror count, highest price and the three durations are 
 
 The highest price limits what one deal can lose while the contract is new and not audited. It also keeps a dispute that hopes for a refusal unprofitable: see the known limits in section 9.
 
-The deployment is recorded in `shared/court-deployments.json`, not in `shared/deployments.json`: the worker specification treats every entry in that list as a `YouKnowMarket`. The first version needs nothing from the app or the worker.
+The deployment is recorded in `shared/court-deployments.json`, not in `shared/src/deployments.json`: the worker specification treats every entry in that list as a `YouKnowMarket`. The first version needs nothing from the app or the worker.
 
 Not in this version: several buyers per forecast, appeals, compensation for a forecast that was sold but not delivered, signed payments (x402), a protocol fee.
 
