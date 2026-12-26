@@ -16,7 +16,8 @@ type Shared = {
 /** What a signed payment pays for. */
 export type Order =
   | { kind: "commit"; commitHash: Hex; price: bigint; collateral: bigint }
-  | { kind: "buy"; entryId: bigint };
+  /** The seller, the hash, the price and the round are what the buyer has agreed to. */
+  | { kind: "buy"; entryId: bigint; price: bigint; commitHash: Hex | null; seller: Hex | null };
 
 export type PaymentState = "queued" | "sent" | "done" | "failed";
 
@@ -33,8 +34,8 @@ export type QueuedPayment = Payment & {
 /** Seconds since 1970, by the clock of the chain. */
 export type Round = { start: bigint; assetCount: number };
 
-/** The stored forecast of a new entry. Secret until the reveal. */
-export type Forecast = { probs: readonly number[]; salt: Hex };
+/** An entry as the contract has it now. */
+export type Entry = { roundId: bigint; seller: Hex; price: bigint; commitHash: Hex };
 
 const MAX_REVERTS = 3;
 
@@ -55,6 +56,17 @@ export function reasonToRefuse(
 }
 
 const PREFIX = "pay:";
+
+/** After a chain reorganization the same id can belong to another entry, which the buyer has not agreed to. */
+export function isAgreedEntry({ roundId, order }: Payment, entry: Entry): boolean {
+  if (order.kind !== "buy") return true;
+  return (
+    entry.roundId === roundId &&
+    entry.price === order.price &&
+    entry.seller === order.seller &&
+    entry.commitHash === order.commitHash
+  );
+}
 
 /** The same for every transaction of a payment, so that the queue never sends one that has succeeded again. */
 export const actionKeyOf = (paymentId: string) => `${PREFIX}${paymentId}`;

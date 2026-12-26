@@ -18,6 +18,8 @@ export type PaymentStore = {
    * ones, because their authorization can still be used by others.
    */
   toCheck: (time: number) => Payment[];
+  /** Tells the site that payments can be sent now. Without this for a minute it accepts no new ones. */
+  saveReady: (now: number) => void;
   /** The stored forecast for exactly this market, round, seller and hash. */
   forecastOf: (payment: Payment) => { probs: readonly number[]; matches: boolean } | undefined;
   /** The last block whose events are stored. */

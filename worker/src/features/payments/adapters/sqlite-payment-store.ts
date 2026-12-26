@@ -1,13 +1,14 @@
 import { belongsToEntry } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import { inTransaction } from "#/platform/sqlite/transaction";
+import { saveStep } from "#/platform/sqlite/worker-status";
 import { actionKeyOf, type Hex, type Payment, type QueuedPayment } from "../domain/payment";
 import type { PaymentChanges, PaymentStore } from "../ports/payment-store";
 
 type Row = Record<string, unknown>;
 
 const columns = `id, chain_id, market, kind, round_id, entry_id, commit_hash, price, collateral, from_address,
-  valid_after, valid_before, nonce, state, reason`;
+  valid_after, valid_before, nonce, state, reason, seller`;
 
 export function createSqlitePaymentStore(deps: {
   db: SqliteDatabase;
@@ -45,6 +46,11 @@ export function createSqlitePaymentStore(deps: {
         )
         .all(time)
         .map(toPayment),
+
+    saveReady: (now) =>
+      inTransaction(db, () => {
+        if (holdsLease()) saveStep(db, "payments_ready", now);
+      }),
 
     forecastOf: ({ chainId, market, roundId, from, order }) => {
       if (order.kind !== "commit") return undefined;
@@ -165,6 +171,12 @@ function toPayment(row: Row): Payment {
             price: amount("price"),
             collateral: amount("collateral"),
           }
-        : { kind: "buy", entryId: amount("entry_id") },
+        : {
+            kind: "buy",
+            entryId: amount("entry_id"),
+            price: amount("price"),
+            commitHash: row.commit_hash as Hex | null,
+            seller: row.seller as Hex | null,
+          },
   };
 }

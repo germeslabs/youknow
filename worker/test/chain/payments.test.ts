@@ -123,20 +123,27 @@ async function sign(account: PrivateKeyAccount, value: bigint): Promise<Signed> 
   return { ...message, signature };
 }
 
+/** The first entry, as its forecast is stored. */
+function soldEntry() {
+  const row = db.prepare("SELECT seller, commit_hash FROM envelopes").get();
+  return { seller: String(row?.seller), commitHash: String(row?.commit_hash) };
+}
+
 /** The row that the site adds. */
 function queue(id: string, signed: Signed, order: { commitHash: Hex } | { entryId: string }) {
   const isCommit = "commitHash" in order;
+  const entry = isCommit ? undefined : soldEntry();
   db.prepare(
     `INSERT INTO payments (id, chain_id, market, kind, round_id, entry_id, commit_hash, price, collateral, from_address,
-       valid_after, valid_before, nonce, signature, state, created_at)
-     VALUES (?, ?, ?, ?, '1', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 1)`,
+       valid_after, valid_before, nonce, signature, seller, state, created_at)
+     VALUES (?, ?, ?, ?, '1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 1)`,
   ).run(
     id,
     CHAIN_ID,
     market.market,
     isCommit ? "commit" : "buy",
     isCommit ? null : order.entryId,
-    isCommit ? order.commitHash : null,
+    isCommit ? order.commitHash : (entry?.commitHash ?? null),
     String(PRICE),
     isCommit ? String(COLLATERAL) : null,
     signed.from.toLowerCase(),
@@ -144,6 +151,7 @@ function queue(id: string, signed: Signed, order: { commitHash: Hex } | { entryI
     Number(signed.validBefore),
     signed.nonce,
     signed.signature,
+    entry?.seller ?? null,
   );
 }
 
