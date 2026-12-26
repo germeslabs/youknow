@@ -327,34 +327,6 @@
 	align-items: baseline;
 	gap: 6px 28px;
 }
-.list {
-	border-top: 1.5px solid #17174a;
-}
-.list li {
-	border-bottom: 1px solid #d3dbd9;
-}
-.row {
-	display: grid;
-	grid-template-columns:
-		44px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr)
-		16px;
-	gap: 16px;
-	align-items: center;
-	min-height: 70px;
-	padding: 10px 0;
-}
-.row:hover {
-	background: linear-gradient(
-		90deg,
-		transparent,
-		rgb(23 23 74 / 0.06) 8% 92%,
-		transparent
-	);
-}
-.row > span:not(.mark, .go) {
-	display: grid;
-}
-.row small,
 .bars small,
 .tiles small {
 	color: #4f5370;
@@ -1000,11 +972,6 @@
 	.page {
 		gap: 34px;
 		padding-block: 30px 48px;
-	}
-	.row {
-		grid-template-columns: 40px minmax(0, 1fr) auto;
-		gap: 12px;
-		min-height: 74px;
 	}
 	.mark {
 		width: 40px;

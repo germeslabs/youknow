@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
+import { DataListRow, List } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
 import {
@@ -40,7 +41,6 @@ import {
 	Hero,
 	Mark,
 	Name,
-	narrow,
 	rightText,
 	Section,
 	useOurs,
@@ -346,11 +346,11 @@ function OnSale({ round }: { round: Round | undefined }) {
 			note={`Sales close in ${timer(Math.max(0, round.start - SALE_ENDS - now))}`}
 		>
 			{entries.length ? (
-				<ul className={styles.list}>
+				<List>
 					{entries.slice(0, isAll ? undefined : LISTED).map((entry) => (
 						<ForecastRow key={entry.key} entry={entry} />
 					))}
-				</ul>
+				</List>
 			) : (
 				<p className={styles.note}>
 					No forecasts here yet. Sellers can still add one.
@@ -393,39 +393,19 @@ function ForecastRow({ entry }: { entry: Entry }) {
 					: "Sold out";
 	const buyers = plural(entry.deals.length, "buyer");
 	return (
-		<li>
-			<a
-				className={styles.row}
-				{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
-			>
-				<Mark address={entry.seller} />
-				<span>
-					<Name account={seller} among={market.sellers} />
-					<small className={narrow}>
-						{rightText(seller)}, {buyers}
-					</small>
-					<small className={wide}>
-						Forecast for {clockOf(entry.round.start)} to{" "}
-						{clockOf(entry.round.end)}
-					</small>
-				</span>
-				<span className={wide}>
-					<b>{rightText(seller)}</b>
-					<small>{callsText(seller)}</small>
-				</span>
-				<span className={wide}>
-					<b>{buyers}</b>
-					<small>{state}</small>
-				</span>
-				<span className={styles.right}>
-					<b>{amount(entry.price)} USDC</b>
-					<small className={wide}>a copy</small>
-					<small className={narrow}>{state}</small>
-				</span>
-				<span className={cn(styles.go, wide)} aria-hidden="true">
-					›
-				</span>
-			</a>
-		</li>
+		<DataListRow
+			{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
+			leading={<Mark address={entry.seller} />}
+			title={<Name account={seller} among={market.sellers} />}
+			description={`Forecast for ${clockOf(entry.round.start)} to ${clockOf(entry.round.end)}`}
+			compactDescription={`${rightText(seller)}, ${buyers}`}
+			cells={[
+				{ value: rightText(seller), detail: callsText(seller) },
+				{ value: buyers, detail: state },
+			]}
+			value={`${amount(entry.price)} USDC`}
+			detail="a copy"
+			compactDetail={state}
+		/>
 	);
 }

@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MarketSnapshot } from "#/features/rounds";
 import { Buyers } from "./buyers";
+import { Deals } from "./deals";
 import { toMarket } from "./model";
 import { PageContext } from "./page-context";
 import { Sellers } from "./sellers";
@@ -22,7 +23,10 @@ beforeEach(() => {
 	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 	window.history.replaceState(null, "", "/deals");
 });
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 
 const address = (id: number) => `0x${String(id).padStart(40, "0")}` as const;
 const buyer = address(99);
@@ -98,6 +102,23 @@ function expectOpens(link: HTMLElement, path: string) {
 	fireEvent.click(link);
 	expect(window.location.pathname).toBe(path);
 }
+
+it("opens a forecast on sale and lists the rest after Show all", () => {
+	// The prices of the chart are not asked for.
+	vi.stubGlobal("fetch", () => new Promise(() => {}));
+	render(
+		<Page forecasts={7}>
+			<Deals />
+		</Page>,
+	);
+	const rows = () => screen.getAllByRole("link", { name: /Forecast for/ });
+	expect(rows()).toHaveLength(5);
+	const row = rowOf(/^Bull ?Ours .* 1 buyer 3 of 4 left 0\.05 USDC a copy/);
+	expect(rows()[0]).toBe(row);
+	fireEvent.click(screen.getByRole("button", { name: "Show all 7" }));
+	expect(rows()).toHaveLength(7);
+	expectOpens(row, "/deals/forecast-1-000000");
+});
 
 it("opens a buyer from any part of the row", () => {
 	render(
