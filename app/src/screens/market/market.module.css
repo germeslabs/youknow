@@ -20,8 +20,7 @@
 	margin-inline: auto;
 }
 .root b,
-.root strong,
-.owner b {
+.root strong {
 	font-weight: 600;
 }
 .root small {
@@ -173,6 +172,11 @@
 }
 .coins button[aria-pressed="true"] {
 	background: rgb(23 23 74 / 0.08);
+}
+.coin {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 }
 .coins b {
 	display: block;
@@ -457,7 +461,7 @@
 /* How often each seller paid extra */
 .bars a {
 	display: grid;
-	grid-template-columns: 36px minmax(118px, 190px) minmax(0, 1fr) 74px;
+	grid-template-columns: 36px minmax(118px, 190px) minmax(0, 1fr) 76px 74px;
 	gap: 14px;
 	align-items: center;
 	padding: 9px 0;
@@ -470,8 +474,12 @@
 	width: 36px;
 	height: 36px;
 }
-.bars a > span:nth-child(2) {
+.bars a > span:nth-child(2),
+.share {
 	display: grid;
+}
+.bars.barsNarrow a {
+	grid-template-columns: 36px minmax(0, 1fr) 80px 74px;
 }
 .bars a > b {
 	text-align: right;
@@ -482,9 +490,10 @@
 .bars small {
 	font-size: 14px;
 }
+/* The whole width is every deal. */
 .track {
 	height: 18px;
-	border-left: 1.5px solid rgb(23 23 74 / 0.3);
+	background: rgb(23 23 74 / 0.06);
 }
 .track i {
 	--blend: linear-gradient(90deg, #2b34b5, #c8607a);
@@ -492,8 +501,7 @@
 	height: 18px;
 	background: var(--blend);
 }
-.track i,
-.race i {
+.track i {
 	mask:
 		linear-gradient(black, black) right / 2.25px 100% no-repeat,
 		repeating-linear-gradient(
@@ -503,73 +511,149 @@
 		);
 }
 
-/* Sellers against a coin flip */
-.ranking {
-	padding: 28px 30px 24px;
-}
-.ranking > p {
-	display: flex;
-	justify-content: center;
-	margin: 0 116px 8px 244px;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 17px;
-	font-weight: 500;
-	line-height: 1;
-	white-space: nowrap;
-}
-.ranking a {
-	display: grid;
-	grid-template-columns: 36px 172px minmax(0, 1fr) 66px 14px;
-	gap: 18px;
-	align-items: center;
-	min-height: 54px;
-	border-radius: 6px;
-}
-.ranking a:hover {
-	background: rgb(23 23 74 / 0.06);
-}
-.ranking .mark {
-	width: 36px;
-	height: 36px;
-}
-.ranking a > b {
+/* How each seller did */
+.gridSheet {
 	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	padding: 14px 28px 26px;
 }
-.ranking strong {
+.grid {
+	width: 100%;
+	border-collapse: collapse;
+}
+.grid thead th {
+	height: 46px;
+	padding-left: 14px;
 	color: #4f5370;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 24px;
-	line-height: 1;
-	text-align: right;
+	font-size: 14px;
+	font-weight: 400;
+	text-align: left;
 }
-.root .ranking strong {
-	font-weight: 500;
-}
-.root .ranking strong.winner {
+.grid thead .coin {
 	color: #17174a;
+	font-size: 16px;
 	font-weight: 600;
 }
-.race {
+.grid thead .right {
+	text-align: right;
+}
+.grid thead tr {
+	border-bottom: 1.5px solid #17174a;
+}
+.grid tbody tr {
+	border-bottom: 1px solid rgb(23 23 74 / 0.13);
+}
+.grid tbody tr:hover {
+	background: rgb(23 23 74 / 0.05);
+}
+.grid tbody th {
 	position: relative;
-	align-self: stretch;
+	font-weight: 400;
+	text-align: left;
+}
+.grid td {
+	padding: 5px 0 5px 14px;
+}
+.grid th:first-child {
+	padding-left: 0;
+}
+.grid a {
 	display: flex;
 	align-items: center;
+	gap: 14px;
+	min-height: 60px;
 }
-/* The rows touch each other, so their pieces make one dotted line. */
-.race::after {
+/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
+.grid a::after {
 	content: "";
 	position: absolute;
-	inset: 0 auto 0 50%;
-	border-left: 1.5px dotted #17174a;
+	inset: 0 -100vw 0 0;
 }
-.race i {
-	height: 30px;
-	background: #7f86a8;
+.grid a > span:last-child {
+	min-width: 0;
 }
-.race .winner {
-	background: linear-gradient(90deg, #2b34b5, #c8607a) no-repeat #c8607a;
+.grid .mark {
+	width: 38px;
+	height: 38px;
+}
+.grid small {
+	display: block;
+	color: #4f5370;
+	line-height: 1.3;
+}
+/* The bar and the cells of a row are one line of blocks: the same height and corners. */
+.cell,
+.form {
+	height: 40px;
+	border-radius: 6px;
+	line-height: 40px;
+}
+.cell {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	padding-inline: 12px;
+	white-space: nowrap;
+}
+.grid .cell small {
+	line-height: inherit;
+}
+.cell b,
+.grid strong {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 18px;
+}
+.root .cell b,
+.root .grid strong {
+	font-weight: 500;
+}
+.grid strong {
+	color: #4f5370;
+	font-size: 25px;
+}
+.grid .winner {
+	color: #17174a;
+}
+.form {
+	display: flex;
+	gap: 2px;
+	width: clamp(130px, 16vw, 190px);
+	overflow: hidden;
+}
+.form i {
+	flex-basis: 0;
+	font-size: 15px;
+	font-style: normal;
+	font-weight: 600;
+	text-align: center;
+}
+.key i {
+	width: 14px;
+	height: 14px;
+	border-radius: 4px;
+}
+/* The three differ in lightness, so also without the colour. */
+.allRight {
+	background: #0b6a55;
+	color: white;
+}
+.someRight {
+	background: #a3d6c4;
+}
+.noneRight {
+	background: #ea8d75;
+}
+.key {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	margin-top: 16px;
+	color: #26304f;
+	font-size: 14px;
+}
+.key span {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 .closing {
@@ -598,11 +682,6 @@
 }
 .stack b {
 	font-weight: 600;
-}
-.owner {
-	display: flex;
-	align-items: center;
-	gap: 12px;
 }
 .record {
 	padding: 22px 0 18px;
@@ -767,6 +846,11 @@
 	border-top: 1px solid #d3dbd9;
 }
 
+@media (max-width: 1100px) {
+	.cell small {
+		display: none;
+	}
+}
 @media (max-width: 767px) {
 	.width {
 		width: calc(100% - 40px);
@@ -894,37 +978,57 @@
 		gap: 8px;
 	}
 	.bars a {
-		grid-template-columns: 32px minmax(112px, 1.3fr) minmax(0, 1fr) 62px;
-		gap: 10px;
+		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
+		gap: 8px;
+	}
+	.bars.barsNarrow a {
+		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
+	}
+	.track {
+		display: none;
 	}
 	.bars .mark {
 		width: 32px;
 		height: 32px;
 	}
-	.ranking {
-		padding: 22px 14px 18px;
+	.gridSheet {
+		padding: 8px 14px 18px;
 	}
-	.ranking > p {
-		margin: 0 56px 4px 148px;
-		font-size: 15px;
+	.grid thead th {
+		padding-left: 4px;
+		font-size: 13px;
 	}
-	.ranking a {
-		grid-template-columns: 28px 104px minmax(0, 1fr) 48px;
-		gap: 8px;
-		min-height: 50px;
+	.grid thead .coin {
+		flex-direction: column;
+		gap: 2px;
+		padding-block: 6px;
+		font-size: 13px;
 	}
-	.ranking a > b {
+	.grid td {
+		padding: 4px 0 4px 4px;
+	}
+	.grid a b {
 		font-size: 14px;
 	}
-	.ranking .mark {
-		width: 28px;
-		height: 28px;
+	.cell {
+		justify-content: center;
+		padding: 0;
 	}
-	.ranking strong {
-		font-size: 19px;
+	.cell b {
+		font-size: 14px;
 	}
-	.race i {
-		height: 24px;
+	.grid strong {
+		font-size: 17px;
+	}
+	.form {
+		gap: 1px;
+		width: 92px;
+		height: 18px;
+		margin-top: 5px;
+		line-height: 18px;
+	}
+	.form i {
+		font-size: 12px;
 	}
 	.closingRow {
 		padding: 32px 0 26px;
