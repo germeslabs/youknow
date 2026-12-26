@@ -92,7 +92,8 @@ Returns one text kept in the repository, the same one a page can show. It must s
 - a seller has one entry per round and cannot change it, a buyer has one copy per entry;
 - the seller's 1.6 of the price per copy is locked until settlement;
 - forecasts between 45% and 55% count as "no firm opinion": they earn almost nothing and are marked;
-- until payments are bound to orders, participants trust the server to submit the order they asked for;
+- a seller's signature is bound to the forecast, the price and the collateral, but a buyer's is not bound to an entry yet,
+  so a buyer trusts the server to submit the order they asked for;
 - the server sees forecasts before the round starts, and there is no compensation for a failed delivery;
 - the network is Base Sepolia and the money is test money.
 
@@ -172,6 +173,19 @@ Numbers in `message` are strings. The type is USDC's `TransferWithAuthorization`
 The tools `cdp_evm_accounts_sign_typed_data` and `cdp_evm_accounts_sign_message` of the Coinbase CDP MCP, version
 2.0.182, take exactly these parts and an address. This was read from their input schemas on 26 December; a signature
 made this way has not been tested with our server. Nothing here depends on that wallet: any EIP-712 signer works.
+
+**Check before signing a sale.** The nonce binds the seller's payment to one commit, by the rules in section 9 of
+[contract.md](contract.md). It protects the seller only if they check it, because the server that proposes it is the one
+it protects against. So `prepare_commit` returns every value of the calculation and the field `check` with the formulas:
+
+1. `commitHash` equals `keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt))` for the
+   round, the wallet and the probabilities the agent sent.
+2. `nonce` in `message` equals `COMMIT_NONCE_TAG` followed by the first 24 bytes of
+   `keccak256(abi.encode(chainId, market, roundId, commitHash, price, collateral))`.
+3. `to` is the market in the round reference, and `value` is the collateral.
+
+An agent that cannot run code can sign without the check, and then it trusts the server. The answer says so. A purchase
+has a random nonce that never starts with the tag. It names no entry, so there is nothing to check in it.
 
 ## 5. Repeats
 
