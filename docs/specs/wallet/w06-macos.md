@@ -38,7 +38,9 @@ If the same user can reach credentials or approve with agent automation, mark th
 | No entitlement, wrong program, refused or cancelled | `Denied`, then `storage_unavailable` |
 | Anything else | `Unavailable`, then `storage_unavailable` |
 
-A locked keychain can answer "no such item". So the first use creates an item without a secret, `markets.youknow.wallet/ready`, and a value counts as missing only when this item can be read. W16 has to delete it together with the last manifest.
+A locked keychain can answer "no such item". So the first use creates an item without a secret, `markets.youknow.wallet/ready`, and a value counts as missing only when this item can be read before and after the search. W16 has to delete it together with the last manifest and its copy.
+
+Our copy of a credential is overwritten after its use. The buffer in which macOS returns it is freed, but not overwritten. Settle that before the first real credential.
 
 The older keychain in a file asks the user whether another program may read an item, and one click would give the credentials away. It exists only with the feature `testing`.
 
@@ -51,6 +53,8 @@ Somebody who knows the password and can control the keyboard passes this check. 
 ### The program at the other end
 
 `verify_peer` takes the audit token of a Unix socket and checks the code signature of that very process: the team, the identifier and a Developer ID certificate of Apple. A process id alone could belong to another program a moment later.
+
+It does not check that the program has the hardened runtime and no `get-task-allow`. A build of our team without them would pass, although a debugger can control it. Add this check before a signed release.
 
 The signature of Node or of an agent client says nothing about the script or the request inside. So it can identify a packaged program of ours, but it cannot make the server that an agent starts trusted.
 
@@ -94,14 +98,14 @@ Three rules follow:
 
 The build of nodejs.org does not protect a credential. We read the signature of v26.15.1 for x64 and arm64: it has the hardened runtime, and also entitlements that open it again. What they allow follows from [Apple's description](https://developer.apple.com/documentation/xcode/configuring-the-hardened-runtime) and was not tried on a Mac.
 
-| Entitlement in the build of nodejs.org | What it opens | In our copy |
+| Entitlement in the build of nodejs.org | What it opens | In the copy of W18 |
 | --- | --- | --- |
-| `get-task-allow` | A debugger of the same user can attach | Remove |
-| `cs.allow-dyld-environment-variables` with `cs.disable-library-validation` | Another program can start it with its own library inside | Remove both |
-| `cs.disable-executable-page-protection` | Code of the program can be changed in memory | Remove |
-| `cs.allow-jit`, `cs.allow-unsigned-executable-memory` | Node may create executable memory for itself. Neither lets another program in | Keep one, `cs.allow-jit` if Node runs with it |
+| `get-task-allow` | A debugger of the same user can attach | Removed |
+| `cs.allow-dyld-environment-variables` with `cs.disable-library-validation` | Another program can start it with its own library inside | Both removed |
+| `cs.disable-executable-page-protection` | Code of the program can be changed in memory | Removed |
+| `cs.allow-jit`, `cs.allow-unsigned-executable-memory` | Node may create executable memory for itself. Neither lets another program in | Only `cs.allow-jit` |
 
-So W18 has to sign its own copy of Node with one entitlement for JIT, and the Rust host has to start it with `--disable-sigusr1`. Step 5 of the checks by hand tries exactly this copy. Until it has passed, the pipe is not a proven protection.
+The installer of [W18](w18-packaging.md) signs its copy of Node again with the hardened runtime and only `cs.allow-jit`. The Rust host has to start it with `--disable-sigusr1`. Step 5 of the checks by hand tries the same signature against a debugger and an injected library. Until it has passed, the pipe is not a proven protection.
 
 Even then some gaps stay:
 

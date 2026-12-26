@@ -247,6 +247,7 @@ impl Keychain {
 }
 
 impl SecretItems for Keychain {
+    /// The first call creates the item without a secret. The values of the vault are never changed.
     fn probe(&self) -> Result<(), StoreError> {
         if self.read(READY_NAME)?.is_none() {
             match self.add(READY_NAME, READY_VALUE) {
@@ -266,6 +267,12 @@ impl SecretItems for Keychain {
     }
 
     fn get(&self, name: &ItemName) -> Result<Option<Secret>, StoreError> {
+        if let Some(found) = self.read(name.as_str())? {
+            return Ok(Some(found));
+        }
+        // The keychain may have been locked during that read only. "No such item" counts when it was usable before and
+        // after the read.
+        self.probe()?;
         let found = self.read(name.as_str())?;
         if found.is_none() {
             self.probe()?;
