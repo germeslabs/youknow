@@ -41,6 +41,12 @@ export const paymentOutput = {
 		.describe("EIP-712 data for your wallet. Sign it unchanged"),
 };
 
+/** The USDC of Circle in Base Sepolia. A constant, so that a wrong address in our settings cannot confirm itself. */
+const BASE_SEPOLIA_USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+
+/** The same for a sale and a purchase: the signature is good only for this token in this network. */
+export const domainCheck = `typedData.domain.chainId is 84532 (Base Sepolia), the first part of the reference you sent, and typedData.domain.verifyingContract is ${BASE_SEPOLIA_USDC}, the USDC of that network.`;
+
 /** Said before every signature. The reason is among the known limits in contract.md. */
 export const walletLimit =
 	"Do not sign with a wallet whose signatures expire, such as a session key: a payment that goes wrong might never be returned to it.";

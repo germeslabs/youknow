@@ -24,7 +24,12 @@ import {
 	toHex,
 	toReference,
 } from "./fields";
-import { describePayment, paymentOutput, walletLimit } from "./payment-answer";
+import {
+	describePayment,
+	domainCheck,
+	paymentOutput,
+	walletLimit,
+} from "./payment-answer";
 import { registerTool } from "./register-tool";
 
 const DEFAULT_PRICE = "1000000";
@@ -69,6 +74,10 @@ const output = z.object({
 		.describe(
 			"What to compute yourself before signing. Without it you trust this server",
 		),
+	assets: z
+		.array(z.string())
+		.optional()
+		.describe("The assets in the order of envelope.probs"),
 	envelope: z
 		.object({
 			round: z.string(),
@@ -83,12 +92,19 @@ const output = z.object({
 		),
 });
 
-/** A nonce taken from us unchecked protects nobody from us, so the agent gets the rules of contract.md, section 9. */
+/**
+ * A nonce taken from us unchecked protects nobody from us, so the agent gets the rules of contract.md, section 9. The
+ * first lines compare with what the agent sent: our answer can agree with itself and still be about another sale.
+ */
 const check = [
-	"envelope.probs are your probabilities in the order of the round, and envelope.seller is your wallet.",
-	"envelope.commitHash = keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt)). roundId is the last part of envelope.round.",
-	`typedData.message.nonce = ${COMMIT_NONCE_TAG} followed by the first 24 bytes of keccak256(abi.encode(uint256 chainId, address market, uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral)). chainId and market are the first two parts of envelope.round.`,
-	"typedData.message.to is that market, and typedData.message.value is the collateral.",
+	"envelope.round is exactly the round you sent, and envelope.seller is your wallet.",
+	"envelope.probs[i] is the probability you sent for assets[i], for every asset, and nothing more.",
+	`price and copies are what you sent. If you sent none, they are ${DEFAULT_PRICE} and ${DEFAULT_COPIES}. collateral = price * copies * 16 / 10.`,
+	"envelope.commitHash = keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt)). roundId is the last part of the round you sent.",
+	`typedData.message.nonce = ${COMMIT_NONCE_TAG} followed by the first 24 bytes of keccak256(abi.encode(uint256 chainId, address market, uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral)). chainId and market are the first two parts of the round you sent.`,
+	"typedData.message.from is your wallet, typedData.message.to is that market, and typedData.message.value is collateral.",
+	domainCheck,
+	"If anything differs, do not sign.",
 ];
 
 export function registerPrepareCommit(
@@ -180,7 +196,7 @@ export function registerPrepareCommit(
 				.map(assetName);
 			return {
 				state: "sign" as const,
-				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} after a confident miss, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The rest comes back after the round. If you can run code, do what check says before you sign. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
+				summary: `You lock ${formatUsdc(collateral)} to sell up to ${copies} copies at ${formatUsdc(price)} each. With all copies sold you lose at most ${formatUsdc(afterMiss)} after a confident miss, or ${formatUsdc(ifNotRevealed)} if the forecast is not revealed in time. The rest comes back after the round. Do what check says before you sign: it needs code, and without it you trust this server to sell what you asked for. Save the envelope: without it only this server can reveal your forecast. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
 				entry: null,
 				orderId: order.orderId,
 				expiresAt: Number(order.expiresAt),
@@ -193,6 +209,7 @@ export function registerPrepareCommit(
 				startsAt: Number(start),
 				now: Number(now),
 				check,
+				assets: assets.map(assetName),
 				...(unsure.length > 0 && {
 					warning: `Between 45% and 55% a forecast has no firm opinion and earns almost nothing on average: ${unsure.join(", ")}`,
 				}),
