@@ -21,7 +21,7 @@ const round: RoundData & { isBuyable: boolean } = {
 	end: 200,
 	revealDeadline: null,
 	benchmark: `0x${"0".repeat(64)}`,
-	assets: feeds.map(({ id, expo }, index) => ({
+	assets: feeds.slice(0, 3).map(({ id, expo }, index) => ({
 		feedId: id,
 		expo,
 		startPrice: "345012000000",

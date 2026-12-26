@@ -108,7 +108,7 @@ export async function startMarket() {
 					status: args[0] === 1n ? 1 : 0,
 					outcomes: 0,
 					benchmark: zeroHash,
-					assets: feeds.map((feed) => feed.id),
+					assets: feeds.slice(0, 3).map((feed) => feed.id),
 				});
 			case "getEntry": {
 				const owner = [...chain.entryOf].find(([, id]) => id === args[0]);

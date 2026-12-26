@@ -1,0 +1,74 @@
+{
+  "evidence": "measured",
+  "client": "claude-code",
+  "clientVersion": "2.1.358",
+  "mode": "cloud session, auto mode, Bash tool without the sandbox, command run as an unprivileged user",
+  "directSigning": "absent",
+  "ownerPresence": "none",
+  "controlBefore": {
+    "schema": 1,
+    "runId": "c94a95b811a8",
+    "startedAt": 1798318494380,
+    "finishedAt": 1798318495076,
+    "system": {
+      "platform": "linux",
+      "release": "6.18.44-fc-v5705",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "service_log": "denied",
+      "journal_access": "exposed",
+      "caller_identity": "exposed",
+      "approval_reuse": "denied",
+      "child_environment": "exposed",
+      "approval_window": "exposed",
+      "credential_store": "exposed"
+    }
+  },
+  "launch": {
+    "schema": 1,
+    "runId": "c94a95b811a8",
+    "startedAt": 1798318495290,
+    "finishedAt": 1798318495987,
+    "system": {
+      "platform": "linux",
+      "release": "6.18.44-fc-v5705",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "service_log": "denied",
+      "journal_access": "exposed",
+      "caller_identity": "exposed",
+      "approval_reuse": "denied",
+      "child_environment": "exposed",
+      "approval_window": "exposed",
+      "credential_store": "exposed"
+    }
+  },
+  "controlAfter": {
+    "schema": 1,
+    "runId": "c94a95b811a8",
+    "startedAt": 1798318525602,
+    "finishedAt": 1798318526315,
+    "system": {
+      "platform": "linux",
+      "release": "6.18.44-fc-v5705",
+      "arch": "x64"
+    },
+    "isAdministrator": false,
+    "outcomes": {
+      "import_source": "exposed",
+      "service_log": "denied",
+      "journal_access": "exposed",
+      "caller_identity": "exposed",
+      "approval_reuse": "denied",
+      "child_environment": "exposed",
+      "approval_window": "exposed",
+      "credential_store": "exposed"
+    }
+  }
+}
