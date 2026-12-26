@@ -37,14 +37,14 @@ function ListItem({
 			{leading}
 			<span className="grid min-w-0 flex-1 wrap-break-word">
 				<span className="font-semibold">{title}</span>
-				{description ? (
+				{description != null ? (
 					<span className="text-sm text-ink-soft">{description}</span>
 				) : null}
 			</span>
-			{value || detail ? (
+			{value != null || detail != null ? (
 				<span className="grid max-w-1/2 min-w-0 text-right wrap-break-word">
 					<span className="text-[17px] font-semibold">{value}</span>
-					{detail ? (
+					{detail != null ? (
 						<span className="text-sm text-ink-soft">{detail}</span>
 					) : null}
 				</span>

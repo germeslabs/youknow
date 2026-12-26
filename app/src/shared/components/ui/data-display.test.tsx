@@ -165,3 +165,12 @@ it("ties a figure to its name", () => {
 	expect(screen.getByRole("term").textContent).toBe("Calls right");
 	expect(screen.getByRole("definition").textContent).toBe("15 of 22");
 });
+
+it("shows a zero in a list row", () => {
+	render(
+		<List>
+			<ListItem title="Sold" description={0} value={0} detail={0} />
+		</List>,
+	);
+	expect(screen.getAllByText("0")).toHaveLength(3);
+});

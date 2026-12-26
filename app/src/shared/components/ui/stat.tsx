@@ -3,15 +3,12 @@ import type * as React from "react";
 import { DisplayText } from "@/components/ui/display-text";
 import { cn } from "@/lib/utils";
 
-/** Two to four figures in a row. */
+/** Two to four figures in a row. A figure that does not fit moves to the next line as a whole. */
 function StatGroup({ className, ...props }: React.ComponentProps<"dl">) {
 	return (
 		<dl
 			data-slot="stat-group"
-			className={cn(
-				"grid min-w-0 grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-3 md:gap-4",
-				className,
-			)}
+			className={cn("flex min-w-0 flex-wrap gap-3 md:gap-4", className)}
 			{...props}
 		/>
 	);
@@ -33,11 +30,11 @@ function Stat({
 	return (
 		<div
 			data-slot="stat"
-			className={cn("grid min-w-0 content-start", className)}
+			className={cn("grid flex-1 basis-[100px] content-start", className)}
 			{...props}
 		>
 			<dt className="text-sm text-ink-soft">{label}</dt>
-			<dd className="min-w-0">
+			<dd>
 				<DisplayText size={size} tone={tone}>
 					{value}
 				</DisplayText>
