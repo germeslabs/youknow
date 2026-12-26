@@ -1,9 +1,11 @@
 import type { Deployment } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
+import { createClaimReader } from "#/features/rounds/adapters/claim-reader";
 import { createSqliteForecasts } from "#/features/rounds/adapters/sqlite-forecasts";
 import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-round-requests";
 import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
 import type { LoadPricesFn } from "#/features/rounds/ports/prices";
+import { createClaims } from "#/features/rounds/usecases/create-claims";
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
 import { createEntryLook } from "#/features/rounds/usecases/create-entry-look";
 import { createRevealWatch } from "#/features/rounds/usecases/create-reveal-watch";
@@ -51,10 +53,18 @@ export function createRounds(deps: {
     now: Date.now,
   });
   const forecasts = createSqliteForecasts(db);
+  // The relayer reads the entries once for reveals and claims.
+  const entries = createEntryLook({ reader, deployments, onError, now: Date.now });
   const reveals = createReveals({
-    entries: createEntryLook({ reader, deployments, onError, now: Date.now }),
+    entries,
     forecasts,
     onSkipped: (subject, reason) => logger.warn({ subject, reason }, "cannot reveal a forecast"),
+    onError,
+  });
+  const claims = createClaims({
+    entries,
+    reader: createClaimReader(client, db),
+    reportProblem: createProblemLog(logger),
     onError,
   });
   const watchReveals = createRevealWatch({
@@ -65,5 +75,5 @@ export function createRounds(deps: {
     onError,
     now: Date.now,
   });
-  return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all, watchReveals };
+  return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all, claims, watchReveals };
 }

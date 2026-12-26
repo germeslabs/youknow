@@ -1,6 +1,7 @@
 import { type Deployment, hashForecast, roundTemplates } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import type { Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createLoops } from "#/composition/loops";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
@@ -136,7 +137,7 @@ it("opens one round of the series, settles it with the exact fee and opens the n
   db.close();
 });
 
-it("reveals the forecasts of a settled round from the relayer wallet", async () => {
+it("reveals the forecasts of a settled round and pays both sides from the relayer wallet", async () => {
   const { client, market, usdc, priceSource } = local;
   const db = openDatabase();
   const lowercase = { ...deployment, market: deployment.market.toLowerCase() as Hex };
@@ -154,18 +155,29 @@ it("reveals the forecasts of a settled round from the relayer wallet", async () 
       maxFeePerGas: 100n * 10n ** 9n,
     },
   });
-  const relayerStep = () =>
-    loops.find(({ name }) => name === "relayer")?.step({ holdsLease: () => true });
+  const step = (name: string) =>
+    loops.find((loop) => loop.name === name)?.step({ holdsLease: () => true });
+  const relayerStep = () => step("relayer");
   const send = async (contract: LocalChain["market"], functionName: string, args: unknown[]) => {
     const hash = await client.writeContract({ ...contract, functionName, args });
     expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
   };
-  const entryStatus = async () => {
+  const entry = async () => {
     const reader = createRoundReader(createChainClient(local.url));
     const { number } = await reader.latestBlock();
-    return (await reader.entries(lowercase, [1n], number))[0]?.status;
+    return (await reader.entries(lowercase, [1n], number))[0];
   };
 
+  const buyer = privateKeyToAccount(`0x${"7".repeat(64)}`);
+  await client.setBalance({ address: buyer.address, value: 10n ** 18n });
+  const sendAsBuyer = async (
+    contract: LocalChain["market"],
+    functionName: string,
+    args: unknown[],
+  ) => {
+    const hash = await client.writeContract({ ...contract, functionName, args, account: buyer });
+    expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
+  };
   const start = (await client.getBlock()).timestamp + 600n;
   const feed: Hex = `0x${"1".repeat(64)}`;
   await send(market, "openRound", [start, 480n, [feed], `0x${"0".repeat(64)}`, 600n, 3_600n]);
@@ -179,7 +191,9 @@ it("reveals the forecasts of a settled round from the relayer wallet", async () 
   await send(usdc, "mint", [organizer.address, 10n ** 7n]);
   await send(usdc, "approve", [market.address, 10n ** 7n]);
   await send(market, "commitForecast", [1n, commitHash, 1_000_000n, 1_600_000n]);
-  await send(market, "buyForecast", [1n]);
+  await send(usdc, "mint", [buyer.address, 10n ** 7n]);
+  await sendAsBuyer(usdc, "approve", [market.address, 10n ** 7n]);
+  await sendAsBuyer(market, "buyForecast", [1n]);
   db.prepare("INSERT INTO envelopes VALUES (?, ?, ?, '1', ?, ?, ?, 1)").run(
     CHAIN_ID,
     lowercase.market,
@@ -198,16 +212,25 @@ it("reveals the forecasts of a settled round from the relayer wallet", async () 
   }
   await client.setNextBlockTimestamp({ timestamp: start + 480n });
   await send(market, "settleRound", [1n, [], []]);
-  // A look a moment ago found nothing, and the next one comes after 3 seconds.
+  await step("events");
+  // One step reveals, one refunds the buyer and one pays the seller. A look that found nothing delays the first.
   await expect
     .poll(
       async () => {
         await relayerStep();
-        return entryStatus();
+        const { status, payoutClaimed } = (await entry()) ?? {};
+        return { status, payoutClaimed };
       },
-      { timeout: 10_000, interval: 500 },
+      { timeout: 15_000, interval: 500 },
     )
-    .toBe(2);
+    .toEqual({ status: 2, payoutClaimed: true });
+  const read = (contract: LocalChain["market"], functionName: string, args: unknown[]) =>
+    client.readContract({ ...contract, functionName, args });
+  expect(await read(market, "purchaseOf", [1n, buyer.address])).toBe(2);
+  // 65% was right: the seller gets 55.9% of the price, the buyer the rest, and nothing is left in the market.
+  expect(await read(usdc, "balanceOf", [organizer.address])).toBe(10n ** 7n + 559_000n);
+  expect(await read(usdc, "balanceOf", [buyer.address])).toBe(10n ** 7n - 559_000n);
+  expect(await read(market, "escrowed", [])).toBe(0n);
   expect(log).not.toContain(forecast.salt.slice(2));
   expect(log).not.toContain('"level":"error"');
   db.close();

@@ -50,15 +50,27 @@ export function createSender(deps: {
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   onEvent: SenderEvent;
+  /**
+   * A transaction was mined and failed, although its simulation had passed. Also called for one that an earlier process
+   * has signed, and again when a reorganization brings the same nonce back.
+   */
+  onReverted?: (transaction: { actionKey: string; nonce: number }) => void;
   timing?: Partial<typeof defaultTiming>;
 }): () => Promise<void> {
-  const { chain, store, problems, chooseAction, maxFeePerGas, now, sleep, onEvent } = deps;
+  const { chain, store, problems, chooseAction, maxFeePerGas, now, sleep, onEvent, onReverted } =
+    deps;
   const timing = { ...defaultTiming, ...deps.timing };
   const wallet = chain.address;
   const failures = new Map<string, { count: number; until: number }>();
   /** The open transaction as this process knows it. Nothing right after a start, so it is broadcast again at once. */
   let sending:
-    | { nonce: number; urgent: boolean; raises: number; broadcastAt: number; attemptAt: number }
+    | {
+        nonce: number;
+        urgent: boolean;
+        raises: number;
+        broadcastAt: number;
+        attemptAt: number;
+      }
     | undefined;
   /** Since when each observation holds. One that a step does not make again starts from zero. */
   let waits: Partial<Record<Wait, number>> = {};
@@ -350,12 +362,15 @@ export function createSender(deps: {
     for (const { attempt, receipt } of receipts) {
       if (!receipt) continue;
       const { nonce, actionKey, hash } = attempt;
-      const urgent = sending?.nonce === nonce ? sending.urgent : true;
+      const known = sending?.nonce === nonce ? sending : undefined;
       const outcome = receipt.succeeded ? "succeeded" : "reverted";
       const { blockNumber, logs } = receipt;
       if (!close({ nonce, actionKey, outcome, hash, blockNumber, logs })) return true;
       if (receipt.succeeded) succeed(actionKey);
-      else fail(actionKey, urgent);
+      else {
+        fail(actionKey, known?.urgent ?? true);
+        onReverted?.({ actionKey, nonce });
+      }
       return true;
     }
     return false;
