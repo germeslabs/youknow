@@ -12,7 +12,7 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { expect, it, vi } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
-import { type Authorization, usdcDomain } from "../domain/order";
+import type { Authorization } from "../domain/order";
 import { createViemMarketReader, transferTypes } from "./viem-market-reader";
 
 const address = (digit: string) => `0x${digit.repeat(40)}` as const;
@@ -44,8 +44,10 @@ const yes = async () => "0x1626ba7e";
 
 async function sign(): Promise<Authorization> {
 	const signature = await signer.signTypedData({
+		// Written out: name and version must be those of the real USDC.
 		domain: {
-			...usdcDomain,
+			name: "USDC",
+			version: "2",
 			chainId: deployment.chainId,
 			verifyingContract: deployment.usdc,
 		},
@@ -145,4 +147,26 @@ it("asks to repeat when one server of the node knows the entry of a seller and a
 		await expect(load({ ...entry, ...change })).rejects.toMatchObject({
 			code: "chain.behind",
 		});
+});
+
+it("asks USDC about the balance and the nonce of the signer", async () => {
+	const readContract = vi.fn(async ({ functionName }) =>
+		functionName === "balanceOf" ? 7n : true,
+	);
+	const reader = createViemMarketReader({
+		readContract,
+	} as unknown as ChainClient);
+	expect(
+		await reader.loadWallet(deployment, { ...message, signature: "0x12" }),
+	).toEqual({ balance: 7n, isNonceUsed: true });
+	expect(
+		readContract.mock.calls.map(([call]) => [
+			call.address,
+			call.functionName,
+			call.args,
+		]),
+	).toEqual([
+		[deployment.usdc, "balanceOf", [message.from]],
+		[deployment.usdc, "authorizationState", [message.from, message.nonce]],
+	]);
 });

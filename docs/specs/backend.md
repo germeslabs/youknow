@@ -123,7 +123,8 @@ Checks, in this order. Nothing is stored until all pass:
 4. The same authorization is already stored: return that payment, also after the round start. With another order: 409
    `payments.signature_used`.
 5. The participant already has this entry or purchase in the contract: 200 with `state` `done`, nothing is charged.
-   An entry with another hash: 409 `payments.already_committed`.
+   An entry with another hash: 409 `payments.already_committed`. The node does not know it, but `events` has it: 503
+   `chain.behind`.
 6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
    store the new one. For another forecast: 409 `payments.order_in_progress`.
 7. Payments are accepted now: 503 `payments.paused` when the row `payments_ready` in `worker_status` is missing or older
@@ -143,8 +144,9 @@ a new salt.
 
 **The nonce of an entry over HTTP.** An ordinary x402 client signs a random nonce, so it can buy copies but not pay for
 an entry. A seller's client computes the nonce itself from the order it sends, with the formula in
-[contract.md](contract.md), section 9. The 402 answer has our result in `accepts[0].extra.commitNonce`, only to compare:
-a nonce taken unchecked from a server protects nothing. `shared/` has the function `commitNonce`.
+[contract.md](contract.md), section 9. The 402 answer has our result in `accepts[0].extra.commitNonce`, only to
+compare: a nonce taken unchecked from a server protects nothing. The answer says so in its message and in the resource
+description. `shared/` has the function `commitNonce`.
 
 | Answer | When |
 | --- | --- |
