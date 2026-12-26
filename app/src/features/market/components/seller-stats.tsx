@@ -1,6 +1,6 @@
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
-import { ENOUGH_ROUNDS, type SellerRecord } from "./records";
+import { ENOUGH_ROUNDS, type SellerRecord } from "../domain/records";
 
 export function signedPercent(value: number): string {
 	const rounded = Math.round(value);

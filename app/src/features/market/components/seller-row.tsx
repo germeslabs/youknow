@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { exactAmount } from "./amounts";
+import { exactAmount } from "../domain/amounts";
+import type { SellerRecord } from "../domain/records";
 import { MarketRow, RowFact } from "./market-row";
 import { RecordFacts } from "./record-facts";
-import type { SellerRecord } from "./records";
 import { signedPercent } from "./seller-stats";
 
 /** One seller of the list. Without a record the row says what is on sale and nothing about the past. */

@@ -1,4 +1,4 @@
-import type { CallResult, PastRound } from "./records";
+import type { CallResult, PastRound } from "../domain/records";
 
 const names: Record<CallResult, string> = {
 	right: "right",

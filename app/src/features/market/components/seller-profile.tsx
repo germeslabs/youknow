@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Heading } from "@/components/ui/heading";
-import type { SellerRecord } from "./records";
+import type { SellerRecord } from "../domain/records";
 import { SellerStats } from "./seller-stats";
 
 /** Who the seller is. Without a record it ends after the address, and nothing looks missing. */

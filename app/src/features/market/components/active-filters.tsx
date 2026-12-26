@@ -10,8 +10,8 @@ import {
 	type FilterOptions,
 	type MarketFilters,
 	withoutFilter,
-} from "./filters";
-import { GOOD_PERCENT } from "./records";
+} from "../domain/filters";
+import { GOOD_PERCENT } from "../domain/records";
 
 function nameOf(key: FilterKey, filters: MarketFilters): string {
 	switch (key) {

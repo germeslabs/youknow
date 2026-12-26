@@ -14,8 +14,8 @@ import {
 	type MarketFilters,
 	type MarketSort,
 	sortOf,
-} from "./filters";
-import { ENOUGH_ROUNDS, GOOD_PERCENT } from "./records";
+} from "../domain/filters";
+import { ENOUGH_ROUNDS, GOOD_PERCENT } from "../domain/records";
 
 const sortNames: Record<MarketSort, string> = {
 	record: "Best",
