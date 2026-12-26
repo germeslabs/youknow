@@ -218,8 +218,9 @@ async fn without_a_usable_server_the_window_offers_nothing() {
 async fn a_client_that_is_not_there_is_not_shown() {
     let home = Home::new();
     home.launch("youknow", "1-buyer");
-    fs::remove_file(home.client(Client::Codex).settings).unwrap();
-    let found = home.find().await;
+    let mut host = home.host();
+    host.locations.codex_home = Some(home.path("no codex"));
+    let found = host.find(&name("buyer"), "1-buyer").await.unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].client, host::Client::ClaudeCode);
 }

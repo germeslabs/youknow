@@ -39,11 +39,16 @@ pnpm --filter @youknow/wallet build           # the page, the service and its No
 pnpm --filter @youknow/wallet desktop         # the app with a page that reloads
 pnpm --filter @youknow/wallet desktop:build   # the finished app in desktop/target/release, without an installer
 pnpm --filter @youknow/wallet test:native     # the finished app, its service and real agents as processes
+pnpm --filter @youknow/wallet test:window     # an installed package: the test reads and presses its real window
 cd wallet/desktop && cargo test --workspace
 ```
 
 `test:native` needs a desktop session. On a server: `xvfb-run -a dbus-run-session -- pnpm --filter @youknow/wallet
 test:native`. It uses a temporary home folder and never touches a wallet of yours.
+
+`test:window` installs a package, so use a clean machine. `CANDIDATE` is a folder with one installer, `CLIENTS` a folder where
+npm has installed Codex and Claude Code, and `EVIDENCE` a folder for the screenshots. On Linux it also needs the packages
+named in `tests/window/linux.ts` and `tests/window/owner.ts`.
 
 To look at one state of `fixtures/views.json`, build with the feature `simulation`:
 

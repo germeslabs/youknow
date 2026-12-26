@@ -89,8 +89,9 @@ The signed builds need their own workflow that never runs for a pull request. Th
   together with that crate. The same test compares the version of the Coinbase CLI with W09.
 - An update with an open payment and a disabled profile is tested only with a stand-in file. It has to be repeated with the
   journal of W13 and the profile states of W16.
-- Both clients have to be registered from the window. That waits for W17 in the app.
-- `windows-2025` and the macOS runners are not the systems of an owner. Nobody has opened the window on a real Windows 11 or Mac.
+- `windows-2025` and the macOS runners are not the systems of an owner. `wallet/tests/window/` reads and presses the real window
+  there, also to register both clients, and `wallet-package.yml` runs it with the acceptance of W19. No person has opened the
+  window on a real Windows 11 or Mac.
 - The licenses of the npm and Rust libraries inside the programs are not collected yet. Do it before a public release.
 
 ## Acceptance tests

@@ -166,7 +166,11 @@ impl Installation {
 pub fn find(client: Client, locations: &Locations) -> Option<Installation> {
     let settings = locations.settings(client);
     let program = locations.program(client);
-    if program.is_none() && fs::symlink_metadata(&settings).is_err() {
+    // Codex works for a long time without `config.toml`, and an app started from the desktop does not see the programs of a
+    // version manager such as nvm. The folder is then the only trace. That of Claude Code would say nothing: it is the home.
+    let is_used = fs::symlink_metadata(&settings).is_ok()
+        || (client == Client::Codex && settings.parent().is_some_and(Path::is_dir));
+    if program.is_none() && !is_used {
         return None;
     }
     Some(Installation {
@@ -194,6 +198,13 @@ fn read_version(program: &Path, locations: &Locations) -> Option<Version> {
         if let Some(value) = env::var_os(name) {
             command.env(name, value);
         }
+    }
+    // The app has no console, so Windows would open one for each client.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = command
         .arg("--version")

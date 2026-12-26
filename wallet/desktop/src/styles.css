@@ -150,6 +150,8 @@ button.primary {
   background: var(--ink);
   color: #fff;
 }
+/* "Look again" below the last client. */
+section > section + button,
 button.second {
   margin-top: 12px;
 }
