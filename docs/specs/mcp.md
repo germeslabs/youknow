@@ -181,8 +181,19 @@ refused as well.
 Numbers in `message` are strings. The type is USDC's `TransferWithAuthorization`, the payee is the market.
 
 The tools `cdp_evm_accounts_sign_typed_data` and `cdp_evm_accounts_sign_message` of the Coinbase CDP MCP, version
-2.0.182, take exactly these parts and an address. This was read from their input schemas on 26 December; a signature
-made this way has not been tested with our server. Nothing here depends on that wallet: any EIP-712 signer works.
+2.0.182, take exactly these parts and an address. This was read from their input schemas on 26 December. The same
+day our server recognised a `personal_sign` signature that a CDP wallet made through the CDP SDK. A purchase with that
+wallet and the two tools themselves are not tested yet. Nothing here depends on that wallet: any wallet works that signs
+EIP-712 data and, to open a forecast, `personal_sign` texts.
+
+**A wallet with signing rules** must allow two things, and may refuse the rest:
+
+1. EIP-712 `TransferWithAuthorization` of USDC, with `to` equal to the current market and a limit on `value`.
+2. `personal_sign` of a text that begins with `youknow open`, the chain id and the current market, as in section 5 of
+   [backend.md](backend.md). In a CDP policy, replace a rule that rejects every message: a matching reject wins over an
+   accept.
+
+Both name the market, so a new deployment needs new rules.
 
 **Check before signing a sale.** The nonce binds the seller's payment to one commit, by the rules in section 9 of
 [contract.md](contract.md). It protects the seller only if they check it, because the server that proposes it is the one
