@@ -34,8 +34,9 @@ export function createVoidCheck(deps: {
   const nextAt = new Map<string, number>();
 
   return {
-    isDue: (deployment: Deployment, round: Round) =>
-      now() >= (nextAt.get(subjectOf(deployment, round)) ?? 0),
+    /** From when the round may be checked again. 0 for a round that was never checked. */
+    nextAt: (deployment: Deployment, round: Round): number =>
+      nextAt.get(subjectOf(deployment, round)) ?? 0,
 
     isHopeless: async (
       deployment: Deployment,

@@ -80,12 +80,15 @@ export function createOrganizerActions(deps: {
     }
 
     // One check in a step, because it waits for the price server. The next step comes in 3 seconds.
-    const doubtful = ended.find(
-      ({ deployment, round }) =>
-        time >= round.end + round.voidDelay &&
-        !isDelayed(voidKey(deployment, round.id)) &&
-        voidCheck.isDue(deployment, round),
-    );
+    // The round that has waited longest goes first: with slow answers the oldest rounds are due again too soon.
+    const [doubtful] = ended
+      .filter(
+        ({ deployment, round }) =>
+          time >= round.end + round.voidDelay && !isDelayed(voidKey(deployment, round.id)),
+      )
+      .map((item) => ({ ...item, nextAt: voidCheck.nextAt(item.deployment, item.round) }))
+      .filter(({ nextAt }) => now() >= nextAt)
+      .toSorted((a, b) => a.nextAt - b.nextAt);
     if (doubtful) {
       const { deployment, round } = doubtful;
       try {
