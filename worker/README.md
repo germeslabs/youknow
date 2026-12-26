@@ -1,7 +1,8 @@
 # youknow worker
 
 The background process that will run the market. For now it is a skeleton: four loops start, do nothing and record that
-they are alive. There are no contract calls, prices or transactions yet.
+they are alive. At the start it checks the node and the market addresses. It reads no events yet. The transaction queue is
+written and tested, but not connected: nothing is sent.
 
 Run from the repository root, with Node 24:
 
@@ -15,11 +16,17 @@ pnpm dev:worker
 
 - **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. A failing one is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
+- **Check at the start.** It exits if the node serves another chain or the `current` market in
+  `shared/src/deployments.json` has no contract. An older market without a contract is logged and not watched. If the node
+  does not answer, the worker waits. While the list is empty, it contacts no node.
 - **Settings** are checked at the start. If something is wrong, the worker names every wrong variable and exits.
 - **One worker at a time.** It holds a lease in the table `worker_status` and renews it every 5 seconds. A second worker
   waits until the first one stops, or has not renewed for 30 seconds. A worker that loses
   the lease, or cannot renew it for 25 seconds, exits with code 1.
 - **Heartbeat.** Each loop writes the time of its last completed step to `worker_status`.
+- **Transaction queue**, `src/features/transactions/`: the only way to send from a wallet. It saves the signed bytes
+  before it broadcasts them, sends one transaction at a time and raises the fee of one that is not mined. The rules are
+  in [section 4 of the specification](../docs/specs/worker.md#4-transactions).
 - **Stopping.** On `SIGTERM` or `SIGINT` it starts no new steps, waits up to 25 seconds for those in flight, releases the
   lease and exits.
 - **Log**: one JSON object per line on stdout. Keys from the secret variables are cut out, also the key inside a node address.
@@ -29,6 +36,7 @@ pnpm dev:worker
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `SQLITE_PATH` | none, required | The same file as the site |
+| `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` | The node. A paid address has a key inside |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | none | Two different wallets. Set both, or neither: then the worker sends no transactions |
 
@@ -41,6 +49,15 @@ pnpm check       # oxfmt and oxlint (check:fix to apply)
 pnpm typecheck
 pnpm test        # builds first: one test runs the built file
 pnpm validate    # all of the above, as in CI
+pnpm test:chain  # tests against a local Anvil node; CI runs them in their own job
+```
+
+`test:chain` needs [Foundry](https://getfoundry.sh) and a compiled contract. Before the first run and after a change to
+the contract:
+
+```sh
+git submodule update --init --recursive
+(cd contracts && forge build)
 ```
 
 The image is built from the repository root, because it needs `shared/`: `docker build -f worker/Dockerfile .`

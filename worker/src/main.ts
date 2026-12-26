@@ -1,6 +1,9 @@
+import { deployments } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { loops } from "#/composition/loops";
 import { runWorker } from "#/composition/run-worker";
+import { checkDeployments } from "#/platform/chain/check-deployments";
+import { createChainClient } from "#/platform/chain/client";
 import { loadConfig, loadSecrets } from "#/platform/config/config";
 import { createLogger } from "#/platform/logging/logger";
 
@@ -23,6 +26,9 @@ try {
   const stop = new AbortController();
   process.once("SIGTERM", () => stop.abort());
   process.once("SIGINT", () => stop.abort());
+
+  const client = createChainClient(config.rpcUrl);
+  await checkDeployments({ client, logger, deployments }, stop.signal);
 
   const db = openDatabase(config.sqlitePath);
   const result = await runWorker({ db, logger, loops }, stop.signal);

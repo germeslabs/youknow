@@ -49,7 +49,7 @@ Four loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
-| Event reader | 3 seconds | Copies contract events into the database |
+| Event reader | 10 seconds, decided | Copies contract events into the database |
 | Prices | 3 seconds | Gets the missing signed prices of every open round, however old the boundary is |
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, serves agent balances, reveals, sends refunds and payouts |
@@ -81,7 +81,7 @@ prepares a list of transactions in advance, because the state changes after each
 5. Before opening a round of the series, the worker checks every deployment for a round with the same start and
    duration. If there is one, it opens nothing. A requested round (below) is checked the same way on its own deployment,
    and an existing round completes the request.
-6. The series runs only on the deployment marked `current` in `shared/deployments.json`. All other steps run on every
+6. The series runs only on the deployment marked `current` in `shared/src/deployments.json`. All other steps run on every
    deployment in that list until its rounds are finished. Event reading and requests for agent balances go on there
    longer, see section 5.
 7. The series is off by default and is switched on with `ROUND_SERIES=hour` in the worker's env file. A new deployment
@@ -230,7 +230,7 @@ Order in the organizer queue: settle, void, open, mark.
 4. Choose the nonce, sign, and store the row in `transactions`: wallet, nonce, hash, signed bytes and an action key such
    as `open:<market>:<start>:<duration>`. The same database transaction checks that this worker still holds the lease
    and that the wallet has no other open nonce. If either check fails, nothing is stored or broadcast. The lease is
-   checked in the same way when another attempt is stored and when rows are closed.
+   checked in the same way when another attempt is stored and when rows are closed or reopened.
 5. Only then broadcast the stored bytes.
 6. Wait for the receipt. If it is a success, close the row. If the transaction reverted, the nonce is used: close the
    row as failed and read the state again.
@@ -238,7 +238,8 @@ Order in the organizer queue: settle, void, open, mark.
    and gas limit and with higher fees, store it as another attempt and broadcast it. Each fee is the larger of 20% more
    and a fresh calculation by rule 2, and never above `MAX_FEE_GWEI`. Do this only while the node answers with a fresh
    block and the nonce is unused, and at most five times since this process started: the stored attempts do not count,
-   so a restart allows five more. Then only repeat the last attempt and report `transaction_stuck`.
+   so a restart allows five more. Then, or when the limit leaves no room for a higher fee, only repeat the last
+   attempt and report `transaction_stuck`.
 8. Any attempt may be the one that is mined, so look for the receipts of all of them.
 
 Storing before broadcasting is what makes a restart safe. A lost answer from the node says nothing about the
@@ -285,9 +286,14 @@ itself has no rules about rounds or money.
 5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as used. A lower count usually
    means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
    after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
-   broadcast their stored bytes again and report `transaction_dropped`. If that nonce was `superseded` or is not in the
-   table, there is nothing safe to repeat, because the action may have been sent again with a later nonce: report
-   `foreign_transaction`, send nothing and leave it to a person.
+   broadcast their stored bytes again and report `transaction_dropped`. A payment goes from `done` back to `sent` in the
+   same database transaction.
+6. The count is compared on every step, also while a transaction is open: when an earlier one is dropped, the open one
+   cannot be mined, whatever its fee. The dropped one is sent first. This is the only case in which two nonces are open.
+7. A dropped nonce is not repeated if it was `superseded`, is not in the table, or a later transaction has the same
+   action key: the action could be done twice. The worker reports `nonce_gap`, sends nothing and leaves it to a person.
+8. An action is chosen in the same step that sends it, from the state at the block that gave the count. After any wait
+   it is chosen again: a dropped `openRound` may have been mined in the meantime.
 
 ### Failures
 
@@ -357,10 +363,10 @@ itself has no rules about rounds or money.
 
 *Proposed.* An owner keeps USDC in the market contract, and their agent spends it within a daily limit. The rules of the
 balance are under "Agent balances" in [contract.md](contract.md). The contract enforces the limit, so the worker never
-has to decide whether a purchase is allowed. The first version of the contract does not have agent balances:
-`agentBalances` in `shared/deployments.json` says whether a deployment has them. Where it is false or missing, `web`
-accepts no deposits and no requests for balances, and the worker sends none. `web` checks that the agent belongs to the
-owner. The worker cannot check that.
+has to decide whether a purchase is allowed. The first version of the contract does not have agent balances. The field
+`abi` of a deployment in `shared/src/deployments.json` says which version it is. On a deployment whose ABI has no
+balance functions, `web` accepts no deposits and no requests for balances, and the worker sends none. `web` checks that
+the agent belongs to the owner. The worker cannot check that.
 
 **Deposits** are signed payments. They are rows in `payments` with the kind `deposit`, and the rules above apply, with
 these differences:
@@ -461,25 +467,13 @@ may keep an owner from stopping the agent or taking the money back.
 
 ## 6. Reading events
 
-The public node `https://sepolia.base.org` returns events for at most 200 blocks per request, which is 40 seconds.
-Measured on 25 and 26 December.
+The reader has its own specification: [worker-events.md](worker-events.md). The other sections rely on this:
 
-1. Each deployment has its own cursor: the last block whose events are stored. The first read starts at its
-   `deployBlock`.
-2. Each step reads the latest block number, then requests events from the block after the cursor to that block, 200
-   blocks at a time. The end of a range is always a number. The node then answers with an error if it has not seen that
-   block, instead of a shorter list.
-3. Events and the new cursor are saved in one database transaction. An event is unique by chain, transaction hash and
-   log index.
-4. Every minute the worker reads the last 1,500 blocks (5 minutes) again and replaces the stored events of that range,
-   in one transaction and only after all requests succeeded. This corrects a reorganized chain. On 26 December the
-   `safe` block was 27 to 129 seconds behind the latest one. On start, each cursor moves back by the same 1,500 blocks.
-5. After a stop, the worker catches up with up to 5 requests at a time. A day of history is about 2,160 requests. In a
-   test, 1,350 requests took 38 seconds.
-6. On errors and limits it waits longer each time, up to 30 seconds, and keeps the cursor where it was.
-7. The event time is `blockTimestamp`, which comes with each event. Asking for the block separately is not needed.
-8. Several contract reads go into one request through Multicall3.
-9. Deleting the `events` and `cursors` rows is safe: the worker builds them again from the chain.
+1. Each deployment has its own cursor. After a stop the reader continues from it, and the last 5 minutes are read again
+   every minute, which corrects a reorganized chain.
+2. Events and the cursor are saved in one database transaction. Deleting the `events` and `cursors` rows is safe: the
+   worker builds them again from the chain.
+3. Several contract reads go into one request through Multicall3.
 
 If the latest block is more than a minute older than the server clock, the node is stuck. The worker reports
 `rpc_behind` and opens no rounds until it recovers.
@@ -509,7 +503,7 @@ and keeps trying if the node does not answer:
 - the node reports chain 84532;
 - both wallet keys are set and valid, or neither is;
 - on the current deployment `organizer()` and `relayer()` equal the addresses of its two keys, the two differ, and
-  `usdc()` and `priceSource()` match `shared/deployments.json`;
+  `usdc()` and `priceSource()` match `shared/src/deployments.json`;
 - if `ROUND_SERIES=hour`, `ROUND_SERIES_LAST_START` is a valid time with a time zone;
 - the database can be written.
 
@@ -638,6 +632,7 @@ Rules:
 | `foreign_transaction` | Section 4 | Find who else uses the key |
 | `relayer_changed` | Section 8 | Tell owners with a balance on the old deployment to set the limit to 0 and call `withdraw` |
 | `transaction_dropped` | A mined transaction disappeared in a chain reorganization | Nothing at first: the worker sends it again. Look at the log if it stays open |
+| `nonce_gap` | A reorganization dropped a transaction that is not safe to repeat (section 4, Nonces, rule 7) | Stop the worker. From its wallet, send 0 ETH to the same wallet with exactly the nonce from the log. Start the worker: it goes on by itself |
 | `no_wallet_keys` | There is a current deployment, but both wallet keys are missing | Put the keys into the env file, recreate the container |
 | `gas_price_high` | The gas price is above `MAX_FEE_GWEI` | Wait, or raise the limit and recreate the container |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
@@ -758,7 +753,8 @@ The second, the third and the fourth are team decisions, the others are *propose
   exactly one round exists after the restart.
 - [ ] On Anvil, a transaction that is not mined gets a higher fee, at most five times and never above `MAX_FEE_GWEI`.
 - [ ] On Anvil, a transaction sent from the same key by somebody else does not block the queue forever.
-- [ ] On Anvil, a mined transaction that a reorganization drops is sent again, and a reverted one is closed.
+- [ ] On Anvil, a mined transaction that a reorganization drops is sent again, also when a later one is open, and a
+  reverted one is closed.
 - [ ] On Anvil, a restarted worker recovers from `transaction_stuck`.
 - [ ] A worker that has lost the lease cannot store or broadcast a new transaction.
 - [ ] Without wallet keys the worker reads events and sends nothing. With only one key it does not start.

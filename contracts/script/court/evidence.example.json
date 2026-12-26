@@ -1,0 +1,4 @@
+{
+  "name": "Header of Ethereum block 26714983",
+  "description": "The timestamp in the header of Ethereum mainnet block 26714983 is <timestamp>, which is <time> UTC. The limit in the question is 1798293600, so the answer is <Yes or No>.\n\nCheck it at https://etherscan.io/block/26714983 or with the eth_getBlockByNumber method of any Ethereum node."
+}

@@ -24,7 +24,7 @@ The addresses, subcourt, juror count, highest price and the three durations are 
 
 The highest price limits what one deal can lose while the contract is new and not audited. It also keeps a dispute that hopes for a refusal unprofitable: see the known limits in section 9.
 
-The deployment is recorded in `shared/court-deployments.json`, not in `shared/deployments.json`: the worker specification treats every entry in that list as a `YouKnowMarket`. The first version needs nothing from the app or the worker.
+The deployment is recorded in `shared/court-deployments.json`, not in `shared/src/deployments.json`: the worker specification treats every entry in that list as a `YouKnowMarket`. The first version needs nothing from the app or the worker.
 
 Not in this version: several buyers per forecast, appeals, compensation for a forecast that was sold but not delivered, signed payments (x402), a protocol fee.
 
@@ -191,6 +191,8 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 - The court fee does not depend on the price. For a deal of a few USDC it can cost more than the amount in dispute, so a buyer may accept a false answer.
 - The court is new. By 2026-12-26 it had decided one case, and one juror cast all three votes in it. Few jurors have a stake there, so one of them can decide a case alone.
 - The court contract is upgradeable by its governor. An upgrade could change its fee or rules.
+- If the court cannot open a case during the dispute window, the buyer cannot dispute and the seller's answer stands.
+- A ruling counts only after someone executes it in the court. If nobody does before the timeout, the deal is refunded.
 - USDC.e is a bridged token and can be paused, or block an address, by its issuer.
 
 ## 10. Required tests
