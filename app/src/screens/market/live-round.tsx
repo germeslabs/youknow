@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
-import { RoundCountdown } from "#/features/rounds";
+import { MarketFacts, RoundCountdown } from "#/features/rounds";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Card } from "@/components/ui/card";
 import { LineChart } from "@/components/ui/line-chart";
@@ -12,7 +12,6 @@ import { amount, clock, dollars, move, signed } from "./format";
 import styles from "./market.module.css";
 import { extraOf, type Round } from "./model";
 import { useClock, usePage } from "./page-context";
-import { Facts } from "./parts";
 import { changeOf, figuresOf, roundClock } from "./round-state";
 import { usePrices } from "./use-market";
 
@@ -63,7 +62,7 @@ export function LiveRound({ round }: { round: Round }) {
 				series={series}
 				isOver={phase === "counting" || phase === "done"}
 			/>
-			<Facts
+			<MarketFacts
 				items={[
 					["Forecasts bought", bought],
 					["Sellers", sellers],

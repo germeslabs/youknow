@@ -15,10 +15,6 @@
 	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
 }
-.width {
-	width: min(1200px, 100% - 80px);
-	margin-inline: auto;
-}
 .root b,
 .root strong {
 	font-weight: 600;
@@ -71,26 +67,7 @@
 	font-size: 14px;
 }
 
-/* The green top. It overlaps the header by a pixel: at a fractional scale the page would show through. */
-.hero {
-	margin-top: -1px;
-	padding: 31px 0 40px;
-	background: #9cd9c3;
-}
-.intro {
-	max-width: 900px;
-	margin-bottom: 34px;
-}
-.intro .title {
-	font-size: clamp(31px, 4.2vw, 54px);
-	line-height: 1.08;
-	letter-spacing: -0.028em;
-	text-wrap: balance;
-}
-.intro p {
-	margin-top: 12px;
-	font-size: 17px;
-}
+/* On the green top */
 .caption {
 	color: #26304f;
 	max-width: 90ch;
@@ -383,21 +360,6 @@
 	gap: 8px;
 }
 
-.closing {
-	background: #9cd9c3;
-}
-.closingRow {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	align-items: center;
-	gap: 22px 40px;
-	padding: 44px 0 36px;
-}
-.closing p {
-	margin-top: 8px;
-}
-
 /* Cards. The window is outside of the page, so nothing here depends on `root`. */
 .stack {
 	display: grid;
@@ -433,24 +395,6 @@
 	padding: 0 20px;
 	color: #26304f;
 	font-size: 14px;
-}
-.cardFacts {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 14px;
-	padding: 14px 0;
-	border-block: 1px solid #d3dbd9;
-}
-.cardFacts dt {
-	color: #4f5370;
-	font-size: 14px;
-}
-.cardFacts dd {
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 25px;
-	font-weight: 500;
-	line-height: 1.25;
-	letter-spacing: -0.02em;
 }
 .panel {
 	display: grid;
@@ -586,25 +530,12 @@
 	}
 }
 @media (max-width: 767px) {
-	.width {
-		width: calc(100% - 40px);
-	}
 	.headerRow {
 		gap: 12px;
 		height: 60px;
 	}
 	.stale {
 		padding-inline: 20px;
-	}
-	.hero {
-		padding: 19px 0 26px;
-	}
-	.intro {
-		margin-bottom: 24px;
-	}
-	.intro p {
-		margin-top: 8px;
-		font-size: 16px;
 	}
 	.sheetTop {
 		flex-direction: column;
@@ -689,13 +620,6 @@
 	.form i {
 		font-size: 12px;
 	}
-	.closingRow {
-		padding: 32px 0 26px;
-	}
-	.closingRow a {
-		width: 100%;
-	}
-	.cardFacts dd,
 	.panel b {
 		font-size: 21px;
 	}
