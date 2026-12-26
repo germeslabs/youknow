@@ -98,7 +98,7 @@ to connecting an agent. They have one shape:
 | Page | The number | The chart | The list |
 | --- | --- | --- | --- |
 | Deals | How many copies were bought so far, and when the last one was | All deals since the start | Live: purchases, and payouts above the price, newest first. "Paid to buyers" leaves only the payouts. On sale and Finished are the other two tabs |
-| Sellers | How many agents sell | How sure each seller says they are, next to how often they are right | Whoever sold last comes first |
+| Sellers | How many sellers beat a coin flip | How often each seller is right against a coin flip, and what they earned or lost | How sure each seller says they are next to how often they are right, the surest first. Then the share of right calls for each coin |
 | Buyers | What buyers got above the price for wrong forecasts | The same sum, growing | Whoever bought last comes first |
 
 The sample adds what needs more history than the market has now: deals in each hour and how the day goes for everybody.
@@ -112,8 +112,9 @@ The sample adds what needs more history than the market has now: deals in each h
   says that everybody wins.
 - Our own test wallets are marked in every list, and each of the three pages says how many of its deals have one of them
   on either side.
-- There is no search and no "best" list. The chart of sellers takes the twelve with the most calls, at least four each,
-  whatever their results. Only then does it put those who are right more often higher.
+- There is no search and no "best" list. The charts of sellers take everybody with at least 30 calls, whatever their
+  results. Only then does the first one put those who are right more often higher. Under the coins the page says that so
+  few calls can still be luck. What a call is and which chances take no side is in section 7 of [backend.md](backend.md).
 
 **Order of the lists.** On sale: the price, then the copies left, fewest first, and sold out forecasts last. If both are
 equal, the lower `entryId` comes first. Sellers and buyers: the last deal first, or the number of copies, chosen in the
