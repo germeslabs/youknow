@@ -1,4 +1,11 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["dist", "*.md", "tests/boundaries/fixtures"]
+  "ignorePatterns": [
+    "dist",
+    "desktop/dist",
+    "desktop/target",
+    "desktop/src-tauri/gen",
+    "*.md",
+    "tests/boundaries/fixtures"
+  ]
 }

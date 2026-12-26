@@ -1,0 +1,259 @@
+{
+  "unconfigured": {
+    "revision": 1,
+    "generation": 1,
+    "state": "unconfigured",
+    "chainId": 84532,
+    "address": null,
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "unconfigured-asked": {
+    "revision": 1,
+    "generation": 1,
+    "state": "unconfigured",
+    "chainId": 84532,
+    "address": null,
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": {
+      "client": "claude-code"
+    },
+    "request": null,
+    "isSimulated": true
+  },
+  "unconfigured-asked-unknown": {
+    "revision": 1,
+    "generation": 1,
+    "state": "unconfigured",
+    "chainId": 84532,
+    "address": null,
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": {
+      "client": null
+    },
+    "request": null,
+    "isSimulated": true
+  },
+  "importing": {
+    "revision": 1,
+    "generation": 1,
+    "state": "importing",
+    "chainId": 84532,
+    "address": null,
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "choosing-address": {
+    "revision": 1,
+    "generation": 1,
+    "state": "choosing_address",
+    "chainId": 84532,
+    "address": null,
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "verifying-policy": {
+    "revision": 1,
+    "generation": 1,
+    "state": "verifying_policy",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": true,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "ready": {
+    "revision": 1,
+    "generation": 1,
+    "state": "ready",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "balance": "24750000",
+    "maxPrice": "1000000",
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+    "checks": {
+      "address": true,
+      "policy": true,
+      "signature": true
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "ready-no-balance": {
+    "revision": 1,
+    "generation": 1,
+    "state": "ready",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "balance": null,
+    "maxPrice": "1000000",
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+    "checks": {
+      "address": true,
+      "policy": true,
+      "signature": true
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "consent-pay": {
+    "revision": 1,
+    "generation": 1,
+    "state": "ready",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "balance": "24750000",
+    "maxPrice": "1000000",
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+    "checks": {
+      "address": true,
+      "policy": true,
+      "signature": true
+    },
+    "setupAskedBy": null,
+    "request": {
+      "kind": "pay",
+      "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+      "askedBy": {
+        "client": "codex"
+      },
+      "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+      "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "price": "50000",
+      "deadline": 1800000070
+    },
+    "isSimulated": true
+  },
+  "consent-open": {
+    "revision": 1,
+    "generation": 1,
+    "state": "ready",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "balance": "24750000",
+    "maxPrice": "1000000",
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+    "checks": {
+      "address": true,
+      "policy": true,
+      "signature": true
+    },
+    "setupAskedBy": null,
+    "request": {
+      "kind": "open",
+      "requestId": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+      "askedBy": {
+        "client": "claude-code"
+      },
+      "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+      "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "deadline": 1800000070
+    },
+    "isSimulated": true
+  },
+  "blocked": {
+    "revision": 1,
+    "generation": 1,
+    "state": "blocked",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "balance": "24750000",
+    "maxPrice": "1000000",
+    "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+    "checks": {
+      "address": true,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "disabled": {
+    "revision": 1,
+    "generation": 1,
+    "state": "disabled",
+    "chainId": 84532,
+    "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "delete-pending": {
+    "revision": 1,
+    "generation": 1,
+    "state": "delete_pending",
+    "chainId": 84532,
+    "address": null,
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  }
+}
