@@ -23,6 +23,16 @@ Resolve each client's supported configuration format and installation scope on a
 3. Guard against concurrent modifications between preview and write. Apply each approved change atomically. Re-read and verify the installed entry. Restore the original state on failure and surface partial success per client.
 4. Exercise re-registration after an executable moves, profile replacement, update and removal. Remove only entries still owned by this installation. Removing the integration must leave the wallet profile intact.
 
+## Implementation
+
+The library is [`wallet/desktop/crates/registration`](../../../wallet/desktop/crates/registration/README.md). Its README
+has the places of the settings, the supported versions and the rules for conflicts. The setup window of W04 does not call
+it yet.
+
+The entry is `youknow` in the user scope of each client. It starts the installed executable with `--profile <value>`,
+where the app gives the value. What stops a registration: an entry with this name that we did not write, or another
+connection to YouKnow. Direct access to a Coinbase wallet does not stop it, but only public reads may stay on.
+
 ## Acceptance tests
 
 - [ ] Use a fixture executable at the expected installation path. Each selected client discovers a single local YouKnow server and can read rounds. Repeating setup is idempotent and a failed edit restores the original configuration.

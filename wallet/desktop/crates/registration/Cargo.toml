@@ -1,0 +1,18 @@
+[package]
+name = "youknow-registration"
+description = "Registers the local YouKnow server in Codex and Claude Code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+# `raw_value` gives the place of each value in the text, so that an edit leaves the rest of the file as it is.
+serde_json = { workspace = true, features = ["raw_value"] }
+tempfile.workspace = true
+thiserror.workspace = true
+toml_edit = { version = "0.25", features = ["serde"] }
+
+[lints]
+workspace = true
