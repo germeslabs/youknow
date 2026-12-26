@@ -1,5 +1,6 @@
-import { type Deployment, roundTemplates } from "@youknow/shared";
+import { type Deployment, hashForecast, roundTemplates } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
+import type { Hex } from "viem";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createLoops } from "#/composition/loops";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
@@ -132,6 +133,83 @@ it("opens one round of the series, settles it with the exact fee and opens the n
   expect(rounds.map(({ status }) => status)).toEqual([2, 1]);
   expect(rounds[1]?.start).toBe(start + 7_200n);
   expect(lines.join("")).not.toContain('"level":"error"');
+  db.close();
+});
+
+it("reveals the forecasts of a settled round from the relayer wallet", async () => {
+  const { client, market, usdc, priceSource } = local;
+  const db = openDatabase();
+  const lowercase = { ...deployment, market: deployment.market.toLowerCase() as Hex };
+  let log = "";
+  const loops = createLoops({
+    db,
+    client: createChainClient(local.url),
+    logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
+    deployments: [lowercase],
+    configured: [lowercase],
+    pythApiKey: undefined,
+    sending: {
+      accounts: { organizer, relayer },
+      market: lowercase,
+      maxFeePerGas: 100n * 10n ** 9n,
+    },
+  });
+  const relayerStep = () =>
+    loops.find(({ name }) => name === "relayer")?.step({ holdsLease: () => true });
+  const send = async (contract: LocalChain["market"], functionName: string, args: unknown[]) => {
+    const hash = await client.writeContract({ ...contract, functionName, args });
+    expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
+  };
+  const entryStatus = async () => {
+    const reader = createRoundReader(createChainClient(local.url));
+    const { number } = await reader.latestBlock();
+    return (await reader.entries(lowercase, [1n], number))[0]?.status;
+  };
+
+  const start = (await client.getBlock()).timestamp + 600n;
+  const feed: Hex = `0x${"1".repeat(64)}`;
+  await send(market, "openRound", [start, 480n, [feed], `0x${"0".repeat(64)}`, 600n, 3_600n]);
+  const forecast = {
+    roundId: 1n,
+    seller: organizer.address,
+    probs: [6_500],
+    salt: `0x${"5a".repeat(32)}` as Hex,
+  };
+  const commitHash = hashForecast(forecast);
+  await send(usdc, "mint", [organizer.address, 10n ** 7n]);
+  await send(usdc, "approve", [market.address, 10n ** 7n]);
+  await send(market, "commitForecast", [1n, commitHash, 1_000_000n, 1_600_000n]);
+  await send(market, "buyForecast", [1n]);
+  db.prepare("INSERT INTO envelopes VALUES (?, ?, ?, '1', ?, ?, ?, 1)").run(
+    CHAIN_ID,
+    lowercase.market,
+    commitHash,
+    organizer.address.toLowerCase(),
+    JSON.stringify(forecast.probs),
+    forecast.salt,
+  );
+
+  // The round is still open, so nothing is published, not even to the node.
+  await relayerStep();
+  expect(await client.getTransactionCount({ address: relayer.address })).toBe(0);
+
+  for (const at of [start, start + 480n]) {
+    await send(priceSource, "setPrices", [at, [{ price: at, expo: -8, publishTime: at }]]);
+  }
+  await client.setNextBlockTimestamp({ timestamp: start + 480n });
+  await send(market, "settleRound", [1n, [], []]);
+  // A look a moment ago found nothing, and the next one comes after 3 seconds.
+  await expect
+    .poll(
+      async () => {
+        await relayerStep();
+        return entryStatus();
+      },
+      { timeout: 10_000, interval: 500 },
+    )
+    .toBe(2);
+  expect(log).not.toContain(forecast.salt.slice(2));
+  expect(log).not.toContain('"level":"error"');
   db.close();
 });
 

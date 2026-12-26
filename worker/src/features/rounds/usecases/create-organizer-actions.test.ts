@@ -73,6 +73,8 @@ function actions(
         reads.push(ids);
         return (rounds.get(item) ?? []).filter(({ id }) => ids.includes(id));
       },
+      entryCount: async () => 0n,
+      entries: async () => [],
     },
     loadPrices: (_, { id }, boundary) =>
       withoutPrices.has(id) ? undefined : [boundary === "start" ? "0x01" : "0x02"],

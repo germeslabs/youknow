@@ -1,9 +1,9 @@
 # Worker
 
-Status: approved as a draft. Built so far: the lease, the heartbeat, a clean stop, the reading of contract events, the
-transaction queue, connected to both wallets, the loop that collects prices, settling rounds, opening the hourly series
-and requested rounds, and signed payments. No other action is written yet. [worker/README.md](../../worker/README.md)
-says what works now.
+Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
+lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
+that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, and revealing
+forecasts. Refunds, payouts, marking and voiding are not written yet.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -47,7 +47,7 @@ flowchart LR
   rel -->|transactions| chain
 ```
 
-Five loops run in one process. A slow or failing one does not stop the others.
+Six loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ Five loops run in one process. A slow or failing one does not stop the others.
 | Payment check | 5 seconds | Ends payments that are late and finds intercepted ones (section 5, rules 5 and 7). Sends nothing and needs no wallet |
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
+| Reveal watch | 10 seconds | Reports sold entries at risk (`reveal_at_risk`, `forecast_missing`). Sends nothing, so a busy relayer queue does not hide a deadline |
 
 A sender repeats one cycle: read the state, choose the single most urgent action, send it, wait for the result. It never
 prepares a list of transactions in advance, because the state changes after each one.
@@ -138,7 +139,8 @@ checked again until the next start of the worker.
 3. Before sending, the worker checks that the round is settled, computes the hash again, checks the number of
    probabilities and, last, simulates the call. If any check fails, nothing is broadcast. The simulation comes last
    because it already sends the forecast to the node.
-4. If the server has no forecast for an entry, the worker cannot reveal it and reports a problem. The seller can still
+4. If the server has no matching forecast for a sold entry, the worker cannot reveal it and reports `forecast_missing`. For
+   an entry nobody bought it writes one line to the log. The seller can still
    reveal it directly.
 5. The seller's collateral depends on this step. A missed reveal window costs 1.6 of the price for every sold copy, even
    if the forecast was right.

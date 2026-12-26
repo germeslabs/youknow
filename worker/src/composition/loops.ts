@@ -4,21 +4,13 @@ import { createProblemLog } from "#/features/events/adapters/log-problems";
 import { createSqliteEventStore } from "#/features/events/adapters/sqlite-event-store";
 import { createViemEventSource } from "#/features/events/adapters/viem-event-source";
 import { createEventReader } from "#/features/events/usecases/create-event-reader";
-import { createHermes } from "#/features/prices/adapters/hermes";
-import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
-import { createPriceCollector } from "#/features/prices/usecases/create-price-collector";
-import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-round-requests";
-import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
-import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
-import type { ChooseActionFn } from "#/features/transactions/usecases/create-sender";
 import { createDeploymentSearch } from "#/platform/chain/check-deployments";
 import type { ChainClient } from "#/platform/chain/client";
-import { findMarketMistakes } from "#/platform/chain/check-market";
-import { createRoundReader, feedsOf } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
-import { createProblemLog as createProblems } from "#/platform/logging/problem-log";
 import { firstAction } from "./first-action";
 import { createPayments } from "./payments";
+import { createPrices } from "./prices";
+import { createRounds } from "./rounds";
 import { createSenderStep, type SenderSettings } from "./sender-step";
 
 export type StepContext = {
@@ -68,8 +60,6 @@ export function createLoops(deps: {
     onError: (error, market) => logger.error({ err: error, market }, "could not read a market"),
     now: Date.now,
   });
-  const rounds = createRoundReader(client);
-  const prices = createSqlitePriceStore(db);
   let holdsLease = () => false;
   const payments = createPayments({
     db,
@@ -79,53 +69,32 @@ export function createLoops(deps: {
     relayer: sending?.accounts.relayer.address,
     holdsLease: () => holdsLease(),
   });
-  const collectPrices = createPriceCollector({
-    rounds,
-    server: createHermes({ apiKey: pythApiKey }),
-    store: prices,
-    deployments,
-    reportProblem: createProblems(logger),
-    onError: (error, market) =>
-      logger.error({ err: error, market }, "could not collect the prices of a market"),
-    onStored: (details) => logger.info(details, "stored the prices of a round"),
-    now: Date.now,
-  });
-  const senderLoops = (settings: SenderSettings) =>
+  const prices = createPrices({ db, client, logger, deployments, pythApiKey });
+  const createSenders = (settings: SenderSettings) =>
     createSenderLoops({
       db,
       client,
       logger,
       sending: settings,
       payments: payments.sender,
-      chooseOrganizerAction: createOrganizerActions({
-        reader: rounds,
-        loadPrices: (deployment, round, boundary) =>
-          prices.load(
-            { deployment, roundId: round.id, boundary },
-            { second: Number(round[boundary]), feeds: feedsOf(round) },
-          ),
-        settlementFee: createSettlementFee(client),
-        requests: createSqliteRoundRequests(db),
-        findMistakes: (deployment) =>
-          findMarketMistakes(client, deployment, {
-            organizer: settings.accounts.organizer.address,
-            relayer: settings.accounts.relayer.address,
-          }),
-        deployments: configured,
-        watched: deployments,
-        current: settings.market,
-        ...(series ? { series } : {}),
-        reportProblem: createProblems(logger),
-        onError: (error, subject) =>
-          logger.error({ err: error, subject }, "could not prepare the work on rounds"),
-        now: Date.now,
+      rounds: createRounds({
+        db,
+        client,
+        logger,
+        deployments,
+        configured,
+        sending: settings,
+        series,
+        loadPrices: prices.load,
       }),
     });
   const loops: LoopDefinition[] = [
     // Copies contract events into the database. When to change the pause: docs/specs/worker-events.md, section 3.
     { name: "events", intervalMs: 10_000, step: readEvents },
     // Gets the missing signed prices of open rounds.
-    { name: "prices", intervalMs: 3_000, step: collectPrices },
+    { name: "prices", intervalMs: 3_000, step: prices.collect },
+    // Ends payments that are late and finds the ones that somebody else has submitted.
+    { name: "payments", intervalMs: 5_000, step: payments.check },
     // Looks again for the markets that the node has not shown at the start.
     ...(deployments.length < configured.length
       ? [
@@ -136,9 +105,7 @@ export function createLoops(deps: {
           },
         ]
       : []),
-    // Ends payments that are late and finds the ones that somebody else has submitted.
-    { name: "payments", intervalMs: 5_000, step: payments.check },
-    ...(sending ? senderLoops(sending) : []),
+    ...(sending ? createSenders(sending) : []),
   ];
   return loops.map((loop) => ({
     ...loop,
@@ -154,22 +121,20 @@ function createSenderLoops(deps: {
   client: ChainClient;
   logger: Logger;
   sending: SenderSettings;
-  chooseOrganizerAction: ChooseActionFn;
   payments: ReturnType<typeof createPayments>["sender"];
+  rounds: ReturnType<typeof createRounds>;
 }): LoopDefinition[] {
-  const { payments, chooseOrganizerAction, ...common } = deps;
+  const { payments, rounds, ...common } = deps;
   const { organizer, relayer } = deps.sending.accounts;
   return [
     // Sends from the organizer wallet: opens, settles, voids and marks.
     {
       name: "organizer",
       intervalMs: 3_000,
-      step: createSenderStep({
-        ...common,
-        account: organizer,
-        chooseAction: chooseOrganizerAction,
-      }),
+      step: createSenderStep({ ...common, account: organizer, chooseAction: rounds.organizer }),
     },
+    // Reports sold entries that may miss their reveal, also while the relayer waits for something else.
+    { name: "reveal-watch", intervalMs: 10_000, step: rounds.watchReveals },
     // Sends from the relayer wallet: payments, reveals, refunds and payouts.
     {
       name: "relayer",
@@ -178,7 +143,7 @@ function createSenderLoops(deps: {
         ...common,
         account: relayer,
         // The order is in docs/specs/worker.md, section 4.
-        chooseAction: firstAction([payments.chooseAction]),
+        chooseAction: firstAction([rounds.urgentReveals, payments.chooseAction, rounds.reveals]),
         hooks: payments.hooks,
       }),
     },
