@@ -272,13 +272,15 @@ function Finished() {
 		>
 			<ColumnChart
 				label="Extra paid to buyers, by round"
-				items={rounds.map((round) => ({
+				items={rounds.map((round, i) => ({
 					id: round.key,
 					// Rounding is not a payment, so its bar is as low as that of a zero.
 					value: isGain(extraOf(round)) ? extraOf(round) : 0,
 					valueText: signed(extraOf(round)),
 					label: clockOf(round.end),
 					name: `Round that ended at ${clockOf(round.end)}: ${amount(extraOf(round))} USDC extra`,
+					// The server does not know the width of the screen, so until the page is live CSS hides the rest.
+					className: cn(i < rounds.length - COMPARED_ON_PHONE && wide),
 				}))}
 				value={open.key}
 				onValueChange={setChosen}
