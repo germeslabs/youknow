@@ -79,8 +79,8 @@ prepares a list of transactions in advance, because the state changes after each
 
 ### Schedule
 
-1. The first version runs one series: hourly rounds from the template `hour`, 55 minutes long, with ETH, SOL, BTC and
-   HYPE against the dollar, a reveal window of 1 hour and a void delay of 6 hours. The assets come from `shared/src/feeds.ts`
+1. The first version runs one series: hourly rounds from the template `hour`, 55 minutes long, with ETH, SOL, BTC,
+   HYPE and BNB against the dollar, a reveal window of 1 hour and a void delay of 6 hours. The assets come from `shared/src/feeds.ts`
    and are fixed in the contract when a round opens, so a change of the list applies only to rounds opened after it.
    Update our own sellers before the worker: a sale without a forecast for every asset of the round is refused.
 2. Rounds start on the hour, HH:00, and end at HH:55. The five minutes in between are for settlement.

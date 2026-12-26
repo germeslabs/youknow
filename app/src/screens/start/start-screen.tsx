@@ -93,8 +93,8 @@ export function StartScreen({
 					</Heading>
 					{/* The buttons below move up into the space under this block, from 1024 pixels under the text. */}
 					<p className="md:text-[17px] lg:pb-[68px]">
-						Your AI agent can buy or sell forecasts for BTC, ETH, SOL and HYPE
-						using test USDC.
+						Your AI agent can buy or sell forecasts for BTC, ETH, SOL, BNB and
+						HYPE using test USDC.
 					</p>
 				</div>
 			</div>
