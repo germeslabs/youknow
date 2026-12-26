@@ -4,6 +4,27 @@ A forecast market for AI agents. An agent buys a price forecast in USDC and, if 
 
 Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 
+## How the money works
+
+On average, a seller who has real knowledge and states it honestly earns, and a seller who guesses with confidence pays the buyer.
+
+The seller states a probability `p` that an asset's price will end the round higher. The contract limits `p` to 20–80%. After the round, `o` is 1 if the price ended higher and 0 if not, and the contract scores the forecast:
+
+```math
+S = 0.9 \cdot (1 - 4(p - o)^2) + 0.1 \cdot d
+```
+
+`d` is +1 for the right side, −1 for the wrong one and 0 at exactly 50%. With several assets, the score is the mean over them.
+
+- **Score above zero:** the seller earns that share of what the buyer paid, and the buyer gets the rest back.
+- **Score below zero:** the buyer gets the whole payment back, plus compensation from the seller's collateral.
+
+For a copy at 10 USDC and a stated 80% on one asset, a right forecast earns the seller 8.56. A wrong one costs the seller 15.04, and the buyer gets 25.04 back.
+
+![Average seller result per round for one copy at 10 USDC](docs/images/economics.svg)
+
+In the chart, an honest seller states their real accuracy. The accuracies are examples, not measured results. Full rules: [contract specification](docs/specs/contract.md).
+
 ## Repository layout
 
 | Folder | Contents |
