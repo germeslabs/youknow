@@ -14,13 +14,15 @@ Make a supported-client claim only after the packaged desktop, local stdio serve
 
 ## Scope
 
+Trace both TypeScript processes separately on each OS. Only the Rust host and the intended CDP child may handle credential markers. Only the TypeScript Wallet Service may receive an approved signature from the host and submit it to the pinned market. Inspect both IPC channels, verify React and stdio see neither marker, and test journal recovery after restarting the service with both clients connected.
+
 Add a repeatable acceptance suite in `wallet/tests/` with a fake CDP process, mock market, controlled RPC responses and marker credentials. Record results separately for Codex and Claude Code. Use #122 as prior two-server evidence only. Keep real credentials, live signatures and payments out of automation.
 
 ## Required evidence
 
 | Check | Expected observation |
 | --- | --- |
-| Agent boundary | No secret or signature in discovery, messages, errors or model-visible data |
+| Agent boundary | No secret or signature in discovery, agent IPC, webview, errors or model-visible data |
 | Market boundary | Only permitted fields at the pinned endpoint, no credentials or redirect forwarding |
 | Local persistence | No sensitive marker in configuration, process arguments, history, logs, crash output, journal or temporary files |
 | Capability limits | No export, arbitrary signing, tool forwarding or caller-selected address |
