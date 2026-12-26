@@ -95,14 +95,28 @@ An entry is `sealed`, `revealed`, `unrevealed` or `voided`. In a `closed` round 
 1. The seller submits the envelope before the commit. The server computes the hash itself.
 2. It is rejected when the round is unknown, the number of probabilities differs from the number of assets, or a value
    is not a `uint16`. A probability outside 2000-8000 is accepted, because the contract clips it.
-3. The same envelope again gives the same answer and changes nothing. A stored envelope is never changed or deleted.
+3. The same envelope again gives the same answer and changes nothing. A stored envelope is never changed. Only an
+   envelope without an entry can be deleted, by the rules in point 7.
 4. After the round start, only an envelope whose hash, round and seller match an entry in the contract is accepted.
 5. No signature is asked for, so a round has a limit of 1,000 envelopes (*proposed*). Above it, only envelopes of
-   existing entries are accepted, the others get 429. The rate limit in section 6 makes it harder to fill this limit on
-   purpose, but does not prevent it.
+   existing entries are accepted, the others get 429 `envelopes.round_full`. At 300 writes a minute one address would
+   fill a round in less than four minutes and keep every new seller out, so one address can also hold only 20
+   envelopes without an entry in a round (*proposed*). Above that it gets 429 `envelopes.too_many_unused` until one of
+   them gets an entry. The address is counted as in section 6, in the memory of `web`, and is not stored.
 6. For an agent that sends no salt through MCP, the server creates 32 random bytes and returns them. Every such call
    makes a new envelope with a new salt. It never returns or mentions an earlier one: otherwise a stranger could find
    somebody's forecast by trying values.
+7. *Proposed.* An envelope without an entry is deleted in two cases, and never otherwise:
+   - **The round has started**, by the time of the latest block and at least 60 seconds ago, and the contract has no
+     entry of this seller in this round with this hash. Nobody can commit any more, so the forecast can never be
+     delivered or revealed. The fact is read from the contract, not from the events in the database, which can be
+     behind.
+   - **The round is full and still open**, and the envelope is older than 10 minutes. The oldest goes first, to make
+     room for a new one. A seller whose envelope was removed is refused when paying for the entry (check 9 in section
+     4) and submits it again; nothing has been charged.
+
+   An envelope of an existing entry is never deleted: without it the worker cannot reveal the forecast and the seller
+   loses the collateral.
 
 **An envelope belongs to an entry** only if deployment, `commitHash`, `roundId` and `seller` all match. The contract
 accepts a copied hash, so matching by hash alone would let a stranger read a forecast early. `envelopeReady` and `open`
