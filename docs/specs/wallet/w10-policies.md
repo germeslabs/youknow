@@ -62,7 +62,8 @@ and the API description inside `@coinbase/cdp-cli` 2.0.182:
 3. Raw hashes, transactions (signing and sending) and user operations each have a rule, and no rule accepts them, not
    even in part.
 4. Every rule that accepts typed data allows only `TransferWithAuthorization` of the pinned USDC, to markets of this
-   repository, with a limit on `value` of at most 5 USDC.
+   repository, with a limit on `value` of at most 5 USDC. The payees do not count in a rule whose `from` leaves out the
+   chosen buyer: it cannot move the money of this buyer.
 5. Every rule that accepts a message has exactly the pattern that `openingPattern` makes for a market of this repository.
    A pattern such as `^youknow open` is too wide.
 
@@ -70,6 +71,10 @@ and the API description inside `@coinbase/cdp-cli` 2.0.182:
 `shared/src/deployments.json`, so they go on after a market is retired. A reject that could touch a payment removes that
 market, and any reject of messages stops the openings, also when Coinbase itself would let an accept of the project win.
 If nothing is left, the answer is `policy_denied`.
+
+A rule for a market that takes no new payments still passes, but the scope leaves it out. Coinbase would sign such a
+payment, up to the limit of that rule. Only our own check of the scope refuses it, so the owner should remove the rule when
+a market is retired.
 
 **Before a signature** `confirmScope` reads everything again. The revision is a hash of the address, the policies and the
 pinned values. If it differs from the one that the owner agreed to, nothing is signed, even if the new rules allow it.

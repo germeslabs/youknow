@@ -239,6 +239,28 @@ const wideRules: [string, Json][] = [
     typedDataRule("accept", { types: definition(["to", "address"], ["value", "uint256"]) }),
   ],
   [
+    "a field of another type",
+    typedDataRule("accept", {
+      types: definition(
+        ["from", "address"],
+        ["to", "address"],
+        ["value", "uint128"],
+        ["validAfter", "uint256"],
+        ["validBefore", "uint256"],
+        ["nonce", "bytes32"],
+      ),
+    }),
+  ],
+  [
+    "another definition of the domain",
+    typedDataRule("accept", {
+      types: {
+        ...field.types,
+        types: { ...field.types.types, EIP712Domain: [{ name: "name", type: "string" }] },
+      },
+    }),
+  ],
+  [
     "one more type",
     typedDataRule("accept", {
       types: { ...field.types, types: { ...field.types.types, ...permit.types } },
