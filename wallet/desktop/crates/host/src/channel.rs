@@ -14,7 +14,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncRead, AsyncWrite, AsyncWriteExt},
-    sync::{mpsc, oneshot},
+    sync::{mpsc, oneshot, watch},
     time::timeout,
 };
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -25,6 +25,8 @@ use youknow_wallet_ipc::{
 
 /// The service answers at once and does the work later. One that is silent for so long hangs, and is started again.
 const ANSWER_LIMIT: Duration = Duration::from_secs(20);
+/// How long an agent waits for a service that is starting. Its own limit is longer.
+const START_LIMIT: Duration = Duration::from_secs(10);
 /// Frames that wait for the service, and for one agent.
 const QUEUE: usize = 64;
 
@@ -32,7 +34,7 @@ const QUEUE: usize = 64;
 pub struct Service {
     installation_id: Name,
     pub(crate) native: Native,
-    current: Mutex<Option<Arc<Channel>>>,
+    current: watch::Sender<Option<Arc<Channel>>>,
 }
 
 impl Service {
@@ -40,7 +42,7 @@ impl Service {
         Self {
             installation_id,
             native,
-            current: Mutex::new(None),
+            current: watch::Sender::new(None),
         }
     }
 
@@ -50,7 +52,14 @@ impl Service {
 
     /// `None` while it is not running.
     pub(crate) fn channel(&self) -> Option<Arc<Channel>> {
-        lock(&self.current).clone()
+        self.current.borrow().clone()
+    }
+
+    /// Waits a moment: an agent often comes together with the start of the app.
+    pub(crate) async fn channel_soon(&self) -> Option<Arc<Channel>> {
+        let mut current = self.current.subscribe();
+        let started = current.wait_for(Option::is_some);
+        timeout(START_LIMIT, started).await.ok()?.ok()?.clone()
     }
 
     /// For the buttons of the page and for the signals of the system. `service_unavailable` while it is not running.
@@ -83,7 +92,7 @@ impl Service {
             let start = ServiceRequest::Start { installation_id };
             // Agents come only after the service has taken the binding.
             if channel.ask(start).await.is_ok() {
-                *lock(&self.current) = Some(Arc::clone(&channel));
+                self.current.send_replace(Some(Arc::clone(&channel)));
             }
         };
         let receive = async {
@@ -105,7 +114,7 @@ impl Service {
             () = start => receive.await,
         }
 
-        *lock(&self.current) = None;
+        self.current.send_replace(None);
         channel.end();
         self.native.approvals.withdraw(Scope::All {});
         self.native.cdp.close_all();

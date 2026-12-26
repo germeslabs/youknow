@@ -376,8 +376,8 @@ async fn the_end_of_the_service_ends_everything_and_the_next_one_works() {
     drop(service);
     assert_eq!(agent.receive().await, None);
 
-    // An agent that comes meanwhile is turned away and can come again.
-    assert_eq!(Agent::connect(&stage).await.receive().await, None);
+    // An agent that comes meanwhile waits for the next one.
+    let _agent = Agent::connect(&stage).await;
     let nobody = stage.service.ask(ServiceRequest::Stop {}).await;
     assert_eq!(nobody.unwrap_err().code, ErrorCode::ServiceUnavailable);
     let seen = stage.log.take();
@@ -387,7 +387,6 @@ async fn the_end_of_the_service_ends_everything_and_the_next_one_works() {
 
     let mut next = Played::start(&stage).await;
     assert_ne!(next.binding, old);
-    let _agent = Agent::connect(&stage).await;
     next.hear("agent_opened").await;
 }
 

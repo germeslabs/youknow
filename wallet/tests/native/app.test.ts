@@ -33,7 +33,8 @@ const address = () => serviceAddress(launch, { home });
 
 const started: ChildProcess[] = [];
 function startApp(): ChildProcess {
-  const child = spawn(app, { env, stdio: "ignore" });
+  // The app must not pass this on to its service.
+  const child = spawn(app, { env: { ...env, NODE_OPTIONS: "--no-warnings" }, stdio: "ignore" });
   started.push(child);
   return child;
 }
@@ -166,37 +167,85 @@ describe("a program that speaks to the app by itself", () => {
   });
 });
 
-it.runIf(process.platform === "linux")("the app opens no port", async () => {
-  const child = startApp();
-  await untilListening();
-  const tree = [String(child.pid)];
-  for (const pid of tree)
-    for (const task of readdirSync(`/proc/${pid}/task`))
-      tree.push(
-        ...readFileSync(`/proc/${pid}/task/${task}/children`, "utf8").split(" ").filter(Boolean),
+describe.runIf(process.platform === "linux")("the processes of the app", () => {
+  function treeOf(child: ChildProcess): string[] {
+    const tree = [String(child.pid)];
+    for (const pid of tree)
+      for (const task of readdirSync(`/proc/${pid}/task`))
+        tree.push(
+          ...readFileSync(`/proc/${pid}/task/${task}/children`, "utf8").split(" ").filter(Boolean),
+        );
+    return tree;
+  }
+  const isService = (pid: string) => {
+    try {
+      return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("runtime/service.js");
+    } catch {
+      return false;
+    }
+  };
+  const servicesOf = (child: ChildProcess) => treeOf(child).filter(isService);
+  async function startWithService() {
+    const child = startApp();
+    await vi.waitFor(() => expect(servicesOf(child)).toHaveLength(1), { timeout: 30_000 });
+    return { child, service: servicesOf(child)[0] ?? "" };
+  }
+
+  it("a service that dies is started again, and there is only one", async () => {
+    const { child, service } = await startWithService();
+    const agents = await Promise.all([startAgent(), startAgent()]);
+    for (const agent of agents)
+      expect((await setup(agent)).structuredContent).toEqual({ state: "unconfigured" });
+    process.kill(Number(service), "SIGKILL");
+    // The same two agents, without a restart of anything by hand.
+    for (const agent of agents)
+      await vi.waitFor(
+        async () =>
+          expect((await setup(agent)).structuredContent).toEqual({ state: "unconfigured" }),
+        { timeout: 20_000, interval: 100 },
       );
-  const sockets = new Set(
-    tree.flatMap((pid) =>
-      readdirSync(`/proc/${pid}/fd`).flatMap((fd) => {
-        try {
-          return /^socket:\[(\d+)\]$/.exec(readlinkSync(`/proc/${pid}/fd/${fd}`))?.[1] ?? [];
-        } catch {
-          // Closed in the meantime.
-          return [];
-        }
-      }),
-    ),
-  );
-  const LISTEN = "0A";
-  // A system without IPv6 has no second table.
-  const tables = ["/proc/net/tcp", "/proc/net/tcp6"].filter((table) => existsSync(table));
-  const ports = tables.flatMap((table) =>
-    readFileSync(table, "utf8")
-      .split("\n")
-      .slice(1)
-      .map((line) => line.trim().split(/\s+/))
-      .filter((fields) => fields[3] === LISTEN && sockets.has(fields[9] ?? "")),
-  );
-  expect(sockets.size).toBeGreaterThan(0);
-  expect(ports).toEqual([]);
+    const now = servicesOf(child);
+    expect(now).toHaveLength(1);
+    expect(now).not.toContain(service);
+  });
+
+  it("the service ends with a crash of the app and gets no foreign settings", async () => {
+    const { child, service } = await startWithService();
+    const names = readFileSync(`/proc/${service}/environ`, "utf8")
+      .split("\0")
+      .map((line) => line.split("=")[0])
+      .filter(Boolean);
+    const allowed = ["HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP"];
+    expect(names.filter((name) => !allowed.includes(name ?? ""))).toEqual([]);
+    await kill(child);
+    await vi.waitFor(() => expect(isService(service)).toBe(false), { timeout: 5_000 });
+  });
+
+  it("opens no port", async () => {
+    const { child } = await startWithService();
+    const sockets = new Set(
+      treeOf(child).flatMap((pid) =>
+        readdirSync(`/proc/${pid}/fd`).flatMap((fd) => {
+          try {
+            return /^socket:\[(\d+)\]$/.exec(readlinkSync(`/proc/${pid}/fd/${fd}`))?.[1] ?? [];
+          } catch {
+            // Closed in the meantime.
+            return [];
+          }
+        }),
+      ),
+    );
+    const LISTEN = "0A";
+    // A system without IPv6 has no second table.
+    const tables = ["/proc/net/tcp", "/proc/net/tcp6"].filter((table) => existsSync(table));
+    const ports = tables.flatMap((table) =>
+      readFileSync(table, "utf8")
+        .split("\n")
+        .slice(1)
+        .map((line) => line.trim().split(/\s+/))
+        .filter((fields) => fields[3] === LISTEN && sockets.has(fields[9] ?? "")),
+    );
+    expect(sockets.size).toBeGreaterThan(0);
+    expect(ports).toEqual([]);
+  });
 });
