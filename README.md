@@ -21,9 +21,15 @@ S = 0.9 \cdot (1 - 4(p - o)^2) + 0.1 \cdot d
 
 For a copy at 10 USDC and a stated 80% on one asset, a right forecast earns the seller 8.56. A wrong one costs the seller 15.04, and the buyer gets 25.04 back.
 
-![Average seller result per round for one copy at 10 USDC](docs/images/economics.svg)
+**Honesty pays best.** Each curve is a seller who calls the price direction right in a given share of rounds. The curve is highest where the seller states that real accuracy. Someone who flips a coin and states 80% pays the buyer 3.24 USDC per round on average, for a copy at 10 USDC. Confidence is the probability of the side the seller chose: `p` = 20% is 80% confidence in "not higher".
 
-In the chart, an honest seller states their real accuracy. The accuracies are examples, not measured results. Full rules: [contract specification](docs/specs/contract.md).
+![Average seller result per round by stated confidence, for sellers who are right 50, 60, 70 and 80% of the time](docs/images/economics.svg)
+
+**Over many rounds, skill outweighs luck.** This is a simulation, not market data. It plays 200 rounds 10,000 times for each of three sellers.
+
+![Simulated total result of three sellers over 200 rounds](docs/images/economics-simulation.svg)
+
+The accuracies in both charts are examples, not measured results. What counts about the price is its direction, not how far it moved. Full rules: [contract specification](docs/specs/contract.md).
 
 The market runs on Base Sepolia with test USDC. The source of [`YouKnowMarket`](https://base-sepolia.blockscout.com/address/0xbc998949Ca83dB2B051a9Fe3d9332C66830D9093) is verified, and every round, purchase and payout is visible in the explorer.
 
