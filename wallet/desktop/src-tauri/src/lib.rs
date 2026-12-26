@@ -176,14 +176,16 @@ pub fn run() -> Result<(), StartError> {
                 Box::new(NoOwnerCheck),
                 Box::new(consent::TauriScreen(handle.clone())),
             ));
-            open_window(handle)?;
             #[cfg(feature = "simulation")]
             if is_simulated {
+                open_window(handle)?;
                 simulate_request(handle);
                 return Ok(());
             }
+            // Before the window: Windows needs seconds to create one, and lets a single agent wait until `accept`.
             let launch = launch(&app.path().resource_dir()?, home);
             tauri::async_runtime::spawn(youknow_wallet_host::run(launch, listener, service));
+            open_window(handle)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -231,6 +233,7 @@ fn open_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
         .min_inner_size(380.0, 520.0)
         // Nothing of the page is kept on the disk.
         .incognito(true)
+        .data_directory(app.path().app_local_data_dir()?.join("webview"))
         .devtools(cfg!(debug_assertions))
         .on_navigation(is_own_page)
         .on_new_window(|_, _| NewWindowResponse::Deny)

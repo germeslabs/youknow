@@ -146,6 +146,31 @@ async fn an_approval_leads_to_one_permit() {
     assert_eq!(again.err(), Some(ErrorCode::Cancelled));
 }
 
+/// The host withdraws the profile when its keys are replaced or erased.
+#[tokio::test]
+async fn new_keys_end_an_unused_approval_and_a_given_permit() {
+    let stage = stage(Present);
+    let request = request("pay");
+    let scope = || Scope::Profile {
+        profile_id: "buyer".to_owned().try_into().unwrap(),
+    };
+
+    let answer = stage.ask(request.clone(), 1).await;
+    stage.decide(1, Decision::Approve).await;
+    assert!(outcome(answer).await.is_ok());
+    stage.desk.withdraw(scope());
+    let unused = stage.desk.permit(&request);
+    assert_eq!(unused.err(), Some(ErrorCode::Cancelled));
+
+    let answer = stage.ask(request.clone(), 2).await;
+    stage.decide(2, Decision::Approve).await;
+    assert!(outcome(answer).await.is_ok());
+    let permit = stage.desk.permit(&request).unwrap();
+    assert!(!permit.cancelled().is_cancelled());
+    stage.desk.withdraw(scope());
+    assert!(permit.cancelled().is_cancelled());
+}
+
 #[tokio::test]
 async fn nobody_can_approve_without_a_proven_check_of_the_owner() {
     let stage = stage(NoOwnerCheck);

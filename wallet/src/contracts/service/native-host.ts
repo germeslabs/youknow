@@ -41,6 +41,11 @@ export type CredentialState = {
   active: { profile: ProfileKey; address: Hex } | undefined;
   /** Its accounts can be read, so that the owner can choose. It can never sign. */
   staged: ProfileKey | undefined;
+  /**
+   * The store works, but a part of the active set is missing or damaged. Nothing can be read or signed with it. A new import
+   * replaces it, and it can be deleted.
+   */
+  isDamaged?: boolean;
 };
 
 /**

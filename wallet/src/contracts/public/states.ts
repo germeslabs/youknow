@@ -19,14 +19,17 @@ export const profileStates = [
 export type ProfileState = (typeof profileStates)[number];
 export const profileStateSchema = z.enum(profileStates);
 
-/** A change of the user, the policy or the profile and a lock lead to `blocked`, and from there only to new checks. */
+/**
+ * A change of the user, the policy or the profile and a lock lead to `blocked`, and from there only to new checks or, when
+ * the stored credentials are damaged, to a new import.
+ */
 export const profileMoves: Readonly<Record<ProfileState, readonly ProfileState[]>> = {
   unconfigured: ["importing"],
   importing: ["choosing_address", "unconfigured", "blocked", "delete_pending"],
   choosing_address: ["verifying_policy", "unconfigured", "blocked", "disabled", "delete_pending"],
   verifying_policy: ["ready", "blocked", "disabled", "delete_pending"],
   ready: ["verifying_policy", "blocked", "disabled", "delete_pending"],
-  blocked: ["choosing_address", "verifying_policy", "disabled", "delete_pending"],
+  blocked: ["importing", "choosing_address", "verifying_policy", "disabled", "delete_pending"],
   disabled: ["choosing_address", "delete_pending"],
   delete_pending: ["unconfigured"],
 };

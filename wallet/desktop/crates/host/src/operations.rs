@@ -109,9 +109,13 @@ pub enum CdpPurpose {
 pub type CdpId = RequestId;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CredentialState {
     pub active: Option<StoredProfile>,
     pub staged: Option<ProfileKey>,
+    /// The store works, but a part of the active set is missing or damaged. An import replaces it, `erase` deletes it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_damaged: bool,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StoredProfile {

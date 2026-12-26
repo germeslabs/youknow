@@ -105,8 +105,8 @@ export function openHostChannel(
     const message = answer.ok
       ? { ...headOfAnswer, ok: true, result: answer.value ?? {} }
       : { ...headOfAnswer, ok: false, error: answer.error };
-    const isSafe = parseHostResponse(serviceOperations, op, message) !== undefined;
-    send(isSafe ? message : { ...headOfAnswer, ...refuse("internal") });
+    const parsed = parseHostResponse(serviceOperations, op, message);
+    send(parsed ?? { ...headOfAnswer, ...refuse("internal") });
   }
 
   function send(message: unknown): void {
