@@ -41,8 +41,11 @@ export async function submitEnvelope(
 	if (!deployment)
 		throw notFound("We do not serve this market", "envelopes.unknown_market");
 
-	const complete = { ...input, salt: input.salt ?? generateSalt() };
-	const envelope = { ...complete, commitHash: hashForecast(complete) };
+	const envelope = withHash({
+		...input,
+		market: deployment.market,
+		salt: input.salt ?? generateSalt(),
+	});
 	if (await store.has(envelope)) return envelope;
 	const { chainId, market, roundId, seller } = envelope;
 
@@ -89,4 +92,16 @@ export async function submitEnvelope(
 		);
 	await store.save(envelope, { createdAt, limit: Number.POSITIVE_INFINITY });
 	return envelope;
+}
+
+/** The library puts a value of a wrong size into its message, and that message must not reach the log. */
+function withHash(envelope: Envelope): StoredEnvelope {
+	try {
+		return { ...envelope, commitHash: hashForecast(envelope) };
+	} catch {
+		throw validation(
+			"A probability, the salt or an address has a wrong size",
+			"envelopes.bad_forecast",
+		);
+	}
 }

@@ -6,7 +6,11 @@ import {
 	youKnowMarketAbis,
 } from "@youknow/shared";
 import { verifyMessage } from "viem";
-import { askChain, type ChainClient } from "#/platform/chain/client";
+import {
+	askChain,
+	type ChainClient,
+	nodeIsBehind,
+} from "#/platform/chain/client";
 import type { MarketReader } from "../ports/market-reader";
 
 export function createViemMarketReader(client: ChainClient): MarketReader {
@@ -45,6 +49,13 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					functionName: "getEntry",
 					args: [entryId],
 				});
+				// The two reads can reach different servers, and one of them can be behind.
+				if (
+					entry.status === EntryStatus.None ||
+					entry.roundId !== roundId ||
+					entry.seller.toLowerCase() !== seller.toLowerCase()
+				)
+					throw nodeIsBehind();
 				return entry.commitHash;
 			}),
 		loadPurchase: (deployment, entryId, buyer) =>
@@ -68,6 +79,8 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					}),
 					client.getBlock(),
 				]);
+				// Without this the start would be 0, and the forecast would open before the round.
+				if (round.status === RoundStatus.None) throw nodeIsBehind();
 				return {
 					roundId: entry.roundId,
 					seller: entry.seller.toLowerCase() as `0x${string}`,

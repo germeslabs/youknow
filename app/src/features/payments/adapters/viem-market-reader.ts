@@ -5,9 +5,6 @@ import {
 	youKnowMarketAbis,
 } from "@youknow/shared";
 import {
-	BaseError,
-	ContractFunctionRevertedError,
-	ContractFunctionZeroDataError,
 	erc20Abi,
 	hashTypedData,
 	hexToBigInt,
@@ -16,7 +13,12 @@ import {
 	slice,
 	verifyTypedData,
 } from "viem";
-import { askChain, type ChainClient } from "#/platform/chain/client";
+import {
+	askChain,
+	type ChainClient,
+	isRefusal,
+	nodeIsBehind,
+} from "#/platform/chain/client";
 import { type Authorization, transferTypes, usdcDomain } from "../domain/order";
 import type { MarketReader } from "../ports/market-reader";
 
@@ -86,12 +88,19 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					args: [roundId, seller],
 				});
 				if (entryId === 0n) return undefined;
-				const { commitHash } = await client.readContract({
+				const entry = await client.readContract({
 					...contract(deployment),
 					functionName: "getEntry",
 					args: [entryId],
 				});
-				return { entryId, commitHash };
+				// The two reads can reach different servers, and one of them can be behind.
+				if (
+					entry.status === EntryStatus.None ||
+					entry.roundId !== roundId ||
+					entry.seller.toLowerCase() !== seller.toLowerCase()
+				)
+					throw nodeIsBehind();
+				return { entryId, commitHash: entry.commitHash };
 			}),
 		hasBought: (deployment, entryId, buyer) =>
 			askChain(async () => {
@@ -170,17 +179,5 @@ function isPlainSignature(signature: `0x${string}`): boolean {
 		size(signature) === 65 &&
 		hexToBigInt(slice(signature, 32, 64)) <= HALF_CURVE_ORDER &&
 		["0x1b", "0x1c"].includes(slice(signature, 64).toLowerCase())
-	);
-}
-
-/** The wallet answered, but not with a yes. A node that does not answer is another case. */
-function isRefusal(error: unknown): boolean {
-	return (
-		error instanceof BaseError &&
-		error.walk(
-			(cause) =>
-				cause instanceof ContractFunctionRevertedError ||
-				cause instanceof ContractFunctionZeroDataError,
-		) !== null
 	);
 }
