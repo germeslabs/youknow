@@ -154,13 +154,13 @@ its own test keys, never the server's.
 
 ## Done when
 
-- [ ] The public address opens over HTTPS, and port 3100 does not answer from outside.
+- [x] The public address opens over HTTPS, and port 3100 does not answer from outside.
 - [ ] Data survives a rebuild of both containers.
 - [ ] A merge updates `web` without anyone logging in, and leaves the worker's start time unchanged.
 - [ ] A version of `web` that does not start is replaced by the previous one, and the team gets a message.
 - [ ] `docker compose exec web env` shows no keys.
 - [ ] The worker, stopped in the middle of a round, settles it after a restart.
-- [ ] A copy of the database has been restored once.
+- [x] A copy of the database has been restored once.
 - [ ] Docker is enabled at boot, and both containers have a restart policy. Do not restart the server to test it: other
       services run there.
 - [ ] A stopped worker causes a message within 5 minutes.
