@@ -10,6 +10,7 @@ import {
 import { afterEach, expect, it } from "vitest";
 
 import { BackLink } from "./back-link";
+import { BottomNavigation } from "./bottom-navigation";
 import { NavItem } from "./nav-item";
 import { StepIndicator } from "./step-indicator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
@@ -34,6 +35,26 @@ it("marks the current section and puts the icon and count inside the wrapped lin
 	const deals = screen.getByRole("link", { name: "My deals 2 active" });
 	expect(deals.getAttribute("href")).toBe("/me");
 	expect(deals.querySelector("svg")).toBeTruthy();
+});
+
+it("reserves the height of the bar it shows, and is a bar of icons by default", () => {
+	const bar = (size?: "compact") => {
+		const { container } = render(
+			<BottomNavigation aria-label="Sections" size={size}>
+				<NavItem href="/deals" variant={size ?? "stacked"} current>
+					Deals
+				</NavItem>
+			</BottomNavigation>,
+		);
+		return container.querySelector<HTMLElement>(
+			"[data-slot=bottom-navigation]",
+		);
+	};
+	expect(bar()?.dataset.size).toBe("default");
+	cleanup();
+	expect(bar("compact")?.dataset.size).toBe("compact");
+	expect(screen.getByRole("navigation", { name: "Sections" })).toBeTruthy();
+	expect(screen.getAllByRole("link", { current: "page" })).toHaveLength(1);
 });
 
 it("keeps the address of a back link in both forms", () => {

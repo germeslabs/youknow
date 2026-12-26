@@ -98,6 +98,30 @@ function NavigationExamples({ inline = false }: { inline?: boolean }) {
 						</Text>
 					</>
 				)}
+				<div className="grid gap-2">
+					<Text tone="muted">
+						The compact bar of the live market: text alone, 56 px links.
+					</Text>
+					<div className="-mx-5 max-w-[420px] sm:mx-0 [&>[data-slot=bottom-navigation]]:block [&>[data-slot=bottom-navigation]]:h-auto">
+						<BottomNavigation
+							aria-label="Compact sections"
+							size="compact"
+							className="static pb-0"
+						>
+							{sections.map(({ name }) => (
+								<NavItem
+									key={name}
+									variant="compact"
+									href="#sections"
+									current={section === name}
+									onClick={open(name)}
+								>
+									{name}
+								</NavItem>
+							))}
+						</BottomNavigation>
+					</div>
+				</div>
 				<BackLink href="/prototype.html?s=g2" className="justify-self-start">
 					Market
 				</BackLink>

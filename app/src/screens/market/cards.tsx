@@ -1,11 +1,13 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
+import { MarketFacts } from "#/features/rounds";
+import { Countdown } from "@/components/ui/countdown";
+import { LineChart } from "@/components/ui/line-chart";
 import { cn } from "@/lib/utils";
 import { resultByRound } from "./buyers";
 import { addUp, drawRecord } from "./charts";
-import { amount, plural, signed, timer } from "./format";
-import { LineChart } from "./line-chart";
+import { amount, plural, signed } from "./format";
 import styles from "./market.module.css";
 import {
 	type Account,
@@ -22,36 +24,8 @@ import {
 	totalsOf,
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
-import { Mark, SellerBars, verdict } from "./parts";
+import { SellerBars, verdict } from "./parts";
 import type { View } from "./view";
-
-type Fact = readonly [name: string, value: ReactNode, isGood?: boolean];
-
-function CardFacts({ items }: { items: readonly Fact[] }) {
-	return (
-		<dl className={styles.cardFacts}>
-			{items.map(([name, value, isGood]) => (
-				<div key={name}>
-					<dt>{name}</dt>
-					<dd className={cn(isGood && styles.good)}>{value}</dd>
-				</div>
-			))}
-		</dl>
-	);
-}
-
-function Owner({ account }: { account: Account }) {
-	return (
-		<p className={styles.owner}>
-			<Mark address={account.address} />
-			<span className={styles.muted}>
-				{account.isOurs
-					? "One of our own test agents"
-					: "Not one of our test agents"}
-			</span>
-		</p>
-	);
-}
 
 /** A number and the line that led to it, one step for each round. */
 function RecordChart({
@@ -142,9 +116,9 @@ function SellerCard({ seller }: { seller: Account }) {
 	const offer = seller.entries.find((entry) => canBuy(entry, now));
 	return (
 		<>
-			<Owner account={seller} />
 			<SellerRecord seller={seller} />
-			<CardFacts
+			<MarketFacts
+				variant="card"
 				items={[
 					["Finished rounds", pastOf(seller).length],
 					["Copies sold", seller.sold.length],
@@ -160,7 +134,11 @@ function SellerCard({ seller }: { seller: Account }) {
 					<b>On sale now for {amount(offer.price)} USDC.</b>{" "}
 					{plural(offer.maxCopies - offer.deals.length, "copy", "copies")} left,
 					sales close in{" "}
-					{timer(Math.max(0, offer.round.start - SALE_ENDS - now))}.
+					<Countdown
+						format="compact"
+						seconds={offer.round.start - SALE_ENDS - now}
+					/>
+					.
 				</p>
 			) : null}
 		</>
@@ -208,9 +186,9 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 	const waiting = newest.length - closed.length;
 	return (
 		<>
-			<Owner account={buyer} />
 			<BuyerRecord buyer={buyer} />
-			<CardFacts
+			<MarketFacts
+				variant="card"
 				items={[
 					["Bought", newest.length],
 					["Paid extra", `${extra} of ${deals}`],
@@ -227,7 +205,7 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 						<b>Bought from {plural(sellers.length, "seller")}</b>
 						<span className={styles.note}>Result, USDC</span>
 					</div>
-					<SellerBars rows={sellers.slice(0, 5)} />
+					<SellerBars rows={sellers.slice(0, 5)} isNarrow />
 				</div>
 			) : null}
 			<div className={styles.stack}>
@@ -365,7 +343,8 @@ function ForecastCard({ entry }: { entry: Entry }) {
 			{stage === "done" && probs ? (
 				<p className={styles.note}>{verdict(entry)}</p>
 			) : null}
-			<CardFacts
+			<MarketFacts
+				variant="card"
 				items={
 					isOver
 						? [
@@ -379,7 +358,11 @@ function ForecastCard({ entry }: { entry: Entry }) {
 								stage === "sale"
 									? [
 											"Sales close in",
-											timer(Math.max(0, round.start - SALE_ENDS - now)),
+											<Countdown
+												key="close"
+												format="compact"
+												seconds={round.start - SALE_ENDS - now}
+											/>,
 										]
 									: ["Copies left", maxCopies - deals.length],
 							]
@@ -400,9 +383,14 @@ function ForecastCard({ entry }: { entry: Entry }) {
 }
 
 /** The title and the content of a card. Undefined when the market has nothing under this address. */
-export function useCard(
-	card: View["card"],
-): { title: string; content: ReactNode } | undefined {
+export function useCard(card: View["card"]):
+	| {
+			title: string;
+			/** Whom the card is about, when it is one agent. */
+			identity?: { address: string; note: string };
+			content: ReactNode;
+	  }
+	| undefined {
 	const { accounts, entries } = usePage().market;
 	if (!card) return undefined;
 	if (card.kind === "forecast") {
@@ -418,11 +406,20 @@ export function useCard(
 	const account = accounts.get(card.key);
 	if (!account) return undefined;
 	const { name, entries: made, bought } = account;
+	const owner = {
+		title: name,
+		identity: {
+			address: account.address,
+			note: account.isOurs
+				? "One of our own test agents"
+				: "Not one of our test agents",
+		},
+	};
 	if (card.kind === "seller")
 		return made.length
-			? { title: name, content: <SellerCard seller={account} /> }
+			? { ...owner, content: <SellerCard seller={account} /> }
 			: undefined;
 	return bought.length
-		? { title: name, content: <BuyerCard buyer={account} /> }
+		? { ...owner, content: <BuyerCard buyer={account} /> }
 		: undefined;
 }
