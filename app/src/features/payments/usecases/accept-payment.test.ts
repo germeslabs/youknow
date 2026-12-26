@@ -153,7 +153,10 @@ it("queues a payment for a copy", async () => {
 			round_id: "1",
 			entry_id: "5",
 			collateral: null,
-			commit_hash: null,
+			// Whose forecast it is: the entry id can get another one after a chain reorganization.
+			commit_hash: bytes32("8"),
+			seller: address("2"),
+			price: "1000000",
 		},
 	]);
 	expect(envelopeQuestions).toMatchObject([{ seller: address("2") }]);
@@ -169,6 +172,37 @@ it("returns the same payment for the same signature, also after the start and wi
 		signed,
 	);
 	expect(again).toEqual(first);
+	expect(rows()).toHaveLength(1);
+});
+
+it("returns the payment for its signature whatever has happened to the entry", async () => {
+	const { deps, rows } = setup();
+	const first = await acceptPayment(deps, buy, signedBuy);
+	const loadEntry = async () => undefined;
+	const reader = { ...deps.reader, loadEntry };
+	expect(await acceptPayment({ ...deps, reader }, buy, signedBuy)).toEqual(
+		first,
+	);
+	expect(rows()).toHaveLength(1);
+});
+
+it("does not take a payment for the old forecast of an entry for the new one", async () => {
+	const { deps, rows } = setup();
+	await acceptPayment(deps, buy, signedBuy);
+	const before = await deps.reader.loadEntry(deployment, 5n);
+	if (!before) throw new Error("No entry");
+	for (const change of [
+		{ commitHash: bytes32("9") },
+		{ seller: address("3") },
+	]) {
+		const loadEntry = async () => ({ ...before, ...change });
+		await expect(
+			acceptPayment({ ...deps, reader: { ...deps.reader, loadEntry } }, buy, {
+				...signedBuy,
+				nonce: bytes32("2"),
+			}),
+		).rejects.toMatchObject({ code: "payments.order_in_progress" });
+	}
 	expect(rows()).toHaveLength(1);
 });
 

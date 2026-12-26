@@ -35,14 +35,21 @@ export type LoadedOrder = {
 	entry: EntryFacts | undefined;
 };
 
+export function servedMarket(
+	{ findMarket }: Pick<QuoteDeps, "findMarket">,
+	{ chainId, market }: Order,
+): Deployment {
+	const deployment = findMarket(chainId, market);
+	if (deployment) return deployment;
+	throw notFound("We do not serve this market", "payments.unknown_market");
+}
+
 /** Checks the order itself and reads what it costs. Says nothing yet about whether it can still be made. */
 export async function loadOrder(
 	{ findMarket, reader }: Pick<QuoteDeps, "findMarket" | "reader">,
 	order: Order,
 ): Promise<LoadedOrder> {
-	const deployment = findMarket(order.chainId, order.market);
-	if (!deployment)
-		throw notFound("We do not serve this market", "payments.unknown_market");
+	const deployment = servedMarket({ findMarket }, order);
 	if (order.kind === "commit" && !hasValidPrice(order))
 		throw validation(
 			"The price must be above zero and a multiple of 5 base units",
@@ -78,6 +85,11 @@ export async function loadOrder(
 		quote: {
 			order,
 			roundId,
+			forecast: entry && {
+				roundId,
+				seller: entry.seller,
+				commitHash: entry.commitHash,
+			},
 			price,
 			amount: order.kind === "buy" ? price : order.collateral,
 			payTo: deployment.market,
