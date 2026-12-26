@@ -39,7 +39,7 @@ const START = 1000n;
 async function setup(change: Partial<PurchaseFacts> = {}) {
 	const db = openDatabase();
 	const store = createSqliteEnvelopeStore(db);
-	await store.save(
+	store.save(
 		{ ...forecast, commitHash: hashForecast(forecast) },
 		{ createdAt: new Date(0), limit: 10 },
 	);

@@ -17,7 +17,7 @@ export function createSqliteEnvelopeStore(db: SqliteDatabase): EnvelopeStore {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 	);
 	return {
-		has: async ({ chainId, market, commitHash }) =>
+		has: ({ chainId, market, commitHash }) =>
 			find.get(chainId, market, commitHash) !== undefined,
 		hasForEntry: async ({ chainId, market, commitHash, roundId, seller }) =>
 			findForEntry.get(
@@ -41,7 +41,7 @@ export function createSqliteEnvelopeStore(db: SqliteDatabase): EnvelopeStore {
 			const salt = String(row.salt) as `0x${string}`;
 			return { chainId, market, roundId, seller, probs, salt };
 		},
-		save: async (envelope, { createdAt, limit }) => {
+		save: (envelope, { createdAt, limit }) => {
 			const { chainId, market, commitHash, seller, probs, salt } = envelope;
 			const roundId = String(envelope.roundId);
 			return inTransaction(db, () => {

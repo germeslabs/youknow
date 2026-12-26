@@ -9,6 +9,7 @@ import {
 } from "@youknow/shared";
 import { z } from "zod";
 import { conflict, validation } from "#/core/errors/app-error";
+import { clientNetwork } from "#/platform/http/rate-limit";
 import { assetName, orderProbabilities } from "../domain/forecast";
 import { formatReference, type McpMarket } from "../domain/market";
 import {
@@ -152,7 +153,7 @@ export function registerPrepareCommit(
 		}),
 		output,
 		isReadOnly: false,
-		run: async (input) => {
+		run: async (input, headers) => {
 			const picked = pickStep(
 				input,
 				["round", "seller", "probabilities"],
@@ -189,6 +190,7 @@ export function registerPrepareCommit(
 			const copies = fields.copies ?? DEFAULT_COPIES;
 			const collateral = collateralFor(price, copies);
 			const order = await market.prepareCommit({
+				network: clientNetwork(headers),
 				round,
 				seller,
 				probs,

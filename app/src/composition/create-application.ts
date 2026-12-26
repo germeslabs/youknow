@@ -7,6 +7,7 @@ import type {
 	OpenRequest,
 	PurchaseRequest,
 } from "#/features/envelopes/domain/envelope";
+import { createPendingEnvelopes } from "#/features/envelopes/domain/pending-envelopes";
 import { describePurchase } from "#/features/envelopes/usecases/describe-purchase";
 import { describeRound } from "#/features/envelopes/usecases/describe-round";
 import { openForecast } from "#/features/envelopes/usecases/open-forecast";
@@ -76,6 +77,7 @@ export function createApplication(deps: ApplicationDeps) {
 		reader: createViemMarketReader(chain),
 		checkNodeKnows,
 		store: createSqliteEnvelopeStore(db),
+		pending: createPendingEnvelopes(),
 		generateSalt,
 		clock,
 		logError: (message: string) => console.error(message),
@@ -129,8 +131,8 @@ export function createApplication(deps: ApplicationDeps) {
 		/** Refunds and payouts of an account. */
 		listClaims: (account: `0x${string}`, cursor?: Position) =>
 			listClaims(rounds, account, cursor),
-		submitEnvelope: (input: SubmitEnvelopeInput) =>
-			submitEnvelope(envelopes, input),
+		submitEnvelope: (input: SubmitEnvelopeInput, network = "direct") =>
+			submitEnvelope(envelopes, input, network),
 		describeRound: (request: Parameters<typeof describeRound>[1]) =>
 			describeRound(envelopes, request),
 		describePurchase: (request: PurchaseRequest) =>
