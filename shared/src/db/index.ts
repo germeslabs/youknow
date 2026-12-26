@@ -100,6 +100,7 @@ const schema = `
 		round_id TEXT NOT NULL,
 		boundary TEXT NOT NULL CHECK (boundary IN ('start', 'end')),
 		second INTEGER NOT NULL,
+		feeds TEXT NOT NULL,
 		data TEXT NOT NULL,
 		created_at INTEGER NOT NULL,
 		PRIMARY KEY (chain_id, market, round_id, boundary)
