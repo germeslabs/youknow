@@ -38,7 +38,8 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
   `shared/src/deployments.json` gives 404.
 - Money (USDC base units), scores, oracle prices and ids are decimal strings. Probabilities (basis points), counts and
   times (Unix seconds) are integers. Addresses and hashes are returned in lowercase.
-- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null }`, the next page with `?cursor=`.
+- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null, "asOf": null, "now": null }`. `now` is the block time that the phases were
+  computed with; it is null only when no market is served. A single round has it too. The next page comes with `?cursor=`.
   A page can be shorter, even empty: one request reads at most 1,000 stored rounds. The list ends when `nextCursor` is
   null. Rounds in `open` and `live` are found by their end, without reading the past ones.
 - Errors: `{ "error": { "code": "<slice>.<reason>", "message": "..." } }`.

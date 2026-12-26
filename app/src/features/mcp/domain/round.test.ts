@@ -1,0 +1,104 @@
+import { feeds } from "@youknow/shared";
+import { expect, it } from "vitest";
+import {
+	describeDelay,
+	describeEntry,
+	describeRound,
+	type EntryData,
+	type RoundData,
+} from "./round";
+
+const market = `0x${"a".repeat(40)}` as const;
+const round: RoundData & { isBuyable: boolean } = {
+	isBuyable: true,
+	chainId: 84532,
+	market,
+	roundId: "1",
+	kind: "hour",
+	phase: "open",
+	start: 100,
+	end: 200,
+	revealDeadline: null,
+	benchmark: `0x${"0".repeat(64)}`,
+	assets: feeds.map(({ id, expo }, index) => ({
+		feedId: id,
+		expo,
+		startPrice: "345012000000",
+		endPrice: "345012000000",
+		up: index === 0,
+	})),
+	entryCount: 1,
+	purchaseCount: 1,
+};
+const entry: EntryData = {
+	chainId: 84532,
+	market,
+	entryId: "5",
+	seller: `0x${"e".repeat(40)}`,
+	commitHash: `0x${"4".repeat(64)}`,
+	price: "1000000",
+	sold: 1,
+	maxCopies: 3,
+	envelopeReady: true,
+	state: "sealed",
+	probs: null,
+	score: null,
+};
+
+it("shows prices in dollars and results by asset", () => {
+	expect(describeRound(round)).toMatchObject({
+		round: `84532/${market}/1`,
+		assets: [
+			{ asset: "ETH", startPrice: "3450.12", endedHigher: true },
+			{ asset: "SOL", endPrice: "3450.12", endedHigher: false },
+		],
+	});
+});
+
+it("names the benchmark, because a rising price can still be a miss", () => {
+	expect(describeRound(round).benchmark).toBe("USD");
+	const [eth] = feeds;
+	expect(
+		describeRound({ ...round, benchmark: eth?.id ?? "0x" }).benchmark,
+	).toBe("ETH");
+	const unknown = `0x${"9".repeat(64)}` as const;
+	expect(describeRound({ ...round, benchmark: unknown }).benchmark).toBe(
+		unknown,
+	);
+});
+
+it("says whether an entry can be bought", () => {
+	const isForSale = (change: Partial<EntryData>, isBuyable = true) =>
+		describeEntry({ ...round, isBuyable }, { ...entry, ...change }).isForSale;
+
+	expect(isForSale({})).toBe(true);
+	expect(isForSale({ sold: 3 })).toBe(false);
+	expect(isForSale({ envelopeReady: false })).toBe(false);
+	expect(isForSale({}, false)).toBe(false);
+});
+
+it("keeps an unknown forecast and score as null, never as zero", () => {
+	expect(describeEntry(round, entry)).toMatchObject({
+		forecast: null,
+		scorePercent: null,
+	});
+	expect(
+		describeEntry(round, {
+			...entry,
+			probs: [6000, 5000],
+			score: "-15040000000",
+		}),
+	).toMatchObject({
+		forecast: [
+			{ asset: "ETH", probability: 6000 },
+			{ asset: "SOL", isUnsure: true },
+		],
+		scorePercent: -150.4,
+	});
+});
+
+it("warns when the data is missing or old", () => {
+	expect(describeDelay({ asOf: 940, now: 1000 })).toBeUndefined();
+	expect(describeDelay({ asOf: 939, now: 1000 })).toContain("old");
+	expect(describeDelay({ asOf: null, now: 1000 })).toContain("incomplete");
+});

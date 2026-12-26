@@ -121,6 +121,10 @@ const schema = `
 		PRIMARY KEY (chain_id, tx_hash, log_index)
 	) STRICT;
 	CREATE INDEX IF NOT EXISTS events_by_block ON events (chain_id, market, block_number, log_index);
+	CREATE INDEX IF NOT EXISTS events_by_name ON events (name, block_number, log_index);
+	-- Lets the site find the few rounds that have not ended without reading all the past ones.
+	CREATE INDEX IF NOT EXISTS rounds_by_end ON events (CAST(json_extract(data, '$.end') AS INTEGER))
+		WHERE name = 'RoundOpened';
 	CREATE INDEX IF NOT EXISTS events_by_round ON events (chain_id, market, round_id);
 	CREATE INDEX IF NOT EXISTS events_by_entry ON events (chain_id, market, entry_id);
 	CREATE INDEX IF NOT EXISTS events_by_account ON events (chain_id, market, account);

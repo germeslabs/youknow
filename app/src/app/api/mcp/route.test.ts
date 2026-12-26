@@ -59,6 +59,8 @@ it("describes every tool", async () => {
 	).toEqual(["prepare_buy", "prepare_commit"]);
 	expect(tools.map((tool) => tool.name)).toEqual([
 		"get_rules",
+		"list_rounds",
+		"get_round",
 		"prepare_buy",
 		"get_forecast",
 		"prepare_commit",

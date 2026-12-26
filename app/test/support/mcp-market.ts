@@ -161,6 +161,31 @@ export async function startMarket() {
 	).run(0);
 	const envelopes = () => db.prepare("SELECT * FROM envelopes").all();
 	const payments = () => db.prepare("SELECT * FROM payments").all();
+	let block = 0;
+	/** Stores an event like the worker does: integers are decimal strings. */
+	const addEvent = (
+		name: string,
+		entryId: string | null,
+		data: object,
+		account: string | null = null,
+	) => {
+		block++;
+		db.prepare(
+			"INSERT INTO events VALUES (84532, ?, ?, 0, ?, 0, ?, '1', ?, ?, ?)",
+		).run(
+			deployment.market,
+			block,
+			`0x${block}`,
+			name,
+			entryId,
+			account,
+			JSON.stringify(data),
+		);
+	};
+	const catchUp = (time: bigint) =>
+		db
+			.prepare("INSERT OR REPLACE INTO cursors VALUES (84532, ?, 1, ?)")
+			.run(deployment.market, Number(time));
 	const application = createApplication({
 		db,
 		chain: client,
@@ -188,6 +213,8 @@ export async function startMarket() {
 		/** Its address can be changed to call from another computer. */
 		caller,
 		application,
+		addEvent,
+		catchUp,
 		envelopes,
 		pausePayments: () => {
 			db.exec("DELETE FROM worker_status");

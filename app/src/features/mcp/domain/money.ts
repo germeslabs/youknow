@@ -34,6 +34,18 @@ export function formatUsdc(units: bigint): string {
 	return `${digits.slice(0, -6)}${cents && `.${cents}`} USDC`;
 }
 
+/** A price of the oracle in dollars, exact. Null without a price, or for a feed whose scale we do not know. */
+export function formatPrice(
+	price: string | null,
+	expo: number | null,
+): string | null {
+	if (price === null || expo === null || expo > 0) return null;
+	const digits = price.padStart(1 - expo, "0");
+	const point = digits.length + expo;
+	const cents = digits.slice(point).replace(/0+$/, "");
+	return `${digits.slice(0, point)}${cents && `.${cents}`}`;
+}
+
 export function formatTime(seconds: bigint): string {
 	return new Date(Number(seconds) * 1000)
 		.toISOString()

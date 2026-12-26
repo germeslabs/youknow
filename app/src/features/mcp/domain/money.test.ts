@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { collateralFor, formatTime, formatUsdc, largestRefunds } from "./money";
+import {
+	collateralFor,
+	formatPrice,
+	formatTime,
+	formatUsdc,
+	largestRefunds,
+} from "./money";
 
 it("computes the refunds of contract.md", () => {
 	expect(largestRefunds(10_000_000n)).toEqual({
@@ -26,6 +32,17 @@ it.each([
 	[0n, "0 USDC"],
 ])("shows %s base units as %s", (units, text) => {
 	expect(formatUsdc(units)).toBe(text);
+});
+
+it.each([
+	["345012000000", -8, "3450.12"],
+	["5", -8, "0.00000005"],
+	["100000000", -8, "1"],
+	["7", 0, "7"],
+	[null, -8, null],
+	["345012000000", null, null],
+])("shows the price %s with the scale %s as %s", (price, expo, text) => {
+	expect(formatPrice(price, expo)).toBe(text);
 });
 
 it("shows a time in UTC", () => {

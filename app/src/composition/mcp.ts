@@ -1,6 +1,7 @@
-import { isAppError, validation } from "#/core/errors/app-error";
+import { isAppError, notFound, validation } from "#/core/errors/app-error";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
-import { isSameForecast } from "#/features/payments/domain/order";
+import { describeDelay } from "#/features/mcp/domain/round";
+import { isSameForecast, isTooLate } from "#/features/payments/domain/order";
 import type { Application } from "./create-application";
 
 type Prepared = Awaited<ReturnType<Application["prepareOrder"]>>;
@@ -14,6 +15,36 @@ function toOrderToSign(prepared: Prepared): OrderToSign {
 export function createMcpMarket(getApplication: () => Application): McpMarket {
 	return {
 		checkRate: (headers, kind) => getApplication().checkRate(headers, kind),
+		listRounds: async (filter) => {
+			const application = getApplication();
+			const page = await application.listRounds(filter);
+			return { ...page, now: page.now ?? Number(await application.loadNow()) };
+		},
+		readRound: async ({ chainId, market, id }, cursor) => {
+			const application = getApplication();
+			const page = await application
+				.readRound({ chainId, market, roundId: id }, cursor)
+				.catch(async (error: unknown) => {
+					if (!isAppError(error) || error.code !== "rounds.unknown_round")
+						throw error;
+					// With old data a new round is missing here, although it exists.
+					const delay = describeDelay({
+						asOf: await application.loadAsOf({ chainId, market }),
+						now: Number(await application.loadNow()),
+					});
+					throw delay
+						? notFound(
+								`We do not know this round, but it can exist. ${delay}`,
+								error.code,
+							)
+						: error;
+				});
+			const isBuyable =
+				page.phase === "open" &&
+				!isTooLate("buy", BigInt(page.now), BigInt(page.start)) &&
+				application.canSendPayments();
+			return { ...page, isBuyable };
+		},
 		describePurchase: ({ chainId, market, id }, buyer) =>
 			getApplication().describePurchase({
 				chainId,
