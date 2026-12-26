@@ -136,12 +136,17 @@ the approval to deploy. For a change of the interface only, this can be the appr
 1. `GET /api/health` returns 200 when `web` answers. Compose uses it to decide whether the container is healthy.
    It must also read from the database, otherwise a version that cannot use it counts as healthy and is not rolled back.
 2. The worker writes the time of its last completed step to the database. `/api/health` reports it as a separate field.
-   A stale worker does not turn the response into an error, otherwise it would block a site update. Not built.
+   A stale worker does not turn the response into an error, otherwise it would block a site update.
 3. Docker restarts a process that exits, but not one that hangs. A check on the host sends a message to the
    team's Telegram group when `web` or the worker has been silent for 3 minutes. The bot token
-   is kept only on the server. Not built for the worker.
-4. A worker can be alive and still fail. It also reports: Pyth rejects the key, a round is not settled 10 minutes after
-   its end, ETH for gas is running out, or event reading is more than a minute behind. Not built.
+   is kept only on the server. A worker that has never run on this database is not reported.
+4. A worker can be alive and still fail. It writes its problems to the database, for example: Pyth rejects the key, a round
+   is not settled 10 minutes after its end, ETH for gas is running out, or event reading is more than a minute behind.
+   `/api/health` shows the codes of the open ones, and the check on the host sends one message when a code appears and one
+   when it has been gone for 5 minutes, counted from the first answer without it. An answer without a valid list says
+   nothing about the problems, so they stay open. A second problem with the same code gives no new message: the log has
+   every one.
+   The codes are in [worker.md](worker.md#10-health-and-problems).
 
 ### Environments
 
