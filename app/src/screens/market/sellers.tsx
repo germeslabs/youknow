@@ -2,14 +2,13 @@
 
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { cn } from "@/lib/utils";
-import { amount, plural, signed } from "./format";
+import { amount, plural } from "./format";
 import styles from "./market.module.css";
-import { type Account, callsOf, isGain, pastOf, sum, totalsOf } from "./model";
+import { type Account, callsOf, isGain, pastOf, totalsOf } from "./model";
 import { usePage } from "./page-context";
 import {
 	Closing,
 	callsText,
-	Facts,
 	Hero,
 	Mark,
 	Name,
@@ -151,21 +150,6 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 						<i className={styles.noneRight} /> All wrong
 					</span>
 				</p>
-				<Facts
-					className={styles.factsFour}
-					items={[
-						["Forecasts", sum(market.sellers, ({ entries }) => entries.length)],
-						["Copies sold", sum(market.sellers, ({ sold }) => sold.length)],
-						[
-							"Right calls",
-							`${sum(market.sellers, ({ rightCalls }) => rightCalls)} of ${sum(market.sellers, ({ calls }) => calls)}`,
-						],
-						[
-							"All sellers together",
-							`${signed(sum(market.sellers, earnedBy))} USDC`,
-						],
-					]}
-				/>
 			</div>
 			<p className={styles.caption}>
 				The share of right calls, one call for each coin in a round

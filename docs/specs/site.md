@@ -92,7 +92,7 @@ to connecting an agent. They have one shape:
 1. A sentence with one number, and a button: "Let my agent trade", "Let my agent sell" or "Let my agent buy".
 2. One chart. The page of sellers has a row for each seller, others have a line that grows with every deal. A row
    opens its seller.
-3. Five numbers.
+3. Five numbers. The page of sellers has none: its table says it all.
 4. A list: deals, sellers or buyers.
 
 | Page | The number | The chart | The list |
