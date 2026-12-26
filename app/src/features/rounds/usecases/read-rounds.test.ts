@@ -227,6 +227,46 @@ it("goes through all pages without losing or repeating a round", async () => {
 	expect(seen.at(-1)).toBe("1");
 });
 
+it("does not read past rounds to find running ones", async () => {
+	const { deps, open } = setup();
+	open(1, { end: "1000" });
+	for (let round = 2; round <= 300; round++) open(round, { end: "50" });
+	let read = 0;
+	const store = {
+		...deps.store,
+		listRounds: async (...args: Parameters<typeof deps.store.listRounds>) => {
+			const records = await deps.store.listRounds(...args);
+			read += records.length;
+			return records;
+		},
+	};
+	const page = await listRounds({ ...deps, store }, { phases: ["open"] });
+	expect(page.items.map(({ roundId }) => roundId)).toEqual(["1"]);
+	expect(read).toBe(1);
+
+	const none = await listRounds(
+		{ ...deps, store, loadNow: async () => 1000n },
+		{ phases: ["open", "live"] },
+	);
+	expect(none).toMatchObject({ items: [], nextCursor: null });
+	expect(read).toBe(1);
+});
+
+it("reads a limited number of rounds for a rare filter, and goes on from the cursor", async () => {
+	const { deps, open, add } = setup();
+	open(1);
+	add("RoundVoided", 1, null);
+	for (let round = 2; round <= 1002; round++) open(round);
+	const filter = { phases: ["voided"] as const };
+	const first = await listRounds(deps, filter);
+	expect(first.items).toEqual([]);
+	const cursor = first.nextCursor ?? undefined;
+	expect(cursor).toBeDefined();
+	const second = await listRounds(deps, { ...filter, cursor });
+	expect(second.items.map(({ roundId }) => roundId)).toEqual(["1"]);
+	expect(second.nextCursor).toBeNull();
+});
+
 it("gives the entries of a round in pages", async () => {
 	const { deps, open, commit } = setup();
 	open(1);

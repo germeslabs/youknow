@@ -10,6 +10,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { expect, it } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
 import { createSqlitePaymentStore } from "../adapters/sqlite-payment-store";
+import { createWorkerStatus } from "../adapters/sqlite-worker-status";
 import { createViemMarketReader } from "../adapters/viem-market-reader";
 import type { Authorization, Order } from "../domain/order";
 import type { Payment } from "../domain/payment";
@@ -39,6 +40,20 @@ const entryBody = { commitHash, price: "100000", collateral: "320000" };
 /** `finish` is what the worker does with the payment while the request waits. */
 function setup(finish?: { state: string; reason?: string }) {
 	const db = openDatabase();
+	/** The loop of the worker runs. Payments also need a relayer that can send. Null removes the row. */
+	const beat = (
+		name: "relayer" | "payments_ready",
+		secondsAgo: number | null = 0,
+	) => {
+		db.prepare("DELETE FROM worker_status WHERE name = ?").run(name);
+		if (secondsAgo !== null)
+			db.prepare(
+				"INSERT INTO worker_status (name, updated_at) VALUES (?, ?)",
+			).run(name, Date.now() - secondsAgo * 1000);
+	};
+	beat("relayer");
+	beat("payments_ready");
+	const clock = { now: () => new Date() };
 	const now = BigInt(Math.floor(Date.now() / 1000));
 	// The signature is checked for real. An ordinary wallet needs no node for it.
 	const { isSignedBy } = createViemMarketReader({
@@ -63,10 +78,10 @@ function setup(finish?: { state: string; reason?: string }) {
 		},
 		checkNodeKnows: async () => {},
 		hasEnvelope: async () => true,
-		canSendPayments: () => true,
+		canSendPayments: createWorkerStatus(db, clock).canSendPayments,
 		store: createSqlitePaymentStore(db),
 		generateId: () => "pay_1",
-		clock: { now: () => new Date() },
+		clock,
 		sleep: async () => {
 			if (finish)
 				db.prepare(
@@ -107,8 +122,10 @@ function setup(finish?: { state: string; reason?: string }) {
 	);
 	return {
 		application,
+		beat,
 		requests,
 		server,
+		client,
 		pay: wrapFetchWithPayment(server, client),
 		rows: () => db.prepare("SELECT * FROM payments").all(),
 	};
@@ -180,7 +197,50 @@ it("answers 402 with the reason when the payment failed", async () => {
 	).toMatchObject({ success: false, errorReason: "sold_out" });
 });
 
-it("names the public address of the request in the requirements", async () => {
+it.each([
+	["not sent one for a minute", 61],
+	["never been able to send one", null],
+])(
+	"takes no payment when the worker runs but has %s",
+	async (_, secondsAgo) => {
+		const { beat, server, client, rows } = setup();
+		// The worker stops after the client got the requirements and before it sends the signature.
+		const pay = wrapFetchWithPayment(async (input, init) => {
+			const response = await server(input, init);
+			beat("payments_ready", secondsAgo);
+			return response;
+		}, client);
+		const signed = await pay(purchaseUrl, post());
+		expect(signed.status).toBe(503);
+		expect(await signed.text()).toContain("payments.paused");
+		expect(rows()).toEqual([]);
+
+		const unsigned = await server(purchaseUrl, post());
+		expect(unsigned.status).toBe(503);
+		expect(unsigned.headers.get("PAYMENT-REQUIRED")).toBeNull();
+		expect(await unsigned.text()).toContain("payments.paused");
+		expect(rows()).toEqual([]);
+	},
+);
+
+it("still answers about a stored payment while payments are paused", async () => {
+	const { beat, server, pay, requests, rows } = setup({ state: "done" });
+	await pay(purchaseUrl, post());
+	beat("payments_ready", null);
+	const paid = requests.at(-1);
+	const repeated = await server(purchaseUrl, {
+		...post(),
+		headers: paid?.headers ?? {},
+	});
+	expect(repeated.status).toBe(200);
+	expect(await repeated.json()).toMatchObject({
+		paymentId: "pay_1",
+		state: "done",
+	});
+	expect(rows()).toHaveLength(1);
+});
+
+it("names the public address and the unsupported wallets before the payment", async () => {
 	const { server, rows } = setup();
 	const response = await server(purchaseUrl, {
 		...post(),
@@ -196,6 +256,9 @@ it("names the public address of the request in the requirements", async () => {
 	expect(required.resource.url).toBe(
 		purchaseUrl.replace("http://localhost", "https://app.example.com"),
 	);
+	const warning = "smart wallet whose signature expires";
+	expect(required.resource.description).toContain(warning);
+	expect((await response.json()).error.message).toContain(warning);
 	expect(required.accepts).toEqual([
 		{
 			scheme: "exact",

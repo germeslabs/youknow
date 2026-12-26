@@ -25,9 +25,18 @@ function setup() {
 		"INSERT INTO events VALUES (84532, ?, ?, 0, ?, 0, ?, '1', ?, ?, ?)",
 	);
 	let block = 0;
+	/** What the contract says. Entry 9 has no result yet. */
+	const chain = { isPaid: false };
 	const multicall = vi.fn(async ({ contracts }) =>
-		contracts.map(({ args }: { args: bigint[] }) =>
-			args[0] === 9n ? [false, 0n] : [true, 25_040_000n],
+		contracts.map(
+			({ functionName, args }: { functionName: string; args: bigint[] }) => {
+				if (functionName === "purchaseOf") return chain.isPaid ? 2 : 1;
+				if (functionName === "getEntry")
+					return { payoutClaimed: chain.isPaid, sold: 1n };
+				return args[0] === 9n || chain.isPaid
+					? [false, 0n]
+					: [true, 25_040_000n];
+			},
 		),
 	);
 	const deps = {
@@ -41,6 +50,7 @@ function setup() {
 	};
 	return {
 		deps,
+		chain,
 		multicall,
 		add: (
 			name: string,
@@ -124,6 +134,34 @@ it("lists what was paid, what can be claimed and what has to wait", async () => 
 		["claimableRefund", 9n, alice],
 		["claimableRefund", 2n, alice],
 		["claimablePayout", 1n],
+		["purchaseOf", 9n, alice],
+		["purchaseOf", 2n, alice],
+		["getEntry", 1n],
+	]);
+});
+
+it("never shows paid money as waiting while the event of the payout is on its way", async () => {
+	const { deps, add, chain } = setup();
+	add("ForecastCommitted", 1, alice);
+	add("ForecastBought", 2, alice);
+	const states = async () =>
+		(await listClaims(deps, alice)).items.map(
+			({ ready, claimed, amount, txHash }) => [ready, claimed, amount, txHash],
+		);
+	expect(await states()).toEqual([
+		[true, false, "25040000", null],
+		[true, false, "25040000", null],
+	]);
+	chain.isPaid = true;
+	expect(await states()).toEqual([
+		[false, true, null, null],
+		[false, true, null, null],
+	]);
+	add("PayoutClaimed", 1, alice, { amount: "7" });
+	add("RefundClaimed", 2, alice, { amount: "8" });
+	expect(await states()).toEqual([
+		[false, true, "8", "0x4"],
+		[false, true, "7", "0x3"],
 	]);
 });
 

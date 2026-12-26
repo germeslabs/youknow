@@ -51,7 +51,7 @@ export async function listClaims(
 			...claim,
 			ready: now.ready,
 			amount: now.ready ? String(now.amount) : null,
-			claimed: false,
+			claimed: now.isPaid,
 			txHash: null,
 		};
 	});
