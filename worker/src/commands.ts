@@ -4,6 +4,7 @@ import { deployments } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-round-requests";
 import { parseTemplate, requestRound } from "#/features/rounds/usecases/request-round";
+import { createChainClient } from "#/platform/chain/client";
 import { loadConfig, loadSecrets } from "#/platform/config/config";
 
 /** What a person runs in the worker's container, next to the running worker. See worker/README.md. */
@@ -22,19 +23,22 @@ try {
   if (command !== "request-round" || !template || rest.length > 0) throw new Error(usage);
 
   const deployment = findMarket(values.market);
-  const db = openDatabase(loadConfig().sqlitePath);
+  const { sqlitePath, rpcUrl } = loadConfig();
+  const client = createChainClient(rpcUrl);
+  const db = openDatabase(sqlitePath);
   const result = await requestRound({
     requests: createSqliteRoundRequests(db),
     deployment,
     template: parseTemplate(template),
     delayS: Number(values.delay),
+    blockTime: async () => (await client.getBlock()).timestamp,
     now: Date.now,
     sleep: async (ms) => {
       await sleep(ms);
     },
     onQueued: (start) =>
       print(
-        `Asked for a round at ${new Date(start * 1_000).toISOString()}. Waiting for the worker`,
+        `Asked for a round at ${new Date(Number(start) * 1_000).toISOString()}. Waiting for the worker`,
       ),
   });
   db.close();
