@@ -91,6 +91,8 @@ In each of the eight combinations:
 `get_purchase_status` and `open_forecast` come with the branches that are not merged yet. A local build of all branches
 (0.2.0, `941f8b50`, Ubuntu 24.04 in a container) offers all eight. Without a wallet each of the four refuses there.
 Codex stops `buy_forecast` before that, because it wants to ask its user.
+The packed server of that build also read the rules, two lists and six rounds of the live market, and every answer fitted
+the contract. A test client started it directly, without Codex, Claude Code or `youknow-wallet-agent`.
 
 ### A slow start hides the tools
 
