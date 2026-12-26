@@ -1,5 +1,5 @@
 // Generated from contracts/ by `pnpm --filter @youknow/shared abi`. Do not edit.
-export const youKnowMarketAbi = [
+export const youKnowMarketAbi1 = [
 	{"type":"function","name":"COLLATERAL_DEN","inputs":[],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
 	{"type":"function","name":"COLLATERAL_NUM","inputs":[],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
 	{"type":"function","name":"MAX_ASSETS","inputs":[],"outputs":[{"name":"","type":"uint256","internalType":"uint256"}],"stateMutability":"view"},
