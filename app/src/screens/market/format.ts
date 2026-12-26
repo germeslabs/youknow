@@ -10,6 +10,15 @@ export const signed = (value: number) =>
 		? "0.00"
 		: `${value > 0 ? "+" : "−"}${amount(Math.abs(value))}`;
 
+/** What somebody earned or lost in all, to the cent. */
+export const balance = (value: number) =>
+	Math.abs(value) < 0.005
+		? "0.00"
+		: `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(2)}`;
+
+/** A sum of many prices, to the cent. */
+export const total = (value: number) => value.toFixed(2);
+
 /** The move of a price. After the end even a tiny one decides, so it is not rounded to zero. */
 export function move(value: number): string {
 	const size = Math.abs(value);
@@ -20,8 +29,11 @@ export function move(value: number): string {
 export const dollars = (value: number) =>
 	`$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export const plural = (count: number, one: string, many = `${one}s`) =>
-	`${count} ${count === 1 ? one : many}`;
+/** 3214 is 3,214. */
+export const count = (value: number) => value.toLocaleString("en-US");
+
+export const plural = (value: number, one: string, many = `${one}s`) =>
+	`${count(value)} ${value === 1 ? one : many}`;
 
 export function ago(seconds: number): string {
 	if (seconds < 5) return "just now";
