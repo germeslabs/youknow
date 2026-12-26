@@ -2,13 +2,6 @@
 //!
 //! The Wallet Service, which is TypeScript, speaks MCP through [`Session::exchange`] without seeing the key: it gets the
 //! lines of the CLI, and its own lines pass only when they are one of the reads in `request.rs` or the one approved signature.
-//!
-//! ```ignore
-//! // The key is used only to start the CLI, so the vault is free again at once.
-//! let session = vault.with_api_key(generation, |key| {
-//!     cli.open_for_reading(ApiKey { id: key.key_id.expose(), secret: key.key_secret.expose() })
-//! })??;
-//! ```
 
 mod host;
 mod release;
@@ -27,7 +20,7 @@ use zeroize::Zeroizing;
 
 use serde_json::Value;
 
-pub use host::{Coinbase, Consent, Keys, Permit};
+pub use host::{Coinbase, Consent, Keys, Permit, StartReading, StartSigning, Started};
 pub use release::Release;
 use request::{Approved, Rights};
 

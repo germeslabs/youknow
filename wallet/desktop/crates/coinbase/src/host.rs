@@ -12,21 +12,27 @@ use youknow_wallet_ipc::ErrorCode;
 
 use crate::{ApiKey, Cli, CliError, Session, Signing};
 
-/// The credential store of W05. It lends the keys only while `start` runs, and that only starts a process: nobody waits
-/// for Coinbase while the store is open. Both may block.
+/// What the store runs while it lends the keys. It only starts a process: nobody waits for Coinbase while the store is
+/// open. It reads files, so it may not run on a thread that serves others, and it needs the Tokio runtime.
+pub type StartReading = Box<dyn FnOnce(ApiKey<'_>) -> Started + Send>;
+/// The second argument is the Wallet Secret.
+pub type StartSigning = Box<dyn FnOnce(ApiKey<'_>, &[u8]) -> Started + Send>;
+pub type Started = Result<Session, CliError>;
+
+/// The credential store, `StoredCredentials` of W05.
 pub trait Keys: Send + Sync {
     /// Also of a staged set, because the owner chooses the address with it.
-    fn lend_api_key(
-        &self,
-        profile: &ProfileKey,
-        start: &mut dyn FnMut(ApiKey<'_>),
-    ) -> Result<(), ErrorCode>;
-    /// Of the active set only. The second argument of `start` is the Wallet Secret.
-    fn lend_signing_keys(
-        &self,
-        profile: &ProfileKey,
-        start: &mut dyn FnMut(ApiKey<'_>, &[u8]),
-    ) -> Result<(), ErrorCode>;
+    fn lend_api_key<'a>(
+        &'a self,
+        profile: &'a ProfileKey,
+        start: StartReading,
+    ) -> Reply<'a, Started>;
+    /// Of the active set only.
+    fn lend_signing_keys<'a>(
+        &'a self,
+        profile: &'a ProfileKey,
+        start: StartSigning,
+    ) -> Reply<'a, Started>;
 }
 
 /// The decisions of the owner, W12.
@@ -51,13 +57,10 @@ pub trait Permit: Send {
 
 /// All running CLIs of the desktop app.
 pub struct Coinbase {
-    parts: Arc<Parts>,
-    running: Mutex<Running>,
-}
-struct Parts {
     cli: Cli,
     keys: Box<dyn Keys>,
     consent: Box<dyn Consent>,
+    running: Mutex<Running>,
 }
 #[derive(Default)]
 struct Running {
@@ -82,9 +85,40 @@ struct Work {
 impl Coinbase {
     pub fn new(cli: Cli, keys: Box<dyn Keys>, consent: Box<dyn Consent>) -> Self {
         Self {
-            parts: Arc::new(Parts { cli, keys, consent }),
+            cli,
+            keys,
+            consent,
             running: Mutex::default(),
         }
+    }
+
+    async fn start(&self, purpose: CdpPurpose) -> Result<Work, ErrorCode> {
+        let cli = self.cli.clone();
+        let (started, permit) = match purpose {
+            CdpPurpose::ReadAccount { profile } => {
+                let start = Box::new(move |key: ApiKey<'_>| cli.open_for_reading(key));
+                (self.keys.lend_api_key(&profile, start).await?, None)
+            }
+            CdpPurpose::Sign { request } => {
+                // Before the keys, so that only an approved request gets to them.
+                let permit = self.consent.take(&request)?;
+                let profile = profile_of(&request).ok_or(ErrorCode::InvalidRequest)?;
+                let (tool, arguments) = permit.call();
+                let (tool, arguments) = (tool.to_owned(), arguments.clone());
+                let start = Box::new(move |key: ApiKey<'_>, wallet_secret: &[u8]| {
+                    let signing = Signing {
+                        wallet_secret,
+                        tool: &tool,
+                        arguments: &arguments,
+                    };
+                    cli.open_for_signing(key, signing)
+                });
+                let started = self.keys.lend_signing_keys(&profile, start).await?;
+                (started, Some(permit))
+            }
+        };
+        let session = started.map_err(|_| ErrorCode::ProviderUnavailable)?;
+        Ok(Work { session, permit })
     }
 
     fn running(&self) -> MutexGuard<'_, Running> {
@@ -96,13 +130,8 @@ impl Cdp for Coinbase {
     fn open(&self, purpose: CdpPurpose) -> Reply<'_, CdpId> {
         Box::pin(async move {
             let epoch = self.running().epoch;
-            let parts = Arc::clone(&self.parts);
-            // The store may ask the system, and the files of the CLI are read and compared.
-            let work = tokio::task::spawn_blocking(move || parts.start(purpose))
-                .await
-                .map_err(|_| ErrorCode::Internal)??;
-
-            let limit = work.limit(self.parts.cli.session_timeout);
+            let work = self.start(purpose).await?;
+            let limit = work.limit(self.cli.session_timeout);
             let withdrawn = work.permit.as_ref().map(|permit| permit.cancelled());
             let process = Arc::new(Process {
                 work: tokio::sync::Mutex::new(Some(work)),
@@ -164,38 +193,6 @@ impl Cdp for Coinbase {
 impl Drop for Coinbase {
     fn drop(&mut self) {
         self.close_all();
-    }
-}
-
-impl Parts {
-    fn start(&self, purpose: CdpPurpose) -> Result<Work, ErrorCode> {
-        let mut started = Err(CliError::NotStarted);
-        let permit = match purpose {
-            CdpPurpose::ReadAccount { profile } => {
-                self.keys.lend_api_key(&profile, &mut |key| {
-                    started = self.cli.open_for_reading(key);
-                })?;
-                None
-            }
-            CdpPurpose::Sign { request } => {
-                // First, so that a request with a mistake cannot be tried again.
-                let permit = self.consent.take(&request)?;
-                let profile = profile_of(&request).ok_or(ErrorCode::InvalidRequest)?;
-                let (tool, arguments) = permit.call();
-                self.keys
-                    .lend_signing_keys(&profile, &mut |key, wallet_secret| {
-                        let signing = Signing {
-                            wallet_secret,
-                            tool,
-                            arguments,
-                        };
-                        started = self.cli.open_for_signing(key, signing);
-                    })?;
-                Some(permit)
-            }
-        };
-        let session = started.map_err(|_| ErrorCode::ProviderUnavailable)?;
-        Ok(Work { session, permit })
     }
 }
 

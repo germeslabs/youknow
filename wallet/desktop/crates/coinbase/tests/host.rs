@@ -9,8 +9,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use common::{Installed, KEY, LIST, install};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
-use youknow_wallet_coinbase::{ApiKey, Coinbase, Consent, Keys, Permit};
-use youknow_wallet_host::{Cdp, CdpId, CdpPurpose, ProfileKey};
+use youknow_wallet_coinbase::{
+    Coinbase, Consent, Keys, Permit, StartReading, StartSigning, Started,
+};
+use youknow_wallet_host::{Cdp, CdpId, CdpPurpose, ProfileKey, Reply};
 use youknow_wallet_ipc::ErrorCode;
 
 /// Notes what was lent, and answers like the store of W05 when it is locked.
@@ -29,24 +31,22 @@ impl Store {
     }
 }
 impl Keys for Store {
-    fn lend_api_key(
-        &self,
-        _: &ProfileKey,
-        start: &mut dyn FnMut(ApiKey<'_>),
-    ) -> Result<(), ErrorCode> {
-        self.lend("api key")?;
-        start(KEY);
-        Ok(())
+    fn lend_api_key<'a>(&'a self, _: &'a ProfileKey, start: StartReading) -> Reply<'a, Started> {
+        Box::pin(async move {
+            self.lend("api key")?;
+            Ok(start(KEY))
+        })
     }
-    fn lend_signing_keys(
-        &self,
-        profile: &ProfileKey,
-        start: &mut dyn FnMut(ApiKey<'_>, &[u8]),
-    ) -> Result<(), ErrorCode> {
+    fn lend_signing_keys<'a>(
+        &'a self,
+        profile: &'a ProfileKey,
+        start: StartSigning,
+    ) -> Reply<'a, Started> {
         assert_eq!(profile.generation.get(), 1);
-        self.lend("both")?;
-        start(KEY, b"MARKER-WALLET-SECRET");
-        Ok(())
+        Box::pin(async move {
+            self.lend("both")?;
+            Ok(start(KEY, b"MARKER-WALLET-SECRET"))
+        })
     }
 }
 
