@@ -69,9 +69,14 @@ export function useMarket(initial: MarketSnapshot) {
 	}, [initial]);
 
 	const poll = useRef(async (signal: AbortSignal) => {
-		const { rounds, now } = latest.current;
+		const { rounds, now, asOf } = latest.current;
 		const open = rounds.filter((round) => !isFinal(round, now));
-		const endsAfter = Math.min(now, ...open.map(({ end }) => end - 1));
+		// The server can be behind the chain: rounds that ended after `asOf` may appear later.
+		const endsAfter = Math.min(
+			now,
+			asOf ?? 0,
+			...open.map(({ end }) => end - 1),
+		);
 		try {
 			const response = await fetch(`/api/market?endsAfter=${endsAfter}`, {
 				signal,
