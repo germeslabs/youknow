@@ -146,8 +146,11 @@ describe("a program that speaks to the app by itself", () => {
     const ask = await speak();
     const payload = { installationId: launch.installationId, profileId: "seller" };
     expect((await ask({ op: "hello", payload }))?.error).toEqual({ code: "unbound" });
+    // The service has closed this connection, so the made-up session needs another one.
+    const askAgain = await speak();
     const session = "5e".repeat(32);
-    expect((await ask({ op: "setup_wallet", session, payload: {} }))?.error?.code).toBe("unbound");
+    const answer = await askAgain({ op: "setup_wallet", session, payload: {} });
+    expect(answer?.error).toEqual({ code: "unbound" });
   });
 
   it("cannot name a file, a command, a text to sign or an approval", async () => {
@@ -223,8 +226,12 @@ describe.runIf(process.platform === "linux")("the processes of the app", () => {
     await vi.waitFor(() => expect(isService(service)).toBe(false), { timeout: 5_000 });
   });
 
-  it("opens no port", async () => {
-    const { child } = await startWithService();
+  it("opens no port, also not for a debugger", async () => {
+    const { child, service } = await startWithService();
+    const agent = await startAgent();
+    await setup(agent);
+    process.kill(Number(service), "SIGUSR1");
+    await setup(agent);
     const sockets = new Set(
       treeOf(child).flatMap((pid) =>
         readdirSync(`/proc/${pid}/fd`).flatMap((fd) => {

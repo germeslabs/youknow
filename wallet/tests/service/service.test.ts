@@ -360,6 +360,51 @@ it("finishes a deletion after a restart, when the store names no keys any more",
   expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", problem: null });
 });
 
+describe("damaged keys", () => {
+  const damaged = { ...stored, isDamaged: true };
+
+  it("close everything for agents and are not used", async () => {
+    const usdcBalance = vi.fn<WalletProvider["usdcBalance"]>(async () => ok(1n));
+    const host = await startHost({ credential_state: damaged }, provider({ usdcBalance }));
+    expect(host.views.at(-1)).toMatchObject({ state: "blocked", areKeysDamaged: true });
+    const agent = await host.agent();
+    expect(await agent.call("get_wallet", {})).toMatchObject({
+      value: { state: "blocked", balance: null, canBuy: false },
+    });
+    expect(await agent.call("buy_forecast", { entry, maxPrice: "1" })).toEqual(
+      refuse("storage_unavailable"),
+    );
+    expect(usdcBalance).not.toHaveBeenCalled();
+  });
+
+  it("are replaced by a new import, and stay when the owner cancels it", async () => {
+    const staged = { ...profileKey, generation: 2 };
+    const host = await startHost(
+      { credential_state: damaged, import_credentials: "cancelled" },
+      provider(),
+    );
+    await host.press({ kind: "import" });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ state: "blocked", areKeysDamaged: true });
+    host.table.import_credentials = { staged };
+    await host.press({ kind: "import" });
+    await settle();
+    await host.press({ kind: "choose_address", address: buyer });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ address: buyer, areKeysDamaged: false });
+  });
+
+  it("are deleted by their own generation", async () => {
+    const host = await startHost({ credential_state: damaged }, provider());
+    host.table.credential_state = { active: null, staged: null };
+    await host.press({ kind: "delete" });
+    await settle();
+    const erased = host.asked.find(({ op }) => op === "erase_credentials");
+    expect(erased?.payload).toEqual({ profile: profileKey });
+    expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", areKeysDamaged: false });
+  });
+});
+
 it("does not use keys that are being deleted", async () => {
   const usdcBalance = vi.fn<WalletProvider["usdcBalance"]>(async () => ok(1n));
   const host = await startHost(
