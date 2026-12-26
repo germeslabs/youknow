@@ -342,8 +342,7 @@
 	display: grid;
 }
 .row small,
-.bars small,
-.tiles small {
+.bars small {
 	color: #4f5370;
 }
 .right {
@@ -359,28 +358,6 @@
 	flex: none;
 	width: 44px;
 	height: 44px;
-}
-
-/* Extra of the last rounds */
-.tiles {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 12px;
-}
-.tiles a {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 12px 14px;
-	border: 1px solid #d3dbd9;
-	border-radius: 8px;
-	background: white;
-}
-.tiles a:hover {
-	border-color: #17174a;
-}
-.tiles a > span:not(.mark) {
-	display: grid;
 }
 
 /* How often each seller paid extra */
@@ -884,10 +861,6 @@
 	.mark {
 		width: 40px;
 		height: 40px;
-	}
-	.tiles {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 8px;
 	}
 	.bars a {
 		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;

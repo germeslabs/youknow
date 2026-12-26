@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
+import { RoundPayoutHistory } from "#/features/rounds";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
-import { ColumnChart } from "@/components/ui/column-chart";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
@@ -25,13 +25,11 @@ import {
 	type Entry,
 	entryStage,
 	extraOf,
-	isGain,
 	mainRound,
 	nextRound,
 	paidExtra,
 	type Round,
 	SALE_ENDS,
-	stageOf,
 	sum,
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
@@ -48,6 +46,7 @@ import {
 	useOurs,
 	wide,
 } from "./parts";
+import { paidRounds, payoutOf } from "./round-payouts";
 import { usePrices } from "./use-market";
 
 /** So many forecasts are listed before "Show all". */
@@ -251,67 +250,48 @@ function Finished() {
 	const accountOf = useAccounts();
 	const isPhone = useIsPhone();
 	const [chosen, setChosen] = useState<string>();
-	const rounds = market.rounds
-		.filter(
-			(round) =>
-				stageOf(round, now) === "done" &&
-				round.isPaid &&
-				round.deals.length > 0,
-		)
-		.sort((one, other) => one.end - other.end)
-		.slice(isPhone ? -COMPARED_ON_PHONE : -COMPARED);
+	const rounds = paidRounds(
+		market,
+		now,
+		isPhone ? COMPARED_ON_PHONE : COMPARED,
+	);
 	const open = rounds.find(({ key }) => key === chosen) ?? rounds.at(-1);
 	if (!open) return null;
-	const extra = open.deals.filter(paidExtra).length;
-	const generous = open.entries
-		.filter(({ deals, score }) => deals.length > 0 && isGain(-(score ?? 0)))
-		.sort((one, other) => (one.score ?? 0) - (other.score ?? 0))
-		.slice(0, 3);
+	const payout = payoutOf(open);
 	const traded = market.rounds.filter(({ deals }) => deals.length > 0).length;
 	return (
 		<Section
 			title="Extra paid to buyers, by round"
 			note={`${plural(market.deals.length, "deal")} in ${market.isCut ? "the last " : ""}${plural(traded, "round")}`}
 		>
-			<ColumnChart
-				label="Extra paid to buyers, by round"
-				items={rounds.map((round) => ({
-					id: round.key,
-					// Rounding is not a payment, so its bar is as low as that of a zero.
-					value: isGain(extraOf(round)) ? extraOf(round) : 0,
-					valueText: signed(extraOf(round)),
-					label: clockOf(round.end),
-					name: `Round that ended at ${clockOf(round.end)}: ${amount(extraOf(round))} USDC extra`,
-				}))}
+			<RoundPayoutHistory
+				columns={rounds.map((round) => {
+					const { extra, height } = payoutOf(round);
+					const end = clockOf(round.end);
+					return {
+						id: round.key,
+						value: height,
+						valueText: signed(extra),
+						label: end,
+						name: `Round that ended at ${end}: ${amount(extra)} USDC extra`,
+					};
+				})}
 				value={open.key}
 				onValueChange={setChosen}
+				endTime={clockOf(open.end)}
+				paidExtra={payout.paidExtra}
+				bought={plural(payout.deals.length, "forecast")}
+				highlights={payout.highlights.map(({ entry, back }) => ({
+					id: entry.key,
+					link: navigation.linkTo({
+						card: { kind: "forecast", key: entry.key },
+					}),
+					mark: <Mark address={entry.seller} />,
+					seller: accountOf(entry.seller).name,
+					back: amount(back),
+					price: amount(entry.price),
+				}))}
 			/>
-			<p>
-				<b>Round that ended at {clockOf(open.end)}.</b> {extra} of{" "}
-				{plural(open.deals.length, "forecast")} paid extra.
-				{generous.length ? " These paid the most:" : ""}
-			</p>
-			{generous.length ? (
-				<div className={styles.tiles}>
-					{generous.map((entry) => (
-						<a
-							key={entry.key}
-							{...navigation.linkTo({
-								card: { kind: "forecast", key: entry.key },
-							})}
-						>
-							<Mark address={entry.seller} />
-							<span>
-								<b>{accountOf(entry.seller).name}</b>
-								<small>
-									{amount(entry.price * (1 - (entry.score ?? 0)))} back of{" "}
-									{amount(entry.price)}
-								</small>
-							</span>
-						</a>
-					))}
-				</div>
-			) : null}
 		</Section>
 	);
 }
