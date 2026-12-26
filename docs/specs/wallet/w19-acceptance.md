@@ -96,15 +96,31 @@ the contract. A test client started it directly, without Codex, Claude Code or `
 
 ### A slow start hides the tools
 
-Neither client waits long for a local server. With a delay of 2 seconds before our server, the first request to the model
-had none of our tools, in Codex and in Claude Code. On the Intel Mac this also happened without a delay, in the first
-sessions of Codex. In a conversation the tools come a moment later, but a short `codex exec` or `claude -p` can end before.
-The test therefore gives Codex 30 seconds (`mcp_optional_startup_grace_ms`), and the evidence says in
-`startup` what happened with the defaults. W17 ([PR 197](https://github.com/germeslabs/youknow/pull/197)) tested the
-ways out: the entry for Claude Code now has `alwaysLoad`, and a session waits up to 5 seconds. The test registers Claude Code
-with this field since then, run 52013670988 was before it. Codex has no safe setting for one server: with
-`required = true` a broken server stops Codex itself. So a short session of Codex on a slow computer can still begin without
-the tools.
+Neither client waits long for a local server. Codex 0.180.0 asks its model about one second after it has started the server:
+with a delay of 0.8 seconds before our server the first request had our tools, with 1 second it had none. Claude Code lost
+them with a delay of 2 seconds. In a conversation the tools come a moment later, but a short `codex exec` or `claude -p` can
+end before.
+
+The evidence has the times in `startup`, for five sessions with the defaults, on macOS and Linux.
+[Run 52016773281](https://github.com/germeslabs/youknow/actions/runs/52016773281), Codex, from the start of the server to its
+first answer:
+
+| Machine | First session after the installation | Next four | Our tools in the first request |
+| --- | --- | --- | --- |
+| macOS 15, Intel | 0.34 s | 0.29 to 0.47 s | 5 of 5 |
+| macOS 15, Apple silicon | 0.17 s | 0.12 to 0.14 s | 5 of 5 |
+| Ubuntu 24.04 | 0.10 s | 0.10 to 0.13 s | 5 of 5 |
+
+The first session is slow in Codex itself: on both Macs it started the server only after 2 seconds, and then waited for it.
+Before this measurement, Codex had no tools on the Intel Mac in two of six runs. In one of them it was the
+second session, so it is not only the first start. The times of those sessions were not recorded. The likely reason is a busy
+machine where the start took more than a second, which is not proven.
+
+W17 ([PR 197](https://github.com/germeslabs/youknow/pull/197)) has the ways out. The entry for Claude Code now has `alwaysLoad`,
+and a session waits up to 5 seconds. The test registers it this way too, but run 52013670988 was before that. Codex has no safe
+setting for one server: with `required = true` a broken server stops Codex itself. So a short session of Codex on a slow
+computer can still begin without the tools. Except for the measurement, the test gives Codex 30 seconds
+(`mcp_optional_startup_grace_ms`).
 
 ### The seven checks
 
