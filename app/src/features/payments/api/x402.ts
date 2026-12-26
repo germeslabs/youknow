@@ -1,3 +1,4 @@
+import { commitNonce } from "@youknow/shared";
 import { z } from "zod";
 import { validation } from "#/core/errors/app-error";
 import {
@@ -73,7 +74,13 @@ export function toPaymentRequired(quote: Quote, url: string): string {
 				asset: quote.usdc,
 				payTo: quote.payTo,
 				maxTimeoutSeconds: Number(quote.validUntil - quote.now),
-				extra: usdcDomain,
+				extra: {
+					...usdcDomain,
+					// For a seller's client to compare with its own result: the contract takes no other nonce for this entry.
+					...(quote.order.kind === "commit"
+						? { commitNonce: commitNonce(quote.order) }
+						: {}),
+				},
 			},
 		],
 	});
