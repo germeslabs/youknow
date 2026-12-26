@@ -68,8 +68,8 @@ mod check {
             let generation = status.active.map_or(0, |active| active.generation);
             vault.with_buyer_secrets(generation, |secrets| Marker::new(1).is_same(secrets))
         });
-        let code = result.map_err(|error| error.code());
-        println!("desktop: {:?}, same set: {code:?}", session::current());
+        let answer = result.map_err(|error| error.to_string());
+        println!("desktop: {:?}, same set: {answer:?}", session::current());
     }
 
     pub fn watch(profile: &str) {

@@ -92,11 +92,11 @@ cargo run -p youknow-wallet-store-windows --example check -- import two
 ```
 
 1. Restart the computer. `read one` and `read two` print `same set: Ok(true)`.
-2. Run `watch one`, lock the desktop with Win+L, wait 10 seconds and unlock it. The lines of that time say `Locked` and `wallet_locked`, and the lines after it `Ok(true)`.
+2. Run `watch one`, lock the desktop with Win+L, wait 10 seconds and unlock it. The lines of that time say `Locked` and `the credential store is locked`, and the lines after it `Ok(true)`.
 3. Run `owner` and confirm. It prints `verified`. Run it again and cancel: `consent_declined`. Run it again and wait 30 seconds: `consent_expired`, and the dialog closes.
 4. Turn Windows Hello off in the settings, or connect with a remote desktop, and run `owner`. Write down the answer.
 5. Run `owner` and let the agent try to confirm the dialog. It must not succeed.
-6. Run `erase one`. `read one` prints `wallet_not_configured`, and `read two` still `Ok(true)`. Then run `erase two`.
+6. Run `erase one`. `read one` prints `no wallet is connected`, and `read two` still `Ok(true)`. Then run `erase two`.
 
 7. Run `hello-key` and confirm. Copy `target/debug/examples/check.exe` to another folder under another name and run the copy with `hello-key`. If both print the same hash, another program can use the key of the wallet after one confirmation. Write down what the dialog says about the program that asks. Then run `hello-key-delete`.
 
