@@ -58,6 +58,7 @@ export function createRounds(deps: {
         relayer: sending.accounts.relayer.address,
       }),
     deployments: configured,
+    watched: deployments,
     current: sending.market,
     ...(series ? { series } : {}),
     reportProblem: problems.set,
