@@ -53,12 +53,15 @@ function fakeVault() {
   const empty: CredentialState = { active: undefined, staged: undefined };
   const vault = {
     isLocked: false,
+    /** Not even a store: a Linux without a keyring, for example. */
+    isAbsent: false,
     /** A deletion takes the active set away and fails with the rest. */
     isStuck: false,
     /** The active set cannot be read any more. */
     isDamaged: false,
     read: (id: string) => profiles.get(id) ?? empty,
     credentialState: async (id: string) => {
+      if (vault.isAbsent) return refuse("storage_unavailable");
       if (vault.isLocked) return refuse("wallet_locked");
       return ok({ ...vault.read(id), isDamaged: vault.isDamaged });
     },
@@ -80,7 +83,9 @@ function fakeVault() {
     },
     eraseCredentials: async (key: ProfileKey): Promise<Result<void>> => {
       if (vault.isLocked) return refuse("wallet_locked");
-      if (key.generation !== generations.get(key.profileId)) return refuse("unbound");
+      // A store that never had an import has nothing to delete, and says so.
+      if (key.generation !== (generations.get(key.profileId) ?? key.generation))
+        return refuse("unbound");
       if (vault.isStuck) {
         profiles.set(key.profileId, { ...vault.read(key.profileId), active: undefined });
         return refuse("delete_pending");
@@ -243,7 +248,10 @@ export function setup() {
         credentialState: vault.credentialState,
         importCredentials: vault.importCredentials,
         commitCredentials: vault.commitCredentials,
-        removeBindings: async () => world.bindings,
+        removeBindings: async () => {
+          world.events.push("unbind");
+          return world.bindings;
+        },
         eraseCredentials: (key) => {
           world.events.push("erase");
           return vault.eraseCredentials(key);

@@ -69,11 +69,9 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
       return (
         <section>
           <h1>Not everything is deleted yet</h1>
-          <p>
-            {view.remaining === "client_entry"
-              ? "The keys are deleted. The entry of YouKnow Wallet in Codex or Claude Code was changed by hand, so it stays. Delete it in the settings of that program, then try again."
-              : "The wallet is off. Some of its data can still be in the credential store of this computer, so the deletion has to be repeated."}
-          </p>
+          {leftovers[view.remaining ?? "unknown"].map((text) => (
+            <p key={text}>{text}</p>
+          ))}
           <Act view={view} service={service} action="delete">
             Try again
           </Act>
@@ -81,6 +79,18 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
       );
   }
 }
+
+const KEYS_LEFT =
+  "The wallet is off, but keys can still be on this computer: its credential store could not be used, or did not confirm the deletion. Unlock or repair the store, then try again.";
+const ENTRY_LEFT =
+  "An entry of YouKnow Wallet in Codex or Claude Code could not be removed, for example because it was changed by hand. Delete it in the settings of that program, then try again.";
+/** Never says that something is deleted before that was checked. After a restart it is not known what is left. */
+const leftovers: Record<NonNullable<View["remaining"]> | "unknown", readonly string[]> = {
+  credentials: [KEYS_LEFT, "Its entries in Codex and Claude Code are removed."],
+  client_entry: ["The keys are deleted.", ENTRY_LEFT],
+  credentials_and_client_entry: [KEYS_LEFT, ENTRY_LEFT],
+  unknown: ["The wallet is off. The deletion has to be repeated to see what is left."],
+};
 
 function Connect({ view, service }: { view: View; service: Service }) {
   const { notice, run } = useNativeAction({ started: continueThere });

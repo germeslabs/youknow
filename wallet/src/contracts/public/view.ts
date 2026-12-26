@@ -67,10 +67,10 @@ export const viewSchema = z.strictObject({
   /** Why the last step did not work. */
   problem: errorCodeSchema.nullable(),
   /**
-   * What the last deletion could not remove. A `client_entry` that the owner has changed has to be deleted by hand in the
-   * settings of the agent client.
+   * What the last deletion could not remove. `credentials` may be left: the store did not confirm that they are gone. A
+   * `client_entry` that the owner has changed has to be deleted by hand in the settings of the agent client.
    */
-  remaining: z.enum(["credentials", "client_entry"]).nullable(),
+  remaining: z.enum(["credentials", "client_entry", "credentials_and_client_entry"]).nullable(),
   /** The stored keys are of no use any more. The owner imports them again or deletes them. */
   areKeysDamaged: z.boolean(),
   /** Shown before a disconnect or a deletion, which cancel none of them. Null when the journal cannot be read. */

@@ -419,6 +419,16 @@ it("says which part a deletion has left", async () => {
   expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", remaining: null });
 });
 
+it("removes the entries of the agents on a computer without a credential store", async () => {
+  const host = await startHost({ credential_state: "storage_unavailable" });
+  expect(host.views.at(-1)).toMatchObject({ state: "blocked", generation: 0, address: null });
+  expect(await host.press({ kind: "delete" })).toMatchObject({ ok: true });
+  await settle();
+  expect(host.count("remove_bindings")).toBe(1);
+  expect(host.count("erase_credentials")).toBe(0);
+  expect(host.views.at(-1)).toMatchObject({ state: "delete_pending", remaining: "credentials" });
+});
+
 it("finishes a deletion after a restart, when the store names no keys any more", async () => {
   const host = await startHost(
     { credential_state: "delete_pending" },

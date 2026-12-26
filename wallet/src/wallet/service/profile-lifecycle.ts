@@ -5,6 +5,7 @@ import {
   type ProfileState,
   refuse,
   type Result,
+  type View,
 } from "#/contracts/public";
 import {
   type ChainReader,
@@ -29,10 +30,11 @@ const NODE_DISTANCE_SECONDS = 30n;
 export type Stopped = { state: ProfileState; unresolved: readonly Operation[] };
 
 /**
- * What the last deletion could not remove, so that the window can say what to do. A `client_entry` that the owner has
- * changed has to be deleted by hand in the settings of the agent client. Unknown after a restart, until the next try.
+ * What the last deletion could not remove, so that the window can say what to do. `credentials` are the keys for which the
+ * store did not confirm that they are gone, also when it could not be asked. A `client_entry` that the owner has changed has
+ * to be deleted by hand in the settings of the agent client. Unknown after a restart, until the next try.
  */
-export type Remaining = "credentials" | "client_entry";
+export type Remaining = NonNullable<View["remaining"]>;
 
 export type ProfileLifecycle = {
   /** After a start of the service. Never switches a disabled or half-deleted wallet on. */
@@ -249,6 +251,28 @@ export function createProfileLifecycle({
     return withdrawn.ok ? ok(signal) : withdrawn;
   }
 
+  /** Only true when the store has confirmed the deletion and shows nothing after it. */
+  async function eraseEverything(signal: AbortSignal): Promise<boolean> {
+    // An import that was interrupted has a newer generation than our record. It is saved before anything is erased,
+    // because a half-erased store may no longer show it.
+    const before = await host.credentialState(profileId);
+    // A store that is in the middle of a deletion names nothing any more, and deletes the whole profile.
+    if (signal.aborted || (!before.ok && before.error.code !== "delete_pending")) return false;
+    const { active, staged } = before.ok ? before.value : { active: undefined, staged: undefined };
+    const newest = Math.max(
+      1,
+      saved.generation,
+      active?.profile.generation ?? 0,
+      staged?.generation ?? 0,
+    );
+    if (!save({ generation: newest }).ok) return false;
+    // Also when the store shows nothing: only a successful answer proves that no part is left.
+    const erased = await host.eraseCredentials(keyOf(newest));
+    if (signal.aborted || !erased.ok) return false;
+    const after = await host.credentialState(profileId);
+    return after.ok && !after.value.active && !after.value.staged && !after.value.isDamaged;
+  }
+
   async function listOurs(): Promise<Result<readonly Operation[]>> {
     const all = await listUnresolved();
     return all.ok ? ok(all.value.filter(({ profile }) => isOurs(profile))) : all;
@@ -405,39 +429,25 @@ export function createProfileLifecycle({
           stopped.error.code === "storage_unavailable" ? "storage_unavailable" : "delete_pending",
         );
       const signal = stopped.value;
-      remaining = "credentials";
+      remaining = undefined;
 
-      // An import that was interrupted has a newer generation than our record. It is saved before anything is erased,
-      // because a half-erased store may no longer show it.
-      const before = await host.credentialState(profileId);
-      if (signal.aborted) return refuse("delete_pending");
-      // A store that is in the middle of a deletion names nothing any more, and deletes the whole profile.
-      if (!before.ok && before.error.code !== "delete_pending") return refuse("delete_pending");
-      const { active, staged } = before.ok
-        ? before.value
-        : { active: undefined, staged: undefined };
-      const newest = Math.max(
-        1,
-        saved.generation,
-        active?.profile.generation ?? 0,
-        staged?.generation ?? 0,
-      );
-      if (!save({ generation: newest }).ok) return refuse("delete_pending");
-      // Also when the store shows nothing: only a successful answer proves that no part is left.
-      const erased = await host.eraseCredentials(keyOf(newest));
-      if (signal.aborted || !erased.ok) return refuse("delete_pending");
-      remaining = "client_entry";
+      // First, and whatever happens to the keys: without a working store they may never be deleted, and the agents of the
+      // owner must not keep the wallet because of that.
       const unbound = await host.removeBindings(profileId);
-      if (signal.aborted || !unbound.ok) return refuse("delete_pending");
-      remaining = "credentials";
-      const after = await host.credentialState(profileId);
-      if (signal.aborted || !after.ok) return refuse("delete_pending");
-      const rest = after.value;
-      if (rest.active || rest.staged || rest.isDamaged) return refuse("delete_pending");
+      if (signal.aborted) return refuse("delete_pending");
+      const areErased = await eraseEverything(signal);
+      if (signal.aborted) return refuse("delete_pending");
+      if (!areErased || !unbound.ok) {
+        remaining = unbound.ok
+          ? "credentials"
+          : areErased
+            ? "client_entry"
+            : "credentials_and_client_entry";
+        return refuse("delete_pending");
+      }
       // The generation stays, so that nothing made for the deleted wallet fits a later one.
       const recorded = save({ state: "unconfigured", address: undefined, heldSince: undefined });
       if (!recorded.ok) return refuse("delete_pending");
-      remaining = undefined;
       state = "unconfigured";
       return describeStopped();
     },

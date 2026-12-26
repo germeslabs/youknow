@@ -371,6 +371,28 @@
     "request": null,
     "isSimulated": true
   },
+  "blocked-no-wallet": {
+    "generation": 0,
+    "state": "blocked",
+    "chainId": 84532,
+    "address": null,
+    "accounts": [],
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "problem": "storage_unavailable",
+    "remaining": null,
+    "areKeysDamaged": false,
+    "unresolved": [],
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
   "disabled": {
     "generation": 1,
     "state": "disabled",
@@ -431,6 +453,28 @@
     },
     "problem": null,
     "remaining": "client_entry",
+    "areKeysDamaged": false,
+    "unresolved": [],
+    "setupAskedBy": null,
+    "request": null,
+    "isSimulated": true
+  },
+  "delete-pending-both": {
+    "generation": 1,
+    "state": "delete_pending",
+    "chainId": 84532,
+    "address": null,
+    "accounts": [],
+    "balance": null,
+    "maxPrice": null,
+    "markets": [],
+    "checks": {
+      "address": false,
+      "policy": false,
+      "signature": false
+    },
+    "problem": null,
+    "remaining": "credentials_and_client_entry",
     "areKeysDamaged": false,
     "unresolved": [],
     "setupAskedBy": null,

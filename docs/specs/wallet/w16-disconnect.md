@@ -51,10 +51,16 @@ has to start again, and the native host withdraws the approvals and stops the si
 still be charged. If the record cannot be written, everything is stopped anyway and the owner gets `storage_unavailable`,
 because a restart would then connect the wallet again.
 
-**Order of a deletion.** `delete_pending` is recorded first, then the same is stopped. The credentials are erased, the entry in
-the agent clients is removed and the store is read again. Only then does the record lose the address. Any failure leaves
-`delete_pending`, also after a restart, and the same action finishes it. An empty store is no proof: only a successful answer
+**Order of a deletion.** `delete_pending` is recorded first, then the same is stopped. The entries in
+the agent clients are removed, the credentials are erased and the store is read again. The entries come first and do not depend
+on the store: a Linux without a keyring or an unsigned app on a Mac has no store at all, and the agents must not keep the wallet
+because of that. The keys do not wait for the entries either. Only when both are gone does the record lose the address. Any
+failure leaves `delete_pending`, also after a restart, and the same action finishes it. An empty store is no proof: only a successful answer
 of `eraseCredentials` is. If the deletion cannot be recorded, nothing is erased.
+
+**What the window says.** `remaining` in the view is `credentials`, `client_entry` or `credentials_and_client_entry`, and `null`
+after a restart. The page calls the keys deleted only after the store has confirmed it. When the store cannot be read and no
+wallet is known, the settings offer to remove the entries of the agents and not to delete keys.
 
 **Unfinished purchases.** Neither action writes to the journal. The chain settles an old payment without the credentials,
 and the journal keeps the entry reserved, so an import of the same address cannot pay for it twice.
@@ -83,7 +89,9 @@ approvals and sessions of before, and the reconnect repeats every check.
 **Open points**
 
 - The native side of `removeBindings` is in #197. While an entry is left, also one that the owner has changed, the answer is
-  `delete_pending` and the view has `remaining: "client_entry"`. The window has to say that it must be deleted by hand (W04).
+  `delete_pending`.
+- On a computer that never gets a working store the deletion stays at `delete_pending`. Nothing can prove there that no key is
+  left, for example of an import that was interrupted.
 - Without a proof of the isolation (W02) `parts.ts` shows a ready wallet as blocked with `isolation_unverified`, and nothing gets a
   profile to pay or to sign with.
 - After `purchase_conflict` there is no way to record the decision of a person, so payments stay off.
