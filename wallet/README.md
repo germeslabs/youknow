@@ -1,14 +1,14 @@
-# YouKnow Wallet Bridge
+# YouKnow Wallet
 
-This workspace reserves the layout for a local MCP server and a desktop setup window.
+`@youknow/wallet` is a private workspace package reserved for a local MCP server and a desktop setup window.
 It has no executable, installer or dependencies yet.
 
 The planned setup lets a user select their Coinbase CDP credentials in a native file picker.
 The desktop service handles import and removal through the OS credential store. Credentials
 stay out of the chat, MCP arguments, logs, project files and the [market server](../docs/specs/mcp.md).
 
-An agent client such as Codex or Claude Code will launch the bridge over stdio without a plugin.
-The bridge will call the market over HTTPS and use Coinbase CDP MCP locally through the wallet service.
+An agent client such as Codex or Claude Code will launch the local server over stdio without a plugin.
+The local server will call the market over HTTPS and use Coinbase CDP MCP locally through the wallet service.
 
 | Directory | Planned responsibility |
 | --- | --- |
