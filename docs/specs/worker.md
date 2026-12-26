@@ -153,7 +153,7 @@ checked again until the next start of the worker.
 2. One participant who cannot be paid, for example an address blocked by USDC, must not stop the others. After five
    failures that come from the contract or USDC, not from the node, the claim is marked `blocked` in memory and reported
    once as `claim_blocked`. A refused simulation and a mined transaction that has reverted both count. It is tried again
-   after a restart.
+   after a restart. When somebody else has made the payment, for example the participant, the problem is closed.
 3. There is no deadline: a participant can also claim directly at any time.
 
 ## 3. Prices
@@ -210,6 +210,13 @@ Only these findings mean that a round cannot be settled:
   counts only if both sets contain every feed of the round and were requested for exactly `start` and `end`, and every
   price in them has `prev_publish_time < second <= publish_time`. Pyth gives the same error for an incomplete answer or
   a price of another second, although the price exists.
+
+A 404 within 5 minutes after the boundary proves nothing, because the price may still come. The contract allows a void
+delay of only one minute.
+
+Stored prices go first. If the worker has both sets, it voids only when the simulation of `settleRound` with them is
+refused with one of the same three errors: the settlement may be waiting only for cheaper gas. If Hermes says now that a
+stored price came too late and the other set is missing, the worker does not void.
 
 `BadOraclePrice` includes a start price published at or after the end of the round. Until the void delay has passed, a
 refused settlement is only simulated again, at most every 15 seconds, and costs no gas.

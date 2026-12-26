@@ -216,9 +216,18 @@ it("gives up on a buyer who cannot be paid after five rejections, and pays the o
   expect((await next())?.key).toBe(refundKey(bob));
   expect(problems).toEqual([problem, problem]);
 
+  // The entry is still read, otherwise nobody would see that somebody else has paid.
   refunds.set(bob, "refunded");
   isPayoutReady = false;
   found = [closed({ payoutClaimed: true })];
   expect(await next()).toBeUndefined();
-  expect(finished).toEqual([1n]);
+  expect(finished).toEqual([]);
+  expect(open.all()).toHaveLength(1);
+
+  refunds.set(alice, "refunded");
+  for (let step = 0; step < 3; step++) {
+    expect(await next()).toBeUndefined();
+    expect(open.all()).toEqual([]);
+  }
+  expect(finished).toEqual([1n, 1n, 1n]);
 });

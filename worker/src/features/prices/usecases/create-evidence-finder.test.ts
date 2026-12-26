@@ -8,11 +8,11 @@ const sol: Hex = `0x${"5".repeat(64)}`;
 const SECOND = 1_000;
 const NOW = 50_000;
 
-const find = (answer: PriceAnswer, latest?: [string, number][]) =>
+const find = (answer: PriceAnswer, latest?: [string, number][], now = NOW) =>
   createEvidenceFinder({
     pricesAt: async () => answer,
     latestTimes: async () => latest && new Map(latest),
-  })([eth, sol], SECOND, NOW);
+  })([eth, sol], SECOND, now);
 const prices = (delay: number, prev = SECOND - 1): PriceAnswer => ({
   kind: "prices",
   data: ["0x01"],
@@ -34,6 +34,18 @@ it("believes a 404 only when the server has a current price of every feed", asyn
   expect((await find(missing, [[eth, NOW]])).kind).toBe("unclear");
   expect((await find(missing, [current[0] ?? ["", 0], [sol, NOW - 61]])).kind).toBe("unclear");
   expect((await find(missing)).kind).toBe("unclear");
+});
+
+it("does not take a 404 of the last five minutes for a missing price", async () => {
+  const current = (now: number): [string, number][] => [
+    [eth, now],
+    [sol, now],
+  ];
+  const kindAfter = async (delay: number) =>
+    (await find({ kind: "not found" }, current(SECOND + delay), SECOND + delay)).kind;
+  expect(await kindAfter(60)).toBe("unknown");
+  expect(await kindAfter(300)).toBe("unknown");
+  expect(await kindAfter(301)).toBe("none");
 });
 
 it("tells a late price from a usable one", async () => {

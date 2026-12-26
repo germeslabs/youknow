@@ -19,6 +19,8 @@ let evidence: { start: PriceEvidence; end: PriceEvidence };
 let stored: Set<string>;
 let saved: string[];
 let error: string | undefined;
+/** What the contract says about the stored prices, when it differs. */
+let storedError: string | undefined;
 let problems: Set<string>;
 
 beforeEach(() => {
@@ -27,15 +29,16 @@ beforeEach(() => {
   stored = new Set();
   saved = [];
   error = undefined;
+  storedError = undefined;
   problems = new Set();
 });
 
 const create = () =>
   createVoidCheck({
-    loadPrices: (_, _id, boundary) => (stored.has(boundary) ? ["0x01"] : undefined),
+    loadPrices: (_, _id, boundary) => (stored.has(boundary) ? ["0x02"] : undefined),
     findEvidence: async (_, second) => (second === 1_000 ? evidence.start : evidence.end),
     settlementFee: async () => 1n,
-    trial: { rejection: async () => error },
+    trial: { rejection: async (_, _id, { end }) => (end[0] === "0x02" ? storedError : error) },
     savePrices: (_, _id, boundary) => void saved.push(boundary),
     reportProblem: (code, _, isOpen) => {
       if (isOpen) problems.add(code);
@@ -56,6 +59,28 @@ it("does not believe that a price is missing when it was stored before", async (
   evidence.start = { kind: "none" };
   stored.add("start");
   expect(await isHopeless()).toBe(false);
+});
+
+it("tries the stored prices when the server says now that one of them came too late", async () => {
+  evidence.end = { kind: "late" };
+  stored = new Set(["start", "end"]);
+  expect(await isHopeless()).toBe(false);
+  storedError = "WrongFee";
+  expect(await isHopeless()).toBe(false);
+  storedError = "BadOraclePrice";
+  expect(await isHopeless()).toBe(true);
+
+  // Without the other boundary the contract cannot be asked.
+  stored = new Set(["end"]);
+  expect(await isHopeless()).toBe(false);
+});
+
+it("does not void when the contract refuses the new prices but takes the stored ones", async () => {
+  stored = new Set(["start", "end"]);
+  error = "BadOraclePrice";
+  expect(await isHopeless()).toBe(false);
+  storedError = "BadOraclePrice";
+  expect(await isHopeless()).toBe(true);
 });
 
 it("reports doubts and does not void because of an outage", async () => {

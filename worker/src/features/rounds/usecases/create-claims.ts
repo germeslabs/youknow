@@ -53,6 +53,7 @@ export function createClaims(deps: {
         for (const [index, item] of items.entries()) {
           const answer = answers[index];
           if (!answer) throw new Error("the contract gave fewer answers than questions");
+          forgetPaid(item, answer);
           const { end } = item.round;
           for (const { action, isRefund } of claimsOf(deployment, answer)) {
             ready.push({ action, end, isRefund });
@@ -102,19 +103,28 @@ export function createClaims(deps: {
     reportBlocked(key, reason);
   }
 
+  /** Somebody else has made the payment, for example the participant. The alert is over. */
+  function forgetPaid({ deployment, entry }: ClosedEntry, { refunds }: ClaimAnswer): void {
+    const paid = refunds
+      .filter(({ state }) => state === "refunded")
+      .map(({ buyer }) => refund(deployment, entry.id, buyer));
+    if (entry.payoutClaimed) paid.push(payOut(deployment, entry.id));
+    for (const { key } of paid) {
+      failures.delete(key);
+      if (blocked.delete(key)) reportProblem("claim_blocked", key, false);
+    }
+  }
+
   function reportBlocked(key: string, reason: string): void {
     reportProblem("claim_blocked", key, true, { reason });
   }
 
-  /** Paid out, scored and refunded to every buyer. A claim that nobody can receive counts as done. */
-  function isFinished({ deployment, entry, round }: ClosedEntry, answer: ClaimAnswer): boolean {
+  /** Paid out, scored and refunded to every buyer. An entry with a blocked claim is read on, to see when it is paid. */
+  function isFinished({ entry, round }: ClosedEntry, answer: ClaimAnswer): boolean {
     const hasScore = entry.status !== EntryStatus.Committed || round.status === RoundStatus.Voided;
-    const isPaidOut = entry.payoutClaimed || isBlocked(payOut(deployment, entry.id));
-    const done = answer.refunds.filter(
-      ({ buyer, state }) => state === "refunded" || isBlocked(refund(deployment, entry.id, buyer)),
-    );
+    const refunded = answer.refunds.filter(({ state }) => state === "refunded");
     // Fewer buyers than copies: the event reader will find the rest.
-    return hasScore && isPaidOut && BigInt(done.length) >= entry.sold;
+    return hasScore && entry.payoutClaimed && BigInt(refunded.length) >= entry.sold;
   }
 }
 

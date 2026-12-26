@@ -3,6 +3,8 @@ import { feedsOf, type Round } from "#/platform/chain/read-rounds";
 import type { FindEvidenceFn, SettlementTrial } from "../ports/price-evidence";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
 
+type Hex = `0x${string}`;
+
 const CHECK_EVERY_MS = 60_000;
 
 /**
@@ -25,7 +27,7 @@ export function createVoidCheck(deps: {
     deployment: Deployment,
     round: Round,
     boundary: "start" | "end",
-    data: `0x${string}`[],
+    data: Hex[],
   ) => void;
   reportProblem: (code: "price_unclear", subject: string, isOpen: boolean) => void;
   now: () => number;
@@ -58,19 +60,35 @@ export function createVoidCheck(deps: {
         subject,
         boundaries.some(({ evidence }) => evidence.kind === "unclear"),
       );
+      const stored = {
+        start: loadPrices(deployment, round, "start"),
+        end: loadPrices(deployment, round, "end"),
+      };
       const isMissing = boundaries.some(
         ({ name, evidence }) =>
-          evidence.kind === "late" ||
           // Prices that were stored once do exist, whatever the server says now.
-          (evidence.kind === "none" && !loadPrices(deployment, round, name)),
+          (evidence.kind === "none" || evidence.kind === "late") && !stored[name],
       );
       if (isMissing) return true;
+      const rejection = async (prices: { start: Hex[]; end: Hex[] }) => {
+        const fee = await settlementFee(deployment, prices, block.number);
+        return trial.rejection(deployment, round.id, { ...prices, fee }, block.number);
+      };
+      /** The settlement can be waiting only for cheaper gas, so the stored prices are tried before every other verdict. */
+      const areStoredRefused = async () => {
+        if (!stored.start || !stored.end) return true;
+        const error = await rejection({ start: stored.start, end: stored.end });
+        return error !== undefined && FINAL_ERRORS.has(error);
+      };
+      if (start.kind === "late" || end.kind === "late") {
+        // The server contradicts the stored prices. Only the contract can say which ones are right.
+        return stored.start !== undefined && stored.end !== undefined && areStoredRefused();
+      }
       if (start.kind !== "found" || end.kind !== "found") return false;
 
       const prices = { start: start.data, end: end.data };
-      const fee = await settlementFee(deployment, prices, block.number);
-      const error = await trial.rejection(deployment, round.id, { ...prices, fee }, block.number);
-      if (error !== undefined) return FINAL_ERRORS.has(error);
+      const error = await rejection(prices);
+      if (error !== undefined) return FINAL_ERRORS.has(error) && areStoredRefused();
       savePrices(deployment, round, "start", prices.start);
       savePrices(deployment, round, "end", prices.end);
       return false;
