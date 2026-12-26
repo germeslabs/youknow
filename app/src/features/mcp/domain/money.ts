@@ -14,10 +14,22 @@ function refundOf(price: bigint, score: bigint): bigint {
 	return price - (product % SCORE_SCALE < 0n ? share - 1n : share);
 }
 
-/** The most a buyer can get back, the price included. */
-export function largestRefunds(price: bigint) {
+/** The score if every asset goes against the forecast: the mean over the assets, truncated like in the contract. */
+export function worstScore(probs: readonly number[]): bigint {
+	const sum = probs.reduce(
+		(total, probability) => total + assetScore(probability, probability < 5000),
+		0n,
+	);
+	return sum / BigInt(probs.length);
+}
+
+/** The most a buyer can get back, the price included. Without `probs`, for a forecast nobody has seen yet. */
+export function largestRefunds(
+	price: bigint,
+	probs: readonly number[] = [MAX_PROBABILITY],
+) {
 	return {
-		afterMiss: refundOf(price, assetScore(MAX_PROBABILITY, false)),
+		afterMiss: refundOf(price, worstScore(probs)),
 		ifNotRevealed: refundOf(price, UNREVEALED_SCORE),
 	};
 }

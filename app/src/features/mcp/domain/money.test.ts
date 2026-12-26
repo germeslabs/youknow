@@ -5,6 +5,7 @@ import {
 	formatTime,
 	formatUsdc,
 	largestRefunds,
+	worstScore,
 } from "./money";
 
 it("computes the refunds of contract.md", () => {
@@ -17,6 +18,23 @@ it("computes the refunds of contract.md", () => {
 it("rounds in favour of the buyer, like the contract", () => {
 	// The seller's share is floor(5 * -1.504) = -8.
 	expect(largestRefunds(5n).afterMiss).toBe(13n);
+});
+
+it.each([
+	["one sure asset", [8000], -15_040_000_000n],
+	["the same on the other side", [2000], -15_040_000_000n],
+	["no opinion", [5000], 0n],
+	["the mean of two assets", [6200, 4900], -3_601_000_000n],
+	["a mean that is not whole", [5001, 5000, 5000], -334_533_453n],
+])("finds the worst score of %s", (_, probs, score) => {
+	expect(worstScore(probs)).toBe(score);
+});
+
+it("computes the largest refund of one forecast", () => {
+	expect(largestRefunds(1_000_000n, [6200, 4900])).toEqual({
+		afterMiss: 1_360_100n,
+		ifNotRevealed: 2_600_000n,
+	});
 });
 
 it("locks 1.6 of the price for every copy", () => {

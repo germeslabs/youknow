@@ -1,4 +1,4 @@
-import type { Deployment } from "@youknow/shared";
+import { type Deployment, MIN_SALE_PRICE, PRICE_STEP } from "@youknow/shared";
 import {
 	conflict,
 	notFound,
@@ -60,7 +60,7 @@ export async function loadOrder(
 	const deployment = servedMarket({ findMarket }, order);
 	if (order.kind === "commit" && !hasValidPrice(order))
 		throw validation(
-			"The price must be above zero and a multiple of 5 base units",
+			`The price must be a multiple of ${PRICE_STEP} and at least ${MIN_SALE_PRICE} base units: 1 USDC is 1000000`,
 			"payments.bad_price",
 		);
 	if (order.kind === "commit" && !hasValidCollateral(order))
