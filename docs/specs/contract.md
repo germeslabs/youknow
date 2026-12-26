@@ -339,5 +339,5 @@ Each stage is a separate pull request.
 2. Foundry project, contract interfaces and the score library. The app can build against the ABI from here.
 3. Rounds, commits and purchases with `approve`.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
-5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path.
+5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path. With every function in place, the market is declared as `contract YouKnowMarket is IYouKnowMarket`, so the compiler checks the complete interface, including return types.
 6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
