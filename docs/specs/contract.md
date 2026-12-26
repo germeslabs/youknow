@@ -1,6 +1,6 @@
 # Forecast market contract
 
-Status: draft, waiting for approval.
+Status: approved.
 
 The contract, `YouKnowMarket`, runs forecast rounds, holds buyers' payments and sellers' collateral in USDC, scores revealed forecasts against oracle prices and pays both sides.
 
@@ -244,7 +244,7 @@ It marks the pair as accounted before the transfer. USDC does not distinguish a 
 
 ## 10. Errors
 
-Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `ZeroAddress` applies to each of the three constructor arguments. `NotBuyer` means the address has no purchase of this entry. In `openRound`, a zero feed in the basket gives `BadBasket`, checked before `BenchmarkInBasket`. On the signed paths the order is `NotRelayer`, then the row for the commit or the purchase, then `AuthorizationTooLong`, then the USDC transfer.
+Besides the errors below, a call can fail with OpenZeppelin's `ReentrancyGuardReentrantCall()` and `SafeERC20FailedOperation(address token)`, which are not part of the market interface. Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `ZeroAddress` applies to each of the three constructor arguments. `NotBuyer` means the address has no purchase of this entry. In `openRound`, a zero feed in the basket gives `BadBasket`, checked before `BenchmarkInBasket`. On the signed paths the order is `NotRelayer`, then the row for the commit or the purchase, then `AuthorizationTooLong`, then the USDC transfer.
 
 | Where | Errors |
 | --- | --- |
