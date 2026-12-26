@@ -24,15 +24,18 @@ For payment, show `50000` as 0.05 USDC, disclose maximum loss and the market's r
 
 Keep the signer child short-lived with a fresh environment. Test lock, policy revision change, disconnect and timeout before and during the call. Discard late results after cancellation. Separate signature creation from submission. W14 and W15 own the latter.
 
-## Implementation notes
+## Acceptance tests
 
-The one-use gate is the Rust library [`approval`](../../../wallet/desktop/crates/approval/README.md). The coordinator sends
-three kinds of requests to the host: ask, withdraw and sign.
+- [ ] Cancellation, timeout, profile switch, disconnect, policy or order changes and replay cannot produce a signature. Agent tools cannot approve. Enforce the owner-presence decision from the isolation tests.
+- [ ] Rust supplies the Wallet Secret only to the approved short-lived child. No YouKnow TypeScript process receives CDP credentials. Restrict it to the verified typed data or reconstructed opening message. Close pipes, terminate the child and clear buffers on every exit path.
+- [ ] In the TypeScript Wallet Service, use `viem` to verify the recovered address and required signature format, including 65 bytes, low-s and v of 27 or 28 for EOA payment. Return signatures only to the service in memory. Test both paths with synthetic fixtures.
 
-- The coordinator sends the approved fields, never typed data or a text. The host builds both itself, so the owner signs
-  what the window showed. The formats are in [`approvals.json`](../../../wallet/tests/vectors/approvals.json).
-- To sign, the coordinator repeats the whole request, made again from the second check. The host compares every field and
-  uses the approval up in the same step, so there is no separate call to use it up.
+## Desktop host
+
+The one-use gate is the Rust library [`approval`](../../../wallet/desktop/crates/approval/README.md), the window is in
+`wallet/desktop/src-tauri/src/consent/`. The coordinator asks, withdraws and signs, always with fields and never with a ready
+text. The formats and the refusals are in [`approvals.json`](../../../wallet/tests/vectors/approvals.json).
+
 - A changed order is `order_mismatch`. A changed caller, generation, policy or deadline, a repeat and a withdrawn request
   are `cancelled`. Too late is `consent_expired`.
 - The page of the main window announces the first waiting request, and its button opens the consent window. Requests wait in
@@ -49,12 +52,6 @@ three kinds of requests to the host: ask, withdraw and sign.
 To see it, in `wallet/`: `pnpm build:window`, then in `wallet/desktop/`
 `YOUKNOW_WALLET_ASK=pay cargo run -p youknow-wallet-desktop --features simulation,tauri/custom-protocol`, or `open` instead
 of `pay`.
-
-## Acceptance tests
-
-- [ ] Cancellation, timeout, profile switch, disconnect, policy or order changes and replay cannot produce a signature. Agent tools cannot approve. Enforce the owner-presence decision from the isolation tests.
-- [ ] Rust supplies the Wallet Secret only to the approved short-lived child. No YouKnow TypeScript process receives CDP credentials. Restrict it to the verified typed data or reconstructed opening message. Close pipes, terminate the child and clear buffers on every exit path.
-- [ ] In the TypeScript Wallet Service, use `viem` to verify the recovered address and required signature format, including 65 bytes, low-s and v of 27 or 28 for EOA payment. Return signatures only to the service in memory. Test both paths with synthetic fixtures.
 
 ## Implementation handoff
 
