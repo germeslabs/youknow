@@ -139,9 +139,14 @@ function CatalogScreen() {
 			title="Components"
 			description="Try the shared UI components in one place."
 		>
-			<Link href="/ui-kit/landing" className="justify-self-start font-medium">
-				Landing examples <Icon name="arrow-up-right" className="inline" />
-			</Link>
+			<div className="flex flex-wrap gap-x-6 gap-y-2 font-medium">
+				<Link href="/ui-kit/landing">
+					Landing examples <Icon name="arrow-up-right" className="inline" />
+				</Link>
+				<Link href="/ui-kit/compare">
+					Compare prototypes <Icon name="arrow-up-right" className="inline" />
+				</Link>
+			</div>
 			<nav
 				id="groups"
 				aria-label="Component groups"
