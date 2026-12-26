@@ -80,6 +80,9 @@ pub struct Status {
     pub staged: Option<u64>,
     /// Parts of an old or a failed import are still in the store. The next call tries again.
     pub has_leftovers: bool,
+    /// The store works, but a part of the active set is missing or damaged. A new import replaces the set, and
+    /// [`Vault::erase`] deletes it. Only [`Vault::reopen`] checks this.
+    pub is_damaged: bool,
 }
 
 pub struct Vault<S> {
@@ -98,8 +101,8 @@ impl<S: SecretItems> Vault<S> {
         Ok(self.store.probe()?)
     }
 
-    /// Call it when the service starts and after an unlock. Finishes what was interrupted and checks that the active set
-    /// is complete.
+    /// Call it when the service starts and after an unlock. Finishes what was interrupted and checks whether the active
+    /// set is complete.
     pub fn reopen(&mut self) -> Outcome<Status> {
         self.store.probe()?;
         let mut manifest = self.load()?;
@@ -111,10 +114,14 @@ impl<S: SecretItems> Vault<S> {
         if manifest.is_erasing {
             cleaned?;
         }
-        if let Some(active) = &manifest.active {
-            self.read_all(active.generation)?;
-        }
-        Ok(manifest.status())
+        let is_damaged = match &manifest.active {
+            Some(active) => !self.is_whole(active.generation)?,
+            None => false,
+        };
+        Ok(Status {
+            is_damaged,
+            ..manifest.status()
+        })
     }
 
     /// Saves a complete set next to the active one and reads it back. An earlier staged set is dropped. The returned
@@ -321,6 +328,17 @@ impl<S: SecretItems> Vault<S> {
         })
     }
 
+    /// An error means that the store does not work, which says nothing about the set.
+    fn is_whole(&self, generation: u64) -> Outcome<bool> {
+        let mut is_whole = true;
+        for part in Part::ALL {
+            let name = self.scope.part(generation, part);
+            let stored = self.store.get(&name)?;
+            is_whole &= stored.is_some_and(|sealed| open(&name, &sealed).is_some());
+        }
+        Ok(is_whole)
+    }
+
     fn read_api_key(&self, generation: u64) -> Outcome<ApiKeySecret> {
         Ok(ApiKeySecret {
             key_id: self.read_part(generation, Part::KeyId)?,
@@ -431,6 +449,7 @@ impl Manifest {
                 .filter(|staged| staged.is_complete)
                 .map(|staged| staged.generation),
             has_leftovers: !self.leftovers.is_empty(),
+            is_damaged: false,
         }
     }
 

@@ -67,7 +67,7 @@ Every use reads the store again. A locked store is `wallet_locked`. Refused acce
 
 | Request of the service | What happens |
 | --- | --- |
-| `credential_state` | `reopen`, then the active and the staged generation |
+| `credential_state` | `reopen`, then the active and the staged generation, and whether the active set is damaged |
 | `import_credentials` | Checks that the store can be used, asks for the files, then `stage` |
 | `commit_credentials` | `commit` with the address |
 | `erase_credentials` | Deletes this one generation. That of the active set also deletes a staged one |
@@ -78,7 +78,7 @@ A wrong file is `invalid_request` for the service. The exact reason goes to the 
 
 The code that starts the Coinbase CLI gets a clone of `StoredCredentials` and borrows the credentials with `with_api_key` or `with_buyer_secrets`. Work with the store runs one at a time and outside the threads of the channel.
 
-If a part of the active set is damaged, `credential_state` is `storage_unavailable`, so the service does not know the generation. It then offers no import on the page and refuses a deletion, although a new import would repair the set. That way out is open, like the one for a damaged manifest.
+If a part of the active set is missing or damaged while the store works, `credential_state` still names the set and its address and says `isDamaged`. The service can then offer a new import, which replaces the set, or its deletion. A store that does not work is `storage_unavailable`, because it says nothing about the set. The same goes for a damaged manifest: without it nobody knows which generations exist, so neither an import nor a deletion can be complete.
 
 ### For W06, W07 and W08
 

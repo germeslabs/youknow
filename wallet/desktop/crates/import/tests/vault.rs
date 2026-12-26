@@ -330,6 +330,12 @@ fn a_closed_store_stops_everything_without_a_fallback() {
     }
 }
 
+fn damage_all(store: &MemoryStore) {
+    for part in ["key-id", "key-secret", "wallet-secret"] {
+        store.damage(&format!("/2/{part}"), Vec::clear);
+    }
+}
+
 #[test]
 fn a_missing_or_damaged_part_blocks_the_profile_until_a_new_import() {
     for part in ["key-id", "key-secret", "wallet-secret"] {
@@ -344,11 +350,23 @@ fn a_missing_or_damaged_part_blocks_the_profile_until_a_new_import() {
             let store = MemoryStore::default();
             import(&store, 1, address('a'));
             damage(&store);
-            assert_eq!(
-                vault(&store).reopen(),
-                Err(VaultError::StorageUnavailable),
-                "{part}"
-            );
+            let status = vault(&store).reopen().unwrap();
+            assert!(status.is_damaged, "{part}");
+            let active = Active {
+                generation: 1,
+                address: address('a'),
+            };
+            assert_eq!(status.active, Some(active));
+            // A store that does not work says nothing about the set.
+            for call in 0..5 {
+                store.fail_at(call, Fault::Fails(StoreError::Unavailable));
+                assert_eq!(
+                    vault(&store).reopen(),
+                    Err(VaultError::StorageUnavailable),
+                    "{part} {call}"
+                );
+                store.heal();
+            }
             assert_eq!(
                 has(&store, 1, 1),
                 Err(VaultError::StorageUnavailable),
@@ -357,6 +375,12 @@ fn a_missing_or_damaged_part_blocks_the_profile_until_a_new_import() {
             assert_eq!(import(&store, 2, address('b')), 2);
             assert_eq!(has(&store, 2, 2), Ok(true));
             assert_only(&store, &[2], part);
+            assert!(!vault(&store).reopen().unwrap().is_damaged);
+
+            damage_all(&store);
+            assert!(vault(&store).reopen().unwrap().is_damaged);
+            vault(&store).erase_generation(2).unwrap();
+            assert_eq!(vault(&store).reopen(), Ok(Status::default()));
         }
     }
 }
