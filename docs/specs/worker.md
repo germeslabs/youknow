@@ -347,6 +347,7 @@ itself has no rules about rounds or money.
    (*proposed*) and simulates again on a fresh block: later than the first one, not older than any block the worker has
    seen, and at most 10 seconds behind the server clock (*proposed*). At that same block it first reads `accounted`
    again. If it is true, rule 3 applies. Otherwise the payment becomes `failed` only if this simulation is rejected too.
+   `NonceNotForThisCommit` and `NonceReservedForCommits` are final at once: they depend only on the signed payment.
    Meanwhile other payments go on. Node errors and timeouts are not rejections, and the worker tries again. A `sent`
    payment never becomes `failed` because of a rejected simulation: an earlier attempt may still be mined. Its nonce
    must be used first; only rule 5 is an exception. After a revert or `superseded` the payment goes back to `queued`,
