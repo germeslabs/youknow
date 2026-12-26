@@ -1,0 +1,250 @@
+import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
+import { createClient, custom, encodeFunctionData, type Hex, http } from "viem";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { createSqliteTransactionStore } from "#/features/transactions/adapters/sqlite-transaction-store";
+import { createViemWalletChain } from "#/features/transactions/adapters/viem-wallet-chain";
+import type { Action } from "#/features/transactions/domain/transaction";
+import type { WalletChain } from "#/features/transactions/ports/chain";
+import { type ChooseActionFn, createSender } from "#/features/transactions/usecases/create-sender";
+import { CHAIN_ID, type LocalChain, organizer, relayer, startLocalChain } from "./local-chain";
+
+const GWEI = 10n ** 9n;
+let local: LocalChain;
+let db: SqliteDatabase;
+let clockOffset: number;
+/** What happens to a broadcast: it reaches the node, or it is lost and the worker sees a success. */
+let network: "works" | "loses transactions";
+let broadcasts: Hex[];
+let events: string[];
+let problems: Set<string>;
+
+beforeEach(async () => {
+  local = await startLocalChain();
+  db = openDatabase();
+  clockOffset = 0;
+  network = "works";
+  broadcasts = [];
+  events = [];
+  problems = new Set();
+}, 20_000);
+afterEach(async () => {
+  db.close();
+  await local.stop();
+});
+
+const now = () => Date.now() + clockOffset;
+
+/** Moves the worker's clock and the chain forward together. */
+async function passTime(ms: number) {
+  clockOffset += ms;
+  await local.client.setNextBlockTimestamp({ timestamp: BigInt(Math.floor(now() / 1000)) });
+  await local.client.mine({ blocks: 1 });
+}
+
+function connect(): WalletChain {
+  const node = http(local.url, { retryCount: 0 })({});
+  const client = createClient({
+    cacheTime: 0,
+    transport: custom(
+      {
+        request: async ({ method, params }) => {
+          if (method === "eth_sendRawTransaction") {
+            broadcasts.push(params[0]);
+            if (network === "loses transactions") return `0x${"0".repeat(64)}`;
+          }
+          return node.request({ method, params });
+        },
+      },
+      { retryCount: 0 },
+    ),
+  });
+  return createViemWalletChain({
+    client,
+    chainId: CHAIN_ID,
+    account: organizer,
+    errorAbi: local.market.abi,
+  });
+}
+
+/** A worker process: a new one knows only what is in the database and on the chain. */
+function startWorker(chooseAction: ChooseActionFn, chain = connect()) {
+  return createSender({
+    chain,
+    store: createSqliteTransactionStore({
+      db,
+      chainId: CHAIN_ID,
+      wallet: chain.address,
+      holdsLease: () => true,
+    }),
+    problems: {
+      report: (code) => void problems.add(code),
+      clear: (code) => void problems.delete(code),
+    },
+    chooseAction,
+    maxFeePerGas: 100n * GWEI,
+    now,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    onEvent: (message, { reason }) => void events.push(reason ? `${message}: ${reason}` : message),
+    timing: { receiptPollMs: 20, receiptWaitMs: 200 },
+  });
+}
+
+const roundCount = (blockNumber?: bigint) =>
+  local.client.readContract({
+    ...local.market,
+    functionName: "roundCount",
+    ...(blockNumber === undefined ? {} : { blockNumber }),
+  });
+
+function openRound(start: number, key = `open:${local.market.address}:${start}:3300`): Action {
+  const eth: Hex = `0x${"11".repeat(32)}`;
+  const dollar: Hex = `0x${"00".repeat(32)}`;
+  return {
+    key,
+    call: {
+      to: local.market.address,
+      value: 0n,
+      data: encodeFunctionData({
+        abi: local.market.abi,
+        functionName: "openRound",
+        args: [BigInt(start), 3300n, [eth], dollar, 3600n, 21600n],
+      }),
+    },
+    doneErrors: [],
+    urgent: false,
+  };
+}
+
+/** The rule that the worker will use: open a round only when the contract does not have it. */
+const openMissingRound: ChooseActionFn = async ({ block, isDelayed }) => {
+  const action = openRound(Math.floor(now() / 1000) + 7200, "open:the-round");
+  if (isDelayed(action.key) || (await roundCount(block.number)) !== 0n) return undefined;
+  return action;
+};
+
+const states = () =>
+  db
+    .prepare("SELECT state FROM transactions ORDER BY rowid")
+    .all()
+    .map((row) => row.state);
+
+it("opens a round once, however many steps follow", async () => {
+  const step = startWorker(openMissingRound);
+  for (let i = 0; i < 4; i++) await step();
+
+  expect(await roundCount()).toBe(1n);
+  expect(states()).toEqual(["succeeded"]);
+});
+
+const crash = () => Promise.reject(new Error("the process was killed"));
+it.each<[string, (chain: WalletChain) => Partial<WalletChain>, boolean]>([
+  ["before the bytes are stored", () => ({ sign: crash }), false],
+  ["after storing, before the broadcast", () => ({ broadcast: crash, receipt: crash }), false],
+  ["after the broadcast, before the receipt", () => ({ receipt: crash }), true],
+])("has exactly one round after a restart when it is killed %s", async (_when, broken, isMined) => {
+  const chain = connect();
+  await expect(startWorker(openMissingRound, { ...chain, ...broken(chain) })()).rejects.toThrow(
+    "the process was killed",
+  );
+  expect(await roundCount()).toBe(isMined ? 1n : 0n);
+
+  const restarted = startWorker(openMissingRound);
+  for (let i = 0; i < 4; i++) await restarted();
+
+  expect(await roundCount()).toBe(1n);
+  expect(states()).toEqual(["succeeded"]);
+});
+
+it("replaces a transaction that is not mined with a higher fee, and the node accepts it", async () => {
+  const step = startWorker(openMissingRound);
+  // The first attempt waits in the node, so the second one is a real replacement.
+  await local.client.setAutomine(false);
+  await step();
+  expect(states()).toEqual(["open"]);
+
+  // A block without the waiting transaction: its fee is below the new base fee.
+  await local.client.setNextBlockBaseFeePerGas({ baseFeePerGas: 20n * GWEI });
+  await passTime(61_000);
+  expect(await roundCount()).toBe(0n);
+  await step();
+  expect(states()).toEqual(["open", "open"]);
+  expect(events.filter((event) => event.includes("did not confirm"))).toEqual([]);
+
+  await local.client.mine({ blocks: 1 });
+  await step();
+  expect(states()).toEqual(["replaced", "succeeded"]);
+  expect(await roundCount()).toBe(1n);
+});
+
+it("raises the fee at most five times, and any attempt can still be mined", async () => {
+  network = "loses transactions";
+  const step = startWorker(openMissingRound);
+  await step();
+  for (let i = 0; i < 8; i++) {
+    await passTime(61_000);
+    await step();
+  }
+  const attempts = [...new Set(broadcasts)];
+  expect(attempts).toHaveLength(6);
+  expect(problems).toContain("transaction_stuck");
+
+  await local.client.sendRawTransaction({ serializedTransaction: attempts[1] ?? "0x" });
+  await step();
+  expect(states()).toEqual([
+    "replaced",
+    "succeeded",
+    "replaced",
+    "replaced",
+    "replaced",
+    "replaced",
+  ]);
+  expect(problems).toEqual(new Set());
+  expect(await roundCount()).toBe(1n);
+});
+
+it("goes on after somebody else used the nonce of its transaction", async () => {
+  network = "loses transactions";
+  const step = startWorker(openMissingRound);
+  await step();
+  await local.client.sendTransaction({ to: relayer.address, value: 1n });
+  network = "works";
+
+  await step();
+  await passTime(61_000);
+  await step();
+  expect(states()).toEqual(["superseded"]);
+  expect(problems).toContain("foreign_transaction");
+
+  await step();
+  expect(states()).toEqual(["superseded", "succeeded"]);
+  expect(await roundCount()).toBe(1n);
+});
+
+it("names the error of the contract and broadcasts nothing", async () => {
+  const past = Math.floor(now() / 1000) - 60;
+  await startWorker(async () => openRound(past))();
+
+  expect(events).toEqual(["rejected before sending: BadSchedule"]);
+  expect(broadcasts).toEqual([]);
+});
+
+it("keeps call data and signed bytes out of error texts", async () => {
+  const chain = connect();
+  const { call } = openRound(Math.floor(now() / 1000) + 7200);
+  const fees = { maxFeePerGas: 1n, maxPriorityFeePerGas: 1n };
+  const { signedBytes } = await chain.sign({ ...call, nonce: 0, gas: 500_000n, fees });
+
+  const refused = await chain.broadcast(signedBytes).catch((error: unknown) => error);
+  await local.stop();
+  const unreachable = await Promise.all([
+    chain.broadcast(signedBytes).catch((error: unknown) => error),
+    chain.simulate(call, 1n).catch((error: unknown) => error),
+  ]);
+
+  for (const error of [refused, ...unreachable]) {
+    expect(error).toBeInstanceOf(Error);
+    const text = `${(error as Error).stack} ${JSON.stringify(error)} ${String((error as Error).cause)}`;
+    expect(text).not.toContain(signedBytes.slice(2, 80));
+    expect(text).not.toContain(call.data.slice(2, 80));
+  }
+});

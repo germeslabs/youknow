@@ -1,8 +1,7 @@
 # youknow worker
 
 The background process that will run the market. For now it is a skeleton: four loops start, do nothing and record that
-they are alive. The rules of the transaction queue are written and tested,
-but not connected: there are no contract calls, prices or transactions yet.
+they are alive. The transaction queue is written and tested, but not connected: nothing is sent yet.
 
 Run from the repository root, with Node 24:
 
@@ -44,6 +43,15 @@ pnpm check       # oxfmt and oxlint (check:fix to apply)
 pnpm typecheck
 pnpm test        # builds first: one test runs the built file
 pnpm validate    # all of the above, as in CI
+pnpm test:chain  # tests against a local Anvil node; CI runs them in their own job
+```
+
+`test:chain` needs [Foundry](https://getfoundry.sh) and a compiled contract. Before the first run and after a change to
+the contract:
+
+```sh
+git submodule update --init --recursive
+(cd contracts && forge build)
 ```
 
 The image is built from the repository root, because it needs `shared/`: `docker build -f worker/Dockerfile .`
