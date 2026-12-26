@@ -143,3 +143,5 @@ jobs:
       - run: forge build
         working-directory: contracts
       - run: pnpm --filter @youknow/worker test:chain
+      # The site next to the real worker, with one database.
+      - run: pnpm --filter @youknow/app test:chain

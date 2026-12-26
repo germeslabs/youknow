@@ -41,12 +41,12 @@ check "$all" 2>.git/missing-parent.log
 check "" README.md docs/specs/site.md .claude/example.sh LICENSE worker/README.md
 check "$all" .github/PULL_REQUEST_TEMPLATE.md
 check "$all" .github/workflows/check.yml
-check "changed" app/src/page.tsx docs/notes.md
-check "changed site-image" app/next.config.ts
+check "changed worker-chain" app/src/page.tsx docs/notes.md
+check "changed worker-chain site-image" app/next.config.ts
 check "changed site-image" deploy/Dockerfile
 check "changed site-image" docs/design/journey.html
 check "changed site-image" app/public/journey.html
-check "changed site-image" app/package.json
+check "changed worker-chain site-image" app/package.json
 check "changed worker-chain site-image worker-image" worker/package.json
 check "changed worker-chain site-image worker-image" package.json
 check "changed worker-chain site-image worker-image" pnpm-lock.yaml
