@@ -102,6 +102,13 @@ interface IYouKnowMarket is IYouKnowMarketTypes {
         pure
         returns (bytes32);
 
+    /// @return The nonce a seller's USDC authorization must carry to pay for exactly this commit.
+    /// It starts with `COMMIT_NONCE_TAG`.
+    function commitNonceOf(uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral)
+        external
+        view
+        returns (bytes32);
+
     /// @return The seller's share of one copy: positive is earned, negative is lost from the collateral.
     function sellerShare(uint256 price, int256 score) external pure returns (int256);
 
@@ -138,4 +145,7 @@ interface IYouKnowMarket is IYouKnowMarketTypes {
     function MIN_PROBABILITY() external view returns (uint16);
 
     function MAX_PROBABILITY() external view returns (uint16);
+
+    /// @return First 8 bytes of every commit nonce. A purchase cannot be paid with a nonce that starts with them.
+    function COMMIT_NONCE_TAG() external view returns (bytes8);
 }

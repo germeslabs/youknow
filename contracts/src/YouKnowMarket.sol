@@ -48,6 +48,10 @@ contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
     uint16 public constant MIN_PROBABILITY = ForecastScore.MIN_PROBABILITY;
     uint16 public constant MAX_PROBABILITY = ForecastScore.MAX_PROBABILITY;
 
+    /// @notice First 8 bytes of the nonce of every signed commit. A nonce that starts with them pays
+    /// for a commit only.
+    bytes8 public constant COMMIT_NONCE_TAG = bytes8(keccak256("YouKnowMarket.commit"));
+
     /// @dev Type hash of USDC's EIP-3009 transfer authorization.
     bytes32 private constant TRANSFER_WITH_AUTHORIZATION_TYPEHASH = keccak256(
         "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
@@ -222,7 +226,9 @@ contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
 
     /// @notice Same as `commitForecast`, paid with a USDC authorization signed by the seller.
     /// Relayer only. The seller is `auth.from`; the market sets the payee and the amount itself.
-    /// @dev The authorization must expire by the round start, so that one the market rejected
+    /// @dev The authorization's nonce must be `commitNonceOf` of these arguments: the seller signs for this
+    /// round, forecast, price and collateral, and the payment cannot pay for any other commit.
+    /// The authorization must also expire by the round start, so that one the market rejected
     /// cannot be used after the round has started.
     function commitForecastWithAuthorization(
         uint256 roundId,
@@ -233,14 +239,18 @@ contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
     ) external nonReentrant returns (uint256 entryId) {
         if (msg.sender != relayer) revert NotRelayer();
         entryId = _commit(auth.from, roundId, commitHash, price, collateral);
+        if (auth.nonce != commitNonceOf(roundId, commitHash, price, collateral)) revert NonceNotForThisCommit();
         _collect(auth, collateral, _rounds[roundId].start);
     }
 
     /// @notice Same as `buyForecast`, paid with a USDC authorization signed by the buyer.
     /// Relayer only. The buyer is `auth.from`; the market sets the payee and the amount itself.
+    /// @dev The nonce is the client's own choice, except that it cannot start with `COMMIT_NONCE_TAG`:
+    /// an authorization signed for a commit does not pay for a purchase.
     function buyForecastWithAuthorization(uint256 entryId, Authorization calldata auth) external nonReentrant {
         if (msg.sender != relayer) revert NotRelayer();
         uint256 price = _buy(auth.from, entryId);
+        if (bytes8(auth.nonce) == COMMIT_NONCE_TAG) revert NonceReservedForCommits();
         _collect(auth, price, _rounds[_entries[entryId].roundId].start);
     }
 
@@ -406,6 +416,20 @@ contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
         returns (bytes32)
     {
         return keccak256(abi.encode(roundId, seller, probs, salt));
+    }
+
+    /// @notice Nonce that a USDC authorization must carry to pay for a commit by signature.
+    /// It is `COMMIT_NONCE_TAG` followed by the first 24 bytes of the hash of this chain, this market and
+    /// the whole order. The market takes it for this commit only and never for a purchase.
+    /// @dev A seller whose authorization was used outside the market signs a new one for a forecast
+    /// with a new salt, which gives a new commit hash and a new nonce.
+    function commitNonceOf(uint256 roundId, bytes32 commitHash, uint256 price, uint256 collateral)
+        public
+        view
+        returns (bytes32)
+    {
+        bytes32 order = keccak256(abi.encode(block.chainid, address(this), roundId, commitHash, price, collateral));
+        return bytes32(COMMIT_NONCE_TAG) | (order >> 64);
     }
 
     // ------------------------------------------------------------- Internal
@@ -619,7 +643,8 @@ contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
 
     /// @dev Pays the oracle and reads the prices of the round's feeds at its start and at its end.
     /// Rejects a wrong number of prices, a price that is not positive or is older than the requested
-    /// moment, and a feed whose exponent differs between the two moments.
+    /// moment, a start price published at or after the end, and a feed whose exponent differs between
+    /// the two moments.
     function _readPrices(Round storage round, bytes[] calldata startData, bytes[] calldata endData)
         internal
         returns (int64[] memory startValues, int64[] memory endValues, uint256 fee)
@@ -640,7 +665,8 @@ contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
     }
 
     /// @dev Takes the price values out of the oracle's answers. A feed is rejected first for a price
-    /// the market cannot use at either moment, and then for an exponent that changed in between.
+    /// the market cannot use at either moment, then for a start price that is not from before the end,
+    /// and then for an exponent that changed in between.
     function _acceptedValues(
         IPriceSource.Price[] memory startPrices,
         IPriceSource.Price[] memory endPrices,
@@ -651,6 +677,9 @@ contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
         endValues = new int64[](startPrices.length);
         for (uint256 feed = 0; feed < startPrices.length; ++feed) {
             if (!_usable(startPrices[feed], start) || !_usable(endPrices[feed], end)) revert BadOraclePrice(feed);
+            // A start price published at or after the end would be the end price as well: the feed was
+            // silent for the whole round, and the round is left to be voided.
+            if (startPrices[feed].publishTime >= end) revert BadOraclePrice(feed);
             if (startPrices[feed].expo != endPrices[feed].expo) revert ExpoMismatch(feed);
             startValues[feed] = startPrices[feed].price;
             endValues[feed] = endPrices[feed].price;
