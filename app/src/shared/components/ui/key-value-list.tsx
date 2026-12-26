@@ -2,7 +2,7 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-/** Facts about one thing: the name on the left, the value on the right. */
+/** Facts about one thing: the name on the left, the value on the right. A long name wraps before an amount does. */
 function KeyValueList({
 	items,
 	className,
@@ -18,8 +18,8 @@ function KeyValueList({
 		>
 			{items.map(({ label, value }) => (
 				<div key={label} className="flex min-w-0 justify-between gap-4">
-					<dt className="shrink-0 text-ink-soft">{label}</dt>
-					<dd className="min-w-0 text-right font-semibold wrap-anywhere">
+					<dt className="min-w-0 text-ink-soft">{label}</dt>
+					<dd className="min-w-1/2 text-right font-semibold wrap-anywhere">
 						{value}
 					</dd>
 				</div>
