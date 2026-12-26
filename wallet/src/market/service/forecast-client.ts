@@ -15,6 +15,8 @@ const codes: ReadonlyMap<string, ErrorCode> = new Map([
   ["envelopes.unknown_market", "not_found"],
   ["envelopes.unknown_entry", "not_found"],
   ["envelopes.not_bought", "not_bought"],
+  // Not a failure for a moment: each repeat would ask the owner again for nothing.
+  ["envelopes.not_stored", "not_delivered"],
 ]);
 
 /** Everything else in an answer, such as `summary` and the prepared `forecast`, is dropped here. */

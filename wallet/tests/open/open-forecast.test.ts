@@ -297,6 +297,94 @@ it("stops the window when the agent cancels", async () => {
   expect(sent).toEqual([]);
 });
 
+it("keeps the window while another call still waits for it", async () => {
+  const { open, host } = scene();
+  let agree = () => {};
+  host.decide = () =>
+    new Promise((resolve) => {
+      agree = () => resolve(ok(undefined));
+    });
+  const controller = new AbortController();
+  const first = open(caller, input, controller.signal);
+  const second = open(caller, input, never);
+  await vi.waitFor(() => expect(host.asked).toHaveLength(1));
+  controller.abort();
+  expect(await first).toEqual(refuse("cancelled"));
+  await settle();
+  expect(host.cancelled).toEqual([]);
+  agree();
+  expect(await second).toEqual(opened);
+  expect(host.asked).toHaveLength(1);
+});
+
+it("forgets an answer that nobody has fetched for five minutes", async () => {
+  const { open, host, endPause, sent } = scene();
+  const timers: { run: () => void; milliseconds: number | undefined }[] = [];
+  const timer = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+    run: () => void,
+    milliseconds?: number,
+  ) => {
+    timers.push({ run, milliseconds });
+    return { unref: () => {} };
+  }) as unknown as typeof setTimeout);
+  try {
+    let agree = () => {};
+    let asked = () => {};
+    const hasAsked = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    host.decide = () => {
+      asked();
+      return new Promise((resolve) => {
+        agree = () => resolve(ok(undefined));
+      });
+    };
+    const first = open(caller, input, never);
+    await hasAsked;
+    await endPause(15_000);
+    await first;
+    agree();
+    for (let turn = 0; turn < 50 && !timers.some((t) => t.milliseconds === 300_000); turn += 1)
+      await settle();
+    expect(sent).toHaveLength(1);
+    const forget = timers.find(({ milliseconds }) => milliseconds === 300_000);
+    expect(forget).toBeDefined();
+    forget?.run();
+  } finally {
+    timer.mockRestore();
+  }
+  void open(caller, input, never);
+  await vi.waitFor(() => expect(host.asked).toHaveLength(2));
+});
+
+describe("a node that fails after the owner has agreed", () => {
+  const failAfter = (parts: ReturnType<typeof scene>, failures: number) =>
+    parts.market.openForecast.mockImplementationOnce(async () => {
+      for (let count = 0; count < failures; count += 1)
+        parts.purchaseSnapshot.mockResolvedValueOnce(refuse("chain_unavailable"));
+      return ok(base.answer);
+    });
+
+  it("is asked again without a new consent", async () => {
+    const parts = scene();
+    failAfter(parts, 2);
+    const answer = parts.open(caller, input, never);
+    await parts.endPause(2_000);
+    await parts.endPause(2_000);
+    expect(await answer).toEqual(opened);
+    expect(parts.host.asked).toHaveLength(1);
+  });
+
+  it("is given up after three reads", async () => {
+    const parts = scene();
+    failAfter(parts, 3);
+    const answer = parts.open(caller, input, never);
+    await parts.endPause(2_000);
+    await parts.endPause(2_000);
+    expect(await answer).toEqual(refuse("chain_unavailable"));
+  });
+});
+
 it("sends nothing when another key has signed", async () => {
   const { open, host, sent } = scene();
   host.signer = signWith(stranger);

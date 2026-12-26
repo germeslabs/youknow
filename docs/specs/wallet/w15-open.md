@@ -61,14 +61,17 @@ signature of W02 no profile is given out, and the Coinbase part is still a stand
 3. `signOpening` of the coordinator (W12): the consent of the owner and a verified signature.
 4. Send entry, buyer, time and signature. A lost answer is asked for once more with the same signature, because this call
    only reads.
-5. Read the chain again and `verifyForecast`.
+5. Read the chain again and `verifyForecast`. A node that fails here is asked up to three times, because the owner has already
+   agreed.
 
 - **The owner needs longer than a call may take.** The local channel gives up after 25 seconds, and agent clients after about
   a minute. After 15 seconds the tool answers `wait` with `opensAt` in the past and `retryAfterSeconds` 5, and the work goes
   on. The next call for the same entry on the same connection joins it, so there is one window and one consent.
 - **Result.** It stays in memory for at most 5 minutes, is given once, and only to the connection that the owner has seen.
   The profile is read again first: after a disconnect nothing is shown.
-- **Stopping.** A cancelled call ends the window. When a connection closes between two calls, the service calls
+- **Forecast that was not delivered.** When the seller has not given the forecast to the market, the answer is `not_delivered`.
+  Asking again would only cost the owner another consent.
+- **Stopping.** A cancelled call ends the window, unless another call still waits for the same one. When a connection closes between two calls, the service calls
   `invalidate({ connectionId })` of the coordinator.
 
 ## Acceptance tests

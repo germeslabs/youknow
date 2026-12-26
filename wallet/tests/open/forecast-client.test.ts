@@ -127,6 +127,7 @@ it.each([
 
 it.each([
   ["envelopes.not_bought", "not_bought"],
+  ["envelopes.not_stored", "not_delivered"],
   ["envelopes.unknown_entry", "not_found"],
   ["envelopes.unknown_market", "not_found"],
 ])("translates %s and does not ask twice", async (code, expected) => {
