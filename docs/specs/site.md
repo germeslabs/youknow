@@ -71,7 +71,7 @@ One window with three steps. The person always sees which step they are at.
 
 | Step | Screen | What happens |
 | --- | --- | --- |
-| Look | `b1` | The note is sealed: the page never hints at the forecast. A table says what comes back if the seller was 60, 70 or 80% sure and right about both, one or none. Below it: how often the seller is right about each coin, what came back in each past hour and what the seller said then |
+| Look | `b1` | The note is sealed: the page never hints at the forecast. A table says what comes back if the seller was 60, 70 or 80% sure and right about every coin, some or none. Below it: how often the seller is right about each coin, what came back in each past hour and what the seller said then |
 | Wallet | `b2`, `x4` | Choose a wallet. Without one: three steps to get MetaMask. Wrong network: ask to switch to Base Sepolia |
 | No money | `x7` | Too little USDC: copy the address, open Circle's faucet, come back |
 | 1. Check | `b7` | Price now, range of what can come back, "You can't cancel it" |
@@ -140,7 +140,7 @@ badge, not of the page. It is never the only sign: the badge always has words.
 4. After a wrong or hidden forecast the main button leads to other sellers, after a good one to the next forecast of the
    same seller.
 5. Somebody who did not buy sees the same page about one copy. Its headline is about the seller, not about money: "Meridian
-   was right about both" (`g8`).
+   was right about every call" (`g8`).
 
 ## 5. Selling
 
