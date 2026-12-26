@@ -60,7 +60,15 @@ it("offers the wallet tools and names no tool that is missing", async () => {
   const client = await connect({});
   const { tools } = await client.listTools();
   const names = tools.map(({ name }) => name);
-  expect(names).toEqual(["get_rules", "list_rounds", "get_round", "setup_wallet", "get_wallet"]);
+  expect(names).toEqual([
+    "get_rules",
+    "list_rounds",
+    "get_round",
+    "setup_wallet",
+    "get_wallet",
+    "buy_forecast",
+    "get_purchase_status",
+  ]);
 
   const instructions = client.getInstructions() ?? "";
   // Codex is only sure to use this many.
