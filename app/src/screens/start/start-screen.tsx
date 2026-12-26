@@ -1,6 +1,7 @@
 import { roundTemplates } from "@youknow/shared";
 import { agents } from "#/widgets/ai-agents/agents";
 import { ConnectAgent } from "#/widgets/ai-agents/connect-agent";
+import { Ribbon } from "#/widgets/banknotes/ribbon";
 import { StakeSlider } from "#/widgets/banknotes/stake-slider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +15,7 @@ import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { example, stakes } from "./example";
 import { ExampleNote } from "./example-note";
-import { Figure, Ribbon } from "./figures";
+import { Figure } from "./figures";
 import { StartHeader } from "./start-header";
 
 const { demo, hour } = roundTemplates;
