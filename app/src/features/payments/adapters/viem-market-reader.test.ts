@@ -122,3 +122,31 @@ it("does not take a silent node for a refusal", async () => {
 		setup("0xef0100", silent).isSignedBy(deployment, await sign()),
 	).rejects.toMatchObject({ code: "chain.unavailable" });
 });
+
+it("asks to repeat when one server of the node knows the entry of a seller and another does not", async () => {
+	const load = (entry: object) => {
+		const readContract = async ({ functionName }: { functionName: string }) =>
+			functionName === "entryIdOf" ? 5n : entry;
+		return createViemMarketReader({
+			readContract,
+		} as unknown as ChainClient).loadEntryOf(deployment, 1n, address("1"));
+	};
+	const entry = {
+		status: 1,
+		roundId: 1n,
+		seller: address("1"),
+		commitHash: `0x${"7".repeat(64)}`,
+	};
+	expect(await load(entry)).toEqual({
+		entryId: 5n,
+		commitHash: entry.commitHash,
+	});
+	for (const change of [
+		{ status: 0 },
+		{ roundId: 2n },
+		{ seller: address("2") },
+	])
+		await expect(load({ ...entry, ...change })).rejects.toMatchObject({
+			code: "chain.behind",
+		});
+});
