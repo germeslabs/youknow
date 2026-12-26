@@ -5,7 +5,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const cardVariants = cva(
-	"grid min-w-0 content-start rounded-lg border text-ink *:min-w-0",
+	"grid min-w-0 grid-cols-[minmax(0,1fr)] content-start rounded-lg border text-ink wrap-break-word *:min-w-0",
 	{
 		variants: {
 			tone: {
