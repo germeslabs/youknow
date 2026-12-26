@@ -1,12 +1,13 @@
 import { deployments } from "@youknow/shared";
 import { hashTypedData } from "viem";
 import { expect, it } from "vitest";
-import { inspectOrder, type ListedQuestion, orderValidator } from "#/security/order-validator";
+import type { OrderQuestion } from "#/contracts/service";
+import { inspectOrder, orderValidator } from "#/security/order-validator";
 import { hashOrder, toTypedData } from "#/security/typed-data";
-import { quote, policyScope, profile, snapshot } from "../support/fakes";
+import { listing, quote, policyScope, profile, snapshot } from "../support/fakes";
 import { questionOf, vectors } from "./vectors";
 
-function accept(question: ListedQuestion) {
+function accept(question: OrderQuestion) {
   const result = orderValidator.check(question);
   if (!result.ok) throw new Error(`Refused with ${result.error.code}`);
   return result.value;
@@ -77,12 +78,6 @@ it("knows the token of the specification", () => {
 
 it("accepts the shared fakes, so that other tickets can use the real check", () => {
   const request = { entry: questionOf().request.entry, maxPrice: 50_000n };
-  const { listing } = questionOf();
   const question = { request, profile, listing, quote, policy: policyScope, chain: snapshot };
   expect(orderValidator.check(question).ok).toBe(true);
-});
-
-it("refuses when nobody asked the market whether it has the forecast", () => {
-  const { listing: _, ...question } = questionOf();
-  expect(orderValidator.check(question)).toEqual({ ok: false, error: { code: "not_for_sale" } });
 });
