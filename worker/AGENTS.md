@@ -23,6 +23,6 @@ Product code goes into `src/features/<slice>/` with the first slice, with the sa
    every network request a timeout.
 5. Name a variable with a key or token `*_PRIVATE_KEY`, `*_API_KEY` or `*_TOKEN`: `platform/config` then keeps its value
    out of the log. Still never log signed bytes, signatures, salts or unrevealed forecasts.
-6. Every package is bundled into `dist/main.js`, so all of them are `devDependencies`.
+6. Every package is bundled into `dist/`, so all of them are `devDependencies`.
 
 Run `pnpm validate` before finishing.

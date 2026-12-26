@@ -5,10 +5,16 @@ The `@youknow/shared` package: everything the contracts, site, MCP and worker mu
 `src/db/` opens the SQLite database and defines its tables, once for the site and the worker. Import it as
 `@youknow/shared/db`, on the server only. The queries stay in `app/` and `worker/`.
 
+`src/abi/you-know-market.ts` is the ABI of the market. After a change in the contract interface, run `forge build` in
+`contracts/` and then `pnpm --filter @youknow/shared abi`. CI fails when this is forgotten.
+
+`src/deployments.json` lists the deployed markets, and `current` is the address of the one that gets new rounds. The contract
+deployment adds a row with `chainId`, `market`, `deployBlock`, `usdc` and `priceSource`. While the list is empty, the worker
+reads nothing.
+
 Planned contents:
 
-- `abi/`: the ABI of each contract version, exported from the build, never copied by hand
-- `deployments.json`, `feeds.json`, `rounds.json`, `sellers.json`: addresses, price feeds, round timing, test sellers
+- `feeds.json`, `rounds.json`, `sellers.json`: price feeds, round timing, test sellers
 - `src/`: envelope hash, signature text, round phases, seller metrics
 - `test/`: reference examples as tests
 

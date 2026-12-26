@@ -14,6 +14,7 @@ const CURVE_ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0
 const configSchema = z.object({
   SQLITE_PATH: z.string(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  BASE_SEPOLIA_RPC_URL: z.url({ protocol: /^https?$/ }).default("https://sepolia.base.org"),
   ORGANIZER_PRIVATE_KEY: privateKeySchema.optional(),
   RELAYER_PRIVATE_KEY: privateKeySchema.optional(),
 });
@@ -29,6 +30,8 @@ export type PrivateKey = `0x${string}`;
 export type WorkerConfig = {
   sqlitePath: string;
   logLevel: "debug" | "info" | "warn" | "error";
+  /** May have a key inside, so never log it. */
+  rpcUrl: string;
   /** Not set: the worker sends no transactions. */
   walletKeys?: { organizer: PrivateKey; relayer: PrivateKey };
 };
@@ -58,6 +61,7 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
   return {
     sqlitePath: parsed.data.SQLITE_PATH,
     logLevel: parsed.data.LOG_LEVEL,
+    rpcUrl: parsed.data.BASE_SEPOLIA_RPC_URL,
     ...(organizer && relayer ? { walletKeys: { organizer, relayer } } : {}),
   };
 }

@@ -1,2 +1,2 @@
-// Intentionally empty: shared code is written during the hackathon. See ../README.md.
-export {};
+export { youKnowMarketAbi } from "./abi/you-know-market";
+export { type Deployment, type Deployments, deployments, parseDeployments } from "./deployments";
