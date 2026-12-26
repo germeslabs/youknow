@@ -49,6 +49,8 @@ export type Account = {
 	rightCalls: number;
 	/** Percent of right calls, 0 without calls. */
 	share: number;
+	/** The same calls by the symbol of the coin. */
+	coins: Map<string, { calls: number; rightCalls: number }>;
 };
 
 export type Market = {
@@ -94,6 +96,7 @@ export function toMarket(snapshot: MarketSnapshot): Market {
 			calls: 0,
 			rightCalls: 0,
 			share: 0,
+			coins: new Map(),
 		};
 		accounts.set(address, account);
 		return account;
@@ -108,10 +111,16 @@ export function toMarket(snapshot: MarketSnapshot): Market {
 			const seller = accountOf(entry.seller);
 			seller.entries.push(entry);
 			seller.sold.push(...entry.deals);
-			for (const right of callsOf(entry)) {
-				if (right === null) continue;
+			for (const [index, right] of callsOf(entry).entries()) {
+				const symbol = round.assets[index]?.symbol;
+				if (right === null || symbol === undefined) continue;
+				const coin = seller.coins.get(symbol) ?? { calls: 0, rightCalls: 0 };
+				seller.coins.set(symbol, coin);
 				seller.calls++;
-				if (right) seller.rightCalls++;
+				coin.calls++;
+				if (!right) continue;
+				seller.rightCalls++;
+				coin.rightCalls++;
 			}
 			for (const deal of entry.deals) accountOf(deal.buyer).bought.push(deal);
 		}
@@ -181,12 +190,15 @@ function shortName(name: string) {
 const shortAddress = (address: string) =>
 	`${address.slice(0, 6)}…${address.slice(-4)}`;
 
+/** From 45 to 55% the seller takes no side: docs/specs/backend.md, section 7. */
+const hasSide = (chance: number) => chance < 45 || chance > 55;
+
 /** For each coin whether the seller was right, null without a side or a result. */
 export function callsOf({ probs, score, round }: Entry): (boolean | null)[] {
 	if (!probs || score === null || round.isVoided) return [];
 	return probs.map((chance, index) => {
 		const up = round.assets[index]?.up ?? null;
-		return chance === 50 || up === null ? null : chance > 50 === up;
+		return up === null || !hasSide(chance) ? null : chance > 50 === up;
 	});
 }
 

@@ -15,6 +15,9 @@ const navItemVariants = cva(
 				/** In `BottomNavigation`, the icon above the text. */
 				stacked:
 					"min-h-[62px] flex-col justify-center gap-[3px] px-0.5 text-center text-[13px] leading-tight text-ink-soft focus-visible:-outline-offset-2 aria-[current=page]:text-ink aria-[current=page]:before:absolute aria-[current=page]:before:-top-px aria-[current=page]:before:h-[3px] aria-[current=page]:before:w-11 aria-[current=page]:before:rounded-b-[3px] aria-[current=page]:before:bg-ink",
+				/** In a compact `BottomNavigation`, text alone. */
+				compact:
+					"min-h-14 justify-center px-1 text-center decoration-2 underline-offset-8 hover:underline focus-visible:-outline-offset-2 aria-[current=page]:underline",
 			},
 		},
 		defaultVariants: { variant: "inline" },
