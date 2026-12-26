@@ -172,7 +172,14 @@ contract YouKnowMarketTest is Test, IYouKnowMarketTypes {
 
     function test_OpenRound_RejectsBadBasket() public {
         _expectBadBasket(new bytes32[](0));
-        _expectBadBasket(new bytes32[](17)); // too many, checked before the contents
+
+        // One asset more than the 16 outcome bits can hold. The feeds are real ones, so that only
+        // the limit can reject the basket.
+        bytes32[] memory tooMany = new bytes32[](17);
+        for (uint256 i = 0; i < 17; ++i) {
+            tooMany[i] = keccak256(abi.encode("feed", i));
+        }
+        _expectBadBasket(tooMany);
 
         bytes32[] memory duplicate = new bytes32[](3);
         duplicate[0] = ETH;
@@ -300,7 +307,8 @@ contract YouKnowMarketTest is Test, IYouKnowMarketTypes {
 
     function test_Commit_RejectsBadPrice() public {
         uint256 roundId = _openRound();
-        uint256[4] memory prices = [uint256(0), 4, 10_000_001, uint256(type(uint128).max) + 1];
+        // The last price is a multiple of 5 just above the uint128 range, so that only the range rejects it.
+        uint256[4] memory prices = [uint256(0), 4, 10_000_001, uint256(type(uint128).max) + 5];
         for (uint256 i = 0; i < prices.length; ++i) {
             vm.prank(seller);
             vm.expectRevert(BadPrice.selector);
