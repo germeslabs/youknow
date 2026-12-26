@@ -34,7 +34,7 @@ services:
       timeout: 5s
       start_period: 20s
 
-  # Off while it is a skeleton that does no work. Then remove `profiles`.
+  # Off until the market contract is deployed: it has nothing to do before. Then remove `profiles`.
   worker:
     <<: *common
     image: youknow-worker

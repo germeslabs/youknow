@@ -1,15 +1,15 @@
 import { type Deployment, EntryStatus, RoundStatus, youKnowMarketAbis } from "@youknow/shared";
 import { encodeFunctionData, type Log, parseAbi, parseEventLogs } from "viem";
-import type { ChainClient } from "#/platform/chain/client";
+import { type ChainClient, withSignal } from "#/platform/chain/client";
 import type { Hex, Payment } from "../domain/payment";
-import type { MarketChain } from "../ports/market-chain";
+import type { CheckReads, MarketChain } from "../ports/market-chain";
 
 const usdcAbi = parseAbi([
   "function authorizationState(address authorizer, bytes32 nonce) view returns (bool)",
 ]);
 
 export function createViemMarketChain(deps: {
-  client: Pick<ChainClient, "getBlock" | "getBalance" | "readContract">;
+  client: Pick<ChainClient, "getBlock" | "getBalance" | "readContract" | "request">;
   deployments: Deployment[];
   relayer: Hex | undefined;
 }): MarketChain {
@@ -24,13 +24,38 @@ export function createViemMarketChain(deps: {
     return { address: deployment.market, abi: youKnowMarketAbis[deployment.abi], deployment };
   }
 
+  const checkReads = (node: Pick<ChainClient, "getBlock" | "readContract">): CheckReads => ({
+    latestBlock: async () => {
+      const block = await node.getBlock({ blockTag: "latest" });
+      return { number: block.number, timestampMs: Number(block.timestamp) * 1000 };
+    },
+
+    isAccounted: (payment, blockNumber) => {
+      const { address, abi } = contractOf(payment);
+      return node.readContract({
+        address,
+        abi,
+        functionName: "accounted",
+        args: [payment.from, payment.nonce],
+        blockNumber,
+      });
+    },
+
+    isUsed: (payment, blockNumber) =>
+      node.readContract({
+        address: contractOf(payment).deployment.usdc,
+        abi: usdcAbi,
+        functionName: "authorizationState",
+        args: [payment.from, payment.nonce],
+        blockNumber,
+      }),
+  });
+
   return {
     knows: (payment) => find(payment) !== undefined,
 
-    latestBlock: async () => {
-      const block = await client.getBlock({ blockTag: "latest" });
-      return { number: block.number, timestampMs: Number(block.timestamp) * 1000 };
-    },
+    ...checkReads(client),
+    until: (signal) => checkReads(withSignal(client, signal)),
 
     relayerBalance: (blockNumber) => {
       if (!relayer) throw new Error("there is no relayer wallet");
@@ -63,26 +88,6 @@ export function createViemMarketChain(deps: {
       const { roundId, price, commitHash } = entry;
       return { roundId, seller: entry.seller.toLowerCase() as Hex, price, commitHash };
     },
-
-    isAccounted: (payment, blockNumber) => {
-      const { address, abi } = contractOf(payment);
-      return client.readContract({
-        address,
-        abi,
-        functionName: "accounted",
-        args: [payment.from, payment.nonce],
-        blockNumber,
-      });
-    },
-
-    isUsed: (payment, blockNumber) =>
-      client.readContract({
-        address: contractOf(payment).deployment.usdc,
-        abi: usdcAbi,
-        functionName: "authorizationState",
-        args: [payment.from, payment.nonce],
-        blockNumber,
-      }),
 
     encode: (payment) => {
       const { address: to, abi } = contractOf(payment);
