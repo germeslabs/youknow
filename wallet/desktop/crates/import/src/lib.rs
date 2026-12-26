@@ -3,12 +3,14 @@
 //!
 //! - [`source`] reads a selected file, [`parse`] turns its bytes into [`BuyerSecrets`]. Both treat a file as data only.
 //! - [`vault`] stages a set, reads it back, makes it the active one in a single write and removes the old one.
+//! - [`native`] does all this for the wallet service: it asks for the files and answers with a generation number.
 //! - [`store`] is what an adapter for macOS, Windows or Linux has to provide.
 //!
 //! No error, `Debug` output or state of this crate contains a credential, a file name or a file path. Only
 //! [`Secret::expose`] gives out the bytes.
 
 mod json;
+pub mod native;
 pub mod parse;
 mod secret;
 pub mod source;

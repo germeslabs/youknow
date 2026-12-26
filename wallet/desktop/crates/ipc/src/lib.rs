@@ -1,16 +1,13 @@
-//! The private channel between the agent process and the wallet service, version 1.
+//! What both private channels of the wallet share: frames, values and the place where agents connect.
 //!
-//! The other end is TypeScript, in `wallet/src/ipc/`. Both must accept and refuse the same messages. Nothing here knows
-//! Tauri, a store or a key: the service and the check of the peer are given from outside.
+//! The other ends are TypeScript, in `wallet/src/ipc/`. Nothing here knows Tauri, a store, a key or a message.
 
 mod endpoint;
 mod frames;
-mod protocol;
-mod server;
+mod shared;
 mod values;
 
-pub use endpoint::{BindError, Endpoint, Listener, run};
-pub use frames::{FrameError, MAX_FRAME_BYTES, encode_frame, read_frame};
-pub use protocol::*;
-pub use server::{Guard, PeerEvidence, WalletService, serve};
+pub use endpoint::{BindError, Endpoint, Listener, Peer};
+pub use frames::{FrameError, MAX_AGENT_FRAME, MAX_HOST_FRAME, encode_frame, read_frame};
+pub use shared::*;
 pub use values::*;

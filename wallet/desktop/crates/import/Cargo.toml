@@ -17,6 +17,9 @@ p256 = { version = "0.14", default-features = false, features = ["arithmetic", "
 sha2 = "0.11"
 subtle = "2"
 thiserror.workspace = true
+tokio.workspace = true
+youknow-wallet-host = { path = "../host" }
+youknow-wallet-ipc = { path = "../ipc" }
 zeroize = "1"
 
 [dev-dependencies]

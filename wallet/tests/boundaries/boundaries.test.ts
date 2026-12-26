@@ -1,22 +1,23 @@
 import { join } from "node:path";
 import { build } from "tsdown";
 import { describe, expect, it } from "vitest";
-import { boundaryPlugin, findViolations, targets } from "../../tooling/boundaries";
+import { boundaryPlugin, findViolations, type Target, targets } from "../../tooling/boundaries";
 
 const packageRoot = join(import.meta.dirname, "../..");
 const fixture = (name: string) => join(import.meta.dirname, "fixtures", name);
 
 /** Builds a fixture in memory with the plugin that guards the real build. */
-const bundle = (name: string) =>
+const bundle = (name: string, entry = "src/server/main.ts", target: Target = targets.agent) =>
   build({
     cwd: fixture(name),
     config: false,
-    entry: { agent: "src/server/main.ts" },
+    entry: { main: entry },
     platform: "node",
     dts: false,
     write: false,
     logLevel: "silent",
-    plugins: [boundaryPlugin(fixture(name), targets.agent)],
+    deps: { alwaysBundle: [/.*/], onlyBundle: false },
+    plugins: [boundaryPlugin(fixture(name), target)],
   });
 
 describe("this package", () => {
@@ -51,6 +52,30 @@ describe("a program that breaks the rules", () => {
       "service: src/wallet/service/main.ts imports node:child_process",
       "service: src/wallet/service/main.ts imports src/server/main.ts",
     ]);
+  });
+
+  it("cannot start a process through an allowed package", async () => {
+    expect(findViolations(fixture("process-in-package"), targets.agent)).toEqual([
+      "agent: src/server/main.ts imports @modelcontextprotocol/client/stdio",
+    ]);
+    expect(findViolations(fixture("process-in-package"), targets.service)).toEqual([
+      "service: src/wallet/main.ts imports @modelcontextprotocol/client/stdio",
+    ]);
+    // The build says so too, when only the sources were let through.
+    await expect(bundle("process-in-package")).rejects.toThrow(
+      /the bundle imports .*child_process/,
+    );
+    await expect(
+      bundle("process-in-package", "src/wallet/main.ts", targets.service),
+    ).rejects.toThrow(/the bundle imports .*child_process/);
+  });
+
+  it("cannot load a module past the imports, however the loader is named", () => {
+    const computed = (file: string) =>
+      `agent: src/server/${file}.ts imports a module whose name is computed`;
+    expect([...new Set(findViolations(fixture("loaders"), targets.agent))]).toEqual(
+      ["alias", "destructured", "element", "imported"].map(computed),
+    );
   });
 
   it("cannot be built", async () => {
