@@ -111,7 +111,11 @@ function createSenderLoops(deps: {
     {
       name: "organizer",
       intervalMs: 3_000,
-      step: createSenderStep({ ...common, account: organizer, chooseAction: rounds.organizer }),
+      step: createSenderStep({
+        ...common,
+        account: organizer,
+        chooseAction: firstAction([rounds.organizer, rounds.marks]),
+      }),
     },
     // Sends from the relayer wallet: payments, reveals, refunds and payouts.
     {

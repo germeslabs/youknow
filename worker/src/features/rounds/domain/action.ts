@@ -106,3 +106,17 @@ export function payOut(deployment: Deployment, entryId: bigint): RoundAction {
     urgent: false,
   };
 }
+
+export function markUnrevealed(deployment: Deployment, entryId: bigint): RoundAction {
+  const data = encodeFunctionData({
+    abi: youKnowMarketAbis[deployment.abi],
+    functionName: "markUnrevealed",
+    args: [entryId],
+  });
+  return {
+    key: `mark:${deployment.market}:${entryId}`,
+    call: { to: deployment.market, data, value: 0n },
+    doneErrors: ["AlreadyScored"],
+    urgent: false,
+  };
+}
