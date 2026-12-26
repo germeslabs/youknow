@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown && pnpm build:window",
-    "build:window": "vite build desktop",
+    "build:window": "vite build --config desktop/vite.config.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p desktop",
     "lint": "oxlint --type-aware",
     "format": "oxfmt --write",
