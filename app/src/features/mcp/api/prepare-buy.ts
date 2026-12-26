@@ -25,6 +25,10 @@ const output = z.object({
 		.array(z.string())
 		.optional()
 		.describe("What to compare yourself before signing. Refuse if it differs"),
+	now: z
+		.int()
+		.optional()
+		.describe("Time of the latest block. Missing once the payment is signed"),
 	largestRefundAfterMiss: z.string().optional(),
 	refundIfNotRevealed: z.string().optional(),
 	opensAt: z
@@ -70,7 +74,10 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 
 			const entry = toReference(picked.fields.entry);
 			const buyer = toHex(picked.fields.buyer);
-			const { hasBought, start } = await market.describePurchase(entry, buyer);
+			const { hasBought, start, now } = await market.describePurchase(
+				entry,
+				buyer,
+			);
 			if (hasBought)
 				return {
 					state: "done" as const,
@@ -78,6 +85,7 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 						"This wallet already has a copy of this forecast. There is nothing to pay.",
 					entry: formatReference(entry),
 					opensAt: Number(start),
+					now: Number(now),
 				};
 			const order = await market.prepareBuy(entry, buyer);
 			const refunds = largestRefunds(order.price);
@@ -93,6 +101,7 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 				largestRefundAfterMiss: String(refunds.afterMiss),
 				refundIfNotRevealed: String(refunds.ifNotRevealed),
 				opensAt: Number(start),
+				now: Number(now),
 			};
 		},
 	});

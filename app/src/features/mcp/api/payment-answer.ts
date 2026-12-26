@@ -48,10 +48,11 @@ const doneText = {
 };
 
 export function describePayment(payment: PaymentResult) {
-	const { kind, state, entry, opensAt, txHash, reason } = payment;
+	const { kind, state, entry, opensAt, signatureEndsAt, txHash, reason } =
+		payment;
 	const summary = {
 		done: `${doneText[kind]}${opensAt === null ? "" : ` It starts at ${formatTime(opensAt)}.`}`,
-		failed: `The payment failed and will not be tried again. Reason: ${reason ?? "unknown"}. To try again, start with a new order.`,
+		failed: `The payment failed and will not be tried again. Reason: ${reason ?? "unknown"}. Do not start a new order yet: until ${formatTime(signatureEndsAt)} the old signature could still move your USDC. After that time repeat this call and look at your USDC balance. If the money left your wallet, do not pay again: it is at the market, and a person returns it.`,
 		queued:
 			"The payment is accepted and waits to be sent. Repeat the same call to see the result. You are not charged twice.",
 		sent: "The payment is on its way. Repeat the same call to see the result. You are not charged twice.",
