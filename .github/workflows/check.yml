@@ -108,6 +108,7 @@ jobs:
           git fetch --depth=1 origin "$BEFORE"
           node ../shared/scripts/abi.mjs --check FETCH_HEAD
       - run: forge test
+      - run: node --test test/record-deployment.test.mjs
   worker-chain:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.worker-chain != 'false' }}

@@ -8,13 +8,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 const CHAIN_ID = 84532;
-const { values } = parseArgs({
-  options: {
-    "rpc-url": { type: "string" },
-    record: { type: "string" },
-    out: { type: "string" },
-  },
-});
+const values = readOptions();
 const rpcUrl = values["rpc-url"] ?? fail("Name the network: --rpc-url https://sepolia.base.org");
 const recordPath =
   values.record ?? new URL(`../broadcast/Deploy.s.sol/${CHAIN_ID}/run-latest.json`, import.meta.url);
@@ -24,19 +18,20 @@ const relayer = addressFromEnv("RELAYER");
 
 const record = JSON.parse(readFileSync(recordPath, "utf8"));
 if (record.chain !== CHAIN_ID) fail(`The record is for chain ${record.chain}, not ${CHAIN_ID}`);
+const actualChain = cast(/^\d+$/, "chain-id");
+if (actualChain !== String(CHAIN_ID)) fail(`The network is chain ${actualChain}, expected ${CHAIN_ID}`);
 const source = created("PythPriceSource");
 const market = created("YouKnowMarket");
 const [usdc] = market.args.map((arg) => arg.toLowerCase());
 
-if (cast("chain-id") !== String(CHAIN_ID)) fail(`${rpcUrl} is not chain ${CHAIN_ID}`);
 const expected = { organizer, relayer, usdc, priceSource: source.address };
 for (const [name, address] of Object.entries(expected)) {
-  const actual = cast("call", market.address, `${name}()(address)`).toLowerCase();
+  const actual = cast(/^0x[0-9a-fA-F]{40}$/, "call", market.address, `${name}()(address)`).toLowerCase();
   if (actual !== address) fail(`${name}() of ${market.address} is ${actual}, expected ${address}`);
 }
 
 const file = JSON.parse(readFileSync(deploymentsPath, "utf8"));
-if (file.deployments.some((deployment) => deployment.market === market.address)) {
+if (file.deployments.some((deployment) => deployment.market.toLowerCase() === market.address)) {
   fail(`${market.address} is already in the list`);
 }
 // Older deployments stay in the list: their rounds still have to finish.
@@ -56,9 +51,16 @@ function created(name) {
   const found = record.transactions.filter((tx) => tx.transactionType === "CREATE" && tx.contractName === name);
   if (found.length !== 1) fail(`The record has ${found.length} deployments of ${name}, expected one`);
   const [tx] = found;
-  const receipt = record.receipts.find(({ transactionHash }) => transactionHash === tx.hash);
-  if (!receipt || Number(receipt.status) !== 1) fail(`The deployment of ${name} is not confirmed`);
-  return { address: tx.contractAddress.toLowerCase(), block: Number(receipt.blockNumber), args: tx.arguments };
+  const address = tx.contractAddress.toLowerCase();
+  // Not the receipt in the record: after a chain reorganization the same transaction can be in another block.
+  const receipt = parseJson(cast(/^(\{.*\}|null)$/s, "rpc", "eth_getTransactionReceipt", tx.hash));
+  if (receipt?.status !== "0x1") fail(`The deployment of ${name} is not confirmed on the network`);
+  if (String(receipt.contractAddress).toLowerCase() !== address) {
+    fail(`The transaction of ${name} created another contract than ${address}`);
+  }
+  const block = /^0x[0-9a-f]+$/i.test(receipt.blockNumber) ? Number(receipt.blockNumber) : 0;
+  if (!Number.isSafeInteger(block) || block === 0) fail(`The receipt of ${name} has no block number`);
+  return { address, block, args: tx.arguments };
 }
 
 /** The version that shared/scripts/abi.mjs keeps equal to the contract: CI checks that. */
@@ -73,11 +75,34 @@ function addressFromEnv(name) {
   return value.toLowerCase();
 }
 
-function cast(...args) {
+/**
+ * Runs cast and returns its answer, which must match the pattern. Errors never show the URL, the options or the answer:
+ * the URL of a node often holds a key.
+ */
+function cast(pattern, ...args) {
+  let answer;
   try {
-    return execFileSync("cast", [...args, "--rpc-url", rpcUrl], { encoding: "utf8" }).trim();
+    answer = execFileSync("cast", [...args, "--rpc-url", rpcUrl], { encoding: "utf8", stdio: "pipe" }).trim();
   } catch {
-    return fail(`cast ${args.join(" ")} failed. Is the market on this network?`);
+    return fail(`cast ${args.join(" ")} failed. Is the node reachable, and is the market on its network?`);
+  }
+  return pattern.test(answer) ? answer : fail(`cast ${args.join(" ")} gave an unexpected answer`);
+}
+
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return fail("The node's answer is not JSON");
+  }
+}
+
+function readOptions() {
+  const option = { type: "string" };
+  try {
+    return parseArgs({ options: { "rpc-url": option, record: option, out: option } }).values;
+  } catch {
+    return fail("Unknown option. Use: --rpc-url <url> [--record <file>] [--out <file>]");
   }
 }
 
