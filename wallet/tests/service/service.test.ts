@@ -15,6 +15,7 @@ import { type Connection, connectIpc, createFrameReader, encodeFrame } from "#/i
 import { MAX_HOST_FRAME_BYTES } from "#/ipc/host";
 import { HELLO_TIMEOUT_MS } from "#/wallet/service/agents";
 import { absentParts } from "../support/absent-parts";
+import { createOpenForecast } from "#/wallet/service/open-forecast";
 import { createParts } from "#/wallet/service/parts";
 import { type ServiceParts, startService } from "#/wallet/service/service";
 import { openJournal } from "#/wallet/storage";
@@ -57,15 +58,18 @@ function newFolder() {
 /** The real parts on files in a new folder. `isConnected` stands for a wallet that the owner has chosen earlier. */
 function partsIn(isConnected: boolean, folder = newFolder()): ServiceParts {
   const clock = fakeClock(snapshot.head.time);
+  const chain = { ...fakeChainReader(), reviewSpending: async () => ok("clear" as const) };
   const parts = createParts({
     folder,
-    chain: { ...fakeChainReader(), reviewSpending: async () => ok("clear") },
+    chain,
     rules: { get_rules: async () => refuse("market_unavailable") },
     market: fakeMarketService(),
     clock,
     wait: async () => {},
     hasTestSignature: false,
     ...absentParts,
+    openForecast: (opening) =>
+      createOpenForecast({ ...opening, chain, market: fakeMarketService() }),
   });
   if (isConnected) {
     // A start without a saved profile makes the journal, as the first start of the app does.
