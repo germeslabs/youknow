@@ -179,8 +179,9 @@ imports, also re-exports, types and dynamic ones, and the builds of the agent an
 contains a module from elsewhere. Fixtures that break the rules prove that both checks work. The page of the window uses the
 same plugin in its own build. The service cannot import child processes or code of the agent server.
 
-The check covers our own files. It does not inspect the code of allowed packages, and it is no protection against a changed
-program on the computer: that is W02 and W18.
+Packages are allowed by exact entry point, because `@modelcontextprotocol/client/stdio` starts processes. The build also fails
+when a bundled package brings a Node module that the program may not use. Beyond that the code of allowed packages is not
+inspected, and the check is no protection against a changed program on the computer: that is W02 and W18.
 
 ## 8. Targets
 
