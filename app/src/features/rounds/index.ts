@@ -9,6 +9,7 @@ export {
 	type MarketFact,
 	MarketFacts,
 } from "./components/market-facts";
+export { PurchaseHistory } from "./components/purchase-history";
 export {
 	RoundCountdown,
 	type RoundPhase,
