@@ -50,10 +50,12 @@ const schema = `
 		reason TEXT,
 		tx_hash TEXT,
 		created_at INTEGER NOT NULL,
-		CHECK ((kind = 'buy') = (seller IS NOT NULL)),
-		UNIQUE (chain_id, from_address, nonce)
+		CHECK ((kind = 'buy') = (seller IS NOT NULL))
 	) STRICT;
 	CREATE INDEX IF NOT EXISTS payments_by_state ON payments (state);
+	-- The nonce of a commit depends only on the order. A seller whose payment failed signs the same nonce again with a later
+	-- valid_before, and that is a new row. The newest row of a nonce has the highest rowid.
+	CREATE UNIQUE INDEX IF NOT EXISTS payments_by_nonce ON payments (chain_id, from_address, nonce) WHERE state <> 'failed';
 
 	-- The row 'lease' says which worker may work. Every other row is a worker loop and the time of its last
 	-- completed step. Times are milliseconds since 1970.
@@ -61,6 +63,16 @@ const schema = `
 		name TEXT PRIMARY KEY,
 		holder TEXT,
 		updated_at INTEGER NOT NULL
+	) STRICT;
+
+	-- Problems of the worker. A row is open while resolved_at is empty. The site shows only the codes of open ones, because
+	-- its health page is public: subject can hold addresses. Times are milliseconds since 1970.
+	CREATE TABLE IF NOT EXISTS worker_problems (
+		code TEXT NOT NULL,
+		subject TEXT NOT NULL,
+		since INTEGER NOT NULL,
+		resolved_at INTEGER,
+		PRIMARY KEY (code, subject)
 	) STRICT;
 
 	-- Events of the market contracts. Only the worker writes them, and it can read them again from the chain.
