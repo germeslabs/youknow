@@ -1,11 +1,13 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { Example } from "./example";
 
 const address = "https://app.youknow.markets/api/mcp";
 const markets = {
@@ -13,58 +15,6 @@ const markets = {
 	Running: "Rounds in progress.",
 	Finished: "Rounds with a result.",
 } as const;
-
-const paths = {
-	arrow: "M4 12h16m-7-7 7 7-7 7",
-	bookmark: "M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z",
-	reset: "M3 4v6h6M3 10a9 9 0 1 1 2 8",
-	plus: "M4 12h16M12 4v16",
-	minus: "M4 12h16",
-	copy: "M9 9h12v12H9ZM15 6V3H3v12h3",
-};
-
-function Icon({ name }: { name: keyof typeof paths }) {
-	return (
-		<svg
-			aria-hidden="true"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.75"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-		>
-			<path d={paths[name]} />
-		</svg>
-	);
-}
-
-function Example({
-	number,
-	title,
-	controls,
-	children,
-}: {
-	number: string;
-	title: string;
-	controls?: ReactNode;
-	children: ReactNode;
-}) {
-	return (
-		<section className="grid min-w-0 content-start gap-6 rounded-lg border border-[#d3dbd9] bg-white p-5 sm:p-7">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 className="flex items-center gap-3 font-[family-name:var(--besley)] text-[21px] font-medium tracking-tight">
-					<span className="font-[family-name:var(--dm-mono)] text-sm text-[#4f5370]">
-						{number}
-					</span>
-					{title}
-				</h2>
-				{controls}
-			</div>
-			{children}
-		</section>
-	);
-}
 
 function ExampleLink({
 	href,
@@ -115,7 +65,7 @@ function ButtonExamples() {
 	const variants = {
 		Primary: (
 			<ExampleLink {...sample} href="/prototype.html?s=g6">
-				Open market <Icon name="arrow" />
+				Open market <Icon name="arrow-right" />
 			</ExampleLink>
 		),
 		Outline: (
