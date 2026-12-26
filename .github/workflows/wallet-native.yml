@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install the web view of Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb dbus-x11
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -79,10 +79,13 @@ jobs:
         with:
           workspaces: wallet/desktop
       - run: pnpm install --frozen-lockfile
-      # The app carries the finished page, so the page comes first.
-      - run: pnpm --filter @youknow/wallet build:window
+      # The app carries the page, the wallet service and its Node, so they come first.
+      - run: pnpm --filter @youknow/wallet build
       - run: cargo clippy --locked -p youknow-wallet-desktop --all-targets -- -D warnings
         working-directory: wallet/desktop
       - run: cargo test --locked -p youknow-wallet-desktop
         working-directory: wallet/desktop
       - run: pnpm --filter @youknow/wallet desktop:build
+      # Real processes: the finished app, its service and the local server of an agent. Linux has no screen here.
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session --' || '' }} pnpm --filter @youknow/wallet test:native
+        shell: bash

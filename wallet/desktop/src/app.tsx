@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
+import type { View } from "#/contracts/public";
 import type { Service } from "./service";
 import { SettingsPage } from "./settings-page";
-import { newerView, type View } from "./view";
 import { WalletPage } from "./wallet-page";
 
 type Page = "wallet" | "settings";
 
 export function App({ service }: { service: Service }) {
-  const { view, hasFailed } = useView(service);
+  const view = useView(service);
   const [page, setPage] = useState<Page>("wallet");
   const requestId = view?.request?.requestId;
 
@@ -35,12 +35,18 @@ export function App({ service }: { service: Service }) {
       </header>
       {view?.isSimulated && <p className="simulated">Simulated data. No wallet is connected.</p>}
       <main>
-        {hasFailed && !view ? (
+        {view === undefined ? null : view === null ? (
           <section role="alert">
             <h1>The wallet service does not answer</h1>
-            <p>Quit YouKnow Wallet and open it again. Nothing was signed or paid.</p>
+            <p>
+              It is started again by itself. If this stays, quit YouKnow Wallet and open it again.
+              Agents can only read the market until then.
+            </p>
+            <button type="button" onClick={() => void service.quit()}>
+              Quit YouKnow Wallet
+            </button>
           </section>
-        ) : view === undefined ? null : page === "wallet" ? (
+        ) : page === "wallet" ? (
           // A new profile or request starts with a clean page: an old notice would be about something else.
           <WalletPage key={`${view.generation} ${requestId}`} view={view} service={service} />
         ) : (
@@ -51,31 +57,34 @@ export function App({ service }: { service: Service }) {
   );
 }
 
+/** Undefined at the start, and null while the service is not running: nothing old is shown then as if it were true. */
 function useView(service: Service) {
-  const [view, setView] = useState<View>();
-  const [hasFailed, setHasFailed] = useState(false);
+  const [view, setView] = useState<View | null>();
   useEffect(() => {
     let isGone = false;
+    let hasNews = false;
     let stop: (() => void) | undefined;
-    const show = (arrived: View) => {
-      if (!isGone) setView((shown) => newerView(shown, arrived));
-    };
     // First listen, then ask: a change in between would be lost otherwise.
     const start = async () => {
-      const unlisten = await service.onView(show);
+      const unlisten = await service.onView((arrived) => {
+        hasNews = true;
+        if (!isGone) setView(arrived);
+      });
       if (isGone) return unlisten();
       stop = unlisten;
-      show(await service.getView());
+      const first = await service.getView();
+      // The answer can arrive after a newer event.
+      if (!isGone && !hasNews) setView(first);
     };
     start().catch(() => {
-      if (!isGone) setHasFailed(true);
+      if (!isGone) setView(null);
     });
     return () => {
       isGone = true;
       stop?.();
     };
   }, [service]);
-  return { view, hasFailed };
+  return view;
 }
 
 /** The "o" of the logo, two halves of a lot. */

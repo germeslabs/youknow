@@ -236,3 +236,25 @@ dd {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.problem {
+  padding-left: 12px;
+  border-left: 3px solid currentColor;
+}
+.accounts {
+  padding: 0;
+  list-style: none;
+}
+.accounts button {
+  width: 100%;
+  margin-bottom: 8px;
+  text-align: left;
+}
+.accounts code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.choices {
+  display: flex;
+  gap: 12px;
+}

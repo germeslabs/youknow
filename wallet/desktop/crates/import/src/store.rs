@@ -37,6 +37,21 @@ pub trait SecretItems {
     fn delete(&self, name: &ItemName) -> Result<(), StoreError>;
 }
 
+impl<S: SecretItems> SecretItems for &S {
+    fn probe(&self) -> Result<(), StoreError> {
+        (**self).probe()
+    }
+    fn put(&self, name: &ItemName, value: &Secret) -> Result<(), StoreError> {
+        (**self).put(name, value)
+    }
+    fn get(&self, name: &ItemName) -> Result<Option<Secret>, StoreError> {
+        (**self).get(name)
+    }
+    fn delete(&self, name: &ItemName) -> Result<(), StoreError> {
+        (**self).delete(name)
+    }
+}
+
 /// Values of up to this size have to fit. The limit of the Windows Credential Manager is 2560 bytes.
 pub const MAX_ITEM_BYTES: usize = 2_000;
 
