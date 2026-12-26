@@ -1,22 +1,11 @@
-import { LOCK_TIMEOUT_MS, type SqliteDatabase } from "@youknow/shared/db";
+import type { SqliteDatabase } from "@youknow/shared/db";
+import { withLockTimeout } from "./lock-timeout";
 
 /** A lease that was not renewed for this long is free to take. */
 export const LEASE_MS = 30_000;
 
+/** For writes that are repeated soon anyway. */
 const SHORT_LOCK_TIMEOUT_MS = 250;
-
-/**
- * Waiting for a lock stops timers, signals and the renewal of the lease. These writes are repeated soon anyway, so they
- * give up early. Must not be called inside a transaction.
- */
-function withShortLockTimeout<Result>(db: SqliteDatabase, write: () => Result): Result {
-  db.exec(`PRAGMA busy_timeout = ${SHORT_LOCK_TIMEOUT_MS}`);
-  try {
-    return write();
-  } finally {
-    db.exec(`PRAGMA busy_timeout = ${LOCK_TIMEOUT_MS}`);
-  }
-}
 
 /** Takes the lease if it is free. Returns whether `holder` has it now. */
 export function takeLease(db: SqliteDatabase, holder: string, now: number): boolean {
@@ -32,7 +21,7 @@ export function takeLease(db: SqliteDatabase, holder: string, now: number): bool
 
 /** Returns false when another worker has taken the lease. */
 export function renewLease(db: SqliteDatabase, holder: string, now: number): boolean {
-  const result = withShortLockTimeout(db, () =>
+  const result = withLockTimeout(db, SHORT_LOCK_TIMEOUT_MS, () =>
     db
       .prepare("UPDATE worker_status SET updated_at = ? WHERE name = 'lease' AND holder = ?")
       .run(now, holder),
@@ -47,7 +36,7 @@ export function releaseLease(db: SqliteDatabase, holder: string): void {
 
 /** Records that a loop has completed a step. */
 export function saveStep(db: SqliteDatabase, loop: string, now: number): void {
-  withShortLockTimeout(db, () =>
+  withLockTimeout(db, SHORT_LOCK_TIMEOUT_MS, () =>
     db
       .prepare(
         `INSERT INTO worker_status (name, updated_at) VALUES (?, ?)

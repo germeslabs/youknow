@@ -18,8 +18,7 @@ const schema = `
 	) STRICT;
 `;
 
-/** How long a write waits for the other process. `node:sqlite` blocks the whole process meanwhile. */
-export const LOCK_TIMEOUT_MS = 5000;
+const LOCK_TIMEOUT_MS = 5000;
 
 /**
  * Only changes a new or restored file. SQLite does not apply `busy_timeout` here: when the site and the worker start

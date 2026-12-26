@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
@@ -159,3 +163,42 @@ it("stops by itself when another worker has taken the lease", async () => {
   expect(await worker).toBe("lease lost");
   expect(rows()).toEqual(["events", "lease"]);
 });
+
+it("keeps the lease and the pace of its loops while the site locks the database for a while", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "youknow-lock-"));
+  const file = openDatabase(join(folder, "app.sqlite"));
+  const site = openDatabase(join(folder, "app.sqlite"));
+  const lines: string[] = [];
+  const log = createLogger({ stream: { write: (line: string) => void lines.push(line) } });
+  const stop = new AbortController();
+  const step = vi.fn(async () => {});
+  try {
+    // The usual renewal falls into the lock. Waiting for the one after it would be too late.
+    const worker = runWorker(
+      {
+        db: file,
+        logger: log,
+        loops: [{ name: "events", intervalMs: 200, step }],
+        timing: { leaseRenewMs: 1_000, leaseRetryMs: 10, leaseUsableMs: 1_900 },
+      },
+      stop.signal,
+    );
+    await sleep(700);
+    site.exec("BEGIN IMMEDIATE");
+    await sleep(700);
+    site.exec("COMMIT");
+    const steps = step.mock.calls.length;
+    await sleep(1_100);
+
+    expect(step.mock.calls.length).toBeGreaterThan(steps + 2);
+    expect(lines.join()).toContain("could not renew the lease");
+    expect(lines.join()).toContain("could not write the heartbeat");
+    expect(lines.join()).not.toContain("step failed");
+    stop.abort();
+    expect(await worker).toBe("stopped");
+  } finally {
+    file.close();
+    site.close();
+    rmSync(folder, { recursive: true });
+  }
+}, 10_000);
