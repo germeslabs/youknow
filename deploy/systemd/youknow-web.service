@@ -1,0 +1,25 @@
+# Placeholders like @REPO_DIR@ are filled in by deploy/setup.sh.
+[Unit]
+Description=youknow web app
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=youknow-web
+Group=youknow
+UMask=0007
+WorkingDirectory=@REPO_DIR@/app
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/youknow/web.env
+ExecStart=@NODE_BIN@ node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port @PORT@
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/youknow
+
+[Install]
+WantedBy=multi-user.target
