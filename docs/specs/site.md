@@ -71,7 +71,7 @@ One window with three steps. The person always sees which step they are at.
 
 | Step | Screen | What happens |
 | --- | --- | --- |
-| Look | `b1` | The note is sealed: the page never hints at the forecast. A table says what comes back if the seller was 60, 70 or 80% sure and right about both, one or none. Below it: how often the seller is right about each coin, what came back in each past hour and what the seller said then |
+| Look | `b1` | The note is sealed: the page never hints at the forecast. A table says what comes back if the seller was 60, 70 or 80% sure and right about every coin, some or none. Below it: how often the seller is right about each coin, what came back in each past hour and what the seller said then |
 | Wallet | `b2`, `x4` | Choose a wallet. Without one: three steps to get MetaMask. Wrong network: ask to switch to Base Sepolia |
 | No money | `x7` | Too little USDC: copy the address, open Circle's faucet, come back |
 | 1. Check | `b7` | Price now, range of what can come back, "You can't cancel it" |
@@ -105,7 +105,8 @@ payments above it one ends as `failed`.
 
 **Opening.** From the start of the round the buyer signs the text of `POST /api/entries/{entry}/open` (`b9`). The answer
 is kept only in the memory of the page: not in the address, in storage or in a log. After a reload the person signs again.
-Then the page shows both calls and what would come back if the round ended now (`b6`).
+Then the page shows the answer for every coin of the round, also a skipped one, and what would come back if the round
+ended now (`b6`).
 
 | Refusal of `open` | The page says |
 | --- | --- |
@@ -122,7 +123,7 @@ badge, not of the page. It is never the only sign: the badge always has words.
 | Ending | Condition | Colour | Headline | Note |
 | --- | --- | --- | --- | --- |
 | Seller wrong (`r2`) | `revealed`, no call right | Dark green | You made 7.52 USDC | Torn, the stub is the seller's money |
-| One of two (`r6`) | `revealed`, some calls right | Mint | You made 0.21 USDC, or You paid | Whole |
+| Some right (`r6`) | `revealed`, some calls right | Mint | You made 0.21 USDC, or You paid | Whole |
 | Seller right (`r1`) | `revealed`, all calls right | Lilac | You paid 2.94 USDC for a good forecast | Whole |
 | Never opened (`r3`) | `unrevealed` | Coral | You made 8.00 USDC | Dark, torn, "Never opened" under each coin |
 | Cancelled (`r5`) | `voided` | Grey | You got all 5.00 USDC back | Stamp "Cancelled" |
@@ -130,7 +131,8 @@ badge, not of the page. It is never the only sign: the badge always has words.
 | No price (`r4`) | `awaiting` for more than 10 minutes | Sand | Your 5.00 USDC is safe | Says until when we wait (`voidAfter`) |
 
 1. A call of exactly 50% has no side and does not count as right or wrong: the ending follows from the other calls. If no
-   call has a side, use the mint colour with the words "The seller had no opinion".
+   call has a side, use the mint colour with the words "The seller had no opinion". The badge counts the same way: ETH
+   right, SOL and BTC skipped is "1 of 1 right".
 2. A settled round whose forecast is not revealed yet stays at "Counting". After about 10 minutes the text says that we
    wait for the seller until `revealDeadline`. "Never opened" appears only from that time.
 3. "Is in your wallet" needs `claimed`. Before that it is "on its way to your wallet". `amount` and `txHash` of a paid
@@ -138,7 +140,7 @@ badge, not of the page. It is never the only sign: the badge always has words.
 4. After a wrong or hidden forecast the main button leads to other sellers, after a good one to the next forecast of the
    same seller.
 5. Somebody who did not buy sees the same page about one copy. Its headline is about the seller, not about money: "Meridian
-   was right about both" (`g8`).
+   was right about every call" (`g8`).
 
 ## 5. Selling
 
@@ -157,9 +159,9 @@ landing.
 1. "Won't rise" with 58% is sent as 4200: `probs` are always the chance that the price ends higher. A tie counts as "not
    higher".
 2. The deposit is 1.6 of the price for each copy. Defaults are 1 USDC and 3 copies, as in MCP: a deposit of 4.80.
-3. A skipped coin is sent as 5000. It scores zero, so a forecast for one of two coins earns or loses about half, and the
-   check says so. Buyers learn about it only when they open the forecast, because nothing about the answer can be shown
-   before. The slider starts at 56% because 45 to 55% counts as no firm opinion. MCP only warns about it.
+3. A skipped coin is sent as 5000. It scores zero, and the score is still the mean over all coins of the round: one answer
+   counts for a third with three coins, and for a half in the older rounds of ETH and SOL. The check says so.
+   Buyers learn about it only when they open the forecast, because nothing about the answer can be shown before. The slider starts at 56% because 45 to 55% counts as no firm opinion. MCP only warns about it.
    The limits of the form, whole USDC from 1 to 100 and up to 20 copies, are *proposed*: the contract has none of them.
 4. The browser makes the salt from 32 random bytes and offers the envelope as a file to keep: if the server loses its
    copy, only the seller can reveal the forecast. Order: `POST /api/envelopes`, then the signed payment of the entry route.
@@ -190,8 +192,8 @@ landing.
 | Nobody bought | Grey | You got the deposit back, with the badge "Nobody bought it" |
 | Neither, less than a cent | Mint | You lost nothing and earned nothing |
 
-Earned or lost depends on the money, not on the number of right calls: with one of two right it can be either, and the
-badge says "1 of 2 right", or "1 of 1 right" after a skipped coin. Counting and "No price" look the same as for a buyer.
+Earned or lost depends on the money, not on the number of right calls: with some calls right it can be either. The badge
+says "2 of 3 right", or "1 of 1 right" when the other coins were skipped. Counting and "No price" look the same as for a buyer.
 
 **By an agent.** The agent uses its own wallet and the tools of the [MCP server](mcp.md), `prepare_commit` for selling and
 `prepare_buy` for buying. The page `/agent` has three steps:
@@ -210,7 +212,7 @@ from the prototype.
 
 ### When there are more coins
 
-*Proposed, not for the first version.* Two coins fit on two cards, twelve don't. `g7` and `s11` show what changes.
+*Proposed, not for the first version.* Three coins fit on three cards, twelve don't. `g7` and `s11` show what changes.
 
 - One forecast is about one coin, and each coin has its own hourly round. The contract allows it already: a round takes
   1 to 16 assets, and here it takes one. The worker needs more: today it runs one series
@@ -223,7 +225,7 @@ from the prototype.
 - The seller first picks a coin in the same list with the same search, then answers for it. Price and check do not
   change. A wallet can sell one forecast for each coin in an hour, each with its own deposit.
 
-To make this cheap later, read the coins from the round from the start and never write "ETH and SOL" into a component.
+To make this cheap later, read the coins from the round from the start and never write "ETH, SOL and BTC" into a component.
 
 ## 6. Look
 
@@ -246,7 +248,7 @@ edge, so nothing jumps between pages.
 - Components take the colours from the names in `app/src/app/globals.css`, such as `text-ink` or `bg-mint`.
 - One light theme. The dark variant of the starter goes away.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
-- Two calls are two notes. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
+- Every call is its own note. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
 - Every page has one main button. On a phone it is reachable without scrolling back up, and the menu is at the bottom.
 - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
   opened it, and nothing scrolls sideways from 320 pixels.

@@ -133,8 +133,9 @@ refused as well.
 
 ### `prepare_commit`
 
-1. `probabilities` is an object with a value for every asset of the round, such as `{ "ETH": 6200, "SOL": 4500 }`, in
-   basis points that the price ends higher. The server puts them into the order of the round. A missing or unknown asset
+1. `probabilities` is an object with a value for every asset of the round, such as
+   `{ "ETH": 6200, "SOL": 4500, "BTC": 5800 }`, in basis points that the price ends higher. The server puts them into
+   the order of the round. A missing or unknown asset
    is refused. This is safer than a list, where a swapped order goes unnoticed.
 2. A value outside 2000-8000 is refused here, although the contract would clip it: `62` instead of `6200` must not
    become a 20% forecast.
@@ -146,8 +147,8 @@ refused as well.
    forecasts of the round. Then it creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
    server loses its copy, only the seller can reveal the forecast.
 6. The answer states the most the seller can lose with every copy sold, with the same rounding for each copy.
-   `largestLossAfterMiss` is for this very forecast, if every asset goes against it, not the limit of the model: ETH 62%
-   and SOL 49% with three copies at 1 USDC can lose 1.0803 USDC. At 80% on every asset it is 1.504 of the price per copy
+   `largestLossAfterMiss` is for this very forecast, if every asset goes against it, not the limit of the model: ETH 62%,
+   SOL 49% and BTC 38% with three copies at 1 USDC can lose 1.30404 USDC. At 80% on every asset it is 1.504 of the price per copy
    before rounding. It hints at the sealed forecast, so the answer tells the seller to keep it private until the start.
    `lossIfNotRevealed` is 1.6 of the price per copy. For a value between 4500 and 5500 the answer adds a
    warning, not a refusal.

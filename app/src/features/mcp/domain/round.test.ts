@@ -54,6 +54,7 @@ it("shows prices in dollars and results by asset", () => {
 		assets: [
 			{ asset: "ETH", startPrice: "3450.12", endedHigher: true },
 			{ asset: "SOL", endPrice: "3450.12", endedHigher: false },
+			{ asset: "BTC", endPrice: "3450.12", endedHigher: false },
 		],
 	});
 });
@@ -88,13 +89,14 @@ it("keeps an unknown forecast and score as null, never as zero", () => {
 	expect(
 		describeEntry(round, {
 			...entry,
-			probs: [6000, 5000],
+			probs: [6000, 5000, 3000],
 			score: "-15040000000",
 		}),
 	).toMatchObject({
 		forecast: [
 			{ asset: "ETH", probability: 6000 },
 			{ asset: "SOL", isUnsure: true },
+			{ asset: "BTC", probability: 3000 },
 		],
 		scorePercent: -150.4,
 	});

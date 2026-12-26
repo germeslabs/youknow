@@ -12,7 +12,11 @@ import {
 } from "./support/mcp-market";
 
 const seller = agent.address;
-const forecast = { round, seller, probabilities: { SOL: 4900, ETH: 6200 } };
+const forecast = {
+	round,
+	seller,
+	probabilities: { BTC: 3800, SOL: 4900, ETH: 6200 },
+};
 let log: string[] = [];
 
 beforeEach(() => {
@@ -32,17 +36,18 @@ it("sells a forecast: one collateral, however often the agent repeats", async ()
 		price: "1000000",
 		copies: 3,
 		collateral: "4800000",
-		largestLossAfterMiss: "1080300",
+		largestLossAfterMiss: "1304040",
 		lossIfNotRevealed: "4800000",
 		startsAt: Number(START),
 		now: 5000,
-		envelope: { round, probs: [6200, 4900] },
+		envelope: { round, probs: [6200, 4900, 3800] },
 	});
 	expect(order.typedData.message.value).toBe("4800000");
 	expect(order.warning).toContain("SOL");
 	expect(order.warning).not.toContain("ETH");
+	expect(order.warning).not.toContain("BTC");
 	expect(order.summary).toContain("session key");
-	expect(order.summary).toContain("lose at most 1.0803 USDC");
+	expect(order.summary).toContain("lose at most 1.30404 USDC");
 	const { salt, commitHash, probs } = order.envelope;
 	expect(
 		hashForecast({ roundId: 1n, seller: order.envelope.seller, probs, salt }),
@@ -139,7 +144,7 @@ it("gives everything to check that the sale is the one the agent asked for", asy
 	const { call } = await startMarket();
 	const request = {
 		...forecast,
-		probabilities: { ETH: 7500, SOL: 2500 },
+		probabilities: { ETH: 7500, SOL: 2500, BTC: 6000 },
 		price: "1000000",
 		copies: 3,
 	};
@@ -152,7 +157,7 @@ it("gives everything to check that the sale is the one the agent asked for", asy
 
 	// Valid answers, but to other requests. The collateral of the second one is the same.
 	for (const change of [
-		{ probabilities: { ETH: 2500, SOL: 7500 } },
+		{ probabilities: { ETH: 2500, SOL: 7500, BTC: 6000 } },
 		{ price: "500000", copies: 6 },
 	]) {
 		const other = await call("prepare_commit", { ...request, ...change });
@@ -186,9 +191,21 @@ it("sells at the lowest price", async () => {
 });
 
 it.each([
-	["62 instead of 6200", { probabilities: { ETH: 62, SOL: 4500 } }, "62% is"],
-	["a share of one", { probabilities: { ETH: 0.62, SOL: 4500 } }, "62% is"],
-	["a missing asset", { probabilities: { ETH: 6200 } }, "ETH, SOL"],
+	[
+		"62 instead of 6200",
+		{ probabilities: { ETH: 62, SOL: 4500, BTC: 5800 } },
+		"62% is",
+	],
+	[
+		"a share of one",
+		{ probabilities: { ETH: 0.62, SOL: 4500, BTC: 5800 } },
+		"62% is",
+	],
+	[
+		"a missing asset",
+		{ probabilities: { ETH: 6200, SOL: 4500 } },
+		"ETH, SOL, BTC",
+	],
 	["1 instead of 1 USDC", { price: "1" }, "1 USDC is 1000000"],
 	["a price below 0.01 USDC", { price: "9995" }, "0.01 USDC"],
 	["a price in dollars", { price: "1.5" }, "1 USDC is 1000000"],

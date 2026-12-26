@@ -91,6 +91,7 @@ it("buys a forecast, waits for the start and opens it", async () => {
 		forecast: [
 			{ asset: "ETH", probability: 6200, isUnsure: false },
 			{ asset: "SOL", probability: 4900, isUnsure: true },
+			{ asset: "BTC", probability: 3800, isUnsure: false },
 		],
 	});
 	const { roundId, seller, probs, salt, commitHash } = opened.proof;
@@ -139,7 +140,7 @@ it("does not finish an order that sells a forecast", async () => {
 	const { commitHash } = await application.submitEnvelope({
 		...place,
 		seller,
-		probs: [6200, 4900],
+		probs: [6200, 4900, 3800],
 	});
 	const { orderId, typedData } = await application.prepareOrder(
 		{

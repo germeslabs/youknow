@@ -65,7 +65,7 @@ export const sold = {
 	market: deployment.market,
 	roundId: 1n,
 	seller: address("e"),
-	probs: [6200, 4900],
+	probs: [6200, 4900, 3800],
 	salt: `0x${"5a17".repeat(16)}` as Hex,
 };
 
