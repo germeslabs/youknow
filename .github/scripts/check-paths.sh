@@ -23,6 +23,8 @@ else
       docs/*|.claude/*|LICENSE|*.md) continue ;;
     esac
     changed=true
+    # Only `pnpm validate` looks at the wallet. No image contains it, not even its manifest.
+    case "$path" in wallet/*) continue ;; esac
     case "$path" in
       .gitmodules|contracts/*) contracts=true chain=true ;;
       shared/scripts/*|shared/src/abi/*|shared/src/deployments.json) contracts=true chain=true worker=true ;;

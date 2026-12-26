@@ -105,8 +105,8 @@ export const anyVersionSchema = z.looseObject({
   op: z.string().max(64),
 });
 
-/** To send a refusal back to a peer with another version. The operation may be one that we do not have. */
-export const versionRefusalSchema = refusal(z.string().max(64));
+/** To refuse an operation that we do not have, for example to a peer of another version. */
+export const refusalSchema = refusal(z.string().max(64));
 
 export const isWalletTool = (op: string): op is WalletTool =>
   (walletTools as readonly string[]).includes(op);

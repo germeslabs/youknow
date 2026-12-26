@@ -1,0 +1,697 @@
+{
+  "frames": [
+    {
+      "name": "a small message",
+      "json": {
+        "v": 1
+      },
+      "hex": "000000077b2276223a317d"
+    },
+    {
+      "name": "text outside ASCII",
+      "json": {
+        "a": "é"
+      },
+      "hex": "0000000a7b2261223a22c3a9227d"
+    }
+  ],
+  "invalidFrames": [
+    {
+      "name": "empty",
+      "hex": "00000000"
+    },
+    {
+      "name": "one byte over 64 KiB",
+      "hex": "00010001"
+    },
+    {
+      "name": "not JSON",
+      "hex": "000000017b"
+    },
+    {
+      "name": "not UTF-8",
+      "hex": "0000000322ff22"
+    }
+  ],
+  "validRequests": [
+    {
+      "name": "hello",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "hello",
+        "payload": {
+          "installationId": "install-1",
+          "profileId": "buyer"
+        }
+      }
+    },
+    {
+      "name": "setup_wallet",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "setup_wallet",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {}
+      }
+    },
+    {
+      "name": "get_wallet",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_wallet",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {}
+      }
+    },
+    {
+      "name": "buy_forecast",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000"
+        }
+      }
+    },
+    {
+      "name": "get_purchase_status",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_purchase_status",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "operationId": "op_0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+        }
+      }
+    },
+    {
+      "name": "open_forecast",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "open_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7"
+        }
+      }
+    },
+    {
+      "name": "cancel",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "cancel",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "requestId": "abababababababababababababababab"
+        }
+      }
+    }
+  ],
+  "invalidRequests": [
+    {
+      "name": "another version",
+      "message": {
+        "v": 2,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000"
+        }
+      }
+    },
+    {
+      "name": "no version",
+      "message": {
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000"
+        }
+      }
+    },
+    {
+      "name": "version as text",
+      "message": {
+        "v": "1",
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000"
+        }
+      }
+    },
+    {
+      "name": "no session",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000"
+        }
+      }
+    },
+    {
+      "name": "a short id",
+      "message": {
+        "v": 1,
+        "id": "1",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000"
+        }
+      }
+    },
+    {
+      "name": "an unknown operation",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "sign_typed_data",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {}
+      }
+    },
+    {
+      "name": "a public tool, which the service does not serve",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_rules",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {}
+      }
+    },
+    {
+      "name": "an extra field of the envelope",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000"
+        },
+        "approved": true
+      }
+    },
+    {
+      "name": "an address in the arguments",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000",
+          "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+        }
+      }
+    },
+    {
+      "name": "an approval in the arguments",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "50000",
+          "approval": true
+        }
+      }
+    },
+    {
+      "name": "a file path",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "setup_wallet",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "path": "/tmp/key.json"
+        }
+      }
+    },
+    {
+      "name": "a text to sign",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "open_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "message": "youknow open"
+        }
+      }
+    },
+    {
+      "name": "price zero",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "0"
+        }
+      }
+    },
+    {
+      "name": "price with a point",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "0.05"
+        }
+      }
+    },
+    {
+      "name": "price as a number",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": 50000
+        }
+      }
+    },
+    {
+      "name": "price with a leading zero",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "maxPrice": "050000"
+        }
+      }
+    },
+    {
+      "name": "an entry without its market",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "entry": "7",
+          "maxPrice": "50000"
+        }
+      }
+    },
+    {
+      "name": "an operation id of a wrong form",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_purchase_status",
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "payload": {
+          "operationId": "1"
+        }
+      }
+    },
+    {
+      "name": "a hello with a session",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "hello",
+        "payload": {
+          "installationId": "install-1",
+          "profileId": "buyer"
+        },
+        "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+      }
+    },
+    {
+      "name": "a profile name with a path",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "hello",
+        "payload": {
+          "installationId": "install-1",
+          "profileId": "../buyer"
+        }
+      }
+    }
+  ],
+  "validResponses": [
+    {
+      "name": "hello",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "hello",
+        "ok": true,
+        "result": {
+          "session": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "generation": 1
+        }
+      }
+    },
+    {
+      "name": "cancel",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "cancel",
+        "ok": true,
+        "result": {
+          "outcome": "requested"
+        }
+      }
+    },
+    {
+      "name": "setup_wallet",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "setup_wallet",
+        "ok": true,
+        "result": {
+          "state": "unconfigured"
+        }
+      }
+    },
+    {
+      "name": "get_wallet",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_wallet",
+        "ok": true,
+        "result": {
+          "state": "ready",
+          "chainId": 84532,
+          "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "balance": "1000000",
+          "canBuy": true,
+          "maxPrice": "1000000",
+          "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+          "checks": {
+            "address": true,
+            "policy": true,
+            "signature": false
+          }
+        }
+      }
+    },
+    {
+      "name": "buy_forecast",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "ok": true,
+        "result": {
+          "operationId": "op_0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "state": "reserved"
+        }
+      }
+    },
+    {
+      "name": "get_purchase_status",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_purchase_status",
+        "ok": true,
+        "result": {
+          "operationId": "op_0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "state": "sent",
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "txHash": "0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+          "opensAt": 1800000100
+        }
+      }
+    },
+    {
+      "name": "open_forecast, too early",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "open_forecast",
+        "ok": true,
+        "result": {
+          "state": "wait",
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "opensAt": 1800000100,
+          "retryAfterSeconds": 100
+        }
+      }
+    },
+    {
+      "name": "open_forecast",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "open_forecast",
+        "ok": true,
+        "result": {
+          "state": "open",
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/3",
+          "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "forecast": [
+            {
+              "asset": "ETH",
+              "probability": 6200,
+              "isUnsure": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a refusal",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "ok": false,
+        "error": {
+          "code": "order_mismatch"
+        }
+      }
+    },
+    {
+      "name": "a refusal with a delay",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "ok": false,
+        "error": {
+          "code": "rate_limited",
+          "retryAfterSeconds": 60
+        }
+      }
+    }
+  ],
+  "invalidResponses": [
+    {
+      "name": "a signature next to the status",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_purchase_status",
+        "ok": true,
+        "result": {
+          "operationId": "op_0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "state": "sent",
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "txHash": "0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+          "opensAt": 1800000100,
+          "signature": "0x515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151511b"
+        }
+      }
+    },
+    {
+      "name": "a signature instead of the transaction hash",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_purchase_status",
+        "ok": true,
+        "result": {
+          "operationId": "op_0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "state": "sent",
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "txHash": "0x515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151515151511b",
+          "opensAt": 1800000100
+        }
+      }
+    },
+    {
+      "name": "a credential in the wallet",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_wallet",
+        "ok": true,
+        "result": {
+          "state": "ready",
+          "chainId": 84532,
+          "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "balance": "1000000",
+          "canBuy": true,
+          "maxPrice": "1000000",
+          "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+          "checks": {
+            "address": true,
+            "policy": true,
+            "signature": false
+          },
+          "walletSecret": "MARKER-WALLET-SECRET"
+        }
+      }
+    },
+    {
+      "name": "a credential in a nested object",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "get_wallet",
+        "ok": true,
+        "result": {
+          "state": "ready",
+          "chainId": 84532,
+          "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "balance": "1000000",
+          "canBuy": true,
+          "maxPrice": "1000000",
+          "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+          "checks": {
+            "address": true,
+            "policy": true,
+            "signature": false,
+            "keyId": "MARKER-KEY-ID"
+          }
+        }
+      }
+    },
+    {
+      "name": "the salt of a forecast",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "open_forecast",
+        "ok": true,
+        "result": {
+          "state": "open",
+          "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+          "round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/3",
+          "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+          "forecast": [
+            {
+              "asset": "ETH",
+              "probability": 6200,
+              "isUnsure": false
+            }
+          ],
+          "salt": "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+        }
+      }
+    },
+    {
+      "name": "a text of the provider in a refusal",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "ok": false,
+        "error": {
+          "code": "policy_denied",
+          "message": "MARKER-KEY-SECRET"
+        }
+      }
+    },
+    {
+      "name": "an unknown error code",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "buy_forecast",
+        "ok": false,
+        "error": {
+          "code": "MARKER-KEY-SECRET"
+        }
+      }
+    },
+    {
+      "name": "a result and an error at once",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "setup_wallet",
+        "ok": true,
+        "result": {
+          "state": "ready"
+        },
+        "error": {
+          "code": "internal"
+        }
+      }
+    },
+    {
+      "name": "a file path in the setup state",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "setup_wallet",
+        "ok": true,
+        "result": {
+          "state": "ready",
+          "path": "/tmp/key.json"
+        }
+      }
+    },
+    {
+      "name": "another version",
+      "message": {
+        "v": 2,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "setup_wallet",
+        "ok": true,
+        "result": {
+          "state": "ready"
+        }
+      }
+    }
+  ]
+}

@@ -38,7 +38,7 @@ check() {
 all="changed contracts worker-chain site-image worker-image"
 # The initial commit has no first parent. Keep the expected git error out of the CI log.
 check "$all" 2>.git/missing-parent.log
-check "" README.md docs/specs/site.md .claude/example.sh LICENSE worker/README.md
+check "" README.md docs/specs/site.md .claude/example.sh LICENSE worker/README.md wallet/README.md docs/specs/wallet/w01-foundation.md
 check "$all" .github/PULL_REQUEST_TEMPLATE.md
 check "$all" .github/workflows/check.yml
 check "changed worker-chain" app/src/page.tsx docs/notes.md
@@ -58,6 +58,10 @@ check "changed contracts worker-chain worker-image" shared/src/abi/market.ts
 check "changed contracts worker-chain worker-image" shared/src/deployments.json
 check "changed worker-chain worker-image" shared/src/db/index.ts
 check "changed worker-chain worker-image" worker/src/main.ts
+check "changed" wallet/src/server/main.ts wallet/package.json wallet/tests/vectors/ipc-v1.json
+check "changed" wallet/desktop/src-tauri/src/main.rs wallet/desktop/src-tauri/Cargo.lock
+check "changed worker-chain site-image worker-image" wallet/package.json pnpm-lock.yaml
+check "changed worker-chain worker-image" wallet/src/ipc/client.ts shared/src/forecast.ts
 git mv worker/src/main.ts docs/example.md
 git commit -qm rename
 check "changed worker-chain worker-image"

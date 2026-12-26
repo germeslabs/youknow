@@ -1,0 +1,30 @@
+[
+  {
+    "name": "a round far away",
+    "now": 1800000000,
+    "start": 1800010000,
+    "validBefore": 1800000300,
+    "submitBefore": 1800000300
+  },
+  {
+    "name": "100 seconds before the start",
+    "now": 1800000000,
+    "start": 1800000100,
+    "validBefore": 1800000095,
+    "submitBefore": 1800000070
+  },
+  {
+    "name": "the round limit equals the age limit",
+    "now": 1800000000,
+    "start": 1800000305,
+    "validBefore": 1800000300,
+    "submitBefore": 1800000275
+  },
+  {
+    "name": "one second later",
+    "now": 1800000000,
+    "start": 1800000306,
+    "validBefore": 1800000300,
+    "submitBefore": 1800000276
+  }
+]

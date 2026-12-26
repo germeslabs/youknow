@@ -157,8 +157,12 @@ export const fakePolicyVerifier = (
     scope?.address === address ? ok(scope) : refuse("policy_unverified"),
 });
 
+const nonce = `0x${"a1".repeat(32)}` as const;
+
 /** A round that begins 100 seconds after the block. */
 export const snapshot: PurchaseSnapshot = {
+  buyer,
+  nonce,
   head: {
     chainId: 84_532,
     blockNumber: 80_000_000n,
@@ -199,7 +203,6 @@ export const fakeChainReader = (chain: PurchaseSnapshot = snapshot): ChainReader
   isNonceUsed: async () => ok(chain.isNonceUsed ?? false),
 });
 
-const nonce = `0x${"a1".repeat(32)}` as const;
 const validBefore = latestValidBefore(snapshot.head.time, snapshot.round.start);
 
 /** What the market answers to `prepare_buy` for `snapshot`. */
