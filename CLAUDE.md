@@ -12,6 +12,7 @@ Everything in this repository is in English: code, comments, documentation, comm
 - `contracts/`: smart contracts, their tests and deployment scripts.
 - `shared/`: only what both the contracts and the app must agree on, such as ABIs, deployed addresses and common functions.
 - `deploy/`: server setup and deployment files.
+- `site/`: the presentation site at youknow.markets. A merge into `main` that changes it publishes it. See `site/README.md`.
 - `docs/specs/`: specifications. Read the relevant one before changing code, and update it in the same pull request when behavior changes.
 
 Remove a folder's `.gitkeep` when you add its first real file.

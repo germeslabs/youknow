@@ -1,0 +1,8 @@
+# Files kept in the repository but not served on the public site
+.assetsignore
+.gitignore
+.wrangler
+README.md
+node_modules
+worker.js
+wrangler.jsonc

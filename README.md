@@ -12,6 +12,7 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 | `contracts/` | Smart contracts (Foundry) |
 | `shared/` | Code and data used by the other parts: ABIs, addresses, common functions |
 | `deploy/` | Server setup and deployment |
+| `site/` | Presentation site, https://youknow.markets |
 | `docs/` | Project documentation |
 | `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
 
@@ -30,6 +31,9 @@ pnpm validate   # every check CI runs
 
 The Next.js code in `app/` started from `next-starter`, a generic template that a team member wrote before the
 hackathon. It covers the folder structure, tooling, UI primitives and a health endpoint, and has no product logic. The product is built on top of it during the event.
+
+The presentation site in `site/` was first published on 25 December 2026, before the hackathon, and was updated during it.
+It explains the idea and has no product code.
 
 ## License
 
