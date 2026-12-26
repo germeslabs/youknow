@@ -18,10 +18,9 @@ import {
   type TransferAuthorization,
 } from "#/contracts/service";
 import { isSameHex, toLower } from "./hex";
+import { BASE_SEPOLIA } from "./network";
+import { isSameProfile } from "./profile";
 import { hashOrder, parseTypedData } from "./typed-data";
-
-/** The first release pays only here, whatever a list of deployments may hold later. */
-const BASE_SEPOLIA = 84_532;
 
 /** Why an order is refused. `field` is for tests and never holds a value: the agent gets only the code. */
 export type Refusal = { code: ErrorCode; field: string };
@@ -156,15 +155,5 @@ function isSameReference(text: string, reference: Reference): boolean {
   return (
     referenceSchema.safeParse(text).success &&
     formatReference(parseReference(text)) === formatReference(reference)
-  );
-}
-
-type ProfileKey = OrderQuestion["policy"]["profile"];
-
-function isSameProfile(one: ProfileKey, other: ProfileKey): boolean {
-  return (
-    one.installationId === other.installationId &&
-    one.profileId === other.profileId &&
-    one.generation === other.generation
   );
 }
