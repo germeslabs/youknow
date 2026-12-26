@@ -1,6 +1,6 @@
 import type { SqliteDatabase } from "@youknow/shared/db";
-import { unavailable } from "#/core/errors/app-error";
 import type { CheckNodeKnows } from "#/core/ports/node-check";
+import { nodeIsBehind } from "./client";
 
 export function createNodeCheck(db: SqliteDatabase): CheckNodeKnows {
 	const find = db.prepare(
@@ -17,10 +17,6 @@ export function createNodeCheck(db: SqliteDatabase): CheckNodeKnows {
 			text(entryId),
 			account ?? null,
 		);
-		if (isStored)
-			throw unavailable(
-				"The blockchain node is behind. Repeat the same request in a few seconds",
-				"chain.behind",
-			);
+		if (isStored) throw nodeIsBehind();
 	};
 }
