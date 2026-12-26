@@ -93,14 +93,16 @@ export async function readRound(
 	cursor?: Position,
 ): Promise<Round & { entries: Entry[] } & Paged & AsOf & { now: number }> {
 	const { store, loadNow } = deps;
-	const asOf = await completeUpTo(store, [servedMarket(deps, id)]);
+	const market = servedMarket(deps, id);
+	// Before the data: while we wait for the node, the worker can store new events.
+	const now = await loadNow();
+	const asOf = await completeUpTo(store, [market]);
 	const record = await store.getRound(id.chainId, id.market, id.roundId);
 	if (!record)
 		throw notFound(
 			"There is no such round. A new one appears about 10 seconds after it was opened",
 			"rounds.unknown_round",
 		);
-	const now = await loadNow();
 	const round = toRound(record, now);
 	const records = await store.listEntries(record, {
 		after: cursor,
@@ -124,7 +126,9 @@ export async function readEntry(
 	id: { chainId: number; market: Hex; entryId: bigint },
 ): Promise<Entry & AsOf> {
 	const { store, loadNow } = deps;
-	const asOf = await completeUpTo(store, [servedMarket(deps, id)]);
+	const market = servedMarket(deps, id);
+	const now = await loadNow();
+	const asOf = await completeUpTo(store, [market]);
 	const entry = await store.getEntry(id.chainId, id.market, id.entryId);
 	if (!entry)
 		throw notFound(
@@ -138,7 +142,7 @@ export async function readEntry(
 	);
 	if (!round)
 		throw new Error(`Entry ${entry.entryId} is stored without its round`);
-	const phase = phaseOf(round, await loadNow());
+	const phase = phaseOf(round, now);
 	return { ...(await describeEntry(deps, entry, phase)), asOf };
 }
 

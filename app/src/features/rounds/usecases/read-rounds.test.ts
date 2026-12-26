@@ -139,7 +139,7 @@ it("shows an open round with its entries", async () => {
 			price: "1000000",
 			collateral: "4800000",
 			sold: 2,
-			maxCopies: "3",
+			maxCopies: 3,
 			envelopeReady: true,
 			state: "sealed",
 			probs: null,
@@ -276,6 +276,23 @@ it("gives the entries of a round in pages", async () => {
 	const second = await readRound(deps, id, first.nextCursor ?? undefined);
 	expect(second.entries.map(({ entryId }) => entryId)).toEqual(["1"]);
 	expect(second.nextCursor).toBeNull();
+});
+
+it("shows one state of the database when an event is stored while it waits for the node", async () => {
+	const { deps, open, commit } = setup();
+	open(1);
+	const round = await readRound(
+		{
+			...deps,
+			loadNow: async () => {
+				commit(1);
+				return 50n;
+			},
+		},
+		id,
+	);
+	expect(round.entryCount).toBe(1);
+	expect(round.entries).toHaveLength(1);
 });
 
 it("refuses what does not exist", async () => {
