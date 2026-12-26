@@ -44,6 +44,11 @@ pub enum ImportError {
 
 type Parsed<T> = Result<T, ImportError>;
 
+/// Whether the Wallet Secret has to come from a second file. The parser decides later whether the file is valid.
+pub fn is_portal_key_file(file: &Secret) -> bool {
+    file.expose().trim_ascii_start().starts_with(b"{")
+}
+
 /// The two files that the CDP Portal gives for a buyer project.
 pub fn portal_files(key_file: &Secret, wallet_secret_file: &Secret) -> Parsed<BuyerSecrets> {
     let key_text = text_of(key_file)?;

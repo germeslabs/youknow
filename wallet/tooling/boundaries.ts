@@ -15,7 +15,7 @@ export type Target = {
   folders: readonly string[];
   /** Parts of `folders` that are out of reach after all. */
   except: readonly string[];
-  /** Package names, or a scope that ends with `/`. */
+  /** Exact entry points. A subpath needs its own line: `@modelcontextprotocol/client/stdio` starts processes. */
   packages: readonly string[];
   builtins: readonly string[];
 };
@@ -29,7 +29,13 @@ export const targets = {
     roots: ["src/server", "src/tools", "src/market/public", ...publicFolders],
     folders: ["src/server", "src/tools", "src/market/public", ...publicFolders],
     except: ["src/ipc/host"],
-    packages: ["@modelcontextprotocol/", "@youknow/shared", "zod"],
+    packages: [
+      "@modelcontextprotocol/client",
+      "@modelcontextprotocol/server",
+      "@modelcontextprotocol/server/stdio",
+      "@youknow/shared",
+      "zod",
+    ],
     builtins: [
       "net",
       "process",
@@ -48,7 +54,7 @@ export const targets = {
     roots: ["desktop/src"],
     folders: ["desktop/src", "src/contracts/public"],
     except: [],
-    packages: ["react", "react-dom", "@tauri-apps/api", "zod"],
+    packages: ["react", "react-dom/client", "@tauri-apps/api/core", "@tauri-apps/api/event", "zod"],
     builtins: [],
   },
   /**
@@ -66,7 +72,7 @@ export const targets = {
     ],
     folders: ["src/wallet", "src/security", "src/market", "src/contracts", "src/ipc", "src/config"],
     except: [],
-    packages: ["@modelcontextprotocol/client", "@youknow/shared", "viem", "zod"],
+    packages: ["@modelcontextprotocol/client", "@youknow/shared", "viem", "viem/chains", "zod"],
     builtins: [
       "assert",
       "buffer",
@@ -90,6 +96,9 @@ export const targets = {
 const sourceFile = /\.[cm]?[jt]sx?$/;
 const testFile = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const builtins = new Set(builtinModules);
+const isBuiltin = (name: string) => name.startsWith("node:") || builtins.has(name);
+const withoutPrefix = (name: string) => name.replace(/^node:/, "");
+const loaders = new Set(["getBuiltinModule", "createRequire", "dlopen", "_linkedBinding"]);
 
 /** Follows every import of a target through the package and names what it must not reach. An empty list means clean. */
 export function findViolations(packageRoot: string, target: Target): string[] {
@@ -112,9 +121,8 @@ export function findViolations(packageRoot: string, target: Target): string[] {
         report("a module whose name is computed");
         continue;
       }
-      const builtin = wanted.replace(/^node:/, "");
-      if (wanted.startsWith("node:") || builtins.has(wanted)) {
-        if (!target.builtins.includes(builtin)) report(wanted);
+      if (isBuiltin(wanted)) {
+        if (!target.builtins.includes(withoutPrefix(wanted))) report(wanted);
         continue;
       }
       const found = ts.resolveModuleName(wanted, file, options, ts.sys).resolvedModule
@@ -131,7 +139,7 @@ export function findViolations(packageRoot: string, target: Target): string[] {
           !/\.(?:css|svg|png|woff2)$/.test(wanted)
         )
           report(wanted);
-      } else if (!isAllowedPackage(wanted, target.packages)) report(wanted);
+      } else if (!target.packages.includes(wanted)) report(wanted);
     }
   }
   return violations.toSorted();
@@ -139,7 +147,7 @@ export function findViolations(packageRoot: string, target: Target): string[] {
 
 /**
  * The same question for a finished file: which modules has the bundler really put into it? Give it the module ids that the
- * bundler reports. Packages are judged only by the sources, because an allowed one brings its own.
+ * bundler reports. Of a package only the Node modules are judged, by the plugin below.
  */
 export function findBundledViolations(
   packageRoot: string,
@@ -154,7 +162,7 @@ export function findBundledViolations(
     const path = toPosix(relative(root, id.split("?")[0] ?? id));
     if (path.includes("node_modules/")) continue;
     const isShared =
-      path.startsWith("../shared/src/") && isAllowedPackage("@youknow/shared", target.packages);
+      path.startsWith("../shared/src/") && target.packages.includes("@youknow/shared");
     const isOwn = isInside(path, target.folders) && !isInside(path, target.except);
     if (!isShared && !isOwn) violations.push(`${target.name}: the bundle contains ${path}`);
   }
@@ -166,7 +174,10 @@ export const boundaryPlugin = (packageRoot: string, target: Target) => ({
   name: `youknow-boundary-${target.name}`,
   generateBundle(
     _: unknown,
-    bundle: Record<string, { type: string; moduleIds?: string[]; imports?: string[] }>,
+    bundle: Record<
+      string,
+      { type: string; moduleIds?: string[]; imports?: string[]; dynamicImports?: string[] }
+    >,
   ) {
     const chunks = Object.values(bundle).filter(({ type }) => type === "chunk");
     const violations = findBundledViolations(
@@ -174,6 +185,16 @@ export const boundaryPlugin = (packageRoot: string, target: Target) => ({
       target,
       chunks.flatMap(({ moduleIds }) => moduleIds ?? []),
     );
+    // Also those of the bundled packages, whose sources are not checked.
+    for (const name of new Set(
+      chunks.flatMap(({ imports, dynamicImports }) => [
+        ...(imports ?? []),
+        ...(dynamicImports ?? []),
+      ]),
+    )) {
+      if (isBuiltin(name) && !target.builtins.includes(withoutPrefix(name)))
+        violations.push(`${target.name}: the bundle imports ${name}`);
+    }
     // Without this the check would pass on a bundler that names the field differently.
     if (!chunks.some(({ moduleIds }) => moduleIds?.length))
       violations.push(`${target.name}: the bundle lists no modules`);
@@ -193,6 +214,9 @@ function readImports(file: string): (string | undefined)[] {
   const text = (node: ts.Node | undefined) =>
     node && ts.isStringLiteralLike(node) ? node.text : undefined;
   const visit = (node: ts.Node): void => {
+    // Any mention, because a loader can be renamed, destructured or taken out by a string.
+    if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && loaders.has(node.text))
+      found.push(undefined);
     if (ts.isImportDeclaration(node)) found.push(text(node.moduleSpecifier));
     else if (ts.isExportDeclaration(node) && node.moduleSpecifier)
       found.push(text(node.moduleSpecifier));
@@ -203,8 +227,7 @@ function readImports(file: string): (string | undefined)[] {
       const { expression } = node;
       const isRequire = ts.isIdentifier(expression) && expression.text === "require";
       const isLoader =
-        ts.isPropertyAccessExpression(expression) &&
-        ["getBuiltinModule", "createRequire", "dlopen", "binding"].includes(expression.name.text);
+        ts.isPropertyAccessExpression(expression) && expression.name.text === "binding";
       if (expression.kind === ts.SyntaxKind.ImportKeyword || isRequire)
         found.push(text(node.arguments[0]));
       else if (isLoader) found.push(undefined);
@@ -234,7 +257,3 @@ function readOptions(root: string): ts.CompilerOptions {
 const toPosix = (path: string) => path.split(sep).join("/");
 const isInside = (path: string, folders: readonly string[]) =>
   folders.some((folder) => path.startsWith(`${folder}/`));
-const isAllowedPackage = (wanted: string, packages: readonly string[]) =>
-  packages.some((name) =>
-    name.endsWith("/") ? wanted.startsWith(name) : wanted === name || wanted.startsWith(`${name}/`),
-  );

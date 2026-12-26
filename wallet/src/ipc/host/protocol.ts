@@ -123,6 +123,8 @@ export const hostOperations = {
     result: nothing,
   },
   erase_credentials: { payload: z.strictObject({ profile: profileKeySchema }), result: nothing },
+  /** Takes our entry for this profile out of the settings of Codex and Claude Code. Fine when there is none. */
+  remove_bindings: { payload: z.strictObject({ profileId: nameSchema }), result: nothing },
   /** Shows the native prompt and verifies the owner. The host keeps the request and allows exactly this one, once. */
   request_approval: {
     payload: approvalSchema,

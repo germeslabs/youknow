@@ -1,6 +1,6 @@
-# The native side of the wallet. `src-tauri/` is the desktop app with the trusted service. Each folder in `crates/`
-# is a library that the service uses: `ipc` is the private channel to the agent, then `journal`, `import` and
-# `registration` as they are added. A new crate needs no change here.
+# The native side of the wallet. `src-tauri/` is the desktop app. Each folder in `crates/` is a library that it uses:
+# `ipc` is where agents connect, `host` starts the wallet service in TypeScript and does the native work for it.
+# A new crate needs no change here.
 [workspace]
 resolver = "3"
 members = ["src-tauri", "crates/*"]
@@ -22,11 +22,13 @@ tokio = { version = "1", features = [
   "io-util",
   "macros",
   "net",
+  "process",
   "rt",
   "rt-multi-thread",
   "sync",
   "time",
 ] }
+tokio-util = "0.7"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

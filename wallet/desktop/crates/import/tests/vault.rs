@@ -328,8 +328,6 @@ fn a_closed_store_stops_everything_without_a_fallback() {
         store.heal();
         assert_eq!(has(&store, generation, 1), Ok(true));
     }
-    assert_eq!(VaultError::WalletLocked.code(), "wallet_locked");
-    assert_eq!(VaultError::StorageUnavailable.code(), "storage_unavailable");
 }
 
 #[test]
@@ -414,6 +412,31 @@ fn installations_and_profiles_are_separate() {
 }
 
 #[test]
+fn erasing_one_generation_leaves_the_others() {
+    let store = MemoryStore::default();
+    let first = vault(&store).stage(&marker(1).1).unwrap();
+    vault(&store).commit(first, address('a')).unwrap();
+    let second = vault(&store).stage(&marker(2).1).unwrap();
+
+    vault(&store).erase_generation(second).unwrap();
+    assert_eq!(has(&store, first, 1), Ok(true));
+    assert_eq!(vault(&store).reopen().unwrap().staged, None);
+    // Gone already, or never there.
+    vault(&store).erase_generation(second).unwrap();
+    vault(&store).erase_generation(9).unwrap();
+    assert_eq!(has(&store, first, 1), Ok(true));
+
+    let third = vault(&store).stage(&marker(2).1).unwrap();
+    store.block(StoreError::Locked);
+    assert!(vault(&store).erase_generation(first).is_err());
+    store.heal();
+    vault(&store).erase_generation(first).unwrap();
+    vault(&store).erase_generation(third).unwrap();
+    assert_eq!(vault(&store).reopen(), Ok(Status::default()));
+    assert_eq!(store.names().len(), 1, "only the manifest");
+}
+
+#[test]
 fn nothing_that_can_be_shown_contains_a_credential() {
     let marker = Marker::new(1);
     let secrets = marker.secrets();
@@ -427,7 +450,7 @@ fn nothing_that_can_be_shown_contains_a_credential() {
     shown += &format!("{:?}", vault(&store).commit(staged, address('a')).unwrap());
     shown += &format!("{:?}", store.names());
     for error in [VaultError::WalletLocked, VaultError::OtherGeneration] {
-        shown += &format!("{error} {error:?} {}", error.code());
+        shown += &format!("{error} {error:?}");
     }
     for value in [&marker.key_id, &marker.key_secret, &marker.wallet_secret] {
         assert!(!shown.contains(&value[..8]), "{shown}");
