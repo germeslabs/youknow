@@ -55,7 +55,7 @@ Every import has a new generation number, which is never used twice in a profile
 3. `commit` checks the set again and makes it active together with the address by one write of the manifest. Then it deletes the old set.
 4. `discard_staged` drops an import that was cancelled or refused. The active set stays.
 5. `reopen` finishes what was interrupted and checks the active set. It runs after a start and after an unlock.
-6. `erase` turns the profile off, deletes every part and checks that they are gone. Until then the answer is `delete_pending`, also after a restart. The manifest with the last number stays, and W16 decides when it goes.
+6. `erase` turns the profile off, deletes every part and checks that they are gone. Until then the answer is `delete_pending`, also after a restart. Deleting the only staged set, and what is left of a failed first import, work the same way. The manifest with the last number stays, and W16 decides when it goes.
 
 All of it runs in the Rust host. The TypeScript Wallet Service gets only the generation number, the state (`Status`) and the code of an error, never a credential. The two methods that lend credentials are for the code in the host that starts the CDP child. Lending ends when the child has them, so a child that hangs does not block a disconnect.
 
@@ -72,7 +72,7 @@ Every use reads the store again. A locked store is `wallet_locked`. Refused acce
 | `commit_credentials` | `commit` with the address |
 | `erase_credentials` | Deletes this one generation. That of the active set also deletes a staged one |
 
-The owner chooses the API key file first. If it is JSON, a second window asks for the Wallet Secret file. Otherwise it has to be the buyer file. Both are windows of the system, opened from Rust, and the page has no command for them. A second import during the first one is `operation_in_progress`, and a closed window is `cancelled`.
+The owner chooses the API key file first. If it is JSON, a second window asks for the Wallet Secret file. Otherwise it has to be the buyer file. Both are windows of the system, opened from Rust, and the page has no command for them. Files that were chosen before a deletion are not saved after it. A second import during the first one is `operation_in_progress`, and a closed window is `cancelled`.
 
 A wrong file is `invalid_request` for the service. The exact reason goes to the owner in a message of the system, and so does the warning about the copies of the files after an import. Neither text has a path.
 
