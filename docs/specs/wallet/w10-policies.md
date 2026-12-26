@@ -14,7 +14,7 @@ Block signing until the service can prove that the active project and account ru
 
 ## Scope
 
-Implement `wallet/src/wallet/policies/`. Discover all applicable policies, check their actual attachment and active status, and document the minimal read and signing privileges. Allow only the approved test USDC transfer to pinned markets within a per-purchase cap and the full six-line opening message for an eligible market. Keep old purchase openings independent from permission to pay a new market.
+Implement the policy evaluator in the TypeScript Wallet Service under `wallet/src/wallet/policies/`. Consume typed responses from the W09 client. Pass only the approval context and policy revision to the Rust host for binding. Keep policy interpretation in one place. Discover all applicable policies, check their actual attachment and active status, and document the minimal read and signing privileges. Allow only the approved test USDC transfer to pinned markets within a per-purchase cap and the full six-line opening message for an eligible market. Keep old purchase openings independent from permission to pay a new market.
 
 ## Decision table
 
