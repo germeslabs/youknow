@@ -311,6 +311,7 @@ it("refuses what does not exist", async () => {
 		items: [],
 		nextCursor: null,
 		asOf: null,
+		now: null,
 	});
 });
 

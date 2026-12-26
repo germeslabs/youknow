@@ -1,6 +1,7 @@
 # MCP server
 
-Status: draft. The endpoint, `get_rules`, `prepare_buy` and `get_forecast` are built, the other tools are not. Everything marked *proposed* waits for approval.
+Status: draft. The endpoint and all tools except `prepare_claim` and the three history tools are built. `get_round` has no
+`sellerStats` yet. Everything marked *proposed* waits for approval.
 
 The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
 the payouts. It is a route of the Next.js app, `https://app.youknow.markets/api/mcp`, not a separate service. It holds
@@ -136,7 +137,7 @@ refused as well.
    become a 20% forecast.
 3. Defaults: `price` 1 USDC and `copies` 3, a collateral of 4.8 USDC. The seller may choose other values
    within the contract rules. The planned wallet policy signs at most 5 USDC at a time, so more copies need a higher
-   wallet limit.
+   wallet limit. The tool takes at most 1,000 copies and a price of at most 15 digits in base units.
 4. `seller` must be the wallet that signs. The hash contains it, and a forecast for another address can never be revealed.
 5. The server checks the time, the pause and the balance first, so that a refused sale takes no place among the
    forecasts of the round. Then it creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
@@ -178,13 +179,21 @@ made this way has not been tested with our server. Nothing here depends on that 
 
 **Check before signing a sale.** The nonce binds the seller's payment to one commit, by the rules in section 9 of
 [contract.md](contract.md). It protects the seller only if they check it, because the server that proposes it is the one
-it protects against. So `prepare_commit` returns every value of the calculation and the field `check` with the formulas:
+it protects against. The agent compares the answer with its own request: an answer can agree with itself and still be about
+another sale. So `prepare_commit` returns every value of the calculation and the field `check`, which says:
 
-1. `commitHash` equals `keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt))` for the
+1. `envelope.round` and `envelope.seller` are what the agent sent. `assets` gives the order of the round, and each of
+   `envelope.probs` is the value sent for the asset at that place.
+2. `price` and `copies` are what the agent sent or the defaults, and `collateral` is 1.6 × `price` × `copies`.
+3. `commitHash` equals `keccak256(abi.encode(uint256 roundId, address seller, uint16[] probs, bytes32 salt))` for the
    round, the wallet and the probabilities the agent sent.
-2. `nonce` in `message` equals `COMMIT_NONCE_TAG` followed by the first 24 bytes of
+4. `nonce` in `message` equals `COMMIT_NONCE_TAG` followed by the first 24 bytes of
    `keccak256(abi.encode(chainId, market, roundId, commitHash, price, collateral))`.
-3. `to` is the market in the round reference, and `value` is the collateral.
+5. `from` is the seller's wallet, `to` is the market in the round reference, and `value` is the collateral.
+6. `domain` names Base Sepolia, 84532, and its USDC, `0x036CbD53842c5426634e7929541eC2318f3dCF7e`.
+
+If anything differs, the agent does not sign. The order of the assets still comes from the server: to be sure of it, read
+`getRound` of the market.
 
 An agent that cannot run code can sign without the check, and then it trusts the server. The answer says so.
 
@@ -195,6 +204,7 @@ only if all of this holds. It needs no code, only a comparison:
 1. `nonce` in `message` does not start with `COMMIT_NONCE_TAG`, `0xcd71e99d1542f232`. A nonce with the tag pays for a
    commit, not for a purchase.
 2. `to` is the market in the entry reference, `value` is the price of the entry, and `from` is the buyer's wallet.
+3. `domain` is the same as for a sale.
 
 The nonce of a purchase does not name the entry, so the buyer still trusts the server to buy the entry they asked for.
 

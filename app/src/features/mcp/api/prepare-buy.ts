@@ -12,7 +12,12 @@ import {
 	toHex,
 	toReference,
 } from "./fields";
-import { describePayment, paymentOutput, walletLimit } from "./payment-answer";
+import {
+	describePayment,
+	domainCheck,
+	paymentOutput,
+	walletLimit,
+} from "./payment-answer";
 import { registerTool } from "./register-tool";
 
 const output = z.object({
@@ -25,10 +30,6 @@ const output = z.object({
 		.array(z.string())
 		.optional()
 		.describe("What to compare yourself before signing. Refuse if it differs"),
-	now: z
-		.int()
-		.optional()
-		.describe("Time of the latest block. Missing once the payment is signed"),
 	largestRefundAfterMiss: z.string().optional(),
 	refundIfNotRevealed: z.string().optional(),
 	opensAt: z
@@ -42,6 +43,7 @@ const check = [
 	`typedData.message.nonce must not start with ${COMMIT_NONCE_TAG}: such a payment is for selling a forecast, not for buying one.`,
 	"typedData.message.to must be the market, the second part of entry, and typedData.message.from your wallet.",
 	"typedData.message.value must be the price of the entry.",
+	domainCheck,
 	"If anything differs, do not sign.",
 ];
 

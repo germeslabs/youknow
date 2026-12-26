@@ -1,3 +1,11 @@
+import type {
+	Page,
+	Position,
+	RoundData,
+	RoundEntries,
+	RoundPhase,
+} from "./round";
+
 type Hex = `0x${string}`;
 
 /** An entry or a round with its market: every deployment counts from 1, so an id alone says nothing. */
@@ -51,13 +59,40 @@ export type Purchase = {
 	now: bigint;
 };
 
+export type RoundForSeller = {
+	/** Feed ids in the order of the probabilities. */
+	assets: readonly Hex[];
+	start: bigint;
+	/** Time of the latest block. */
+	now: bigint;
+	hasEntry: boolean;
+};
+
 export type OpenedForecast = { probs: readonly number[]; salt: Hex };
 
 /** Everything the tools need from the rest of the application. */
 export type McpMarket = {
 	checkRate: (headers: Headers, kind: "read" | "write") => void;
+	listRounds: (filter: {
+		phases: readonly RoundPhase[];
+		symbol: string | undefined;
+		cursor: Position | undefined;
+	}) => Promise<Page & { items: RoundData[] }>;
+	readRound: (
+		round: Reference,
+		cursor: Position | undefined,
+	) => Promise<Page & RoundData & RoundEntries>;
 	describePurchase: (entry: Reference, buyer: Hex) => Promise<Purchase>;
+	describeRound: (round: Reference, seller: Hex) => Promise<RoundForSeller>;
 	prepareBuy: (entry: Reference, buyer: Hex) => Promise<OrderToSign>;
+	/** Keeps the forecast with a new salt, then prepares the order for its hash. */
+	prepareCommit: (forecast: {
+		round: Reference;
+		seller: Hex;
+		probs: readonly number[];
+		price: bigint;
+		collateral: bigint;
+	}) => Promise<OrderToSign & { salt: Hex; commitHash: Hex }>;
 	/** Refuses an order of the other kind. Waits up to 20 seconds. A repeat is safe and returns the same payment. */
 	submitOrder: (
 		kind: "commit" | "buy",

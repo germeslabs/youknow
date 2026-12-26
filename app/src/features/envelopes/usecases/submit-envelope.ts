@@ -57,9 +57,9 @@ export async function submitEnvelope(
 			"envelopes.unknown_round",
 		);
 	}
-	if (envelope.probs.length !== round.assetCount)
+	if (envelope.probs.length !== round.assets.length)
 		throw validation(
-			`This round needs exactly ${round.assetCount} probabilities, one for each asset`,
+			`This round needs exactly ${round.assets.length} probabilities, one for each asset`,
 			"envelopes.wrong_length",
 		);
 

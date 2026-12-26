@@ -4,6 +4,8 @@ import type { McpMarket } from "../domain/market";
 import { registerGetForecast } from "./get-forecast";
 import { registerGetRules } from "./get-rules";
 import { registerPrepareBuy } from "./prepare-buy";
+import { registerPrepareCommit } from "./prepare-commit";
+import { registerGetRound, registerListRounds } from "./read-rounds";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -42,8 +44,11 @@ export function createMcpEndpoint(
 ): (request: Request) => Promise<Response> {
 	const registerTools = (server: McpServer) => {
 		registerGetRules(server, market);
+		registerListRounds(server, market);
+		registerGetRound(server, market);
 		registerPrepareBuy(server, market);
 		registerGetForecast(server, market);
+		registerPrepareCommit(server, market);
 	};
 	const handle = createMcpHandler(
 		(server) => {

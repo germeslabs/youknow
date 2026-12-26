@@ -11,10 +11,10 @@ import {
 	type Authorization,
 	hasValidCollateral,
 	hasValidPrice,
+	isTooLate,
 	latestValidBefore,
 	type Order,
 	type Quote,
-	SECONDS_BEFORE_START,
 } from "../domain/order";
 import type {
 	EntryFacts,
@@ -131,10 +131,7 @@ export async function checkOrderIsPossible(
 			"Payments are paused. Nothing was taken, try again later",
 			"payments.paused",
 		);
-	if (
-		!round.isOpen ||
-		round.now + SECONDS_BEFORE_START[order.kind] > round.start
-	)
+	if (!round.isOpen || isTooLate(order.kind, round.now, round.start))
 		throw conflict(
 			"It is too late for this round: it starts in a moment or has started",
 			"payments.too_late",
