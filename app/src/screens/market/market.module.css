@@ -15,10 +15,6 @@
 	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
 }
-.width {
-	width: min(1200px, 100% - 80px);
-	margin-inline: auto;
-}
 .root b,
 .root strong {
 	font-weight: 600;
@@ -36,9 +32,6 @@
 .root .good,
 .good {
 	color: #0b6a55;
-}
-.bad {
-	color: #b5331a;
 }
 /* The links of the menus have their own outline: this one would leave the bar at the bottom of a phone. */
 .root a:not([data-slot="nav-item"]):focus-visible,
@@ -71,26 +64,7 @@
 	font-size: 14px;
 }
 
-/* The green top. It overlaps the header by a pixel: at a fractional scale the page would show through. */
-.hero {
-	margin-top: -1px;
-	padding: 31px 0 40px;
-	background: #9cd9c3;
-}
-.intro {
-	max-width: 900px;
-	margin-bottom: 34px;
-}
-.intro .title {
-	font-size: clamp(31px, 4.2vw, 54px);
-	line-height: 1.08;
-	letter-spacing: -0.028em;
-	text-wrap: balance;
-}
-.intro p {
-	margin-top: 12px;
-	font-size: 17px;
-}
+/* On the green top */
 .caption {
 	color: #26304f;
 	max-width: 90ch;
@@ -102,23 +76,6 @@
 	justify-content: space-between;
 	align-items: flex-start;
 	gap: 20px 32px;
-}
-.big {
-	display: block;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 42px;
-	line-height: 1;
-	letter-spacing: -0.035em;
-	font-variant-numeric: lining-nums tabular-nums;
-	white-space: nowrap;
-}
-.record .big {
-	font-weight: 500;
-}
-.coin {
-	display: flex;
-	align-items: center;
-	gap: 6px;
 }
 .axis {
 	display: flex;
@@ -140,37 +97,6 @@
 	height: 280px;
 	margin-top: 14px;
 }
-.recordChart {
-	height: 170px;
-	margin: 4px 0 8px;
-}
-/* The last deal */
-.last {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-height: 46px;
-	margin-top: 24px;
-	padding-top: 16px;
-	border-top: 1px solid rgb(23 23 74 / 0.25);
-}
-.last i {
-	flex: none;
-	width: 9px;
-	height: 9px;
-	border-radius: 50%;
-	background: #0b6a55;
-}
-.arrives > * {
-	animation: arrive 0.7s ease-out;
-}
-@keyframes arrive {
-	from {
-		opacity: 0;
-		transform: translateY(8px);
-	}
-}
-
 /* The white part of a page */
 .page {
 	display: grid;
@@ -192,12 +118,8 @@
 	align-items: baseline;
 	gap: 6px 28px;
 }
-.bars small,
-.tiles small {
+.bars small {
 	color: #4f5370;
-}
-.right {
-	text-align: right;
 }
 .mark {
 	position: relative;
@@ -205,28 +127,6 @@
 	flex: none;
 	width: 44px;
 	height: 44px;
-}
-
-/* Extra of the last rounds */
-.tiles {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 12px;
-}
-.tiles a {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 12px 14px;
-	border: 1px solid #d3dbd9;
-	border-radius: 8px;
-	background: white;
-}
-.tiles a:hover {
-	border-color: #17174a;
-}
-.tiles a > span:not(.mark) {
-	display: grid;
 }
 
 /* How often each seller paid extra */
@@ -262,376 +162,25 @@
 	font-size: 14px;
 }
 
-/* How each seller did */
-.gridSheet {
-	overflow: hidden;
-	padding: 14px 28px 26px;
-}
-.grid {
-	width: 100%;
-	border-collapse: collapse;
-}
-.grid thead th {
-	height: 46px;
-	padding-left: 14px;
-	color: #4f5370;
-	font-size: 14px;
-	font-weight: 400;
-	text-align: left;
-}
-.grid thead th:has(.coin) {
-	width: 14%;
-}
-.grid thead .coin {
-	color: #17174a;
-	font-size: 16px;
-	font-weight: 600;
-}
-.grid thead .right {
-	text-align: right;
-}
-.grid thead tr {
-	border-bottom: 1.5px solid #17174a;
-}
-.grid tbody tr {
-	border-bottom: 1px solid rgb(23 23 74 / 0.13);
-}
-.grid tbody tr:hover {
-	background: rgb(23 23 74 / 0.05);
-}
-.grid tbody th {
-	position: relative;
-	font-weight: 400;
-	text-align: left;
-}
-.grid td {
-	padding: 5px 0 5px 14px;
-}
-.grid th:first-child {
-	padding-left: 0;
-}
-.grid a {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	min-height: 60px;
-}
-/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
-.grid a::after {
-	content: "";
-	position: absolute;
-	inset: 0 -100vw 0 0;
-}
-.grid a > span:last-child {
-	min-width: 0;
-}
-.grid .mark {
-	width: 38px;
-	height: 38px;
-}
-.grid small {
-	display: block;
-	color: #4f5370;
-	line-height: 1.3;
-}
-/* The bar and the cells of a row are one line of blocks: the same height and corners. */
-.cell,
-.form {
-	height: 40px;
-	border-radius: 6px;
-	line-height: 40px;
-}
-.cell {
-	display: flex;
-	gap: 8px;
-	align-items: baseline;
-	padding-inline: 12px;
-	white-space: nowrap;
-}
-.grid .cell small {
-	line-height: inherit;
-}
-.cell b,
-.grid strong {
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 18px;
-}
-.root .cell b,
-.root .grid strong {
-	font-weight: 500;
-}
-.grid strong {
-	color: #4f5370;
-	font-size: 25px;
-}
-.grid .winner {
-	color: #17174a;
-}
-.form {
-	display: flex;
-	gap: 2px;
-	width: clamp(118px, 15vw, 190px);
-	overflow: hidden;
-}
-.form i {
-	flex-basis: 0;
-	font-size: 15px;
-	font-style: normal;
-	font-weight: 600;
-	text-align: center;
-}
-.key i {
-	width: 14px;
-	height: 14px;
-	border-radius: 4px;
-}
-/* The three differ in lightness, so also without the colour. */
-.allRight {
-	background: #0b6a55;
-	color: white;
-}
-.someRight {
-	background: #a3d6c4;
-}
-.noneRight {
-	background: #ea8d75;
-}
-.key {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 22px;
-	margin-top: 16px;
-	color: #26304f;
-	font-size: 14px;
-}
-.key span {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.closing {
-	background: #9cd9c3;
-}
-.closingRow {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	align-items: center;
-	gap: 22px 40px;
-	padding: 44px 0 36px;
-}
-.closing p {
-	margin-top: 8px;
-}
-
 /* Cards. The window is outside of the page, so nothing here depends on `root`. */
 .stack {
 	display: grid;
 	gap: 8px;
 }
-.stack > *,
-.record > * {
+.stack > * {
 	min-width: 0;
 }
 .stack b {
 	font-weight: 600;
 }
-.record {
-	padding: 22px 0 18px;
-	border-radius: 12px;
-	background: #ddf3ea;
-}
-.recordTop {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	padding: 0 20px;
-}
-.recordTop p {
-	margin: 0;
-}
-.recordTop p b {
-	display: block;
-}
-.recordAxis {
-	display: flex;
-	justify-content: space-between;
-	padding: 0 20px;
-	color: #26304f;
-	font-size: 14px;
-}
-.cardFacts {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 14px;
-	padding: 14px 0;
-	border-block: 1px solid #d3dbd9;
-}
-.cardFacts dt {
-	color: #4f5370;
-	font-size: 14px;
-}
-.cardFacts dd {
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 25px;
-	font-weight: 500;
-	line-height: 1.25;
-	letter-spacing: -0.02em;
-}
-.panel {
-	display: grid;
-	gap: 2px;
-	padding: 22px 20px;
-	border: 1px solid #d3dbd9;
-	border-radius: 12px;
-	background: #f4f7f6;
-}
-.panel b {
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 25px;
-	font-weight: 500;
-	line-height: 1.2;
-	letter-spacing: -0.02em;
-}
-.panel span {
-	color: #4f5370;
-}
-.panelPaid {
-	border-color: transparent;
-	background: #ddf3ea;
-}
-.payout {
-	position: relative;
-	isolation: isolate;
-	display: grid;
-	align-content: center;
-	gap: 3px;
-	min-height: 111px;
-	padding: 20px 22px;
-	overflow: hidden;
-	border-radius: 12px;
-	background: #ddf3ea;
-	color: #36475b;
-	font-size: 15px;
-	font-weight: 500;
-}
-.payout svg {
-	position: absolute;
-	right: 0;
-	bottom: 0;
-	z-index: -1;
-	width: 48%;
-	height: 100%;
-	opacity: 0.52;
-	mask-image: linear-gradient(90deg, transparent, black 67%);
-}
-.payoutLine {
-	color: #4f5370;
-	font-weight: 400;
-}
-.payoutLine strong {
-	margin-right: 4px;
-	color: #17174a;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 32px;
-	font-weight: 500;
-	line-height: 1.24;
-	letter-spacing: -0.035em;
-}
-.payoutLine span {
-	margin-right: 2px;
-	color: #17174a;
-	font-size: 16px;
-	font-weight: 600;
-	letter-spacing: -0.02em;
-}
-@media (max-width: 440px) {
-	.payout {
-		min-height: 104px;
-		padding: 16px;
-	}
-	.payout svg {
-		width: 38%;
-		opacity: 0.4;
-	}
-	.payoutLine,
-	.payoutLine span {
-		font-size: 14px;
-	}
-	.payoutLine strong {
-		font-size: 28px;
-	}
-}
-.calls {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 8px;
-}
-.calls li {
-	display: grid;
-	gap: 2px;
-	padding: 12px 14px;
-	border-radius: 8px;
-	background: #eceef3;
-	font-size: 14px;
-}
-.calls .rightCall {
-	background: #ddf3ea;
-}
-.calls b {
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 21px;
-	font-weight: 500;
-	line-height: 1.2;
-}
-.calls small {
-	font-size: 14px;
-	font-weight: 600;
-}
-.purchases li {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
-	gap: 14px;
-	padding: 9px 0;
-	border-top: 1px solid #d3dbd9;
-}
 
-@media (max-width: 1100px) {
-	.cell small {
-		display: none;
-	}
-	.cell {
-		padding-inline: 8px;
-	}
-	.grid a {
-		gap: 10px;
-	}
-	.grid td,
-	.grid thead th:not(:first-child) {
-		padding-left: 9px;
-	}
-}
 @media (max-width: 767px) {
-	.width {
-		width: calc(100% - 40px);
-	}
 	.headerRow {
 		gap: 12px;
 		height: 60px;
 	}
 	.stale {
 		padding-inline: 20px;
-	}
-	.hero {
-		padding: 19px 0 26px;
-	}
-	.intro {
-		margin-bottom: 24px;
-	}
-	.intro p {
-		margin-top: 8px;
-		font-size: 16px;
 	}
 	.sheetTop {
 		flex-direction: column;
@@ -659,10 +208,6 @@
 		width: 40px;
 		height: 40px;
 	}
-	.tiles {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 8px;
-	}
 	.bars a {
 		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
 		gap: 8px;
@@ -673,68 +218,5 @@
 	.bars .mark {
 		width: 32px;
 		height: 32px;
-	}
-	.gridSheet {
-		padding: 8px 14px 18px;
-	}
-	.grid thead th:not(:first-child) {
-		padding-left: 4px;
-		font-size: 13px;
-	}
-	.grid thead th:has(.coin) {
-		width: auto;
-	}
-	.grid thead .coin {
-		flex-direction: column;
-		gap: 2px;
-		padding-block: 6px;
-		font-size: 13px;
-	}
-	.grid td {
-		padding: 4px 0 4px 4px;
-	}
-	.grid a b {
-		font-size: 14px;
-	}
-	.cell {
-		justify-content: center;
-		padding: 0;
-	}
-	.cell b {
-		font-size: 14px;
-	}
-	.grid strong {
-		font-size: 17px;
-	}
-	.form {
-		gap: 1px;
-		width: 92px;
-		height: 18px;
-		margin-top: 5px;
-		line-height: 18px;
-	}
-	.form i {
-		font-size: 12px;
-	}
-	.closingRow {
-		padding: 32px 0 26px;
-	}
-	.closingRow a {
-		width: 100%;
-	}
-	.cardFacts dd,
-	.panel b {
-		font-size: 21px;
-	}
-	.calls li {
-		padding: 10px;
-	}
-	.calls b {
-		font-size: 18px;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.arrives > * {
-		animation: none;
 	}
 }
