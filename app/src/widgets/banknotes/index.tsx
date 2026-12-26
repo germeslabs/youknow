@@ -24,6 +24,7 @@ export function paperFor(confidence: number): Tier {
 
 type Stub = { label?: string; amount: string; caption: string };
 export type BanknoteProps = {
+	/** The full address. A shortened one gives another drawing. */
 	address: string;
 	label: string;
 	caption: string;
@@ -171,6 +172,7 @@ export function ConfidenceNote({
 	call,
 	result,
 }: {
+	/** The full address. A shortened one gives another drawing. */
 	address: string;
 	confidence: number;
 	call: string;
@@ -282,7 +284,7 @@ export function ResultBanner({
 		>
 			<div className="grid items-center gap-6 p-[4cqw] @[840px]:grid-cols-[1fr_46%]">
 				<div className="grid justify-items-start gap-4">
-					<span className="rounded-full border px-3 py-1 font-semibold">
+					<span className="rounded-full border border-current px-3 py-1 font-semibold">
 						{label}
 					</span>
 					<h3 className={cn(amount, "text-[clamp(26px,6cqw,54px)]")}>

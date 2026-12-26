@@ -14,7 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Example } from "./example";
 
-const sellers = ["0x84B2…19F3", "0xD70E…7C24", "0x31A4…AB56"];
+const sellers = [
+	"0x84B2c1F05d3E9a7640bC28Fe51d90A73E64819F3",
+	"0xD70E48a92Bf6137cD05e84A1b39F62c0D8157C24",
+	"0x31A46e0Dc87b52F91a3D64E8f07C2b95D1e0AB56",
+] as const;
+const short = (address: string) =>
+	`${address.slice(0, 6)}…${address.slice(-4)}`;
 const deposit = "from the seller’s deposit";
 const results = {
 	paid: [
@@ -144,7 +150,7 @@ function Settlement({ address }: { address: string }) {
 	);
 }
 export function BanknotesExamples() {
-	const [address, setAddress] = useState("0x84B2…19F3");
+	const [address, setAddress] = useState<string>(sellers[0]);
 	const [opened, setOpened] = useState(false);
 	const [level, setLevel] = useState(71);
 	const sliderId = useId();
@@ -157,12 +163,12 @@ export function BanknotesExamples() {
 							key={id}
 							variant="outline"
 							className="h-auto py-2 font-mono"
-							aria-label={id}
+							aria-label={short(id)}
 							aria-pressed={address === id}
 							onClick={() => setAddress(id)}
 						>
 							<SellerAvatar address={id} />
-							{id}
+							{short(id)}
 							{address === id ? " ✓" : ""}
 						</Button>
 					))}
@@ -185,7 +191,11 @@ export function BanknotesExamples() {
 					</Button>
 				}
 			>
-				<div className="grid max-w-[820px] gap-3" aria-live="polite">
+				{/* Not the notes: the slider already says the level they repeat. */}
+				<p role="status" className="sr-only">
+					{opened && "The forecast is open"}
+				</p>
+				<div className="grid max-w-[820px] gap-3">
 					{opened ? (
 						<>
 							<ConfidenceNote
@@ -209,7 +219,7 @@ export function BanknotesExamples() {
 							caption="Opens at 12:00"
 							stub={{
 								label: "If wrong, up to",
-								amount: "+8.00",
+								amount: "+7.52",
 								caption: deposit,
 							}}
 						/>
@@ -221,8 +231,8 @@ export function BanknotesExamples() {
 						<Slider
 							id={sliderId}
 							aria-valuetext={`${level}%`}
-							min={51}
-							max={99}
+							min={50}
+							max={80}
 							value={level}
 							onChange={(e) => setLevel(e.target.valueAsNumber)}
 						/>

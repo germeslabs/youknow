@@ -227,6 +227,7 @@ The idea is a banknote. The full rules are visible in the prototype, its CSS var
 - One light theme. The dark variant of the starter goes away.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
 - Two calls are two notes. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
+  Upper and lower case letters of the address give the same drawing.
 - Every page has one main button. On a phone it is reachable without scrolling back up, and the menu is at the bottom.
 - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
   opened it, and nothing scrolls sideways from 320 pixels.
