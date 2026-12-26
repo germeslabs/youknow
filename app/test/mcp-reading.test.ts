@@ -108,7 +108,7 @@ it("shows results, forecasts and scores after the reveal", async () => {
 	});
 	addEvent("ForecastRevealed", "5", {
 		probs: ["6200", "4900", "3800"],
-		score: "2715000000",
+		score: "3653200000",
 	});
 	chain.now = START + 3500n;
 
@@ -132,7 +132,7 @@ it("shows results, forecasts and scores after the reveal", async () => {
 					{ asset: "SOL", probability: 4900, isUnsure: true },
 					{ asset: "BTC", probability: 3800, isUnsure: false },
 				],
-				scorePercent: 27.15,
+				scorePercent: 36.532,
 				testWallet: null,
 				sellerStats: {
 					rounds: 1,
@@ -141,7 +141,7 @@ it("shows results, forecasts and scores after the reveal", async () => {
 					calls: 2,
 					accuracy: 10000,
 					claimed: 6200,
-					avgScorePercent: 27.15,
+					avgScorePercent: 36.532,
 				},
 			},
 		],
