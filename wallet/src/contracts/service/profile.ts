@@ -1,0 +1,26 @@
+import type { ProfileState } from "../public/states";
+
+type Hex = `0x${string}`;
+
+/**
+ * One connected wallet. Every import, reconnect or change of the address makes a new generation, and whatever was allowed
+ * for the old one is void.
+ */
+export type ProfileKey = { installationId: string; profileId: string; generation: number };
+
+export type Profile = {
+  key: ProfileKey;
+  state: ProfileState;
+  chainId: number;
+  /** Chosen by the owner and never replaced by itself. */
+  address: Hex | undefined;
+  /** The owner's limit for one purchase, in USDC base units. */
+  maxPrice: bigint;
+};
+
+/** Who asks. Made only by the service after `PlatformGuard` has verified the process, never read from a message. */
+export type BoundCaller = {
+  connectionId: string;
+  client: "codex" | "claude-code";
+  profile: ProfileKey;
+};
