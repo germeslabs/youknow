@@ -98,6 +98,15 @@ async function startAgent(program = computer.agent, extra: Record<string, string
 }
 const call = (client: Client, name: string, args = {}) =>
   client.callTool({ name, arguments: args });
+/** The app listens a moment before its wallet service is ready. */
+const expectSetup = (client: Client) =>
+  vi.waitFor(
+    async () =>
+      expect((await call(client, "setup_wallet")).structuredContent).toEqual({
+        state: "unconfigured",
+      }),
+    { timeout: 30_000, interval: 500 },
+  );
 async function expectRounds(client: Client) {
   const rounds = await call(client, "list_rounds");
   expect(rounds.isError, JSON.stringify(rounds.content)).toBeFalsy();
@@ -118,7 +127,7 @@ afterAll(async () => {
 it("an update keeps the installation, its data and the registered path", async () => {
   const { client } = await startAgent();
   await expectRounds(client);
-  expect((await call(client, "setup_wallet")).structuredContent).toEqual({ state: "unconfigured" });
+  await expectSetup(client);
 
   // Stands for the journal with an uncertain payment: the real one is made by the wallet service, W13.
   mkdirSync(join(data, "stand-in"));
@@ -134,7 +143,7 @@ it("an update keeps the installation, its data and the registered path", async (
   expect(launch).toEqual(registered);
   expect(before.map((file) => sha256(join(data, file)))).toEqual(hashes);
   const { client: next } = await startAgent();
-  expect((await call(next, "setup_wallet")).structuredContent).toEqual({ state: "unconfigured" });
+  await expectSetup(next);
   await expectRounds(next);
 });
 

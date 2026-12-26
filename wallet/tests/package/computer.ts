@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { vi } from "vitest";
@@ -68,9 +68,14 @@ function windows(): Computer {
       execFileSync(join(folder, "uninstall.exe"), ["/S"], quiet);
       await vi.waitFor(
         () => {
-          if (existsSync(folder)) throw new Error("not removed yet");
+          if (!existsSync(folder)) return;
+          const left = readdirSync(folder, { recursive: true }).join(", ");
+          const running = execFileSync("tasklist", { encoding: "utf8" })
+            .split("\r\n")
+            .filter((line) => /youknow|node\.exe|uninstall|Un\.exe|Un_/i.test(line));
+          throw new Error(`Not removed yet: ${left}\n${running.join("\n")}`);
         },
-        { timeout: 60_000, interval: 500 },
+        { timeout: 60_000, interval: 1000 },
       );
     },
   };
