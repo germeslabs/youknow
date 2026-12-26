@@ -13,12 +13,10 @@ import { Text } from "@/components/ui/text";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { Example } from "./example";
 
-const sections: { name: string; short: string; icon: IconName }[] = [
-	{ name: "Market", short: "Market", icon: "market" },
-	{ name: "Sellers", short: "Sellers", icon: "sellers" },
-	{ name: "Make a forecast", short: "Forecast", icon: "forecast" },
-	{ name: "Agent", short: "Agent", icon: "agent" },
-	{ name: "My deals", short: "My deals", icon: "deals" },
+const sections: { name: string; icon: IconName }[] = [
+	{ name: "Deals", icon: "market" },
+	{ name: "Sellers", icon: "sellers" },
+	{ name: "Buyers", icon: "deals" },
 ];
 
 const events = [
@@ -37,7 +35,7 @@ function Count() {
 }
 
 function NavigationExamples({ inline = false }: { inline?: boolean }) {
-	const [section, setSection] = useState("Market");
+	const [section, setSection] = useState("Deals");
 	const [step, setStep] = useState(1);
 
 	// The links stay on this page: the example only moves the current item.
@@ -51,17 +49,17 @@ function NavigationExamples({ inline = false }: { inline?: boolean }) {
 			aria-label={inline ? "Mobile sections" : "Sections"}
 			className={inline ? "static pb-0" : undefined}
 		>
-			{sections.map(({ name, short, icon }) => (
+			{sections.map(({ name, icon }) => (
 				<NavItem
 					key={name}
 					variant="stacked"
 					href="#sections"
 					icon={<Icon name={icon} />}
 					current={section === name}
-					badge={name === "My deals" ? <Count /> : undefined}
+					badge={name === "Deals" ? <Count /> : undefined}
 					onClick={open(name)}
 				>
-					{short}
+					{name}
 				</NavItem>
 			))}
 		</BottomNavigation>
@@ -79,7 +77,7 @@ function NavigationExamples({ inline = false }: { inline?: boolean }) {
 							key={name}
 							href="#sections"
 							current={section === name}
-							badge={name === "My deals" ? <Count /> : undefined}
+							badge={name === "Deals" ? <Count /> : undefined}
 							onClick={open(name)}
 						>
 							{name}

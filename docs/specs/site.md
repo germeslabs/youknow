@@ -16,7 +16,7 @@ prototype at `/prototype.html`. Choose **Journey map**
 in the prototype controls to open `/journey.html`. The map links back to individual steps, for example
 `/prototype.html?s=b1`.
 
-The prototype opens with real data: a copy of the public API, saved in the file at the time that its first line names.
+The prototype opens with real data: a copy of the public API, saved in the file. The strip at the top says when.
 It does not ask the API itself, because one visit would take about a hundred requests of the shared
 [rate limit](backend.md#6-repeats-and-limits). **Show the sample**, `?sample` and every `?s=` step show invented data instead,
 and time moves there.
@@ -163,9 +163,9 @@ sign: the badge always has words.
 
 | Ending | Condition | Colour | Headline | Note |
 | --- | --- | --- | --- | --- |
-| Seller wrong (`r2`) | `revealed`, no call right | Dark green | Loudmouth was wrong about every coin, "both" for two | Torn, the stub is the seller's money |
-| Some right (`r6`) | `revealed`, some calls right | Mint | Loudmouth was right about 2 of 3 | Whole, or torn if money came from the deposit |
-| Seller right (`g8`) | `revealed`, all calls right | Lilac | Meridian was right about every coin | Whole |
+| Seller wrong (`r2`) | `revealed`, no call right | Dark green | Loudmouth was wrong about both, or about all three | Torn, the stub is the seller's money |
+| Some right (`r6`) | `revealed`, some calls right | Mint | Loudmouth was right about 2 of 3, in the sample "one of two" | Whole, or torn if money came from the deposit |
+| Seller right (`g8`) | `revealed`, all calls right | Lilac | Meridian was right about both, or about all three | Whole |
 | Never opened (`r3`) | `unrevealed` | Coral | Loudmouth never opened the forecast | Dark, torn, "Never opened" under each coin |
 | Cancelled (`r5`) | `voided` | Grey | Round 14 was cancelled | Stamp "Cancelled" |
 | Counting (`b10`) | Round over, no result yet | Sand | Counting the result | Three steps instead of a note |
@@ -255,6 +255,6 @@ Also needed and not in the prototype:
 - [ ] Before the start nothing in the page, its source or the network shows the forecast to anybody.
 - [ ] Deals, Sellers and Buyers say how many of the counted deals have one of our test wallets on a side.
 - [ ] No page asks for a login, a wallet or an address.
-- [ ] Each of the five endings is told apart in a black and white screenshot.
+- [ ] The endings are told apart in a black and white screenshot.
 - [ ] Amounts on the pages equal the amounts of the contract to the last unit before rounding for display.
 - [ ] The pages work at 320, 375, 768 and 1280 pixels and with the keyboard only.
