@@ -1,6 +1,6 @@
 # Worker: reading events
 
-Status: approved. Built, except for the events of a real deployment: there is none yet.
+Status: approved. Built. The market is deployed, but the worker has not read its events yet.
 
 The event reader is one of the four loops of the worker. It copies the events of the market contract into the database,
 where the site, the API and the MCP server read lists and history. The worker itself needs it for one thing: the list of
@@ -96,8 +96,9 @@ rejected, and 400 requests, 8 at a time, took 7 seconds without an error. A day 
    is read again as soon as a node has reached the cursor.
 6. Before the first step the worker checks that the node reports the chain of the deployments and that every market
    address has code. It exits with a clear message if the chain is wrong or `current` has no code. Any other deployment
-   without code is logged as an error and not read, so that it does not stop the work on the current one. If the node does
-   not answer, the worker keeps trying.
+   without code is logged as an error and not read, so that it does not stop the work on the current one. The worker
+   looks for its code again every 30 seconds, because a node that is behind may not show it yet. Once the code is there,
+   all loops work on this deployment without a restart. If the node does not answer, the worker keeps trying.
 
 Two problems are logged with their code, once when they appear and once when they are gone:
 
