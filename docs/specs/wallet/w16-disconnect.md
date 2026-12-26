@@ -79,7 +79,7 @@ approvals and sessions of before, and the reconnect repeats every check.
 
 - The native side of `removeBindings` is in #197. While an entry is left, also one that the owner has changed, the answer is
   `delete_pending` and the view has `remaining: "client_entry"`. The window has to say that it must be deleted by hand (W04).
-- The settings page has no actions and explanations for disconnect, deletion and revocation at Coinbase (W04).
-- `main.ts` does not create the lifecycle yet.
+- The running service still uses `createProfile` in `wallet/src/wallet/service/profile.ts`, which keeps no record of a disconnect:
+  after a restart the wallet would be connected again. The lifecycle has to take over the state behind it.
 - After `purchase_conflict` there is no way to record the decision of a person, so payments stay off.
 - Not run: the real credential stores, the real channel to the native host, macOS and Windows.

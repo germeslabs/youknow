@@ -60,8 +60,7 @@ function fakeVault() {
     read: (id: string) => profiles.get(id) ?? empty,
     credentialState: async (id: string) => {
       if (vault.isLocked) return refuse("wallet_locked");
-      const { active, staged } = vault.read(id);
-      return ok({ active: active && { ...active, isDamaged: vault.isDamaged }, staged });
+      return ok({ ...vault.read(id), isDamaged: vault.isDamaged });
     },
     importCredentials: async (id: string): Promise<Result<ProfileKey>> => {
       if (vault.isLocked) return refuse("wallet_locked");
