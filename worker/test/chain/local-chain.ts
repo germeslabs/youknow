@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createInterface } from "node:readline";
 import {
   type Abi,
   createTestClient,
@@ -34,20 +34,24 @@ const gasPriceOracle = {
 
 /** Starts Anvil and deploys the market with a test token. Needs Foundry and `forge build` in `contracts/`. */
 export async function startLocalChain() {
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
-  const anvil = spawn(
-    "anvil",
-    ["--port", String(port), "--chain-id", String(CHAIN_ID), "--silent"],
-    {
-      stdio: "ignore",
-    },
-  );
+  // Anvil picks the port itself. A free port found beforehand can be taken by the Anvil of another test file, and then both
+  // files would use one chain.
+  const anvil = spawn("anvil", ["--port", "0", "--chain-id", String(CHAIN_ID)], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const listening = new Promise<string>((resolve) => {
+    // Reads to the end: Anvil would block on a full pipe.
+    createInterface({ input: anvil.stdout }).on("line", (line) => {
+      const address = /^Listening on (127\.0\.0\.1:\d+)$/.exec(line)?.[1];
+      if (address) resolve(`http://${address}`);
+    });
+  });
   const failed = new Promise<never>((_, reject) => {
     anvil.once("error", () => reject(new Error("anvil is not installed, see worker/README.md")));
     anvil.once("exit", (code) => reject(new Error(`anvil stopped with code ${code}`)));
   });
   failed.catch(() => {});
+  const url = await Promise.race([listening, failed]);
 
   const chain = defineChain({
     id: CHAIN_ID,
@@ -66,12 +70,6 @@ export async function startLocalChain() {
     .extend(publicActions)
     .extend(walletActions);
 
-  const ready = async () => {
-    while (!(await client.getChainId().catch(() => undefined))) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  };
-  await Promise.race([ready(), failed]);
   await client.setCode(gasPriceOracle);
 
   async function deploy(name: string, args: unknown[] = []) {
@@ -106,15 +104,4 @@ function artifact(name: string): { abi: Abi; bytecode: Hex } {
   if (!existsSync(file)) throw new Error("run `forge build` in contracts/ first");
   const { abi, bytecode } = JSON.parse(readFileSync(file, "utf8"));
   return { abi, bytecode: bytecode.object };
-}
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => resolve(typeof address === "object" && address ? address.port : 0));
-    });
-  });
 }
