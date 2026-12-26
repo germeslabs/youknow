@@ -27,6 +27,8 @@ yarn-error.log*
 /contracts/cache/
 /contracts/broadcast/*/31337/
 /contracts/broadcast/**/dry-run/
+/contracts/broadcast/**/*.recovery.*
+/contracts/broadcast/CourtDeal.s.sol/10200/
 
 # Editors and OS
 .DS_Store

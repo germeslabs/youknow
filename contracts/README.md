@@ -12,6 +12,9 @@ Smart contracts of the forecast market, built with [Foundry](https://book.getfou
 | `src/interfaces/IPriceSource.sol` | Boundary between the market and the price oracle |
 | `src/interfaces/IERC3009.sol` | The part of USDC's signed-transfer interface the market uses |
 | `src/libraries/ForecastScore.sol` | Forecast score and the split of one copy's price |
+| `src/court/CourtMarket.sol` | Separate market for yes-or-no questions, with disputes in a Kleros court on Gnosis. Rules: [`docs/specs/court-market.md`](../docs/specs/court-market.md) |
+| `src/court/CourtCases.sol` | Opens Kleros cases and stores the rulings |
+| `script/court/` | Runs one court market deal step by step, see its [README](script/court/README.md) |
 | `test/` | Tests |
 | `lib/` | Dependencies, as git submodules |
 
@@ -33,4 +36,10 @@ Signed payments are also tested against the real USDC on a local fork of Base Se
 
 ```bash
 BASE_SEPOLIA_RPC=https://sepolia.base.org forge test --match-contract ForkTest
+```
+
+The court market is also tested in the real Kleros court and with the real USDC.e on a local fork of Gnosis. Without the variable these tests are skipped:
+
+```bash
+GNOSIS_RPC_URL=https://gnosis-rpc.publicnode.com forge test --match-contract ForkTest
 ```
