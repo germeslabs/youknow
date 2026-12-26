@@ -54,7 +54,7 @@ function createNode() {
     mine(bytes: Hex, succeeded = true) {
       state.blockNumber++;
       state.used++;
-      state.receipts.set(hashOf(bytes), { succeeded, blockNumber: state.blockNumber });
+      state.receipts.set(hashOf(bytes), { succeeded, blockNumber: state.blockNumber, logs: [] });
     },
   };
   const hashOf = (bytes: Hex): Hex => `${bytes}ff`;
@@ -567,4 +567,16 @@ it("changes other tables together with the transaction, or not at all", async ()
   await expect(failing()).rejects.toThrow("no such payment");
   expect(rows()).toHaveLength(1);
   expect(node.broadcasts).toHaveLength(1);
+});
+
+it("tells an action that a contract refused it, but not that the node could not run it", async () => {
+  const rejections: unknown[] = [];
+  actions = [action("a", { onRejected: (rejection) => void rejections.push(rejection) })];
+  node.simulation = () => ({ rejectedWith: "the node ran out of memory", byNode: true });
+  await createStep()();
+  expect(rejections).toEqual([]);
+
+  node.simulation = () => ({ rejectedWith: "SoldOut" });
+  await createStep()();
+  expect(rejections).toEqual([{ reason: "SoldOut", blockNumber: 100n }]);
 });

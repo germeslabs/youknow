@@ -1,0 +1,58 @@
+import type { Deployment } from "@youknow/shared";
+import type { SqliteDatabase } from "@youknow/shared/db";
+import { createSqliteForecasts } from "#/features/rounds/adapters/sqlite-forecasts";
+import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-round-requests";
+import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
+import type { LoadPricesFn } from "#/features/rounds/ports/prices";
+import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
+import { createReveals } from "#/features/rounds/usecases/create-reveals";
+import type { ChainClient } from "#/platform/chain/client";
+import { findMarketMistakes } from "#/platform/chain/check-market";
+import { createRoundReader } from "#/platform/chain/read-rounds";
+import type { Logger } from "#/platform/logging/logger";
+import { createProblemLog } from "#/platform/logging/problem-log";
+import type { SenderSettings } from "./sender-step";
+
+/** What the two wallets do for rounds. Each function is a list of possible actions for one queue. */
+export function createRounds(deps: {
+  db: SqliteDatabase;
+  client: ChainClient;
+  logger: Logger;
+  deployments: Deployment[];
+  sending: SenderSettings;
+  series: { lastStart: bigint } | undefined;
+  loadPrices: LoadPricesFn;
+}) {
+  const { db, client, logger, deployments, sending, series, loadPrices } = deps;
+  const reader = createRoundReader(client);
+  const onError = (error: unknown, subject: string) =>
+    logger.error({ err: error, subject }, "could not prepare the work on rounds");
+
+  const organizer = createOrganizerActions({
+    reader,
+    loadPrices,
+    settlementFee: createSettlementFee(client),
+    requests: createSqliteRoundRequests(db),
+    findMistakes: (deployment) =>
+      findMarketMistakes(client, deployment, {
+        organizer: sending.accounts.organizer.address,
+        relayer: sending.accounts.relayer.address,
+      }),
+    deployments,
+    current: sending.market,
+    ...(series ? { series } : {}),
+    reportProblem: createProblemLog(logger),
+    onError,
+    now: Date.now,
+  });
+  const reveals = createReveals({
+    reader,
+    forecasts: createSqliteForecasts(db),
+    deployments,
+    reportProblem: createProblemLog(logger),
+    onSkipped: (subject, reason) => logger.warn({ subject, reason }, "cannot reveal a forecast"),
+    onError,
+    now: Date.now,
+  });
+  return { organizer, urgentReveals: reveals.urgent, reveals: reveals.all };
+}

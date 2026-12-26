@@ -1,0 +1,215 @@
+import { type Deployment, hashForecast, youKnowMarketAbis } from "@youknow/shared";
+import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
+import { decodeFunctionData, type Hex } from "viem";
+import { beforeEach, expect, it } from "vitest";
+import type { Entry, Round } from "#/platform/chain/read-rounds";
+import { createSqliteForecasts } from "../adapters/sqlite-forecasts";
+import { createReveals } from "./create-reveals";
+
+const deployment: Deployment = {
+  chainId: 84532,
+  market: `0x${"a".repeat(40)}`,
+  abi: 1,
+  deployBlock: 1,
+  usdc: `0x${"b".repeat(40)}`,
+  priceSource: `0x${"c".repeat(40)}`,
+};
+const [alice, bob]: Hex[] = [`0x${"1".repeat(40)}`, `0x${"2".repeat(40)}`];
+const salt: Hex = `0x${"5a".repeat(32)}`;
+const SETTLED = 10_000;
+const WINDOW = 3_600;
+
+const round = (changes: Partial<Round> = {}): Round => ({
+  id: 1n,
+  start: 1_000n,
+  end: 4_300n,
+  revealWindow: BigInt(WINDOW),
+  voidDelay: 21_600n,
+  settledAt: BigInt(SETTLED),
+  status: 2,
+  benchmark: `0x${"0".repeat(64)}`,
+  assets: [`0x${"e".repeat(64)}`, `0x${"f".repeat(64)}`],
+  ...changes,
+});
+
+let db: SqliteDatabase;
+let time: number;
+let rounds: Round[];
+let entries: Entry[];
+let delayed: Set<string>;
+let problems: Set<string>;
+let skipped: string[];
+let errors: unknown[];
+let looks: number;
+
+beforeEach(() => {
+  db = openDatabase();
+  time = SETTLED;
+  rounds = [round()];
+  entries = [];
+  delayed = new Set();
+  problems = new Set();
+  skipped = [];
+  errors = [];
+  looks = 0;
+});
+
+/** An entry, and the forecast that its seller gave to the site. */
+function commit(
+  id: number,
+  options: {
+    seller?: Hex;
+    sold?: bigint;
+    roundId?: bigint;
+    probs?: number[];
+    stored?: boolean;
+  } = {},
+): Entry {
+  const { seller = alice ?? "0x", sold = 0n, roundId = 1n, probs = [6_200, 4_500] } = options;
+  const commitHash = hashForecast({ roundId, seller, probs, salt });
+  if (options.stored !== false) {
+    db.prepare("INSERT INTO envelopes VALUES (84532, ?, ?, ?, ?, ?, ?, 1)").run(
+      deployment.market,
+      commitHash,
+      String(roundId),
+      seller,
+      JSON.stringify(probs),
+      salt,
+    );
+  }
+  const entry: Entry = {
+    id: BigInt(id),
+    roundId,
+    seller,
+    status: 1,
+    payoutClaimed: false,
+    commitHash,
+    sold,
+  };
+  entries.push(entry);
+  return entry;
+}
+
+function reveals() {
+  const { urgent, all } = createReveals({
+    reader: {
+      latestBlock: () => Promise.reject(new Error("the queue gives the block")),
+      roundCount: async () => {
+        looks++;
+        return BigInt(rounds.length);
+      },
+      rounds: async (_, ids) => rounds.filter(({ id }) => ids.includes(id)),
+      entryCount: async () => BigInt(entries.length),
+      entries: async (_, ids) => entries.filter(({ id }) => ids.includes(id)),
+    },
+    forecasts: createSqliteForecasts(db),
+    deployments: [deployment],
+    reportProblem: (code, subject, isOpen) => {
+      const problem = `${code} ${subject.split(" ").slice(1).join(" ")}`;
+      if (isOpen) problems.add(problem);
+      else problems.delete(problem);
+    },
+    onSkipped: (_, reason) => skipped.push(reason),
+    onError: (error) => errors.push(error),
+    now: () => time * 1_000,
+  });
+  const at = (choose: typeof all) => () =>
+    choose({
+      block: { number: BigInt(time), timestampMs: time * 1_000 },
+      isDelayed: (key) => delayed.has(key),
+    });
+  return { urgent: at(urgent), all: at(all) };
+}
+const key = (id: number) => `reveal:${deployment.market}:${id}`;
+
+it("reveals the stored forecast of a settled round, sold entries first", async () => {
+  commit(1);
+  commit(2, { seller: bob ?? "0x", sold: 1n, probs: [8_000, 2_000] });
+  const { all } = reveals();
+
+  const action = await all();
+  expect(action).toMatchObject({ key: key(2), doneErrors: ["AlreadyScored"], urgent: true });
+  expect(
+    decodeFunctionData({ abi: youKnowMarketAbis[1], data: action?.call.data ?? "0x" }),
+  ).toEqual({ functionName: "revealForecast", args: [2n, [8_000, 2_000], salt] });
+  delayed.add(key(2));
+  expect((await all())?.key).toBe(key(1));
+});
+
+it.each([
+  ["is open", { status: 1, settledAt: 0n }],
+  ["was voided", { status: 3, settledAt: 0n }],
+  ["has a closed reveal window", { settledAt: BigInt(SETTLED - WINDOW) }],
+])("never reveals when the round %s", async (_, changes) => {
+  commit(1, { sold: 1n });
+  rounds = [round(changes)];
+  expect(await reveals().all()).toBeUndefined();
+  expect(problems.size).toBe(0);
+});
+
+it("does not publish a forecast whose hash was copied by another seller", async () => {
+  // Alice's round is still open. Bob has copied her hash into a round that is settled.
+  rounds = [round(), round({ id: 2n, status: 1, settledAt: 0n })];
+  const original = commit(1, { roundId: 2n, sold: 1n });
+  entries.push({ ...original, id: 2n, roundId: 1n, seller: bob ?? "0x" });
+
+  expect(await reveals().all()).toBeUndefined();
+  expect([...problems]).toEqual(["forecast_missing entry 2"]);
+
+  problems.clear();
+  entries = entries.map((entry) => ({ ...entry, sold: 0n }));
+  expect(await reveals().all()).toBeUndefined();
+  expect(problems.size).toBe(0);
+  expect(skipped).toEqual(["no matching forecast"]);
+});
+
+it("reports a sold entry that the server cannot reveal, and goes on with others", async () => {
+  commit(1, { sold: 1n, stored: false });
+  commit(2, { sold: 1n, probs: [6_000] });
+  commit(3, { seller: bob ?? "0x" });
+  const { all } = reveals();
+  expect((await all())?.key).toBe(key(3));
+  expect([...problems]).toEqual(["forecast_missing entry 1", "forecast_missing entry 2"]);
+
+  // The sellers have revealed them directly.
+  entries = entries.map((entry) => ({ ...entry, status: 2 }));
+  time += 3;
+  expect(await all()).toBeUndefined();
+  expect(problems.size).toBe(0);
+});
+
+it("says once that a broken row cannot be used, without its content", async () => {
+  commit(1);
+  db.prepare("UPDATE envelopes SET probs = '[6200, \"secret\"]'").run();
+  const { all } = reveals();
+  await all();
+  time += 3;
+  await all();
+  expect(errors.map(String)).toEqual(["Error: a stored forecast has a wrong format"]);
+});
+
+it("is urgent in the last quarter of the window, and at risk for a sold entry from the half", async () => {
+  commit(1);
+  commit(2, { seller: bob ?? "0x", sold: 1n });
+  const { urgent, all } = reveals();
+  time = SETTLED + WINDOW / 2 - 1;
+  await all();
+  expect(problems.size).toBe(0);
+  time = SETTLED + (WINDOW * 3) / 4;
+  expect(await urgent()).toBeUndefined();
+  expect([...problems]).toEqual(["reveal_at_risk entry 2"]);
+  time += 1;
+  expect((await urgent())?.key).toBe(key(2));
+});
+
+it("reads the contract once a block, and every 3 seconds while there is nothing to send", async () => {
+  commit(1);
+  const { urgent, all } = reveals();
+  await urgent();
+  await all();
+  expect(looks).toBe(1);
+
+  entries = entries.map((entry) => ({ ...entry, status: 2 }));
+  for (time of [SETTLED + 1, SETTLED + 2, SETTLED + 3, SETTLED + 4]) await all();
+  expect(looks).toBe(3);
+});

@@ -16,6 +16,8 @@ export const openKey = ({ market }: Deployment, start: bigint, duration: number)
 
 export const settleKey = ({ market }: Deployment, roundId: bigint) => `settle:${market}:${roundId}`;
 
+export const revealKey = ({ market }: Deployment, entryId: bigint) => `reveal:${market}:${entryId}`;
+
 export function openRound(
   deployment: Deployment,
   start: bigint,
@@ -50,6 +52,25 @@ export function settleRound(
     key: settleKey(deployment, roundId),
     call: { to: deployment.market, data, value: prices.fee },
     doneErrors: ["RoundNotOpen"],
+    urgent: true,
+  };
+}
+
+/** Sent only after the round is settled at the block where the call is simulated: the call holds the forecast. */
+export function revealForecast(
+  deployment: Deployment,
+  entryId: bigint,
+  { probs, salt }: { probs: readonly number[]; salt: Hex },
+): RoundAction {
+  const data = encodeFunctionData({
+    abi: youKnowMarketAbis[deployment.abi],
+    functionName: "revealForecast",
+    args: [entryId, probs, salt],
+  });
+  return {
+    key: revealKey(deployment, entryId),
+    call: { to: deployment.market, data, value: 0n },
+    doneErrors: ["AlreadyScored"],
     urgent: true,
   };
 }

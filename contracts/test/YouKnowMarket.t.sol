@@ -502,28 +502,9 @@ contract YouKnowMarketTest is Test, IYouKnowMarketTypes {
         market.sellerShare(PRICE, int256(type(int64).min) - 1);
     }
 
-    /// The app takes its ABI from the interface, so the contract must expose the same functions.
-    function test_Interface_SelectorsMatch() public view {
-        assertEq(YouKnowMarket.openRound.selector, IYouKnowMarket.openRound.selector);
-        assertEq(YouKnowMarket.commitForecast.selector, IYouKnowMarket.commitForecast.selector);
-        assertEq(YouKnowMarket.buyForecast.selector, IYouKnowMarket.buyForecast.selector);
-        assertEq(YouKnowMarket.getRound.selector, IYouKnowMarket.getRound.selector);
-        assertEq(YouKnowMarket.getEntry.selector, IYouKnowMarket.getEntry.selector);
-        assertEq(YouKnowMarket.maxCopies.selector, IYouKnowMarket.maxCopies.selector);
-        assertEq(YouKnowMarket.commitHashOf.selector, IYouKnowMarket.commitHashOf.selector);
-        assertEq(YouKnowMarket.sellerShare.selector, IYouKnowMarket.sellerShare.selector);
-        assertEq(YouKnowMarket.settleRound.selector, IYouKnowMarket.settleRound.selector);
-        assertEq(YouKnowMarket.voidRound.selector, IYouKnowMarket.voidRound.selector);
-        assertEq(YouKnowMarket.revealForecast.selector, IYouKnowMarket.revealForecast.selector);
-        assertEq(YouKnowMarket.markUnrevealed.selector, IYouKnowMarket.markUnrevealed.selector);
-        assertEq(YouKnowMarket.claimRefund.selector, IYouKnowMarket.claimRefund.selector);
-        assertEq(YouKnowMarket.claimRefundFor.selector, IYouKnowMarket.claimRefundFor.selector);
-        assertEq(YouKnowMarket.claimPayout.selector, IYouKnowMarket.claimPayout.selector);
-        assertEq(YouKnowMarket.claimPayoutFor.selector, IYouKnowMarket.claimPayoutFor.selector);
-        assertEq(YouKnowMarket.revealDeadline.selector, IYouKnowMarket.revealDeadline.selector);
-        assertEq(YouKnowMarket.claimableRefund.selector, IYouKnowMarket.claimableRefund.selector);
-        assertEq(YouKnowMarket.claimablePayout.selector, IYouKnowMarket.claimablePayout.selector);
-
+    /// The contract inherits the interface, so the compiler checks the functions. It does not check
+    /// the values of constants and of what the constructor stored, so they are checked here.
+    function test_Interface_ConstantsAndImmutables() public view {
         // Getters of public state are reached through the interface type.
         IYouKnowMarket viaInterface = IYouKnowMarket(address(market));
         assertEq(viaInterface.entryIdOf(1, seller), 0);

@@ -4,18 +4,12 @@ import { createProblemLog } from "#/features/events/adapters/log-problems";
 import { createSqliteEventStore } from "#/features/events/adapters/sqlite-event-store";
 import { createViemEventSource } from "#/features/events/adapters/viem-event-source";
 import { createEventReader } from "#/features/events/usecases/create-event-reader";
-import { createHermes } from "#/features/prices/adapters/hermes";
-import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
-import { createPriceCollector } from "#/features/prices/usecases/create-price-collector";
-import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-round-requests";
-import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
-import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
-import type { ChooseActionFn } from "#/features/transactions/usecases/create-sender";
 import type { ChainClient } from "#/platform/chain/client";
-import { findMarketMistakes } from "#/platform/chain/check-market";
-import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
-import { createProblemLog as createProblems } from "#/platform/logging/problem-log";
+import { firstAction } from "./first-action";
+import { createPayments } from "./payments";
+import { createPrices } from "./prices";
+import { createRounds } from "./rounds";
 import { createSenderStep, type SenderSettings } from "./sender-step";
 
 export type StepContext = {
@@ -33,8 +27,6 @@ export type LoopDefinition = {
   /** Must finish within 25 seconds: that is all a stopping worker waits. */
   step: (context: StepContext) => Promise<void>;
 };
-
-const nothingToSendYet = async () => undefined;
 
 /**
  * The loops of the worker. Each one runs on its own: a slow or failing one does not hold up the others. The two senders
@@ -59,52 +51,49 @@ export function createLoops(deps: {
     onError: (error, market) => logger.error({ err: error, market }, "could not read a market"),
     now: Date.now,
   });
-  const rounds = createRoundReader(client);
-  const prices = createSqlitePriceStore(db);
-  const collectPrices = createPriceCollector({
-    rounds,
-    server: createHermes({ apiKey: pythApiKey }),
-    store: prices,
+  let holdsLease = () => false;
+  const payments = createPayments({
+    db,
+    client,
+    logger,
     deployments,
-    reportProblem: createProblems(logger),
-    onError: (error, market) =>
-      logger.error({ err: error, market }, "could not collect the prices of a market"),
-    onStored: (details) => logger.info(details, "stored the prices of a round"),
-    now: Date.now,
+    relayer: sending?.accounts.relayer.address,
+    holdsLease: () => holdsLease(),
   });
-  const senderLoops = (settings: SenderSettings) =>
+  const prices = createPrices({ db, client, logger, deployments, pythApiKey });
+  const createSenders = (settings: SenderSettings) =>
     createSenderLoops({
       db,
       client,
       logger,
       sending: settings,
-      chooseOrganizerAction: createOrganizerActions({
-        reader: rounds,
-        loadPrices: (deployment, roundId, boundary) =>
-          prices.load({ deployment, roundId, boundary }),
-        settlementFee: createSettlementFee(client),
-        requests: createSqliteRoundRequests(db),
-        findMistakes: (deployment) =>
-          findMarketMistakes(client, deployment, {
-            organizer: settings.accounts.organizer.address,
-            relayer: settings.accounts.relayer.address,
-          }),
+      payments: payments.sender,
+      rounds: createRounds({
+        db,
+        client,
+        logger,
         deployments,
-        current: settings.market,
-        ...(series ? { series } : {}),
-        reportProblem: createProblems(logger),
-        onError: (error, subject) =>
-          logger.error({ err: error, subject }, "could not prepare the work on rounds"),
-        now: Date.now,
+        sending: settings,
+        series,
+        loadPrices: prices.load,
       }),
     });
-  return [
+  const loops: LoopDefinition[] = [
     // Copies contract events into the database. When to change the pause: docs/specs/worker-events.md, section 3.
     { name: "events", intervalMs: 10_000, step: readEvents },
     // Gets the missing signed prices of open rounds.
-    { name: "prices", intervalMs: 3_000, step: collectPrices },
-    ...(sending ? senderLoops(sending) : []),
+    { name: "prices", intervalMs: 3_000, step: prices.collect },
+    // Ends payments that are late and finds the ones that somebody else has submitted.
+    { name: "payments", intervalMs: 5_000, step: payments.check },
+    ...(sending ? createSenders(sending) : []),
   ];
+  return loops.map((loop) => ({
+    ...loop,
+    step: (context) => {
+      holdsLease = context.holdsLease;
+      return loop.step(context);
+    },
+  }));
 }
 
 function createSenderLoops(deps: {
@@ -112,25 +101,29 @@ function createSenderLoops(deps: {
   client: ChainClient;
   logger: Logger;
   sending: SenderSettings;
-  chooseOrganizerAction: ChooseActionFn;
+  payments: ReturnType<typeof createPayments>["sender"];
+  rounds: ReturnType<typeof createRounds>;
 }): LoopDefinition[] {
+  const { payments, rounds, ...common } = deps;
   const { organizer, relayer } = deps.sending.accounts;
   return [
     // Sends from the organizer wallet: opens, settles, voids and marks.
     {
       name: "organizer",
       intervalMs: 3_000,
-      step: createSenderStep({
-        ...deps,
-        account: organizer,
-        chooseAction: deps.chooseOrganizerAction,
-      }),
+      step: createSenderStep({ ...common, account: organizer, chooseAction: rounds.organizer }),
     },
     // Sends from the relayer wallet: payments, reveals, refunds and payouts.
     {
       name: "relayer",
       intervalMs: 1_000,
-      step: createSenderStep({ ...deps, account: relayer, chooseAction: nothingToSendYet }),
+      step: createSenderStep({
+        ...common,
+        account: relayer,
+        // The order is in docs/specs/worker.md, section 4.
+        chooseAction: firstAction([rounds.urgentReveals, payments.chooseAction, rounds.reveals]),
+        hooks: payments.hooks,
+      }),
     },
   ];
 }

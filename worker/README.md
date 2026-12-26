@@ -1,7 +1,7 @@
 # youknow worker
 
-The background process that runs the market. So far it copies the events of the market contract into the database. The
-transaction queue is connected to both wallets. The organizer opens and settles rounds. The relayer sends nothing yet.
+The background process that runs the market. So far it copies the events of the market contract into the database,
+collects prices, opens and settles rounds, submits signed payments and reveals forecasts.
 
 Run from the repository root, with Node 24:
 
@@ -13,7 +13,7 @@ pnpm dev:worker
 
 ## What it does
 
-- **Four loops**: `events`, `prices`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. The last two send
+- **Five loops**: `events`, `prices`, `payments`, `organizer`, `relayer`, listed in `src/composition/loops.ts`. The last two send
   transactions and run only with wallet keys and a `current` market. A failing loop is
   logged and tried again after a growing pause, up to 30 seconds. The others continue.
 - **Reading events** from every market in `shared/src/deployments.json`, every 10 seconds. See [worker-events.md](../docs/specs/worker-events.md).
@@ -21,6 +21,7 @@ pnpm dev:worker
   [worker.md](../docs/specs/worker.md), section 3.
 - **Rounds.** Settles every round that has ended, on every market in the list, and opens the hourly series on the
   `current` one when it is switched on. Also opens the rounds that a person asks for with `request-round`.
+- **Reveal.** Sends the stored forecast of every entry from the relayer wallet as soon as its round is settled.
 - **Check at the start.** It exits if the node serves another chain or the `current` market in
   `shared/src/deployments.json` has no contract. Any other market without a contract is logged and not watched. If the node
   does not answer, the worker waits. It also exits if the `current` market has other `usdc`, `priceSource`, `organizer` or
@@ -33,6 +34,9 @@ pnpm dev:worker
 - **Transaction queue**, `src/features/transactions/`: the only way to send from a wallet. It saves the signed bytes
   before it broadcasts them, sends one transaction at a time and raises the fee of one that is not mined. The rules are
   in [section 4 of the specification](../docs/specs/worker.md#4-transactions).
+- **Signed payments**, `src/features/payments/`: the `relayer` loop submits payments that the site has accepted. The
+  `payments` loop ends the ones that are late and finds the ones that somebody else has submitted to USDC. The rules are
+  in [section 5 of the specification](../docs/specs/worker.md#5-signed-payments).
 - **Stopping.** On `SIGTERM` or `SIGINT` it starts no new steps, waits up to 25 seconds for those in flight, releases the
   lease and exits.
 - **Log**: one JSON object per line on stdout. Keys from the secret variables are cut out, also the key inside a node address.

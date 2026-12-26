@@ -4,17 +4,20 @@ pragma solidity 0.8.28;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {IYouKnowMarketTypes} from "./interfaces/IYouKnowMarketTypes.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
+import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
+import {IYouKnowMarket} from "./interfaces/IYouKnowMarket.sol";
+import {IERC3009} from "./interfaces/IERC3009.sol";
 import {IPriceSource} from "./interfaces/IPriceSource.sol";
 import {ForecastScore} from "./libraries/ForecastScore.sol";
 
 /// @title YouKnowMarket
 /// @notice Forecast market: sellers commit hidden price forecasts with collateral, buyers pay into escrow,
 /// and after the round the contract scores each forecast against oracle prices and pays both sides.
-/// @dev Rules: docs/specs/contract.md. Signed payments are added in the next delivery stage, so the
-/// contract does not inherit the full interface `IYouKnowMarket` yet.
+/// @dev Rules: docs/specs/contract.md.
 /// The contract has no proxy, no owner transfer and no way to change an address after deployment.
-contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
+contract YouKnowMarket is IYouKnowMarket, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // ------------------------------------------------------------ Constants
@@ -44,6 +47,11 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
     /// @notice Probabilities, in basis points, are clipped to this range before scoring.
     uint16 public constant MIN_PROBABILITY = ForecastScore.MIN_PROBABILITY;
     uint16 public constant MAX_PROBABILITY = ForecastScore.MAX_PROBABILITY;
+
+    /// @dev Type hash of USDC's EIP-3009 transfer authorization.
+    bytes32 private constant TRANSFER_WITH_AUTHORIZATION_TYPEHASH = keccak256(
+        "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
+    );
 
     // ----------------------------------------------------------- Immutables
 
@@ -75,6 +83,9 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
 
     /// @notice State of a buyer's copy of an entry.
     mapping(uint256 entryId => mapping(address buyer => PurchaseStatus)) public purchaseOf;
+
+    /// @notice Whether a signed payment is already accounted for by a commit, a purchase or a return.
+    mapping(address authorizer => mapping(bytes32 nonce => bool)) public accounted;
 
     mapping(uint256 roundId => Round) private _rounds;
     mapping(uint256 entryId => Entry) private _entries;
@@ -207,6 +218,51 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
     function buyForecast(uint256 entryId) external nonReentrant {
         uint256 price = _buy(msg.sender, entryId);
         IERC20(usdc).safeTransferFrom(msg.sender, address(this), price);
+    }
+
+    /// @notice Same as `commitForecast`, paid with a USDC authorization signed by the seller.
+    /// Relayer only. The seller is `auth.from`; the market sets the payee and the amount itself.
+    /// @dev The authorization must expire by the round start, so that one the market rejected
+    /// cannot be used after the round has started.
+    function commitForecastWithAuthorization(
+        uint256 roundId,
+        bytes32 commitHash,
+        uint256 price,
+        uint256 collateral,
+        Authorization calldata auth
+    ) external nonReentrant returns (uint256 entryId) {
+        if (msg.sender != relayer) revert NotRelayer();
+        entryId = _commit(auth.from, roundId, commitHash, price, collateral);
+        _collect(auth, collateral, _rounds[roundId].start);
+    }
+
+    /// @notice Same as `buyForecast`, paid with a USDC authorization signed by the buyer.
+    /// Relayer only. The buyer is `auth.from`; the market sets the payee and the amount itself.
+    function buyForecastWithAuthorization(uint256 entryId, Authorization calldata auth) external nonReentrant {
+        if (msg.sender != relayer) revert NotRelayer();
+        uint256 price = _buy(auth.from, entryId);
+        _collect(auth, price, _rounds[_entries[entryId].roundId].start);
+    }
+
+    /// @notice Returns to the signer a payment that reached the market outside its functions.
+    /// Organizer only.
+    /// @dev Anyone who sees a signed authorization can submit it to USDC directly: the money arrives and
+    /// no entry or purchase is recorded. USDC reports a cancelled authorization as used and does not
+    /// store the amount, so before calling the organizer must find the USDC `AuthorizationUsed` event of
+    /// this signer and nonce, followed directly by a `Transfer` from the signer to the market for exactly
+    /// `value`. The payment comes only from the balance above `escrowed`.
+    function returnIntercepted(uint256 value, Authorization calldata auth) external nonReentrant {
+        if (msg.sender != organizer) revert NotOrganizer();
+        if (accounted[auth.from][auth.nonce]) revert AlreadyAccounted();
+        if (!IERC3009(usdc).authorizationState(auth.from, auth.nonce)) revert AuthorizationNotUsed();
+
+        if (!_signedTransferToMarket(auth, value)) revert BadSignature();
+
+        if (IERC20(usdc).balanceOf(address(this)) - escrowed < value) revert NoSurplus();
+
+        accounted[auth.from][auth.nonce] = true;
+        emit InterceptedReturned(auth.from, auth.nonce, value);
+        IERC20(usdc).safeTransfer(auth.from, value);
     }
 
     // ---------------------------------------------------- Reveal and score
@@ -402,6 +458,49 @@ contract YouKnowMarket is IYouKnowMarketTypes, ReentrancyGuard {
         if (collateral > type(uint128).max) revert BadCollateral();
         copies = _maxCopies(price, collateral);
         if (copies == 0) revert BadCollateral();
+    }
+
+    /// @dev Takes `value` from the signer with their USDC authorization and marks it as accounted.
+    /// USDC itself rejects a wrong signature, amount or payee, a time outside the validity window
+    /// and a repeated nonce; those errors pass through.
+    function _collect(Authorization calldata auth, uint256 value, uint64 roundStart) internal {
+        if (auth.validBefore > roundStart) revert AuthorizationTooLong();
+        accounted[auth.from][auth.nonce] = true;
+        IERC3009(usdc)
+            .transferWithAuthorization(
+                auth.from, address(this), value, auth.validAfter, auth.validBefore, auth.nonce, auth.signature
+            );
+    }
+
+    /// @dev Whether `auth` is the signer's USDC authorization to pay exactly `value` to the market.
+    /// The check follows USDC: the key of a signer without code must have signed the typed data,
+    /// and a signer with code must answer through EIP-1271 with the magic value in the first word.
+    function _signedTransferToMarket(Authorization calldata auth, uint256 value) internal view returns (bool) {
+        bytes32 typedData = MessageHashUtils.toTypedDataHash(
+            IERC3009(usdc).DOMAIN_SEPARATOR(),
+            keccak256(
+                abi.encode(
+                    TRANSFER_WITH_AUTHORIZATION_TYPEHASH,
+                    auth.from,
+                    address(this),
+                    value,
+                    auth.validAfter,
+                    auth.validBefore,
+                    auth.nonce
+                )
+            )
+        );
+
+        if (auth.from.code.length != 0) {
+            (bool answered, bytes memory answer) =
+                auth.from.staticcall(abi.encodeCall(IERC1271.isValidSignature, (typedData, auth.signature)));
+            if (!answered || answer.length < 32) return false;
+            return bytes32(answer) == bytes32(IERC1271.isValidSignature.selector);
+        }
+
+        // A signature that cannot be recovered gives the zero address, which never signs.
+        (address key,,) = ECDSA.tryRecoverCalldata(typedData, auth.signature);
+        return key != address(0) && key == auth.from;
     }
 
     /// @dev Records one copy of an entry for `buyer` and counts its price into the escrow.

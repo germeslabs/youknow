@@ -70,6 +70,8 @@ function collector(deployments = [deployment("a")], broken?: string) {
         return BigInt(rounds.length);
       },
       rounds: async (_, ids) => rounds.filter(({ id }) => ids.includes(id)),
+      entryCount: async () => 0n,
+      entries: async () => [],
     },
     server: {
       pricesAt: async (feeds, second) => {

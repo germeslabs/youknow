@@ -11,8 +11,9 @@ The linter enforces that, and the rules marked with (lint).
 | `src/composition/` | The list of loops, and running them under the lease | features, platform, `@youknow/shared` |
 | `src/features/events/` | Copying contract events into the database, see `docs/specs/worker-events.md` | platform, `@youknow/shared`; other slices never import it |
 | `src/features/prices/` | Getting signed Pyth prices of open rounds and storing them | platform, `@youknow/shared`; other slices never import it |
-| `src/features/rounds/` | Choosing the next transaction for rounds: opening and settling | platform, `@youknow/shared`; other slices never import it |
+| `src/features/rounds/` | Choosing the next transaction for rounds: opening, settling and revealing | platform, `@youknow/shared`; other slices never import it |
 | `src/features/transactions/` | The queue of signed transactions of one wallet | platform, `@youknow/shared`; other slices never import it |
+| `src/features/payments/` | Which signed payment to submit, and what became of it | platform, `@youknow/shared`; other slices never import it |
 | `src/platform/` | Settings, log, node client, loop runner, database queries | `@youknow/shared`, never composition (lint) |
 
 Product code goes into `src/features/<slice>/`, with the same layers inside as in
@@ -32,5 +33,6 @@ Product code goes into `src/features/<slice>/`, with the same layers inside as i
 7. Send only through `features/transactions`. A saved row that is still `open` is never deleted or skipped.
 8. No silent failures: throw, or report a problem. An error text from the node goes through `withoutCallData`, because
    viem puts the whole request into it.
+9. The relayer has one queue. Add its actions to the list in `composition/loops.ts`: the order there is the priority.
 
 Run `pnpm validate` before finishing, and `pnpm test:chain` after a change to the queue or its chain adapter.

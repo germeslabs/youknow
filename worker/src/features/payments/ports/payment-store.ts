@@ -1,0 +1,42 @@
+import type { Hex, Payment, QueuedPayment } from "../domain/payment";
+
+/** What the stored events say about a payment that the contract has accounted for. */
+export type AccountedResult =
+  | { found: "returned" }
+  | { found: "entry or purchase"; entryId: bigint; txHash: Hex }
+  | { found: "nothing" };
+
+/**
+ * Payments that the site has accepted. A change is saved only while this worker holds the lease, and says whether it was
+ * saved.
+ */
+export type PaymentStore = {
+  /** The one that expires first comes first. */
+  queued: () => QueuedPayment[];
+  /**
+   * Payments whose end may have to be decided: open ones that expire before `time` (seconds since 1970), then failed
+   * ones, because their authorization can still be used by others.
+   */
+  toCheck: (time: number) => Payment[];
+  /** The stored forecast for exactly this market, round, seller and hash. */
+  forecastOf: (payment: Payment) => { probs: readonly number[]; matches: boolean } | undefined;
+  /** The last block whose events are stored. */
+  eventsUpTo: (payment: Payment) => bigint | undefined;
+  accountedResult: (payment: Payment) => AccountedResult;
+  /** Leaves a payment that is done as it is. */
+  fail: (id: string, reason: string) => boolean;
+  complete: (id: string, result: { entryId: bigint; txHash: Hex }) => boolean;
+};
+
+/** Changes that the transaction queue makes inside its own database transaction, together with its own rows. */
+export type PaymentChanges = {
+  find: (id: string) => Payment | undefined;
+  /** False when the payment is not `queued` any more. */
+  markSent: (id: string) => boolean;
+  /** Whatever the state was: the money has moved. */
+  markDone: (id: string, result: { entryId: bigint; txHash: Hex }) => void;
+  /** Changes only a `sent` payment. One that has expired in the meantime stays `failed`. */
+  requeue: (id: string) => void;
+  /** The transaction that made it `done` or `queued` is on its way again. */
+  markSentAgain: (id: string, previous: "done" | "queued") => void;
+};

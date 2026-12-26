@@ -20,28 +20,48 @@ export type Round = {
   assets: readonly Hex[];
 };
 
+export type Entry = {
+  id: bigint;
+  roundId: bigint;
+  seller: Hex;
+  /** `EntryStatus` in `shared/`. */
+  status: number;
+  payoutClaimed: boolean;
+  commitHash: Hex;
+  sold: bigint;
+};
+
 export type RoundReader = {
   latestBlock: () => Promise<{ number: bigint; time: bigint }>;
   /** Ids start at 1, so this is also the last id. */
   roundCount: (deployment: Deployment, blockNumber: bigint) => Promise<bigint>;
   rounds: (deployment: Deployment, ids: bigint[], blockNumber: bigint) => Promise<Round[]>;
+  entryCount: (deployment: Deployment, blockNumber: bigint) => Promise<bigint>;
+  entries: (deployment: Deployment, ids: bigint[], blockNumber: bigint) => Promise<Entry[]>;
 };
 
 export function createRoundReader(
   client: Pick<ChainClient, "getBlock" | "readContract" | "multicall">,
 ): RoundReader {
+  const count = (
+    { market, abi }: Deployment,
+    functionName: "roundCount" | "entryCount",
+    blockNumber: bigint,
+  ) =>
+    client.readContract({
+      address: market,
+      abi: youKnowMarketAbis[abi],
+      functionName,
+      blockNumber,
+    });
+
   return {
     latestBlock: async () => {
       const block = await client.getBlock({ blockTag: "latest" });
       return { number: block.number, time: block.timestamp };
     },
-    roundCount: ({ market, abi }, blockNumber) =>
-      client.readContract({
-        address: market,
-        abi: youKnowMarketAbis[abi],
-        functionName: "roundCount",
-        blockNumber,
-      }),
+    roundCount: (deployment, blockNumber) => count(deployment, "roundCount", blockNumber),
+    entryCount: (deployment, blockNumber) => count(deployment, "entryCount", blockNumber),
     rounds: async ({ market, abi }, ids, blockNumber) => {
       if (ids.length === 0) return [];
       const rounds = await client.multicall({
@@ -60,6 +80,25 @@ export function createRoundReader(
         blockNumber,
       });
       return rounds.map((round, index) => ({ ...round, id: ids[index] ?? 0n }));
+    },
+    entries: async ({ market, abi }, ids, blockNumber) => {
+      if (ids.length === 0) return [];
+      const entries = await client.multicall({
+        contracts: ids.map(
+          (id) =>
+            ({
+              address: market,
+              abi: youKnowMarketAbis[abi],
+              functionName: "getEntry",
+              args: [id],
+            }) as const,
+        ),
+        allowFailure: false,
+        batchSize: 0,
+        multicallAddress: MULTICALL,
+        blockNumber,
+      });
+      return entries.map((entry, index) => ({ ...entry, id: ids[index] ?? 0n }));
     },
   };
 }
