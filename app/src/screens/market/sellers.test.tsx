@@ -134,7 +134,7 @@ it("stays short with thousands of sellers", () => {
 	expect(rows()).toHaveLength(10);
 	const money = part("Who makes money");
 	expect(money.getAllByRole("link")).toHaveLength(10);
-	expect(money.getByText(/5 best and the 5 worst of 1,200\./)).toBeTruthy();
+	expect(money.getByText(/5 best and the 5 worst of 1,200$/)).toBeTruthy();
 	expect(
 		part("Do they know as much as they say?").getAllByRole("link"),
 	).toHaveLength(10);

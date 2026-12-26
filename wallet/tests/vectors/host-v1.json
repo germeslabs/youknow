@@ -1,0 +1,1242 @@
+{
+  "requestsToHost": [
+    {
+      "name": "publish_view",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "publish_view",
+        "payload": {
+          "view": {
+            "revision": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "show_window",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "show_window",
+        "payload": {
+          "view": "setup"
+        }
+      }
+    },
+    {
+      "name": "readiness",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "readiness",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+        }
+      }
+    },
+    {
+      "name": "credential_state",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "credential_state",
+        "payload": {
+          "profileId": "buyer"
+        }
+      }
+    },
+    {
+      "name": "import_credentials",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "import_credentials",
+        "payload": {
+          "profileId": "buyer"
+        }
+      }
+    },
+    {
+      "name": "commit_credentials",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "commit_credentials",
+        "payload": {
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          },
+          "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+        }
+      }
+    },
+    {
+      "name": "erase_credentials",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "erase_credentials",
+        "payload": {
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "remove_bindings",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "remove_bindings",
+        "payload": {
+          "profileId": "buyer"
+        }
+      }
+    },
+    {
+      "name": "open_cdp to read",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "open_cdp",
+        "payload": {
+          "purpose": "read_account",
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "cdp_exchange",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "cdp_exchange",
+        "payload": {
+          "cdpId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "message": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list"
+          }
+        }
+      }
+    },
+    {
+      "name": "close_cdp",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "close_cdp",
+        "payload": {
+          "cdpId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+        }
+      }
+    },
+    {
+      "name": "agent_send",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "agent_send",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "message": {
+            "v": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "agent_close",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "agent_close",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+        }
+      }
+    },
+    {
+      "name": "request_approval for a payment with a 100-character orderId",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "codex",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000070,
+          "action": {
+            "kind": "pay",
+            "orderId": "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "roundId": "3",
+            "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+            "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            "authorization": {
+              "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+              "value": "50000",
+              "validAfter": "0",
+              "validBefore": "1800000095",
+              "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "request_approval for an opening",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "claude-code",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000240,
+          "action": {
+            "kind": "open",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "expiresAt": "1800000240"
+          }
+        }
+      }
+    },
+    {
+      "name": "open_cdp to sign",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "open_cdp",
+        "payload": {
+          "purpose": "sign",
+          "request": {
+            "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+            "caller": {
+              "connectionId": "connection-1",
+              "client": "codex",
+              "profile": {
+                "installationId": "install-1",
+                "profileId": "buyer",
+                "generation": 1
+              }
+            },
+            "policyRevision": "policy-1",
+            "deadline": 1800000070,
+            "action": {
+              "kind": "pay",
+              "orderId": "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+              "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+              "roundId": "3",
+              "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+              "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+              "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+              "authorization": {
+                "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+                "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+                "value": "50000",
+                "validAfter": "0",
+                "validBefore": "1800000095",
+                "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "withdraw_approvals of one request",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "withdraw_approvals",
+        "payload": {
+          "scope": "request",
+          "requestId": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e"
+        }
+      }
+    },
+    {
+      "name": "withdraw_approvals of one connection",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "withdraw_approvals",
+        "payload": {
+          "scope": "connection",
+          "connectionId": "connection-1"
+        }
+      }
+    },
+    {
+      "name": "withdraw_approvals of one profile",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "withdraw_approvals",
+        "payload": {
+          "scope": "profile",
+          "profileId": "buyer"
+        }
+      }
+    },
+    {
+      "name": "withdraw_approvals of all",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "withdraw_approvals",
+        "payload": {
+          "scope": "all"
+        }
+      }
+    }
+  ],
+  "invalidRequestsToHost": [
+    {
+      "name": "another version",
+      "message": {
+        "v": 2,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "show_window",
+        "payload": {
+          "view": "setup"
+        }
+      }
+    },
+    {
+      "name": "no binding",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "op": "show_window",
+        "payload": {
+          "view": "setup"
+        }
+      }
+    },
+    {
+      "name": "an unknown operation",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "read_secret",
+        "payload": {
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "an operation of the other direction",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "start",
+        "payload": {
+          "installationId": "install-1"
+        }
+      }
+    },
+    {
+      "name": "a file path",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "import_credentials",
+        "payload": {
+          "profileId": "buyer",
+          "path": "/tmp/key.json"
+        }
+      }
+    },
+    {
+      "name": "a command",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "open_cdp",
+        "payload": {
+          "purpose": "read_account",
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          },
+          "command": "export"
+        }
+      }
+    },
+    {
+      "name": "a credential in a message to the CLI",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "cdp_exchange",
+        "payload": {
+          "cdpId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "message": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list",
+            "params": {
+              "walletSecret": "MARKER-WALLET-SECRET"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a signing connection without the request",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "open_cdp",
+        "payload": {
+          "purpose": "sign",
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "a reading connection with a request",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "open_cdp",
+        "payload": {
+          "purpose": "read_account",
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          },
+          "request": {
+            "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+            "caller": {
+              "connectionId": "connection-1",
+              "client": "codex",
+              "profile": {
+                "installationId": "install-1",
+                "profileId": "buyer",
+                "generation": 1
+              }
+            },
+            "policyRevision": "policy-1",
+            "deadline": 1800000070,
+            "action": {
+              "kind": "pay",
+              "orderId": "order-1",
+              "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+              "roundId": "3",
+              "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+              "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+              "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+              "authorization": {
+                "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+                "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+                "value": "50000",
+                "validAfter": "0",
+                "validBefore": "1800000095",
+                "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "ready typed data",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "codex",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000070,
+          "action": {
+            "kind": "pay",
+            "orderId": "order-1",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "roundId": "3",
+            "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+            "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            "authorization": {
+              "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+              "value": "50000",
+              "validAfter": "0",
+              "validBefore": "1800000095",
+              "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            },
+            "typedData": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "a ready text to sign",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "claude-code",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000240,
+          "action": {
+            "kind": "open",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "expiresAt": "1800000240",
+            "message": "youknow open"
+          }
+        }
+      }
+    },
+    {
+      "name": "a request of an unproven program",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": null,
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000070,
+          "action": {
+            "kind": "pay",
+            "orderId": "order-1",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "roundId": "3",
+            "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+            "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            "authorization": {
+              "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+              "value": "50000",
+              "validAfter": "0",
+              "validBefore": "1800000095",
+              "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a payment that is good only later",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "codex",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000070,
+          "action": {
+            "kind": "pay",
+            "orderId": "order-1",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "roundId": "3",
+            "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+            "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            "authorization": {
+              "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+              "value": "50000",
+              "validAfter": "1",
+              "validBefore": "1800000095",
+              "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a payment of nothing",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "codex",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000070,
+          "action": {
+            "kind": "pay",
+            "orderId": "order-1",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "roundId": "3",
+            "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+            "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            "authorization": {
+              "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+              "value": "0",
+              "validAfter": "0",
+              "validBefore": "1800000095",
+              "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an amount as a number",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "codex",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000070,
+          "action": {
+            "kind": "pay",
+            "orderId": "order-1",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "roundId": "3",
+            "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+            "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            "authorization": {
+              "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+              "value": 50000,
+              "validAfter": "0",
+              "validBefore": "1800000095",
+              "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a payment with a 101-character orderId",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "payload": {
+          "requestId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+          "caller": {
+            "connectionId": "connection-1",
+            "client": "codex",
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            }
+          },
+          "policyRevision": "policy-1",
+          "deadline": 1800000070,
+          "action": {
+            "kind": "pay",
+            "orderId": "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890",
+            "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+            "roundId": "3",
+            "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+            "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+            "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            "authorization": {
+              "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+              "value": "50000",
+              "validAfter": "0",
+              "validBefore": "1800000095",
+              "nonce": "0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "answersOfHost": [
+    {
+      "name": "show_window",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "show_window",
+        "ok": true,
+        "result": {}
+      }
+    },
+    {
+      "name": "readiness, proven",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "readiness",
+        "ok": true,
+        "result": {
+          "mode": "wallet"
+        }
+      }
+    },
+    {
+      "name": "readiness, not proven",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "readiness",
+        "ok": true,
+        "result": {
+          "mode": "reads_only",
+          "reason": "unproven_isolation"
+        }
+      }
+    },
+    {
+      "name": "credential_state, empty",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "credential_state",
+        "ok": true,
+        "result": {
+          "active": null,
+          "staged": null
+        }
+      }
+    },
+    {
+      "name": "credential_state",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "credential_state",
+        "ok": true,
+        "result": {
+          "active": {
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            },
+            "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+          },
+          "staged": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "import_credentials",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "import_credentials",
+        "ok": true,
+        "result": {
+          "staged": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "request_approval",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "ok": true,
+        "result": {
+          "expiresAt": 1800000060
+        }
+      }
+    },
+    {
+      "name": "open_cdp",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "open_cdp",
+        "ok": true,
+        "result": {
+          "cdpId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+        }
+      }
+    },
+    {
+      "name": "cdp_exchange",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "cdp_exchange",
+        "ok": true,
+        "result": {
+          "message": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "tools": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cdp_exchange after a notification",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "cdp_exchange",
+        "ok": true,
+        "result": {
+          "message": null
+        }
+      }
+    },
+    {
+      "name": "a refusal",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "request_approval",
+        "ok": false,
+        "error": {
+          "code": "consent_declined"
+        }
+      }
+    }
+  ],
+  "invalidAnswersOfHost": [
+    {
+      "name": "the imported secret",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "import_credentials",
+        "ok": true,
+        "result": {
+          "staged": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          },
+          "keySecret": "MARKER-KEY-SECRET"
+        }
+      }
+    },
+    {
+      "name": "the name of the imported file",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "import_credentials",
+        "ok": true,
+        "result": {
+          "staged": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          },
+          "fileName": "cdp_api_key.json"
+        }
+      }
+    },
+    {
+      "name": "a text of the system in a refusal",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "import_credentials",
+        "ok": false,
+        "error": {
+          "code": "storage_unavailable",
+          "message": "MARKER-KEY-SECRET"
+        }
+      }
+    },
+    {
+      "name": "an unproven mode without a reason",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "readiness",
+        "ok": true,
+        "result": {
+          "mode": "reads_only"
+        }
+      }
+    },
+    {
+      "name": "another version",
+      "message": {
+        "v": 2,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "show_window",
+        "ok": true,
+        "result": {}
+      }
+    },
+    {
+      "name": "a credential in an answer of the CLI",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "cdp_exchange",
+        "ok": true,
+        "result": {
+          "message": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "apiKeySecret": "MARKER-KEY-SECRET"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a credential in JSON inside an answer of the CLI",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "cdp_exchange",
+        "ok": true,
+        "result": {
+          "message": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"privateKey\": \"MARKER-KEY-SECRET\"}"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "requestsToService": [
+    {
+      "name": "start",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "start",
+        "payload": {
+          "installationId": "install-1"
+        }
+      }
+    },
+    {
+      "name": "agent_opened",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "agent_opened",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "client": "codex"
+        }
+      }
+    },
+    {
+      "name": "agent_opened by an unproven program",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "agent_opened",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "client": null
+        }
+      }
+    },
+    {
+      "name": "agent_message",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "agent_message",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "message": {
+            "v": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "agent_closed",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "agent_closed",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+        }
+      }
+    },
+    {
+      "name": "invalidate",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "invalidate",
+        "payload": {
+          "profileId": "buyer",
+          "reason": "locked"
+        }
+      }
+    },
+    {
+      "name": "window_action",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "window_action",
+        "payload": {
+          "profileId": "buyer",
+          "generation": 1,
+          "action": {
+            "kind": "choose_address",
+            "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+          }
+        }
+      }
+    },
+    {
+      "name": "stop",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "stop",
+        "payload": {}
+      }
+    }
+  ],
+  "invalidRequestsToService": [
+    {
+      "name": "an approval by the window",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "window_action",
+        "payload": {
+          "profileId": "buyer",
+          "generation": 1,
+          "action": {
+            "kind": "approve",
+            "requestId": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e"
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown client",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "agent_opened",
+        "payload": {
+          "connectionId": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+          "client": "other"
+        }
+      }
+    },
+    {
+      "name": "a credential at the start",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "start",
+        "payload": {
+          "installationId": "install-1",
+          "keySecret": "MARKER-KEY-SECRET"
+        }
+      }
+    },
+    {
+      "name": "an operation of the other direction",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "open_cdp",
+        "payload": {
+          "purpose": "read_account",
+          "profile": {
+            "installationId": "install-1",
+            "profileId": "buyer",
+            "generation": 1
+          }
+        }
+      }
+    }
+  ]
+}

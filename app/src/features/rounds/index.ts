@@ -5,7 +5,6 @@ export {
 	type ForecastStatusProps,
 } from "./components/forecast-status";
 export { LastRounds } from "./components/last-rounds";
-export { LatestDeal } from "./components/latest-deal";
 export {
 	type MarketFact,
 	MarketFacts,
@@ -16,7 +15,6 @@ export {
 	RoundCountdown,
 	type RoundPhase,
 } from "./components/round-countdown";
-export { RoundPayoutHistory } from "./components/round-payout-history";
 export { SellerCard } from "./components/seller-card";
 export {
 	SellerPerformanceChart,

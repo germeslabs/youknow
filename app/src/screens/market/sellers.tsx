@@ -11,22 +11,24 @@ import { Card } from "@/components/ui/card";
 import { DisplayText } from "@/components/ui/display-text";
 import { DataListRow, List } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
+import { Ending } from "./ending";
+import { drawBraid, SellerPlate } from "./engravings";
 import { balance, count, plural } from "./format";
 import market from "./market.module.css";
 import { type Account, hasOutside, isTooSure, sureOf, totalsOf } from "./model";
+import { useMore } from "./more";
 import { usePage } from "./page-context";
+import styles from "./pages.module.css";
 import { callsText, narrow, rightText, wide } from "./parts";
-import { Earnings, Honesty } from "./seller-charts";
-import { Braid, SellerPlate } from "./seller-engravings";
-import { useMore } from "./seller-more";
+import { ResultsChart } from "./results-chart";
+import { Section } from "./section";
+import { Honesty } from "./seller-charts";
 import {
 	beatsCoinFlip,
 	MIN_CALLS,
 	rankSellers,
 	roundsOf,
 } from "./seller-results";
-import { Section } from "./seller-section";
-import styles from "./sellers.module.css";
 
 /** What all the sales brought the seller. An amount that prints as 0.00 is neither good nor bad. */
 function resultOf({ sold }: Account) {
@@ -74,25 +76,23 @@ export function Sellers() {
 				>
 					{ranked.length ? (
 						<>
-							<Earnings sellers={ranked} />
+							<ResultsChart
+								accounts={ranked}
+								side="seller"
+								title="Who makes money"
+							/>
 							<Honesty sellers={ranked} />
 						</>
 					) : null}
 					{early.length ? <Early early={early} /> : null}
 				</div>
 			) : null}
-			<div className="bg-field">
-				<Braid />
-				<footer className="border-t border-ink/30 text-sm">
-					<p className={cn(pageWidth, "py-6")}>
-						Base Sepolia test network. All payments use test USDC.
-						{sellers.length ? ` ${oursText(sellers)}` : ""}
-						{isCut
-							? ` The numbers cover the last ${plural(rounds.length, "round")}.`
-							: ""}
-					</p>
-				</footer>
-			</div>
+			<Ending draw={drawBraid}>
+				{sellers.length ? ` ${oursText(sellers)}` : ""}
+				{isCut
+					? ` The numbers cover the last ${plural(rounds.length, "round")}.`
+					: ""}
+			</Ending>
 		</>
 	);
 }

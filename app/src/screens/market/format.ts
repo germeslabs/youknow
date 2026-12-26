@@ -16,6 +16,9 @@ export const balance = (value: number) =>
 		? "0.00"
 		: `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(2)}`;
 
+/** A sum of many prices, to the cent. */
+export const total = (value: number) => value.toFixed(2);
+
 /** The move of a price. After the end even a tiny one decides, so it is not rounded to zero. */
 export function move(value: number): string {
 	const size = Math.abs(value);

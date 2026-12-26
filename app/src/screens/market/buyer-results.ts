@@ -12,8 +12,6 @@ import {
 const MIN_DEALS = 10;
 /** So many deals without our own agents are enough to show their number apart. */
 const MIN_OUTSIDE = 30;
-/** So many sellers are compared on the page. */
-const RANKED = 5;
 /** So many purchases are listed in the card of a buyer. */
 const LISTED = 3;
 
@@ -23,7 +21,10 @@ export type Results = Totals & {
 	back: number;
 	/** Null without finished purchases: nothing to divide by. */
 	average: number | null;
-	/** What came back for every 1 USDC paid. Null when nothing was paid. */
+	/**
+	 * What a deal brought back for every 1 USDC paid. Every deal counts the same: a few test deals cost twenty times
+	 * more than the rest, and the sums would mostly be about them. Null without finished purchases.
+	 */
 	ratio: number | null;
 };
 
@@ -35,12 +36,15 @@ export function resultsOf(deals: readonly Deal[]): Results {
 	const totals = totalsOf(closed);
 	const paid = sum(closed, ({ price }) => price);
 	const back = sum(closed, (deal) => deal.back ?? 0);
+	const priced = closed.filter(({ price }) => price > 0);
 	return {
 		...totals,
 		paid,
 		back,
 		average: totals.deals ? totals.gain / totals.deals : null,
-		ratio: paid ? back / paid : null,
+		ratio: priced.length
+			? sum(priced, ({ price, back }) => (back ?? 0) / price) / priced.length
+			: null,
 	};
 }
 
@@ -68,8 +72,7 @@ export const generousSellers = ({ closed }: Market) =>
 			(one, other) =>
 				other.extra / other.deals - one.extra / one.deals ||
 				other.deals - one.deals,
-		)
-		.slice(0, RANKED);
+		);
 
 /** The results of deals where neither side is ours. Undefined while there are too few of them. */
 export function outsideResults({

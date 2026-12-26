@@ -1,0 +1,635 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the selectors go from a chart to its parts, and each part is styled once. */
+/* The pages of deals, buyers and sellers. The colours, the type and the fine lines are those of the start page. */
+.good {
+	color: #2b34b5;
+}
+.bad {
+	color: #b5331a;
+}
+.best {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 24px;
+	overflow: hidden;
+}
+.plate {
+	position: relative;
+	flex: none;
+	width: 300px;
+	height: 300px;
+	margin: -14px 40px -14px 0;
+}
+
+/* A number and the line that says how good it is: blue is good, red is bad */
+.up {
+	color: #2b34b5;
+}
+.down {
+	color: #db4527;
+}
+.key span {
+	color: #17174a;
+}
+.key i {
+	width: 22px;
+	border-bottom: 3px solid;
+}
+.key {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	margin-top: 16px;
+	color: #26304f;
+	font-size: 14px;
+}
+.key span {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+/* The lines of a chart with their names */
+.earnings {
+	display: grid;
+	height: 380px;
+	margin-bottom: 32px;
+	grid-template-columns: minmax(0, 1fr) 40px 250px;
+}
+.plot {
+	position: relative;
+}
+.earnings path,
+.leaders path {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.1;
+}
+.earnings .zero {
+	stroke: #17174a;
+	stroke-width: 1.5;
+}
+.earnings .strong {
+	stroke-width: 2.2;
+}
+.earnings .hatch {
+	stroke-width: 0.8;
+	opacity: 0.55;
+}
+.earnings .faded {
+	opacity: 0.2;
+}
+.earnings .scaleLine {
+	stroke: #17174a;
+	stroke-width: 1;
+	opacity: 0.14;
+}
+.scaleText {
+	position: absolute;
+	right: 0;
+	color: #4f5370;
+	font-size: 13px;
+	line-height: 1;
+	transform: translateY(-16px);
+}
+.earnings li small {
+	margin-left: 8px;
+	color: #4f5370;
+	font-size: 13px;
+}
+.earnings .rest {
+	stroke-dasharray: 2 5;
+	opacity: 0.7;
+}
+.leaders {
+	width: 100%;
+	height: 100%;
+	opacity: 0.4;
+}
+.earnings ul {
+	position: relative;
+}
+.earnings li {
+	position: absolute;
+	right: 0;
+	left: 0;
+	transform: translateY(-50%);
+}
+.earnings a,
+.earnings li p {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	height: 30px;
+	padding-left: 6px;
+	border-radius: 6px;
+}
+.earnings a:hover {
+	background: rgb(23 23 74 / 0.05);
+}
+.earnings .lineName {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.earnings li b {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 18px;
+	font-weight: 500;
+}
+.earningsAxis {
+	display: flex;
+	justify-content: space-between;
+	position: absolute;
+	inset: calc(100% + 10px) 0 auto;
+	color: #4f5370;
+	font-size: 14px;
+}
+
+/* How far each coin has moved */
+.moves {
+	flex: none;
+}
+.best .moves dl {
+	display: grid;
+	margin-top: 6px;
+}
+.moves dl > div {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 34px;
+	padding-block: 5px;
+	border-bottom: 1px solid rgb(23 23 74 / 0.13);
+}
+.moves dt {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-weight: 600;
+}
+.moves dd {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 30px;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+/* Who got the money of each round */
+.wave {
+	position: relative;
+	height: 350px;
+}
+.wave svg {
+	position: absolute;
+	inset: 0 0 auto;
+	width: 100%;
+	height: 300px;
+	overflow: visible;
+}
+.wave path {
+	fill: none;
+	stroke: currentColor;
+}
+.wave .zero {
+	stroke: #17174a;
+	stroke-width: 1.5;
+}
+.wave .strong {
+	stroke-width: 2;
+}
+.wave .hatch {
+	stroke-width: 0.8;
+	opacity: 0.55;
+}
+.wave ul {
+	display: flex;
+	height: 100%;
+}
+.wave li {
+	position: relative;
+	flex: 1;
+	text-align: center;
+}
+.wave li b {
+	position: absolute;
+	right: 0;
+	left: 0;
+	height: 24px;
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 18px;
+	font-weight: 500;
+	line-height: 24px;
+}
+.wave li > span {
+	position: absolute;
+	inset: auto 0 0;
+	color: #26304f;
+	font-size: 14px;
+	line-height: 20px;
+}
+.wave small {
+	display: block;
+	color: #4f5370;
+	font-size: 13px;
+}
+
+/* What the sellers said about each coin */
+.spread {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+	gap: 14px;
+}
+.spreadHead {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+.spreadHead span {
+	margin-left: auto;
+	color: #4f5370;
+	font-size: 14px;
+}
+.spreadCount {
+	margin-block: 14px 18px;
+}
+.spreadCount b {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 30px;
+	font-weight: 500;
+	line-height: 1.2;
+}
+.spreadPlot svg {
+	display: block;
+	width: 100%;
+	height: 130px;
+	overflow: visible;
+}
+.spreadPlot path {
+	fill: none;
+	stroke: currentColor;
+}
+.spreadPlot .strong {
+	stroke-width: 2;
+}
+.spreadPlot .hatch {
+	stroke-width: 0.8;
+	opacity: 0.55;
+}
+.spreadPlot .zero {
+	stroke: #17174a;
+	stroke-width: 1.5;
+}
+.spreadAxis {
+	display: flex;
+	white-space: nowrap;
+	justify-content: space-between;
+	margin-top: 8px;
+	color: #4f5370;
+	font-size: 13px;
+}
+
+/* The table of buyers */
+.table {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: right;
+}
+.table thead {
+	border-bottom: 1.5px solid #17174a;
+	color: #4f5370;
+	font-size: 14px;
+}
+.table th {
+	height: 46px;
+	font-weight: 400;
+}
+.table th:first-child {
+	position: relative;
+	text-align: left;
+}
+.table td,
+.table th:not(:first-child) {
+	padding-left: 14px;
+}
+.table :is(th, td):nth-child(3) {
+	padding-left: 36px;
+	text-align: left;
+}
+.table tbody tr {
+	border-bottom: 1px solid rgb(23 23 74 / 0.13);
+}
+.table tbody tr:hover {
+	background: rgb(23 23 74 / 0.05);
+}
+.table a {
+	display: flex;
+	align-items: center;
+	min-height: 70px;
+}
+.table a::after {
+	position: absolute;
+	inset: 0 -100vw 0 0;
+	content: "";
+}
+.large,
+.sum {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 25px;
+	font-weight: 500;
+}
+.sum {
+	font-size: 18px;
+}
+.lately {
+	display: flex;
+	gap: 4px;
+	width: clamp(104px, 17vw, 220px);
+}
+.lately i {
+	flex: 1 1 0;
+	min-width: 10px;
+	border-bottom: 3px solid;
+	padding-bottom: 5px;
+	font-size: 14px;
+	font-style: normal;
+	font-weight: 600;
+	line-height: 1.2;
+}
+.lately i span {
+	color: #17174a;
+}
+
+/* How often a seller paid extra */
+.paying .scale .dot span {
+	right: auto;
+	left: 20px;
+}
+.paying .scale .dot span {
+	padding-inline: 2px;
+	background: #f4f7f6;
+}
+.paying .total {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 18px;
+	font-weight: 500;
+	text-align: right;
+}
+.honesty.paying a {
+	grid-template-columns: 44px 142px minmax(0, 1fr) 96px;
+}
+.dot.dotLess {
+	color: #db4527;
+}
+.honestyHead.payingHead {
+	margin-right: 110px;
+}
+
+/* What the sellers say and what they know */
+.honestyHead {
+	position: relative;
+	height: 30px;
+	margin-left: 214px;
+	color: #4f5370;
+	font-size: 14px;
+}
+.flip {
+	position: absolute;
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+.honesty a {
+	display: grid;
+	grid-template-columns: 44px 142px minmax(0, 1fr);
+	gap: 14px;
+	align-items: center;
+	height: 62px;
+	border-top: 1px solid #d3dbd9;
+}
+.honesty li:last-child a {
+	border-bottom: 1px solid #d3dbd9;
+}
+.honesty a:hover {
+	background: rgb(23 23 74 / 0.04);
+}
+.scale {
+	position: relative;
+	height: 100%;
+}
+.scale i {
+	position: absolute;
+	top: 50%;
+}
+.scale .flipLine {
+	top: 0;
+	bottom: -1px;
+	border-left: 1px dashed rgb(23 23 74 / 0.35);
+}
+.gap {
+	height: 9px;
+	background: repeating-linear-gradient(
+		currentColor 0 1px,
+		transparent 1px 4px
+	);
+	transform: translateY(-50%);
+}
+.dot,
+.ring,
+.key .keyDot,
+.key .keyRing {
+	width: 15px;
+	height: 15px;
+	border: 2px solid currentColor;
+	border-radius: 50%;
+}
+.dot,
+.ring {
+	transform: translate(-50%, -50%);
+}
+.dot,
+.key .keyDot {
+	background: currentColor;
+	color: #2b34b5;
+}
+.ring,
+.key .keyRing {
+	color: #db4527;
+}
+.ring {
+	background: #f4f7f6;
+}
+.dot span,
+.ring span {
+	position: absolute;
+	top: 50%;
+	right: 20px;
+	color: #17174a;
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 18px;
+	font-style: normal;
+	font-weight: 500;
+	transform: translateY(-50%);
+}
+.dot .after,
+.ring .after {
+	right: auto;
+	left: 20px;
+}
+
+@media (max-width: 1100px) {
+	.plate {
+		width: 176px;
+		height: 176px;
+		margin-right: 0;
+	}
+	.best dl {
+		gap: 28px;
+	}
+	.best .moves dl {
+		gap: 0;
+	}
+	.moves dl > div {
+		gap: 14px;
+	}
+	.moves dd,
+	.spreadCount b {
+		font-size: 24px;
+	}
+}
+/* Three cards in a row leave no room for the middle of the scale. */
+@media (min-width: 768px) and (max-width: 1100px) {
+	.spreadAxis span:nth-child(2) {
+		display: none;
+	}
+}
+@media (max-width: 767px) {
+	.best {
+		position: relative;
+		display: grid;
+	}
+	.best dl {
+		justify-content: flex-start;
+		gap: 18px 28px;
+	}
+	.plate {
+		position: absolute;
+		top: 14px;
+		right: 12px;
+		width: 96px;
+		height: 96px;
+		margin: 0;
+	}
+	.earnings {
+		display: block;
+		height: auto;
+		margin-bottom: 0;
+	}
+	.plot {
+		height: 240px;
+		margin-block: 16px 72px;
+	}
+	.plot > span {
+		position: absolute;
+		right: 0;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1;
+	}
+	.plot .over {
+		transform: translateY(-22px);
+	}
+	.plot .under {
+		transform: translateY(9px);
+	}
+	.leaders {
+		display: none;
+	}
+	.earnings ul {
+		display: grid;
+		grid-template-rows: repeat(5, auto);
+		grid-auto-flow: column;
+		column-gap: 14px;
+	}
+	.earnings li {
+		position: static;
+		transform: none;
+	}
+	.earnings a,
+	.earnings li p {
+		gap: 6px;
+		height: 36px;
+		padding-left: 0;
+		font-size: 13px;
+	}
+	.earnings li b {
+		font-size: 14px;
+	}
+	.earningsAxis {
+		top: calc(100% + 34px);
+		font-size: 13px;
+	}
+	.honestyHead {
+		margin-inline: 30px 44px;
+	}
+	.honesty a {
+		grid-template-columns: 32px minmax(0, 1fr);
+		grid-template-rows: auto 40px;
+		gap: 0 10px;
+		height: auto;
+		padding-top: 10px;
+	}
+	.honesty .mark {
+		width: 32px;
+		height: 32px;
+	}
+	.scale {
+		grid-column: 1 / 3;
+		margin-inline: 30px 44px;
+	}
+	.earnings .hatch {
+		stroke-width: 0.5;
+		opacity: 0.3;
+	}
+	.wave li b {
+		font-size: 16px;
+	}
+	.lately {
+		width: 82px;
+		margin-top: 3px;
+	}
+	.lately i {
+		padding-bottom: 3px;
+		font-size: 12px;
+	}
+	.table th,
+	.table a {
+		font-size: 14px;
+	}
+	.large {
+		font-size: 17px;
+	}
+	.honesty.paying a {
+		grid-template-columns: 32px minmax(0, 1fr) 70px;
+	}
+	.paying .scale {
+		grid-row: 2;
+		grid-column: 1 / 4;
+		margin-inline: 0 44px;
+	}
+	.paying .total {
+		grid-row: 1;
+		grid-column: 3;
+	}
+	.honestyHead.payingHead {
+		margin-inline: 0 44px;
+	}
+}
+/* The narrowest phones have no room for two columns of names and amounts. */
+@media (max-width: 374px) {
+	.earnings ul {
+		grid-template-rows: none;
+		grid-auto-flow: row;
+	}
+}

@@ -118,7 +118,7 @@ it("shows the same money of two deals on every page and in every card", async ()
 	render(<Site />);
 	// One of the two paid extra: 0.05 on top of the price.
 	expect(text()).toContain("+0.05USDC extra for the buyers");
-	press(screen.getByRole("link", { name: /^Bull/ }));
+	press(screen.getByRole("link", { name: /from Bull.*\+0\.05/ }));
 	expect((await card("Forecast by Bull")).textContent).toContain(
 		"The seller paid",
 	);
@@ -127,10 +127,10 @@ it("shows the same money of two deals on every page and in every card", async ()
 
 	// Both together: 0.21 back for 0.20.
 	tab("Buyers");
-	expect(text()).toContain("+0.01USDC more than buyers paid");
-	const row = screen.getByRole("link", { name: /^Test buyer 1/ });
-	expect(row.textContent).toContain("+0.01 USDC");
-	press(row);
+	expect(text()).toContain("Best result+0.01");
+	const row = screen.getByRole("row", { name: /^Test buyer 1/ });
+	expect(row.textContent).toContain("+0.01");
+	press(within(row).getByRole("link"));
 	const bought = await card("Test buyer 1");
 	expect(bought.textContent).toContain("+0.01USDC more than paid");
 
@@ -142,7 +142,9 @@ it("shows the same money of two deals on every page and in every card", async ()
 it("comes back from a seller to the buyer, then to the page the visitor was on", async () => {
 	window.history.replaceState(null, "", "/buyers");
 	render(<Site />);
-	press(screen.getByRole("link", { name: /^Test buyer 1/ }));
+	press(
+		screen.getAllByRole("link", { name: /^Test buyer 1/ })[0] as HTMLElement,
+	);
 	const bought = await card("Test buyer 1");
 	press(within(bought).getByRole("link", { name: /^Bull/ }));
 	await card("Bull");

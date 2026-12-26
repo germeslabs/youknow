@@ -118,6 +118,16 @@ it("adds the last purchase once when its result arrives, also when nothing came 
 	expect(resultsOf(market.closed)).toEqual(results);
 });
 
+it("counts a dear deal in the ratio like a cheap one", () => {
+	const { results } = buyerHistory(
+		accountOf(
+			marketOf([{ back: 2, price: 1 }, { back: 0.05 }, { back: 0.05 }]),
+			buyer,
+		),
+	);
+	expect(results.ratio).toBeCloseTo(1);
+});
+
 it("makes up no average and no ratio without finished purchases", () => {
 	const market = marketOf([{ back: null }, { back: null }]);
 	const { results, sellers, waiting, latest } = buyerHistory(
@@ -174,12 +184,12 @@ it("lists the buyer with the best result first", () => {
 	]);
 });
 
-it("compares five sellers and lists three purchases", () => {
+it("compares all sellers with enough deals and lists three purchases", () => {
 	const sellers = [2, 5, 6, 7, 8, 9].map(address);
 	const market = marketOf(
 		sellers.flatMap((seller) => times(10, { back: 0.15, seller })),
 	);
-	expect(generousSellers(market)).toHaveLength(5);
+	expect(generousSellers(market)).toHaveLength(6);
 	expect(buyerHistory(accountOf(market, buyer)).latest).toHaveLength(3);
 });
 

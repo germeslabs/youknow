@@ -221,9 +221,9 @@ it("shows the calls of three coins in the order of the round", () => {
 	expect(container.textContent).toContain("The seller paid0.02 USDC per copy");
 });
 
-it("lists five forecasts, and the others after Show all", () => {
+it("lists ten forecasts, and the others on demand", () => {
 	const market = marketOf(
-		Array.from({ length: 6 }, (_, i) =>
+		Array.from({ length: 11 }, (_, i) =>
 			forecast({ entryId: `${i + 1}`, price: 50_000 + i * 10_000 }),
 		),
 	);
@@ -237,8 +237,8 @@ it("lists five forecasts, and the others after Show all", () => {
 			.getAllByRole("link")
 			.map((link) => link.getAttribute("href"))
 			.filter((href) => href?.match(/forecast-\d/));
-	expect(links()).toHaveLength(5);
-	fireEvent.click(screen.getByRole("button", { name: "Show all 6" }));
-	expect(links()).toHaveLength(6);
+	expect(links()).toHaveLength(10);
+	fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
+	expect(links()).toHaveLength(11);
 	expect(links()[0]).toMatch(/^\/deals\/forecast-1-/);
 });

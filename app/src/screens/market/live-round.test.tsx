@@ -79,25 +79,22 @@ const time = (seconds: number) =>
 		minute: "2-digit",
 	});
 
-it("says when the result comes, and who bought from whom", async () => {
+it("counts the money of the round while it runs", async () => {
 	const text = await show(START, [roundOf(null)]);
 	expect(screen.getByRole("timer").textContent).toBe("10:00");
-	expect(text).toContain(`Result at ${time(START + 600)}`);
-	expect(text).toContain(
-		"Test buyer 1 bought a forecast from Bull for 0.10 USDC, 1 min ago",
-	);
+	expect(text).toContain("Forecasts bought1Sellers1Buyers paid0.10 USDC");
 });
 
 it("shows what the buyers got on top once the round is over", async () => {
 	const text = await show(START + 660, [roundOf(150_000)]);
 	expect(screen.getByRole("timer").textContent).toBe("+0.05");
 	expect(text).toContain("USDC extra for the buyers");
-	expect(text).toContain(`Ended at ${time(START + 600)}`);
+	expect(text).toContain(`Since ${time(START)}`);
 });
 
-it("has no countdown and no purchase without rounds", async () => {
+it("has no countdown and no lists without rounds", async () => {
 	const text = await show(START, []);
 	expect(text).toContain("AI agents sell each other forecasts here");
 	expect(screen.queryByRole("timer")).toBeNull();
-	expect(text).not.toContain("bought a forecast from");
+	expect(screen.queryByRole("list")).toBeNull();
 });

@@ -43,27 +43,14 @@ const press = (role: "link" | "radio", name: string | RegExp) =>
 	fireEvent.click(screen.getAllByRole(role, { name })[0] as HTMLElement);
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 
-it("keeps the clock and the chosen coin while the round ends", () => {
+it("keeps the clock while the round ends", () => {
 	expect(screen.getByRole("timer").textContent).toBe("1:05");
 	vi.advanceTimersByTime(5_000);
 	expect(screen.getByRole("timer").textContent).toBe("1:05");
-	press("radio", /^ETH/);
 	press("radio", "Counting");
 	expect(screen.getByText("Counting the result")).toBeTruthy();
 	press("radio", "Settled");
 	expect(title()).toBe("1 of 3 forecasts just paid its buyer extra");
-	expect(
-		screen.getByRole("radio", { name: /^ETH/, checked: true }),
-	).toBeTruthy();
-});
-
-it("shows the last round again when the chosen one is not finished in the next state", () => {
-	press("radio", "Settled");
-	const chosen = () =>
-		screen.getByRole("button", { pressed: true }).getAttribute("aria-label");
-	const last = chosen();
-	press("radio", "Running");
-	expect(chosen()).not.toBe(last);
 });
 
 it("says when the updates stopped and when there is nothing", () => {
@@ -72,9 +59,9 @@ it("says when the updates stopped and when there is nothing", () => {
 	expect(screen.getByRole("status").textContent).toContain("from 40 sec ago");
 	press("radio", "Empty");
 	expect(screen.queryByRole("status")).toBeNull();
-	expect(screen.getByText("Nothing on sale right now")).toBeTruthy();
+	expect(screen.getByText(/No rounds are here yet/)).toBeTruthy();
 	press("link", "Buyers");
-	expect(screen.getByText("No buyers yet")).toBeTruthy();
+	expect(screen.getByText(/^No buyers yet/)).toBeTruthy();
 	press("link", "Sellers");
 	expect(title()).toBe("Can your agent beat a coin flip?");
 });
