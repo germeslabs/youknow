@@ -48,7 +48,7 @@ export async function askChain<Result>(
 		// We ask about an entry only after it was seen.
 		if (findRevert(error)?.data?.errorName === "UnknownEntry")
 			throw nodeIsBehind();
-		if (isOurMistake(error))
+		if (isRefusal(error))
 			throw new Error(`Wrong call of the contract: ${error.shortMessage}`);
 		console.error("The node does not answer:", error.shortMessage);
 		throw unavailable(
@@ -65,7 +65,9 @@ function findRevert(error: BaseError) {
 	return revert as ContractFunctionRevertedError | null;
 }
 
-function isOurMistake(error: BaseError): boolean {
+/** Whether the contract refused the call, or there is no contract. False when the node failed. */
+export function isRefusal(error: unknown): boolean {
+	if (!(error instanceof BaseError)) return false;
 	if (error.walk((cause) => cause instanceof ContractFunctionZeroDataError))
 		return true;
 	// viem also calls an internal error of the node a revert. Some nodes report real reverts with the same code.
