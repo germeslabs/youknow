@@ -282,9 +282,24 @@ it("fails a request when its market is not found before the start", async () => 
   expect([...results.values()]).toEqual([{ state: "failed", reason: "the start has passed" }]);
 });
 
-it("keeps a request while its market cannot be read", async () => {
+it("keeps a request while its market cannot be read, also after the start, and never opens it late", async () => {
   requests = [request()];
+  watched = [current];
   broken.add(old);
-  expect(await actions({})()).toBeUndefined();
+  const choose = actions({});
+  const start = Number(request().start);
+  // An earlier process may have opened the round, so a failed reading does not mean that there is none.
+  for (time of [TEN, start, start + 31, start + 3_600]) expect(await choose()).toBeUndefined();
   expect(results.size).toBe(0);
+
+  broken.clear();
+  expect(await choose()).toBeUndefined();
+  expect([...results.values()]).toEqual([{ state: "failed", reason: "the start has passed" }]);
+
+  // The same, but the round is there.
+  results.clear();
+  rounds.set(old, [demo(start)]);
+  time = start;
+  await choose();
+  expect([...results.values()]).toEqual([{ state: "done", roundId: 1n }]);
 });

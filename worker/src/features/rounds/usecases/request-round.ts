@@ -11,7 +11,8 @@ const ANSWER_AFTER_START_MS = 30_000;
 
 /**
  * Asks the running worker for a round and waits for the answer: only the worker may use the organizer wallet. Nothing
- * comes back when the worker does not answer. The request then stays, and fails once its start has passed.
+ * comes back when the worker does not answer or cannot read the market. The request then stays. The worker finishes it
+ * at its next reading of the market, and never opens the round after its start.
  */
 export async function requestRound(deps: {
   requests: RoundRequests;
