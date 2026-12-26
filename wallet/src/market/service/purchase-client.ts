@@ -52,7 +52,7 @@ const preparedSchema = z.discriminatedUnion("state", [
   z.object({
     state: z.literal("sign"),
     entry: referenceSchema,
-    orderId: z.string().regex(/^[\w-]{1,128}$/),
+    orderId: z.string().regex(/^[\w-]{1,100}$/),
     expiresAt: z.int().positive(),
     price: positiveUsdcSchema,
     typedData: z.record(z.string(), z.unknown()),

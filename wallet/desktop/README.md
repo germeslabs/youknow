@@ -21,9 +21,10 @@ with it yet: this build has no import of credentials, no consent and no Coinbase
    next one starts only after the last one is gone, so the journal never has two owners.
 5. When the app ends, also by a crash, stdin of the service closes and the service ends.
 
-The page can only ask: for the file picker, for one of the listed addresses, for another check and for the prompt of a
-waiting request. A button carries the generation that it was drawn for, and an older one is refused. The request on the page
-comes from the host. A request that the service writes into a view is dropped.
+The page can only ask: for the file picker, for one of the listed addresses, for another check, for the prompt of a waiting
+request and for one of the changes that connect an agent client. A button carries the generation that it was drawn for, and
+an older one is refused. The request on the page comes from the host. A request that the service writes into a view is
+dropped.
 
 Parts that are missing are the `No…` and `Unproven` stand-ins in `Desk::new` (`src-tauri/src/lib.rs`) and `absentParts` of
 the service. Each one refuses.

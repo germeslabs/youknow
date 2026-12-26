@@ -12,6 +12,34 @@ export type Action =
   | { kind: "import" | "reconnect" | "disconnect" | "delete" }
   | { kind: "choose_address"; address: string };
 
+const placeSchema = z.strictObject({ server: z.string(), project: z.string().nullable() });
+const problemSchema = z.strictObject({ reason: z.string(), places: z.array(placeSchema) });
+const clientSchema = z.enum(["codex", "claude-code"]);
+/** An agent client on this computer, with the change that would connect it or the reason why there is none. */
+const foundSchema = z.union([
+  z.strictObject({
+    client: clientSchema,
+    offer: z.strictObject({
+      id: z.string(),
+      settings: z.string(),
+      change: z.enum(["add", "update", "nothing"]),
+      entry: z.string(),
+      directWallets: z.array(placeSchema),
+    }),
+  }),
+  z.strictObject({ client: clientSchema, problem: problemSchema }),
+]);
+const writtenSchema = z.union([
+  z.enum(["done", "stale"]),
+  z.strictObject({ problem: problemSchema }),
+]);
+export type Place = z.infer<typeof placeSchema>;
+export type RegistrationProblem = z.infer<typeof problemSchema>;
+export type FoundClient = z.infer<typeof foundSchema>;
+export type Offer = Extract<FoundClient, { offer: unknown }>["offer"];
+/** `failed`: nobody knows whether the change was written. */
+export type Written = z.infer<typeof writtenSchema> | "failed";
+
 /** All that this page can do. Nothing here takes a file, a text to sign or a consent. */
 export type Service = {
   /** Null while the wallet service is not running. */
@@ -20,6 +48,10 @@ export type Service = {
   onView: (listener: (view: View | null) => void) => Promise<() => void>;
   act: (view: View, action: Action) => Promise<Outcome>;
   requestReview: (view: View, requestId: string) => Promise<Outcome>;
+  /** Writes nothing. The offers of an earlier call are void. Null when the app could not look. */
+  findClients: () => Promise<FoundClient[] | null>;
+  /** Writes an offer to the settings of its client. It can take some seconds. */
+  connectClient: (offer: Offer) => Promise<Written>;
   quit: () => Promise<void>;
 };
 
@@ -42,6 +74,20 @@ export const tauriService: Service = {
     }),
   act: ({ generation }, action) => ask("act", { generation, action }),
   requestReview: ({ generation }, requestId) => ask("request_review", { generation, requestId }),
+  findClients: async () => {
+    try {
+      return z.array(foundSchema).parse(await invoke("find_clients"));
+    } catch {
+      return null;
+    }
+  },
+  connectClient: async ({ id }) => {
+    try {
+      return writtenSchema.parse(await invoke("connect_client", { id }));
+    } catch {
+      return "failed";
+    }
+  },
   quit: async () => {
     await invoke("quit");
   },

@@ -125,10 +125,24 @@ describe("a disconnect", () => {
     expect(app.world.events).toEqual(["end sessions", "withdraw"]);
     expect(await app.wallet().recheck()).toEqual(ok("disabled"));
     expect(await app.buy()).toEqual(refuse("wallet_disabled"));
+    // As after a lock of the computer.
+    expect(await app.wallet().start()).toEqual(ok("disabled"));
+    expect(await app.buy()).toEqual(refuse("wallet_disabled"));
 
     app.world.isStorageBroken = false;
     unwrap(await app.wallet().disconnect(app.generation()));
     expect(await app.restart()).toEqual(ok("disabled"));
+  });
+
+  it("does not come back after a deletion that could not be saved", async () => {
+    const app = await connected();
+    app.world.isStorageBroken = true;
+    expect(await app.wallet().remove(app.generation())).toEqual(refuse("storage_unavailable"));
+    expect(await app.wallet().start()).toEqual(ok("delete_pending"));
+    expect(await app.buy()).toEqual(refuse("delete_pending"));
+
+    app.world.isStorageBroken = false;
+    unwrap(await app.wallet().remove(app.generation()));
   });
 
   it("can end an import that was not finished, which can be taken up again", async () => {
