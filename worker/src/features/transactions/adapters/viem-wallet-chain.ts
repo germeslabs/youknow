@@ -101,7 +101,7 @@ export function createViemWalletChain(deps: {
         // The node has answered: something is wrong with this call, and others may still work.
         const answer = error.walk((cause) => cause instanceof RpcRequestError);
         if (answer instanceof RpcRequestError && !LIMIT_CODES.has(answer.code)) {
-          return { rejectedWith: withoutCallData(answer).message };
+          return { rejectedWith: withoutCallData(answer).message, byNode: true };
         }
         throw withoutCallData(error);
       }
@@ -137,7 +137,11 @@ export function createViemWalletChain(deps: {
     receipt: async (hash) => {
       try {
         const receipt = await getTransactionReceipt(client, { hash });
-        return { succeeded: receipt.status === "success", blockNumber: receipt.blockNumber };
+        return {
+          succeeded: receipt.status === "success",
+          blockNumber: receipt.blockNumber,
+          logs: receipt.logs,
+        };
       } catch (error) {
         if (error instanceof TransactionReceiptNotFoundError) return undefined;
         throw withoutCallData(error);

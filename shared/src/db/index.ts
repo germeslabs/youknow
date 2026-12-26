@@ -59,6 +59,9 @@ const schema = `
 	-- The nonce of a commit depends only on the order. A seller whose payment failed signs the same nonce again with a later
 	-- valid_before, and that is a new row. The newest row of a nonce has the highest rowid.
 	CREATE UNIQUE INDEX IF NOT EXISTS payments_by_nonce ON payments (chain_id, from_address, nonce) WHERE state <> 'failed';
+	-- The index above leaves out failed rows. Without this one, the worker's search for a newer row of the same nonce would
+	-- read the whole table for each failed payment.
+	CREATE INDEX IF NOT EXISTS payments_by_nonce_all ON payments (chain_id, from_address, nonce);
 
 	-- Orders that MCP prepared for signing: only the site uses them. An order reserves nothing. With the signature of its
 	-- wallet it becomes a payment with the same nonce, so signing it twice is still one payment. entry_id is empty for a

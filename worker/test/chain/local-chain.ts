@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createServer } from "node:net";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import {
   type Abi,
@@ -38,20 +38,24 @@ const gasPriceOracle = {
 
 /** Starts Anvil and deploys the market with a test token. Needs Foundry and `forge build` in `contracts/`. */
 export async function startLocalChain() {
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
-  const anvil = spawn(
-    "anvil",
-    ["--port", String(port), "--chain-id", String(CHAIN_ID), "--silent"],
-    {
-      stdio: "ignore",
-    },
-  );
+  // Anvil picks the port itself. A free port found beforehand can be taken by the Anvil of another test file, and then both
+  // files would use one chain.
+  const anvil = spawn("anvil", ["--port", "0", "--chain-id", String(CHAIN_ID)], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const listening = new Promise<string>((resolve) => {
+    // Reads to the end: Anvil would block on a full pipe.
+    createInterface({ input: anvil.stdout }).on("line", (line) => {
+      const address = /^Listening on (127\.0\.0\.1:\d+)$/.exec(line)?.[1];
+      if (address) resolve(`http://${address}`);
+    });
+  });
   const failed = new Promise<never>((_, reject) => {
     anvil.once("error", () => reject(new Error("anvil is not installed, see worker/README.md")));
     anvil.once("exit", (code) => reject(new Error(`anvil stopped with code ${code}`)));
   });
   failed.catch(() => {});
+  const url = await Promise.race([listening, failed]);
 
   const chain = defineChain({
     id: CHAIN_ID,
@@ -70,12 +74,6 @@ export async function startLocalChain() {
     .extend(publicActions)
     .extend(walletActions);
 
-  const ready = async () => {
-    while (!(await client.getChainId().catch(() => undefined))) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  };
-  await Promise.race([ready(), failed]);
   await client.setCode(gasPriceOracle);
   const multicall = await client.call({ data: await multicallBytecode() });
   await client.setCode({ address: MULTICALL, bytecode: multicall.data ?? "0x" });
@@ -120,15 +118,4 @@ async function multicallBytecode(): Promise<Hex> {
   const file = pathToFileURL(join(entry, "../../_esm/constants/contracts.js")).href;
   const { multicall3Bytecode } = await import(/* @vite-ignore */ file);
   return multicall3Bytecode;
-}
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => resolve(typeof address === "object" && address ? address.port : 0));
-    });
-  });
 }
