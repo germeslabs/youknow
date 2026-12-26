@@ -15,7 +15,7 @@ pub struct Host {
 /// The desktop is not one where the owner could be asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum SessionProblem {
-    #[error("there is no graphical session of this user on this computer")]
+    #[error("there is no Wayland session of this user on this computer")]
     NoDesktop,
     #[error("the session is used from another computer")]
     Remote,
@@ -110,8 +110,8 @@ pub(crate) async fn check_session(bus: &Connection) -> Result<(), SessionProblem
                 .get(name)
                 .and_then(|value| bool::try_from(value).ok())
         };
-        let is_desktop =
-            text("Class") == Some("user") && matches!(text("Type"), Some("wayland" | "x11"));
+        // Under X11 every program of the user sees what the owner types, also into the password prompt.
+        let is_desktop = text("Class") == Some("user") && text("Type") == Some("wayland");
         zbus::Result::Ok(if !is_desktop {
             Err(SessionProblem::NoDesktop)
         } else if flag("Remote") != Some(false) {

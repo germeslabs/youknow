@@ -266,6 +266,13 @@ async fn only_an_open_desktop_in_front_counts() {
         ),
         (
             Session {
+                kind: "x11",
+                ..good()
+            },
+            NoDesktop,
+        ),
+        (
+            Session {
                 class: "greeter",
                 ..good()
             },

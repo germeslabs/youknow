@@ -31,8 +31,7 @@ not decide who may pay.
 
 **Result so far: Linux stays reads-only.** The Secret Service gives an unlocked keyring to every program of the same user. A
 test reads a stored Wallet Secret with `secret-tool`. Encryption, our item names and the owner's password do not change that.
-Only a client whose sandbox cannot reach the session bus, the keyring files and our processes could be different, and W02
-has to prove it for each client and mode. Until then `Readiness` has no value that allows a payment, so no code can return one.
+A separate system user does, see [below](#a-separate-system-user). Until the wallet runs that way and W02 accepts it, `Readiness` has no value that allows a payment, so no code can return one.
 
 ### The store
 
@@ -60,7 +59,8 @@ erase, so the owner has to set a password again or delete the items in "Password
 
 `Host` asks the system bus, where programs of the user cannot take the names of system services.
 
-- `check_session` accepts only the graphical session that systemd has chosen for the user: local, in front and unlocked.
+- `check_session` accepts only the Wayland session that systemd has chosen for the user: local, in front and unlocked. X11
+  is refused, because there every program of the user can read the password while the owner types it.
 - `session_of` tells whether an agent process belongs to another session, such as SSH. GNOME starts programs outside of any
   session, so the usual answer is `Unknown`. It can refuse a peer but never prove one.
 - `verify_owner` opens the password prompt of polkit. The action asks for the owner's own password every time. A yes without a
@@ -74,6 +74,51 @@ show them, and W12 has to bind the exact request. The package has to install `po
 The TypeScript Wallet Service is a child process of the app and talks through its pipe (W01). Whether its files are the packaged
 ones is a matter of W18.
 
+### A separate system user
+
+Measured for W02 on 2026-12-27 with [a stand](../../../wallet/tests/isolation/linux/README.md) and made-up markers. **It keeps
+the secret from an agent of the same user, but only if the secret never enters a program of that user.**
+
+A keeper, the simulated wallet, runs as a system service with its own user. It has the secret in a folder of mode 0700, starts
+the child of Coinbase itself and asks the owner through polkit. Programs of the desktop send an order and get a signature.
+
+| What the agent tried as the owner's user | Result |
+| --- | --- |
+| Read the file, the folder, and the environment, memory and open files of the keeper | Refused |
+| Attach a debugger to the keeper or send it a signal | Refused |
+| Read the environment of the child while it signs | Refused |
+| Take the D-Bus name of the keeper or listen on the system bus | Refused |
+| Ask the keeper itself, as the wallet does | The owner sees the exact order. No signature without the password |
+| Ask with a wrong password, without an answer, or right after an agreement | No signature |
+| Show its own prompt and answer it without the password | It may show one, polkit refuses the answer |
+
+Root, or for the D-Bus name the keeper, did all of the reads in the same run, so the refusals mean something.
+
+**Handing the secret to the desktop app after a password is not enough.** The stand has this variant as well. The agent asks
+instead of the app, the owner sees the same question and agrees, and the agent leaves with the secret. So a keyring behind
+polkit is no solution.
+
+What it means for the design:
+
+- The keeper has to check the order, run the policies, hold the journal and start the CDP child. An agent can speak in the
+  place of any program of the user, so an order that only a user's program has checked is not checked. The TypeScript Wallet
+  Service has to run under the system user too. W01 has to decide this.
+- The keeper owns the polkit action, so the prompt can show the price and the round. The prompt is then the approval, and a
+  window of the user is only a display.
+- The package has to add the user, the service, the D-Bus rule and the polkit action. That needs an administrator (W18).
+
+What stays open, also with this design:
+
+- **The password can be stolen, and with it the agent can agree itself.** Under X11 a program of the user read all keys that were
+  typed while another one had grabbed the keyboard. On any desktop the agent can register its own prompt for the wallet and draw a
+  window that asks for the password. A fingerprint, a security key or another device avoids a typed password. Not tested.
+- The agent becomes root when the owner's `sudo` needs no password or the owner is in a group such as `docker` or `lxd`. The
+  wallet has to refuse such an account. The stand checks it, the product does not yet.
+- The downloaded key file can be read before the import.
+- An agent can keep one prompt open and so delay the wallet.
+- Not tested: a real desktop, an update of the package, and the two clients themselves. The probe is a program that does what
+  their terminal could do.
+
 ### Support
 
 | | Planned | Checked on 2026-12-27 |
@@ -81,10 +126,10 @@ ones is a matter of W18.
 | System | Ubuntu 24.04, x64 | Yes, in a container without a desktop |
 | Secret service | GNOME Keyring 46 | 46.1, real program with a bus of its own |
 | Presence | polkit 124 with the prompt of the desktop | 124, real program with a prompt in the terminal |
-| Session | GNOME on Wayland or X11, systemd-logind | No, only a stand-in of logind |
+| Session | GNOME on Wayland, systemd-logind | No, only a stand-in of logind |
 | Codex, Claude Code | Blocked until W02 | No |
 
-KDE, other distributions, other places of the keyring program and ARM are not planned for the first release.
+X11, KDE, other distributions, other places of the keyring program and ARM are not planned for the first release.
 
 ### Check on a real desktop
 
@@ -100,7 +145,8 @@ For a person with Ubuntu 24.04 and a separate test account that has no real pass
 6. Lock the keyring in "Passwords and Keys" and run step 4 again. Expected: `a_marker_survives` fails with `Locked`, and no
    window asks to unlock it.
 7. Start step 4 over SSH while nobody is logged in to the desktop. Expected: both fail.
-8. Remove the policy file. Write the versions of Ubuntu, GNOME and polkit and the results into the table above. Delete the two
+8. Build the isolation stand and run it as its README says, in the same Wayland session. Expected: `0 unexpected results`.
+9. Remove the policy file. Write the versions of Ubuntu, GNOME and polkit and the results into the table above. Delete the two
    items with `desktop-check` in "Passwords and Keys": they are manifests without credentials.
 
 ## Acceptance tests
