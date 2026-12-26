@@ -59,6 +59,12 @@ Dropping a session kills the CLI. Both sides are tested with `wallet/tests/provi
 exactly the approved messages, and the host lets exactly these through. The real list of tools passes the checks of the
 channel in `wallet/src/ipc/host/`.
 
+**The host.** `Coinbase` in `src/host.rs` implements the interface `Cdp` of `crates/host`, so it is the Rust end of
+`open_cdp`, `cdp_exchange` and `close_cdp`. It gets the store and the owner's decisions as `Keys` and `Consent`. For a
+signature it first uses the approval up, then takes the profile from the approved request and borrows the keys. It ends a
+CLI when the service closes it or ends, when the approval is withdrawn or late, and in any case after 120 seconds. The
+service hears `cancelled` or `consent_expired` then, and `provider_unavailable` for everything that goes wrong in the CLI.
+
 **The answers.** The client requires the exact protocol, server version and arguments of the five tools. Coinbase may add
 fields to an answer: they are dropped, except in policies, which go to W10 as they are. A list is read to the last page or
 refused, because an owner must not choose from a part. No USDC in a complete list of tokens is a balance of zero.
@@ -66,9 +72,8 @@ refused, because an owner must not choose from a part. No USDC in a complete lis
 **One signature.** `Cli::open_for_signing` starts a process with the Wallet Secret for one call. The host takes the call from
 the permit of W12, not from the service. The process can make a typed-data or a text signature and nothing else, not even
 a read. A call that differs in anything is refused and ends the process, and so does the finished signature: there is no
-second try. The host calls `claim` of the permit before the call, drops the session when the permit is cancelled or its
-deadline comes, and passes the answer on through `release`. The client sends the call that it has made from the checked
-order, so the process signs only what both sides have built alike: `wallet/tests/vectors/approvals.json`. Of a refusal of
+second try. The host calls `claim` of the permit before the call and `release` before it passes the answer on. The client
+sends the call that it has made from the checked order, so the process signs only what both sides have built alike: `wallet/tests/vectors/approvals.json`. Of a refusal of
 Coinbase it uses the status and the type `policy_violation`, which is `policy_denied`. Signing stays off: no owner check
 exists yet, so no permit does either, and all tests use a stand-in for the CLI.
 
@@ -79,8 +84,8 @@ project is the same. `describeWallet` makes the answer of `get_wallet`.
 
 ### Open
 
-- The Rust end of the channel, from W04: `open_cdp`, `cdp_exchange` and `close_cdp` have to call this crate with the keys
-  from the vault of W05 and the permit of W12. Until then the client and the crate meet only in tests.
+- The desktop app still has `NoCdp`. Whoever puts it together passes the vault of W05 as `Keys`, the desk of W12 as
+  `Consent` and the installed paths of Node and the CLI. W18 packages the CLI.
 - `createSigner` gets `toTypedData` of `src/security` (W11) from whoever puts the service together.
 - The local tool `get_wallet` comes with W05 (#194). The choice of the address in the window waits for the Wallet Service.
 - On Linux a program of the same user can read the environment of a running child, and the API key is there while a read

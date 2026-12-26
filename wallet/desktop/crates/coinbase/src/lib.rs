@@ -10,6 +10,7 @@
 //! })??;
 //! ```
 
+mod host;
 mod release;
 mod request;
 
@@ -26,6 +27,7 @@ use zeroize::Zeroizing;
 
 use serde_json::Value;
 
+pub use host::{Coinbase, Consent, Keys, Permit};
 pub use release::Release;
 use request::{Approved, Rights};
 
