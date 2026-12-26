@@ -26,17 +26,17 @@ The highest price limits what one deal can lose while the contract is new and no
 
 The deployment is recorded in `shared/court-deployments.json`, not in `shared/src/deployments.json`: the worker specification treats every entry in that list as a `YouKnowMarket`. The first version needs nothing from the app or the worker.
 
-Not in this version: several buyers per forecast, appeals, compensation for a forecast that was sold but not delivered, signed payments (x402), a protocol fee.
+Not in this version: offers that anyone can buy, several buyers per forecast, appeals, compensation for a forecast that was sold but not delivered, signed payments (x402), a protocol fee.
 
 ## 2. Deal lifecycle
 
-1. **Offer.** The seller publishes a question, commits a forecast hash and a price, and deposits collateral in USDC and a court reserve in the native coin.
-2. **Purchase.** One buyer pays the price before sales close. Until then the seller can cancel an unsold offer; after sales close, cancelling is how an unsold offer is refunded.
+1. **Offer.** The seller publishes a question, names the buyer, commits a forecast hash and a price, and deposits collateral in USDC and a court reserve in the native coin.
+2. **Purchase.** The named buyer pays the price before sales close. Until then the seller can cancel an unsold offer; after sales close, cancelling is how an unsold offer is refunded.
 3. **Delivery.** The seller gives the buyer the forecast off-chain, and the buyer checks it against the hash.
 4. **Answer.** From the answer time and within the reveal window, the seller reveals the forecast and states the answer, Yes or No.
 5. **Dispute window.** If the buyer agrees or does nothing, the seller's answer becomes final when the window ends.
 6. **Dispute.** If the buyer disagrees, they pay the court fee and open a case. The ruling becomes the final answer.
-7. **Payout.** Each side claims its money by the table in section 5. A forecast is scored only when the seller's answer stands.
+7. **Payout.** Each side claims its money by the table in section 5, USDC and the native coin separately. A forecast is scored only when the seller's answer stands.
 
 If the seller does not answer in time, the forecast gets the worst score and no court is needed.
 
@@ -103,7 +103,7 @@ The side that was wrong about the answer pays for the court. If the court refuse
 | Role | Can do |
 | --- | --- |
 | Seller | Offer, cancel an unsold offer, answer |
-| Buyer | Buy, open a dispute |
+| Buyer, named in the offer | Buy, open a dispute |
 | Court | Give a ruling |
 | Anyone | Add evidence to an open case, trigger a payout to its owner |
 
@@ -115,14 +115,14 @@ There is no owner, admin, pause or upgrade.
 
 | Function | Caller | When |
 | --- | --- | --- |
-| `offer(string questionURI, bytes32 commitHash, uint256 price, uint64 salesClose, uint64 answerTime) returns (uint256 dealId)`, payable | Seller, after USDC `approve` | Any time; `now < salesClose <= answerTime <= now + 30 days` |
+| `offer(address buyer, string questionURI, bytes32 commitHash, uint256 price, uint64 salesClose, uint64 answerTime) returns (uint256 dealId)`, payable | Seller, after USDC `approve` | Any time; `now < salesClose <= answerTime <= now + 30 days` |
 | `cancel(uint256 dealId)`; the seller then claims the deposits | Seller | While unsold |
-| `buy(uint256 dealId)` | Anyone but the seller, after USDC `approve` | Before `salesClose` |
+| `buy(uint256 dealId)` | The buyer named in the offer, after USDC `approve` | Before `salesClose` |
 | `answer(uint256 dealId, uint16 probability, bytes32 salt, bool yes, string evidenceURI)` | Seller | From `answerTime`, before `answerTime + revealWindow` |
 | `dispute(uint256 dealId, string evidenceURI)`, payable | Buyer | Before `answeredAt + disputeWindow` |
 | `rule(uint256 disputeId, uint256 ruling)` | Court | Once per case |
 | `submitEvidence(uint256 caseId, string evidenceURI)` | Anyone | While the case is open |
-| `claimSeller(uint256 dealId)`, `claimBuyer(uint256 dealId)` | Anyone; pays the owner | Once the deal is final |
+| `claimSellerUsdc(uint256 dealId)`, `claimSellerNative(uint256 dealId)`, `claimBuyerUsdc(uint256 dealId)`, `claimBuyerNative(uint256 dealId)` | Anyone; pays the owner | Once the deal is final |
 
 **Read:**
 
@@ -133,11 +133,13 @@ There is no owner, admin, pause or upgrade.
 - `getCase(uint256 caseId) returns (Case)` and `courtFee() returns (uint256)`.
 - The constructor values: `usdc`, `court`, `courtExtraData`, `maxPrice`, `revealWindow`, `disputeWindow`, `courtTimeout`.
 
-A claim whose two amounts are both zero reverts with `NothingToClaim`.
+The buyer is an address other than zero and the seller. It is fixed in the offer and cannot be changed; to sell to somebody else, the seller cancels and makes a new offer.
+
+Each claim pays one coin to one side, once. A claim whose amount is zero reverts with `NothingToClaim`.
 
 A deal is final when it is cancelled; or sold and the reveal window has ended without an answer; or answered and the dispute window has ended without a dispute; or the court has ruled before the timeout; or the timeout has passed without a ruling.
 
-**Deal:** `address seller`, `address buyer`, `DealStatus status`, `bool sellerClaimed`, `bool buyerClaimed`, `bool answerYes`, `uint16 probability`, `uint64 salesClose`, `uint64 answerTime`, `uint64 answeredAt`, `uint64 disputedAt`, `uint128 price`, `uint256 courtReserve`, `uint256 courtFeePaid`, `bytes32 commitHash`, `string questionURI`, `string answerEvidenceURI`.
+**Deal:** `address seller`, `address buyer`, `DealStatus status`, `bool sellerUsdcClaimed`, `bool sellerNativeClaimed`, `bool buyerUsdcClaimed`, `bool buyerNativeClaimed`, `bool answerYes`, `uint16 probability`, `uint64 salesClose`, `uint64 answerTime`, `uint64 answeredAt`, `uint64 disputedAt`, `uint128 price`, `uint256 courtReserve`, `uint256 courtFeePaid`, `bytes32 commitHash`, `string questionURI`, `string answerEvidenceURI`. `buyer` is set from the offer on, so only the status shows whether the deal is sold.
 
 **DealStatus:** 0 `None`, 1 `Offered`, 2 `Cancelled`, 3 `Sold`, 4 `Answered`, 5 `Disputed`.
 
@@ -145,13 +147,15 @@ A deal is final when it is cancelled; or sold and the reveal window has ended wi
 
 **Events:**
 
-- `Offered(uint256 indexed dealId, address indexed seller, string questionURI, bytes32 commitHash, uint256 price, uint256 courtReserve, uint64 salesClose, uint64 answerTime)`
+- `Offered(uint256 indexed dealId, address indexed seller, address indexed buyer, string questionURI, bytes32 commitHash, uint256 price, uint256 courtReserve, uint64 salesClose, uint64 answerTime)`
 - `Cancelled(uint256 indexed dealId)`
 - `Bought(uint256 indexed dealId, address indexed buyer)`
 - `Answered(uint256 indexed dealId, uint16 probability, bytes32 salt, bool yes, string evidenceURI)`, with the probability as submitted, so that the commit hash can be checked from the events
 - `Disputed(uint256 indexed dealId, uint256 indexed disputeId, uint256 courtFee)`
-- `SellerPaid(uint256 indexed dealId, address indexed seller, uint256 usdcAmount, uint256 nativeAmount)`
-- `BuyerPaid(uint256 indexed dealId, address indexed buyer, uint256 usdcAmount, uint256 nativeAmount)`
+- `SellerUsdcPaid(uint256 indexed dealId, address indexed seller, uint256 amount)`
+- `SellerNativePaid(uint256 indexed dealId, address indexed seller, uint256 amount)`
+- `BuyerUsdcPaid(uint256 indexed dealId, address indexed buyer, uint256 amount)`
+- `BuyerNativePaid(uint256 indexed dealId, address indexed buyer, uint256 amount)`
 - ERC-792 `Ruling` and ERC-1497 `MetaEvidence`, `Dispute` and `Evidence`
 
 **Errors:**
@@ -159,14 +163,14 @@ A deal is final when it is cancelled; or sold and the reveal window has ended wi
 | Where | Errors |
 | --- | --- |
 | Constructor | `ZeroAddress` (USDC), `ZeroCourt`, `BadJurorCount`, `BadDuration`, `BadPrice` for a highest price that is zero, not a multiple of 5 or above `uint128` |
-| `offer` | `EmptyQuestion`, `ZeroHash`, `BadPrice`, `BadSchedule`, `WrongReserve(uint256 sent, uint256 required)` |
+| `offer` | `BadBuyer` for the zero address or the seller, `EmptyQuestion`, `ZeroHash`, `BadPrice`, `BadSchedule`, `WrongReserve(uint256 sent, uint256 required)` |
 | `cancel` | `UnknownDeal`, `NotSeller`, `NotForSale` |
-| `buy` | `UnknownDeal`, `NotForSale`, `SalesClosed`, `SellerCannotBuy` |
+| `buy` | `UnknownDeal`, `NotForSale`, `SalesClosed`, `NotBuyer` |
 | `answer` | `UnknownDeal`, `NotSeller`, `NotSold`, `TooEarly`, `WindowClosed`, `BadProbability`, `HashMismatch` |
 | `dispute` | `UnknownDeal`, `NotBuyer`, `NotAnswered`, `WindowClosed`, `WrongCourtFee(uint256 sent, uint256 required)` |
 | `rule` | `NotCourt`, `UnknownDispute`, `CaseNotOpen`, `BadRuling` |
 | `submitEvidence` | `CaseNotOpen`, `EmptyEvidence` |
-| `claimSeller`, `claimBuyer` | `UnknownDeal`, `NotFinal`, `AlreadyClaimed`, `NothingToClaim`, `NativeTransferFailed` |
+| The four claims | `UnknownDeal`, `NotFinal`, `AlreadyClaimed`, `NothingToClaim`; `NativeTransferFailed` for the native coin |
 
 Errors of the token, the court and the reentrancy guard pass through unchanged.
 
@@ -174,7 +178,7 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 
 - Every function that moves money is protected against reentrancy and updates state before the transfer.
 - For every deal, payouts equal deposits, in USDC and in the native coin.
-- One side's claim never depends on the other side's: a blocked USDC address or a contract that rejects native coin stops only its own payout. A payout sends both coins in one transaction, so a side that cannot receive one of them receives neither. A zero amount is not sent.
+- One side's claim never depends on the other side's: a blocked USDC address or a contract that rejects native coin stops only its own payout. The same holds for the two coins of one side: a side that cannot receive one of them can still claim the other.
 - The final amounts cannot change after the first claim.
 
 **Known limits**
@@ -183,7 +187,7 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 - A buyer who misses the dispute window accepts a false answer.
 - A refused or timed-out case refunds both sides, so whoever was losing gains if jurors do not vote. A buyer facing a correct 80% forecast gains 0.856 × P from a refusal and pays the court fee. With a fee of 2.25 xDAI this is unprofitable below a price of 2.63 USDC, and the highest price is set under that.
 - A wrong ruling is worth more to the buyer than a refusal: 2.456 × P against a correct 80% forecast. Disputing a true answer pays off when the chance of a wrong ruling exceeds 31% at 2 USDC. At 10 USDC it would be 8%, so the highest price must not be raised without a new review.
-- A buyer can also be a juror. With 41% of the stake, the share of the largest juror on 2026-12-26, one address gets at least two of three seats in 37% of cases.
+- The seller chooses the buyer, but the contract cannot tell whether either of them is also a juror. With 41% of the stake, the share of the largest juror on 2026-12-26, one address gets at least two of three seats in 37% of cases.
 - A seller who misses the reveal window loses the whole collateral even with a correct forecast.
 - The penalty for a false answer is limited by the collateral. A seller with a wrong 80% forecast would keep only 0.096 × P of the 1.6 × P collateral by answering honestly, so they risk little by lying.
 - If the court fee rises between the offer and the dispute, a buyer who wins gets back only the reserve and bears the difference.
@@ -203,11 +207,11 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 4. Wrong caller, wrong reserve, wrong court fee, wrong price step, and a reveal that does not match the hash are rejected.
 5. A court fee that rises or falls between the offer and the dispute.
 6. A ruling after the timeout, before and after a claim, does not change the payouts.
-7. A second claim is rejected. A blocked side does not stop the other one.
+7. A second claim of the same coin is rejected. A blocked side does not stop the other one, and a coin that a side cannot receive does not stop its other coin.
 8. A case is opened in the real court on a fork of Gnosis, and a deal is paid out there in the real USDC.e.
 9. A price above the highest price is rejected, and so is every invalid constructor argument.
 10. An offer whose answer time is more than 30 days away is rejected.
-11. An unsold offer is cancelled after sales close. The seller cannot buy their own offer.
+11. An unsold offer is cancelled after sales close. Only the named buyer can buy, and an offer that names the zero address or the seller is rejected.
 12. A native coin receiver that calls back into the contract gains nothing.
 13. Each side's evidence is published under its own address.
 14. The commit hash matches the test vector.

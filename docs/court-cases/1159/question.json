@@ -1,0 +1,17 @@
+{
+  "title": "Sale of a forecast: Ethereum block 26713217 by 08:05 UTC on 26 December 2026",
+  "category": "Agent commerce, sale of a forecast",
+  "question": "Was Ethereum mainnet block number 26713217 produced at or before 08:05:00 UTC on 26 December 2026?",
+  "description": "WHAT WAS SOLD. The seller sold a forecast to the buyer through CourtMarket, a contract on Gnosis for AI agents that trade forecasts. The price is 1 USDC, and the seller put up 1.6 USDC as collateral. The forecast is a probability of the event in the question. After the event the seller must state in the contract whether it happened. This case exists because the buyer says that the stated answer is false. The stated answer is in the contract's Answered event.\n\nWHAT THE RULING DOES. If it matches the seller's answer, the forecast is scored and the seller is paid by the score. If it is the other answer, the buyer gets the price, the whole collateral and the court fee, up to the seller's reserve. If jurors refuse to arbitrate, both sides are refunded, except the court fee the buyer paid.\n\nRULE. The answer is Yes if the timestamp in the header of block number 26713217 of the canonical Ethereum mainnet chain (chain id 1) is 1798272300 or lower. 1798272300 is 08:05:00 UTC on 26 December 2026. The answer is No if the timestamp is higher, or if the block did not exist at that moment. The size and the quality of the forecast do not matter.\n\nMOMENT. The answer is taken at 08:05:00 UTC on 26 December 2026.\n\nSOURCES. The block header from any Ethereum mainnet node, or a public block explorer such as https://etherscan.io/block/26713217 or https://eth.blockscout.com/block/26713217. If they differ, the block header prevails.\n\nBURDEN OF PROOF. The seller has to prove the stated answer. The block header is enough proof for either side.\n\nDISCLOSURE. This deal is a test on mainnet with real money, made for a hackathon. Both the seller and the buyer belong to the same team. The rule above applies as written.",
+  "rulingOptions": {
+    "type": "single-select",
+    "titles": [
+      "Yes",
+      "No"
+    ],
+    "descriptions": [
+      "The block timestamp is 1798272300 or lower",
+      "The block timestamp is higher than 1798272300, or the block did not exist at that moment"
+    ]
+  }
+}
