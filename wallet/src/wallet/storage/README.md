@@ -2,7 +2,7 @@
 
 Part of the Wallet Service. It makes sure that two agents, a crash or a lost response cannot cause a second payment for the
 same buyer and entry. Specification: [W13](../../../../docs/specs/wallet/w13-recovery.md). It implements `OperationStore`
-with the SQLite of Node, `node:sqlite`, and adds `close`.
+with the SQLite of Node, `node:sqlite`, and adds `listUnresolved` and `close`.
 
 It signs nothing, sends nothing and has no place for a signature, a credential or a forecast.
 
@@ -41,3 +41,9 @@ It signs nothing, sends nothing and has no place for a signature, a credential o
 
 `not_charged` and `conflict` are final and need a safe block. The balance of the wallet is not an input, because it changes
 for other reasons too. All cases are in `tests/recovery/settlement.test.ts`.
+
+## What it does not protect against
+
+The mode of the file keeps other users out, not other programs of the same user. Such a program can read, change or delete
+the journal, and without it a second payment is possible. Whether the agent can reach the file is a question for
+[W02](https://github.com/germeslabs/youknow/pull/169), and without isolation nothing can be bought.

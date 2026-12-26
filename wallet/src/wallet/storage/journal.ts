@@ -31,6 +31,8 @@ import { isSameHex, settlePayment } from "./settlement";
 type Hex = `0x${string}`;
 
 export type Journal = OperationStore & {
+  /** Of all profiles: whatever may have been paid and is not `verified`, also a `conflict`. Oldest first. */
+  listUnresolved: () => Promise<Result<readonly Operation[]>>;
   /** Lets go of the file, for a clean stop of the service. */
   close: () => void;
 };
@@ -249,6 +251,13 @@ function createJournal(db: DatabaseSync, clock: Clock): Journal {
         const txHash = settlement.txHash === undefined ? null : lower(settlement.txHash);
         const saved = save(operationId, { state: settlement.state, tx_hash: txHash });
         return ok({ operation: saved, settlement });
+      }),
+
+    listUnresolved: () =>
+      change(() => {
+        const rows = db.prepare(`SELECT * FROM operations WHERE ${live} ORDER BY created_at, id`);
+        const operations = rows.all().map((row) => readRow(row).operation);
+        return ok(operations.filter(({ state }) => mayHaveCharged(state) && state !== "verified"));
       }),
 
     close: () => {
