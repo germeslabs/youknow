@@ -292,6 +292,20 @@ it("reads the other deployments when one fails, and reports the failure without 
   await expect(createStep([broken, market])()).rejects.toThrow("No market could be read");
 });
 
+it("fails when the only market it tried fails, although another one was added meanwhile", async () => {
+  const added = deployment("c");
+  const deployments = [market];
+  const step = createStep(deployments);
+  source.getLatestBlock.mockImplementationOnce(async () => {
+    deployments.push(added);
+    throw new Error("timeout");
+  });
+  await expect(step()).rejects.toThrow("No market could be read");
+
+  await step();
+  expect(source.getEvents.mock.calls.map(([item]) => item)).toEqual([market, added]);
+});
+
 it("reports when the node or the reader is more than a minute behind", async () => {
   const step = createStep();
   await step();
