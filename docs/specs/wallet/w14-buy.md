@@ -39,7 +39,7 @@ them yet:** the service entry does not create `createPurchases`, and no native h
 3. The same order and signature are sent again after a lost answer, but only until the submission deadline while the market has
    never answered. The signature is in memory only, so after a restart nothing is sent.
 4. `done` and `failed` of the market are no proof. The journal decides from the chain: `latest` for a purchase, `safe` for
-   `not_charged` and `conflict`. After about 25 minutes without a result the service stops asking by itself, and each
+   `not_charged` and `conflict`. After about 18 minutes without a result the service stops asking by itself, and each
    `get_purchase_status` looks once more.
 
 - **Reasons.** A refused or cancelled purchase has a `reason`, one of our own codes. Texts of the market are dropped.
