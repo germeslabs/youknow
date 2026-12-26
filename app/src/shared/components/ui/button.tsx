@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
-import type * as React from "react";
+import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -40,6 +40,10 @@ const buttonVariants = cva(
 	},
 );
 
+/**
+ * With `asChild` the only child, usually a link, becomes the button. A link cannot be disabled, so a disabled
+ * one is replaced by a disabled button with the same content: no address, no focus, no click.
+ */
 function Button({
 	className,
 	variant = "primary",
@@ -47,22 +51,32 @@ function Button({
 	fullWidth,
 	asChild = false,
 	type,
+	disabled,
+	children,
 	...props
 }: React.ComponentProps<"button"> &
 	VariantProps<typeof buttonVariants> & {
 		asChild?: boolean;
 	}) {
-	const Comp = asChild ? Slot.Root : "button";
+	const link =
+		asChild && React.isValidElement<React.PropsWithChildren>(children)
+			? children
+			: undefined;
+	const isSlot = asChild && !disabled;
+	const Comp = isSlot ? Slot.Root : "button";
 
 	return (
 		<Comp
 			data-slot="button"
 			data-variant={variant}
 			data-size={size}
-			type={asChild ? undefined : (type ?? "button")}
+			type={isSlot ? undefined : (type ?? "button")}
+			disabled={disabled}
 			className={cn(buttonVariants({ variant, size, fullWidth }), className)}
 			{...props}
-		/>
+		>
+			{link && disabled ? link.props.children : children}
+		</Comp>
 	);
 }
 
