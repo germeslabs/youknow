@@ -8,24 +8,8 @@ import {
 	BottomSheetContent,
 	BottomSheetTrigger,
 } from "@/components/ui/bottom-sheet";
+import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
-
-const phoneQuery = "(max-width: 767.98px)";
-
-function subscribe(onChange: () => void) {
-	const query = window.matchMedia(phoneQuery);
-	query.addEventListener("change", onChange);
-	return () => query.removeEventListener("change", onChange);
-}
-
-/** The server draws the page for a computer. The trigger looks the same in both forms. */
-function useIsPhone() {
-	return React.useSyncExternalStore(
-		subscribe,
-		() => window.matchMedia(phoneQuery).matches,
-		() => false,
-	);
-}
 
 /**
  * A small panel next to the button that opens it, such as filters. On a phone it is a bottom sheet with a

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip, FilterChip } from "@/components/ui/chip";
 import { CodeBlock } from "@/components/ui/code-block";
+import { ColumnChart } from "@/components/ui/column-chart";
 import { Countdown } from "@/components/ui/countdown";
 import { CounterBadge } from "@/components/ui/counter-badge";
 import {
@@ -62,12 +63,23 @@ const outcomes = [
 	{ label: "Wrong about both", own: 5, deposit: 7.52 },
 ];
 
+const rounds = [
+	{ time: "10:00", extra: 0, paid: 0 },
+	{ time: "10:10", extra: 0.2, paid: 2 },
+	{ time: "10:20", extra: 0.4, paid: 3 },
+].map((round) => ({
+	...round,
+	text: `${round.extra ? "+" : ""}${round.extra.toFixed(2)}`,
+}));
+
 const initialFilters = ["Up to 2 USDC", "55%+ right"];
 
 function DataDisplayExamples() {
 	const [seconds, setSeconds] = useState(731);
 	const [filters, setFilters] = useState(initialFilters);
 	const [saved, setSaved] = useState(true);
+	const [chosen, setChosen] = useState("10:20");
+	const round = rounds.find(({ time }) => time === chosen);
 	const [sort, setSort] = useState<DataTableSort>({
 		column: "price",
 		direction: "ascending",
@@ -248,7 +260,26 @@ function DataDisplayExamples() {
 					</Button>
 				</Example>
 			</div>
-			<Example number="08" title="CodeBlock and Accordion">
+			<Example number="08" title="ColumnChart">
+				<ColumnChart
+					label="Extra paid by round"
+					className="max-w-md"
+					items={rounds.map(({ time, extra, text }) => ({
+						id: time,
+						value: extra,
+						valueText: text,
+						label: time,
+						name: `Round that ended at ${time}: ${text} USDC extra`,
+					}))}
+					value={chosen}
+					onValueChange={setChosen}
+				/>
+				<Text>
+					Round that ended at {round?.time}: {round?.paid} of 4 forecasts paid
+					extra.
+				</Text>
+			</Example>
+			<Example number="09" title="CodeBlock and Accordion">
 				<CodeBlock text="https://app.youknow.markets/api/mcp" />
 				<Accordion>
 					<AccordionItem name="help" title="What happens when">
