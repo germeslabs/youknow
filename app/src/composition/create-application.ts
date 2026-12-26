@@ -3,7 +3,11 @@ import type { IClock } from "#/core/ports/clock";
 import type { GenerateIdFn } from "#/core/ports/id-generator";
 import { createSqliteEnvelopeStore } from "#/features/envelopes/adapters/sqlite-envelope-store";
 import { createViemMarketReader } from "#/features/envelopes/adapters/viem-market-reader";
-import type { OpenRequest } from "#/features/envelopes/domain/envelope";
+import type {
+	OpenRequest,
+	PurchaseRequest,
+} from "#/features/envelopes/domain/envelope";
+import { describePurchase } from "#/features/envelopes/usecases/describe-purchase";
 import { openForecast } from "#/features/envelopes/usecases/open-forecast";
 import {
 	type SubmitEnvelopeInput,
@@ -75,6 +79,8 @@ export function createApplication(deps: ApplicationDeps) {
 		checkRate: createRateLimit(clock),
 		submitEnvelope: (input: SubmitEnvelopeInput) =>
 			submitEnvelope(envelopes, input),
+		describePurchase: (request: PurchaseRequest) =>
+			describePurchase(envelopes, request),
 		openForecast: (request: OpenRequest) => openForecast(envelopes, request),
 		quoteOrder: (order: Order) => quoteOrder(payments, order),
 		acceptPayment: (order: Order, authorization: Authorization) =>
@@ -84,6 +90,8 @@ export function createApplication(deps: ApplicationDeps) {
 			prepareOrder(payments, order, wallet),
 		submitOrder: (orderId: string, signature: `0x${string}`) =>
 			submitOrder(payments, orderId, signature),
+		/** The order without its signature, to know which market and round a payment is for. */
+		getPreparedOrder: (orderId: string) => payments.orders.get(orderId),
 		getPayment: (paymentId: string) => getPayment(payments, paymentId),
 		waitForPayment: (payment: Payment) => waitForPayment(payments, payment),
 	};

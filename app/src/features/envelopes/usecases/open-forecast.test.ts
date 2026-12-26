@@ -60,6 +60,7 @@ async function setup(change: Partial<PurchaseFacts> = {}) {
 							seller: forecast.seller,
 							commitHash: hashForecast(forecast),
 							hasBought: true,
+							assets: [],
 							start: START,
 							now: START,
 							...change,
