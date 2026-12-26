@@ -1,5 +1,6 @@
 export type AppErrorKind =
 	| "validation"
+	| "payment_required"
 	| "forbidden"
 	| "not_found"
 	| "conflict"
@@ -37,6 +38,11 @@ export function isAppError(error: unknown): error is AppError {
 
 export function validation(message: string, code?: string): AppError {
 	return createAppError("validation", message, code);
+}
+
+/** A payment is missing or cannot be used. Nothing was taken. */
+export function paymentRequired(message: string, code?: string): AppError {
+	return createAppError("payment_required", message, code);
 }
 
 export function forbidden(message: string, code?: string): AppError {

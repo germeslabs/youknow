@@ -1,11 +1,23 @@
 import { type Deployments, findDeployment } from "@youknow/shared";
 import type { IClock } from "#/core/ports/clock";
+import type { GenerateIdFn } from "#/core/ports/id-generator";
 import { createSqliteEnvelopeStore } from "#/features/envelopes/adapters/sqlite-envelope-store";
 import { createViemMarketReader } from "#/features/envelopes/adapters/viem-market-reader";
 import {
 	type SubmitEnvelopeInput,
 	submitEnvelope,
 } from "#/features/envelopes/usecases/submit-envelope";
+import { createSqlitePaymentStore } from "#/features/payments/adapters/sqlite-payment-store";
+import { createWorkerStatus } from "#/features/payments/adapters/sqlite-worker-status";
+import { createViemMarketReader as createPaymentReader } from "#/features/payments/adapters/viem-market-reader";
+import type { Authorization, Order } from "#/features/payments/domain/order";
+import type { Payment } from "#/features/payments/domain/payment";
+import { acceptPayment } from "#/features/payments/usecases/accept-payment";
+import {
+	getPayment,
+	waitForPayment,
+} from "#/features/payments/usecases/get-payment";
+import { quoteOrder } from "#/features/payments/usecases/quote-order";
 import type { ChainClient } from "#/platform/chain/client";
 import { createNodeCheck } from "#/platform/chain/node-check";
 import { createRateLimit } from "#/platform/http/rate-limit";
@@ -16,26 +28,47 @@ export type ApplicationDeps = {
 	chain: ChainClient;
 	deployments: Deployments;
 	generateSalt: () => `0x${string}`;
+	generateId: GenerateIdFn;
 	clock: IClock;
+	sleep: (ms: number) => Promise<void>;
 };
 
 /** Everything the pages, the API and MCP may do. They call these functions directly, never over HTTP. */
 export function createApplication(deps: ApplicationDeps) {
-	const { db, chain, deployments, generateSalt, clock } = deps;
+	const { db, chain, deployments, generateSalt, generateId, clock, sleep } =
+		deps;
+	const findMarket = (chainId: number, market: string) =>
+		findDeployment(deployments, chainId, market);
+	const checkNodeKnows = createNodeCheck(db);
 	const envelopes = {
-		findMarket: (chainId: number, market: string) =>
-			findDeployment(deployments, chainId, market),
+		findMarket,
 		reader: createViemMarketReader(chain),
-		checkNodeKnows: createNodeCheck(db),
+		checkNodeKnows,
 		store: createSqliteEnvelopeStore(db),
 		generateSalt,
 		clock,
+	};
+	const payments = {
+		findMarket,
+		reader: createPaymentReader(chain),
+		checkNodeKnows,
+		hasEnvelope: envelopes.store.hasForEntry,
+		canSendPayments: createWorkerStatus(db, clock).canSendPayments,
+		store: createSqlitePaymentStore(db),
+		generateId,
+		clock,
+		sleep,
 	};
 	return {
 		/** Call it first in every route and MCP tool, except the health check. */
 		checkRate: createRateLimit(clock),
 		submitEnvelope: (input: SubmitEnvelopeInput) =>
 			submitEnvelope(envelopes, input),
+		quoteOrder: (order: Order) => quoteOrder(payments, order),
+		acceptPayment: (order: Order, authorization: Authorization) =>
+			acceptPayment(payments, order, authorization),
+		getPayment: (paymentId: string) => getPayment(payments, paymentId),
+		waitForPayment: (payment: Payment) => waitForPayment(payments, payment),
 	};
 }
 
