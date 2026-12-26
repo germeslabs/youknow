@@ -286,8 +286,8 @@ itself has no rules about rounds or money.
 5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as used. A lower count usually
    means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
    after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
-   broadcast their stored bytes again and report `transaction_dropped`. A payment goes from `done` back to `sent` in the
-   same database transaction.
+   broadcast their stored bytes again and report `transaction_dropped`. A payment or a balance request goes from `done`
+   back to `sent` in the same database transaction.
 6. The count is compared on every step, also while a transaction is open: when an earlier one is dropped, the open one
    cannot be mined, whatever its fee. The dropped one is sent first. This is the only case in which two nonces are open.
 7. A dropped nonce is not repeated if it was `superseded`, is not in the table, or a later transaction has the same
@@ -459,10 +459,11 @@ may keep an owner from stopping the agent or taking the money back.
 - One owner sends at most 20 limits above 0 and partial withdrawals a day.
 - A limit of 0 is accepted whenever the limit on the contract is above 0 or another limit is `queued`, except while a
   limit is `sent`, as above. A withdrawal of the whole balance is always accepted when the balance is above zero, a
-  deposit is `queued` or `sent`, or an agent is being disconnected. Neither counts towards these caps. Known limit:
-  somebody with many wallets can fill the queue with stop requests, but each one costs them a transaction of their own
-  or a counted request. `gas_low` shows it early. They can also use up the caps shared by all owners, which delays
-  deposits, limits above 0 and partial withdrawals of others, but not their stop requests.
+  deposit is `queued` or `sent`, or an agent is being disconnected. The exception is a deployment with `relayer_changed`
+  (section 8), where the owner calls `withdraw`. Neither counts towards these caps. Known limit: somebody with many
+  wallets can fill the queue with stop requests, but each one costs them a transaction of their own or a counted
+  request. `gas_low` shows it early. They can also use up the caps shared by all owners, which delays deposits, limits
+  above 0 and partial withdrawals of others, but not their stop requests.
 - There is at most one open `buy` per owner and entry, and none for a copy the owner already has.
 
 ## 6. Reading events
