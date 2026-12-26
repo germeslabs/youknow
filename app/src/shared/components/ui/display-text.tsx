@@ -8,6 +8,12 @@ const displayTextVariants = cva(
 	{
 		variants: {
 			size: {
+				amount:
+					"normal-nums text-[32px] leading-none tracking-[-.04em] md:text-[40px]",
+				coupon:
+					"normal-nums text-[22px] leading-[1.1] tracking-[-.04em] lg:text-[34px]",
+				percent:
+					"normal-nums text-[50px] leading-none font-semibold tracking-[-.04em] md:text-[68px]",
 				sm: "text-[21px] leading-tight tracking-[-.018em]",
 				default: "text-[23px] leading-tight tracking-[-.02em] md:text-[27px]",
 				lg: "text-[40px] leading-[1.05] tracking-[-.028em] md:text-[48px]",
