@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const sections = [
 	["#how", "How it works"],
-	["#refunds", "Refunds"],
+	["#refunds", "What comes back"],
 	["#agents", "For agents"],
 ] as const;
 
@@ -29,7 +29,7 @@ function useActionInSight() {
 				setInSight(seen.size > 0);
 			},
 			// A button under the header is out of sight.
-			{ rootMargin: "-60px 0px 0px" },
+			{ rootMargin: "-72px 0px 0px" },
 		);
 		for (const node of document.querySelectorAll("[data-main-action]"))
 			observer.observe(node);

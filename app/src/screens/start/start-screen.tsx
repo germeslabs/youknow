@@ -31,7 +31,7 @@ const steps = [
 	{
 		figure: "settle",
 		title: "Pyth prices decide the result",
-		text: "The better the forecast, the more of the price the seller earns. If all three calls are wrong, the buyer gets a refund plus part of the deposit.",
+		text: "The better the forecast, the more of the price the seller earns. If the seller was confident and wrong about all three coins, the buyer gets a refund plus part of the deposit.",
 	},
 ] as const;
 

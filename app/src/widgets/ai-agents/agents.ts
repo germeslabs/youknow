@@ -23,7 +23,10 @@ type Way = {
 	text: (address: string) => string;
 };
 
-/** The agents to choose from, and how each of them gets the address of our MCP server: docs/specs/mcp.md. */
+/**
+ * The agents to choose from, and how each of them gets the address of our MCP server: docs/specs/mcp.md. Their marks are
+ * the ones of docs/design/prototype.html and belong to their owners.
+ */
 export const agents: Record<Agent, Way> = {
 	code: {
 		name: "Claude Code",

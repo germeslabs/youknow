@@ -58,7 +58,7 @@ function UiKitPage({
 		<div className="min-h-dvh bg-[#f4f7f6] text-[#17174a] antialiased scheme-light">
 			<header className="border-b border-[#d3dbd9]">
 				<div className="mx-auto flex min-h-16 max-w-[1128px] items-center gap-3 px-4 sm:gap-5 sm:px-6">
-					<a href="/prototype.html" className="focus-visible:outline-offset-4">
+					<a href="/" className="focus-visible:outline-offset-4">
 						<Logo label="youknow home" className="h-6 w-28 sm:h-7 sm:w-32" />
 					</a>
 					<a
