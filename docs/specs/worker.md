@@ -1,6 +1,7 @@
 # Worker
 
-Status: draft. Nothing here is built yet.
+Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with four empty loops, the
+lease, the heartbeat and a clean stop. There are no contract calls, prices or transactions yet.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -181,7 +182,10 @@ Only these findings mean that a round cannot be settled:
   a minute old, the worker does not void and reports `price_unclear`.
 - Hermes returns the first price at the boundary, and it is more than 60 seconds late.
 - Both sets were fetched again, and the simulation of `settleRound` with the new sets, even if they fail the check in
-  rule 3, is rejected with `BadOraclePrice`, `ExpoMismatch` or Pyth's own `PriceFeedNotFoundWithinRange`.
+  rule 3, is rejected with `BadOraclePrice`, `ExpoMismatch` or Pyth's own `PriceFeedNotFoundWithinRange`. The last one
+  counts only if both sets contain every feed of the round and were requested for exactly `start` and `end`, and every
+  price in them has `prev_publish_time < second <= publish_time`. Pyth gives the same error for an incomplete answer or
+  a price of another second, although the price exists.
 
 Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` or another Pyth error, is reported as
 `settlement_late` and goes to a person.
@@ -276,46 +280,55 @@ not closed, the worker opens nothing else.
 
 | State | Meaning |
 | --- | --- |
-| `queued` | Accepted by `web`, not sent |
+| `queued` | Accepted by `web`, and no transaction with it is open |
 | `sent` | A transaction is stored and may be on the way |
 | `done` | The contract has the entry or the purchase. `entryId` and `txHash` are filled in |
 | `failed` | It will not become an entry or a purchase. `reason` says why |
 
 1. A payment is unique by chain, `from` and `nonce` of the authorization. The same signature sent again returns the same
    row.
-2. Before sending, the worker checks that the round has not started, `validBefore` has not passed and is not later than
-   the round start, and for a new entry that the database holds a matching forecast. It computes the hash of that
-   forecast again and checks that the number of probabilities equals the number of assets in the round. If something
-   does not match, nothing is sent and the payment becomes `failed`. Otherwise the entry could be sold but never
-   revealed, and the seller would lose the collateral. The round is read at a fresh block, as in rule 4. Status 0 means
-   that the node does not know the round yet: the worker tries again and does not fail the payment.
+2. Before it sends a `queued` payment, the worker checks that the round has not started, `validBefore` has not passed
+   and is not later than the round start, and for a new entry that the database holds a matching forecast. It computes
+   the hash again from the stored forecast and the payment's own `round_id` and `from_address`, compares it with the
+   payment's `commit_hash`, and checks that the number of probabilities equals the number of assets in the round. If
+   something does not match, nothing is sent and the payment becomes `failed`. Otherwise the entry could be sold but
+   never revealed, and the seller would lose the collateral. The round is read at a fresh block, as in rule 4. Status 0
+   means that the node does not know the round yet: the worker tries again and does not fail the payment. A `sent`
+   payment is not checked this way: it follows section 4 until its nonce is used, even after the round has started.
 3. Before every attempt it asks the contract about `accounted(from, nonce)`. If it is true, the authorization was
    already used, and the worker looks for the result at the same block: an entry of this seller in the round with the
    same `commitHash`, or a purchase by this buyer. Found means `done`. Not found means that the money was returned:
    `failed`, reason `returned`. This also covers a database restored from an older copy.
-4. One rejection is not final. A node that is behind can answer `UnknownEntry` or report too little money for a valid
-   payment. After a named contract error or a USDC error the worker waits 5 seconds (*proposed*) and simulates again on
-   a fresh block: later than the first one, not older than any block the worker has seen, and at most 10 seconds behind
-   the server clock (*proposed*). At that same block it first reads `accounted` again. If it is true, rule 3 applies.
-   Otherwise the payment becomes `failed` only if this simulation is rejected too. Meanwhile other payments go on. Node
-   errors and timeouts are not rejections, and the worker tries again.
+4. This rule is for a `queued` payment. One rejection is not final. A node that is behind can answer `UnknownEntry` or
+   report too little money for a valid payment. After a named contract error or a USDC error the worker waits 5 seconds
+   (*proposed*) and simulates again on a fresh block: later than the first one, not older than any block the worker has
+   seen, and at most 10 seconds behind the server clock (*proposed*). At that same block it first reads `accounted`
+   again. If it is true, rule 3 applies. Otherwise the payment becomes `failed` only if this simulation is rejected too.
+   Meanwhile other payments go on. Node errors and timeouts are not rejections, and the worker tries again. A `sent`
+   payment never becomes `failed` because of a rejected simulation: an earlier attempt may still be mined. Its nonce
+   must be used first. If the transaction reverted or was `superseded`, and `accounted` is false, the payment goes back
+   to `queued`.
 5. A payment nobody could submit in time becomes `failed` when `validBefore` has passed. For a `sent` payment,
    `accounted` must also be false at a block after that moment. No answer from the node never means `failed`.
 6. The row in `transactions` and the state of its payment change in one database transaction, when the bytes are stored
    and when the result is known.
+<<<<<<< HEAD
 7. A rejected payment takes no money. But once it was broadcast, its signature is public, and until `validBefore` anyone
    can submit it to USDC directly. So the worker checks a failed payment that was broadcast once more after
    `validBefore`. If USDC has used the authorization and the contract has not accounted it, the reason becomes
    `intercepted` and a person is called: the money is on the contract and is returned with `returnIntercepted`.
 8. *Proposed:* `web` accepts no new payments and no purchases from balances while the worker has been silent for a
-   minute or `payments_paused` is open.
+   minute or `payments_paused` is open. With `payments_paused` it also accepts no limits above 0 and no partial
+   withdrawals. A pause, a limit of 0 and a withdrawal of the whole balance are accepted in both cases.
 
 ### Agent balances
 
 *Proposed.* An owner keeps USDC in the market contract, and their agent spends it within a daily limit. The rules of the
 balance are under "Agent balances" in [contract.md](contract.md). The contract enforces the limit, so the worker never
-has to decide whether a purchase is allowed. `web` checks that the agent belongs to the owner. The worker cannot check
-that.
+has to decide whether a purchase is allowed. The first deployment may come without agent balances: `agentBalances` in
+`shared/deployments.json` says whether a deployment has them. Where it is false or missing, `web` accepts no deposits
+and no requests for balances, and the worker sends none. `web` checks that the agent belongs to the owner. The worker
+cannot check that.
 
 **Deposits** are signed payments. They are rows in `payments` with the kind `deposit`, and the rules above apply, with
 these differences:
@@ -335,7 +348,7 @@ states have the same names as for payments, and rules 4 and 6 above apply. Where
 repeats its own check from the table below. A `sent` request is closed only by a receipt or as `superseded`, never by
 time. `web` accepts a limit, a withdrawal, a pause and a disconnection only from the signed-in owner, never from the
 agent. An owner has one agent at a time. Another one is connected after the first is disconnected and its withdrawal is
-closed, and the owner signs a new limit for it.
+closed, and the owner signs a new limit for it. `web` accepts no purchases of the new agent until that limit is `done`.
 
 | Kind | Call | Before every attempt | `done` means | It becomes `failed` without a transaction |
 | --- | --- | --- | --- | --- |
@@ -369,11 +382,12 @@ closed, and the owner signs a new limit for it.
    `queued` ones to `failed`, reason `paused`. It checks the pause and adds a purchase in one database transaction. A
    purchase that is already `sent` cannot be stopped. An owner who does not want to rely on the server signs a limit of
    0.
-7. **Disconnecting an agent** is a pause and one `withdraw` with an empty `amount`, which means the whole balance. In
-   the same database transaction `web` changes the owner's `queued` deposits to `failed`, reason `disconnected`. Every
-   withdrawal of the whole balance waits until no deposit of this owner is `sent`, and the worker reads
-   `agentBalanceOf(owner)` right before signing. Refunds of copies that the agent had already bought come to the balance
-   later. The owner takes them back with another `withdraw` or leaves them to the next agent.
+7. **Disconnecting an agent** is a pause and one `withdraw` with an empty `amount`, which means the whole balance. Every
+   withdrawal of the whole balance, with or without a disconnection, also stops the owner's deposits: `web` changes the
+   `queued` ones to `failed`, reason `withdrawn`, in the same database transaction, and the withdrawal waits until none
+   is `sent`. The worker reads `agentBalanceOf(owner)` right before signing. Refunds of copies that the agent had
+   already bought come to the balance later. The owner takes them back with another `withdraw` or leaves them to the
+   next agent.
 8. **A row that `web` has closed is never sent.** The worker changes a request or a deposit from `queued` to `sent` in
    the same database transaction that stores the signed bytes, and only if the row is still `queued`. For a `buy` it
    checks rule 9 in that transaction too.
@@ -401,8 +415,19 @@ may keep an owner from stopping the agent or taking the money back.
 - One owner sends at most 20 limits above 0 and partial withdrawals a day.
 - A limit of 0 is accepted whenever the limit on the contract is above 0 or another limit is `queued`, except while a
   limit is `sent`, as above. A withdrawal of the whole balance is always accepted when the balance is above zero, a
-  deposit is `sent` or an agent is being disconnected. Neither counts towards these caps.
+  deposit is `queued` or `sent`, or an agent is being disconnected. Neither counts towards these caps. Known limit:
+  somebody with many wallets can fill the queue with stop requests, but each one costs them a transaction of their own
+  or a counted request. `gas_low` shows it early.
 - There is at most one open `buy` per owner and entry, and none for a copy the owner already has.
+=======
+7. A rejected payment takes no money. But until `validBefore` anyone who has the authorization can submit it to USDC
+   directly, even if the worker never broadcast it. So the worker checks every failed payment once more, at a block
+   after `validBefore`. If `accounted` is true, rule 3 applies. If USDC has used the authorization and the contract has
+   not accounted it, the reason becomes `intercepted` and a person is called. USDC does not tell a used authorization
+   from a cancelled one, so the person first checks the transaction as [contract.md](contract.md) requires, and only
+   then returns the money with `returnIntercepted`.
+8. *Proposed:* `web` accepts no new payments while the worker has been silent for a minute or `payments_paused` is open.
+>>>>>>> origin/claude/project-thread-ya4khr
 
 ## 6. Reading events
 
@@ -431,10 +456,10 @@ If the latest block is more than a minute older than the server clock, the node 
 
 ## 7. Gas
 
-On 26 December the gas price was 0.006 gwei. On the team's trial contract from before the hackathon, which has similar
-functions, receipts show about 270,000 gas for a commit, 290,000 for a settlement and 50,000 to 175,000 for the other
-calls. A round with four entries and four purchases costs the relayer roughly 0.00002 ETH. The price can rise at any
-time, so the limits below leave a wide margin.
+On 26 December the gas price was 0.006 gwei. Gas per call is an estimate based on a similar contract: about 270,000 for
+a commit, 290,000 for a settlement and 50,000 to 175,000 for the other calls. It must be measured again on the deployed
+contract. By this estimate a round with four entries and four purchases costs the relayer roughly 0.00002 ETH. The price
+can rise at any time, so the limits below leave a wide margin.
 
 | Balance (*proposed*) | What happens |
 | --- | --- |
@@ -457,9 +482,9 @@ and keeps trying if the node does not answer:
 - if `ROUND_SERIES=hour`, `ROUND_SERIES_LAST_START` is a valid time with a time zone;
 - the database can be written.
 
-An older deployment with agent balances whose `relayer()` is another wallet is reported as `relayer_changed`. The worker
-starts and sends there only what the contract accepts from anyone: reveals, refunds, payouts and signed limits. `web`
-accepts no signed payments, purchases from a balance or withdrawals for it and tells owners to call `withdraw`.
+An older deployment whose `relayer()` is another wallet is reported as `relayer_changed`. The worker starts and sends
+there only what the contract accepts from anyone: reveals, refunds, payouts and signed limits. `web` accepts no signed
+payments, purchases from a balance or withdrawals for it and tells owners to call `withdraw`.
 
 A requested round on another deployment is opened only if that deployment passes the same checks.
 
@@ -469,12 +494,13 @@ A missing Pyth key or low gas is a problem to report, not a reason to exit: paym
 for nothing else and never on a main network, so a leaked key costs only test money.
 
 **One worker at a time.** The worker holds a lease: a row with its random id and the time of the last renewal. A second
-process waits until the lease is 30 seconds old (*proposed*). The lease is checked in the same database transaction that
-stores a signed transaction, so a process that lost it cannot send anything new. This protects against a second
-container on the server, not against the same keys used elsewhere.
+process waits until the lease is 30 seconds old. The lease is checked in the same database transaction that stores a
+signed transaction, so a process that lost it cannot send anything new. This protects against a second container on the
+server, not against the same keys used elsewhere.
 
-**On start** it first resolves every open row in `transactions`: looks for receipts, and broadcasts the stored bytes
-again if there are none. Only then does it look for new work.
+**On start** all loops begin at once. Each sender first resolves every open row of its own wallet in `transactions`: it
+looks for receipts, and broadcasts the stored bytes again if there are none. Only then does it look for new work. It
+never waits for the other wallet, so a stuck payment does not stop settlement.
 
 **On `SIGTERM`** it takes no new work, waits up to 25 seconds for the transactions in flight, releases the lease and
 exits. If a transaction is still open, its row stays, and the next start picks it up.
@@ -523,8 +549,8 @@ The columns that `web` and the worker must agree on (*proposed*):
 
 Rules:
 
-- *Proposed:* the table definitions live in `shared/`. `web` and the worker both create the tables from them, which is
-  safe to run twice.
+- The table definitions live in `shared/src/db`. `web` and the worker both create the tables from them, which is safe to
+  run twice.
 - Addresses and hashes are stored in lowercase.
 - Round and entry ids start at 1 on every deployment, so an id is always stored with its chain and market.
 - Amounts, scores, prices and ids are stored as decimal strings. SQLite integers in JavaScript lose precision above
@@ -592,9 +618,8 @@ They are part of the image, so a new deployment or template reaches the worker w
 
 - The worker is its own package in `worker/`, next to `app/`. It imports nothing from `app/`, and `app/` imports nothing
   from it. They meet only in the database and in `shared/`.
-- `shared/` holds what both must agree on: ABIs, deployments, feeds, round templates, the forecast hash and, *proposed*,
-  the table definitions. Two copies of the hash or of a table would drift apart, and a wrong hash costs a seller the
-  collateral.
+- `shared/` holds what both must agree on: ABIs, deployments, feeds, round templates, the forecast hash and the table
+  definitions. Two copies of the hash or of a table would drift apart, and a wrong hash costs a seller the collateral.
 - The entry file only starts and stops the loops.
 - The choice of the next action is a pure function: state in, one action or nothing out. It has no network and no clock
   of its own, so most of the rules above can be tested without a chain.
@@ -612,7 +637,8 @@ They are part of the image, so a new deployment or template reaches the worker w
 5. Problems in `/api/health` and messages to the team's Telegram group.
 6. The hourly series. It does not run overnight before a test message from step 5 has arrived.
 7. Signed payments.
-8. Agent balances: deposits, limits, purchases and withdrawals. This step needs a deployment that has them.
+8. Agent balances: deposits, limits, purchases and withdrawals. This step needs a deployment that has them, and so do
+   the points about balances, limits, agents and withdrawals under "Done when".
 
 Steps 1 and 2 can start as soon as the ABI is in `shared/`, before the contract is deployed. One deployment is planned,
 but the code takes the deployment as a parameter from the start, because a fix is always a new one.
@@ -670,6 +696,10 @@ The second and the third are team decisions, the others are *proposed*.
   delay when all have one.
 - [ ] A round that is not settled or was voided never gets `markUnrevealed`.
 - [ ] A forecast with a wrong number of probabilities is never submitted.
+- [ ] With a stuck relayer transaction, a restarted worker still settles rounds.
+- [ ] A round is not voided when Hermes returns an incomplete set.
+- [ ] A payment that someone else submits to USDC directly is reported as intercepted, also when the worker never
+  broadcast it.
 - [ ] A valid payment rejected once by a node that is behind still becomes an entry or a purchase.
 - [ ] With the relayer below its limit no payments are sent, but reveals, payouts and withdrawals of the whole balance
   continue.

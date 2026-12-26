@@ -17,7 +17,7 @@ in_backup test -s "/backups/$copy" || { echo "No such copy: $copy. Nothing was c
 trap 'docker compose start web backup' EXIT
 for service in worker web backup; do
   ids=$(docker compose --profile worker ps -q "$service")
-  [[ -z "$ids" ]] || docker stop -t 30 $ids >/dev/null
+  [[ -z "$ids" ]] || docker stop -t 40 $ids >/dev/null
 done
 
 in_backup sh -euc '

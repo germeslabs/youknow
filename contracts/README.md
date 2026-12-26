@@ -14,7 +14,7 @@ Smart contracts of the forecast market, built with [Foundry](https://book.getfou
 | `test/` | Tests |
 | `lib/` | Dependencies, as git submodules |
 
-Settlement, reveal, payouts, signed payments and the Pyth adapter are not written yet. The delivery stages are listed in section 13 of the specification.
+Settlement, reveal, payouts, signed payments and the Pyth adapter are not written yet. The delivery stages are listed in section 14 of the specification.
 
 ## Build and test
 
