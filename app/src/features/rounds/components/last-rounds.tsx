@@ -6,12 +6,12 @@ export const LAST_ROUNDS = 10;
 
 /** How a round went. The three colours differ in lightness, so they also work without the colour. */
 export const roundResults = [
-	{ name: "all right", legend: "All coins right", look: "bg-good text-white" },
-	{ name: "partly right", legend: "Some right", look: "bg-partly" },
-	{ name: "all wrong", legend: "All wrong", look: "bg-wrong" },
+	{ name: "all right", legend: "All coins right", look: "border-brand-blue" },
+	{ name: "partly right", legend: "Some right", look: "border-partly" },
+	{ name: "all wrong", legend: "All wrong", look: "border-brand-red" },
 ] as const;
 
-/** How the last rounds with a call went, as one bar that nobody has to count. */
+/** How the last rounds with a call went, as one line in three parts that nobody has to count. */
 export function LastRounds({
 	rounds,
 	className,
@@ -33,7 +33,7 @@ export function LastRounds({
 			role="img"
 			aria-label={`Last ${last.length} ${last.length === 1 ? "round" : "rounds"}: ${parts.map(({ name, count }) => `${count} ${name}`).join(", ")}`}
 			className={cn(
-				"flex h-10 w-[clamp(118px,15vw,190px)] gap-0.5 overflow-hidden rounded-[6px] leading-10 max-md:mt-[5px] max-md:h-[18px] max-md:w-[92px] max-md:gap-px max-md:leading-[18px]",
+				"flex w-[82px] gap-1 max-md:mt-[3px] md:w-[104px] min-[68.8rem]:w-[clamp(118px,17vw,220px)]",
 				className,
 			)}
 		>
@@ -42,7 +42,7 @@ export function LastRounds({
 					<i
 						key={name}
 						className={cn(
-							"basis-0 text-center font-semibold text-[12px] not-italic md:text-[15px]",
+							"min-w-2.5 basis-0 border-b-3 pb-[3px] font-semibold text-[12px] text-ink not-italic leading-[1.2] md:pb-[5px] md:text-[14px]",
 							look,
 						)}
 						style={{ flexGrow: count }}

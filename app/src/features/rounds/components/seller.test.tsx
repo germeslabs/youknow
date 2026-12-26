@@ -24,18 +24,10 @@ it("shows the last rounds, each coin, the money and the share of every seller", 
 	render(<SellerRanking rows={sellerRowsExample} coinMark={() => null} />);
 	const [, first, second] = screen.getAllByRole("row");
 	if (!first || !second) throw new Error("The table has two sellers");
-	expect(cells(first).slice(1)).toEqual([
-		"72%18 of 25",
-		"56%14 of 25",
-		"0.12lost",
-		"64%",
-	]);
-	expect(cells(second).slice(1)).toEqual([
-		"60%9 of 15",
-		"40%6 of 15",
-		"0.31earned",
-		"50%",
-	]);
+	expect(cells(first).slice(0, 2)).toEqual(["64%", "61%"]);
+	expect(cells(first).slice(3)).toEqual(["72%", "56%", "−0.12"]);
+	expect(cells(second).slice(0, 2)).toEqual(["50%", "80%"]);
+	expect(cells(second).slice(3)).toEqual(["60%", "40%", "+0.31"]);
 	expect(
 		within(first).getByRole("img", {
 			name: "Last 10 rounds: 5 all right, 3 partly right, 2 all wrong",
@@ -46,13 +38,10 @@ it("shows the last rounds, each coin, the money and the share of every seller", 
 	).toBe("#seller-a");
 });
 
-it("says what the numbers are worth", () => {
-	const { container } = render(
-		<SellerRanking rows={sellerRowsExample} range={40} coinMark={() => null} />,
-	);
-	expect(container.textContent).toContain("in the last 40 rounds.");
-	expect(container.textContent).toContain("fewer than 100 calls for a coin");
-	expect(container.textContent).toContain("1 of them is our own test agent.");
+it("shows in red only what a seller promised without knowing", () => {
+	render(<SellerRanking rows={sellerRowsExample} coinMark={() => null} />);
+	expect(screen.getByText("61%").className).not.toContain("text-bad");
+	expect(screen.getByText("80%").className).toContain("text-bad");
 });
 
 it("shows the record, the money and the offer of a seller", () => {

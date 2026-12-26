@@ -6,10 +6,13 @@ import { pageWidth } from "./page-width";
 export function MarketHero({
 	title,
 	text,
+	size,
 	children,
 }: {
 	title: string;
 	text: string;
+	/** As large as the headline of the start page. */
+	size?: "headline";
 	children?: ReactNode;
 }) {
 	return (
@@ -19,7 +22,11 @@ export function MarketHero({
 				<div className="mb-6 max-w-[900px] md:mb-[34px]">
 					<Heading
 						level={1}
-						className="leading-[1.08] md:text-[clamp(31px,4.2vw,54px)]"
+						{...(size
+							? { size }
+							: {
+									className: "leading-[1.08] md:text-[clamp(31px,4.2vw,54px)]",
+								})}
 					>
 						{title}
 					</Heading>

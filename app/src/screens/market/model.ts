@@ -279,6 +279,25 @@ export function bySeller(deals: readonly Deal[]) {
 export const pastOf = ({ entries }: Account) =>
 	entries.filter(({ score, round }) => score !== null && !round.isVoided);
 
+/** How sure the seller was on average, in percent, over the calls that count. */
+export function sureOf(seller: Account): number {
+	const chances = pastOf(seller).flatMap((entry) =>
+		callsOf(entry).flatMap((right, i) =>
+			right === null ? [] : (entry.probs?.[i] ?? []),
+		),
+	);
+	return (
+		sum(chances, (chance) => Math.max(chance, 100 - chance)) /
+		(chances.length || 1)
+	);
+}
+
+/** So many percent between what a seller says and how often it is right are not bad luck any more. */
+const TOO_SURE = 15;
+
+export const isTooSure = ({ share }: Account, sure: number) =>
+	sure - share >= TOO_SURE;
+
 /** What the buyers of a round got on top of their prices, in USDC. */
 export const extraOf = ({ deals }: Round) =>
 	sum(deals, ({ gain }) => Math.max(0, gain));

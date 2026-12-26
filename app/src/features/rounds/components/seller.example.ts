@@ -41,9 +41,10 @@ export const sellerRowsExample = [
 			["ETH", { calls: 25, rightCalls: 18 }],
 			["BTC", { calls: 25, rightCalls: 14 }],
 		]),
-		result: { kind: "lost", amount: "0.12" },
+		sure: 61.2,
+		isTooSure: false,
+		result: { kind: "lost", amount: "−0.12" },
 		isBetter: true,
-		isOurs: true,
 	},
 	{
 		...half,
@@ -54,9 +55,10 @@ export const sellerRowsExample = [
 			["ETH", { calls: 15, rightCalls: 9 }],
 			["BTC", { calls: 15, rightCalls: 6 }],
 		]),
-		result: { kind: "earned", amount: "0.31" },
+		sure: 80,
+		isTooSure: true,
+		result: { kind: "earned", amount: "+0.31" },
 		isBetter: false,
-		isOurs: false,
 	},
 ] satisfies SellerRow[];
 

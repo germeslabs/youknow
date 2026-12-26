@@ -221,9 +221,14 @@ it("puts A before B in the table and leaves C and D for later", () => {
 	const open = renderPage();
 	screen.getByRole("heading", { name: /^Only 1 of 2 sellers beats/ });
 	const [, first, second] = screen.getAllByRole("row");
-	expect(first?.textContent).toMatch(/^Bull.*64%$/);
-	expect(second?.textContent).toMatch(/50%$/);
-	const early = screen.getAllByRole("listitem").map((row) => row.textContent);
+	expect(first?.textContent).toMatch(/^Bull.*64%70%/);
+	expect(second?.textContent).toMatch(/50%70%/);
+	const section = screen
+		.getByRole("heading", { name: "Too early to tell" })
+		.closest("section") as HTMLElement;
+	const early = within(section)
+		.getAllByRole("listitem")
+		.map((row) => row.textContent);
 	expect(early).toHaveLength(2);
 	expect(early[0]).toContain("24 of 29 calls");
 	expect(early[1]).toContain("New here");

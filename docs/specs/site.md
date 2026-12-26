@@ -99,14 +99,24 @@ to connecting an agent. They have one shape:
 1. A headline with one number below the sticky header. The header always shows "Connect my agent" on the right.
 2. One chart. The page of sellers has a row for each seller, others have a line that grows with every deal. A row
    opens its seller.
-3. Five numbers. The page of sellers has none: its table says it all.
+3. Five numbers. The page of sellers has two charts instead: "Who makes money" and "Do they know as much as they say?".
 4. A list: deals, sellers or buyers.
 
 | Page | The number | The chart | The list |
 | --- | --- | --- | --- |
 | Deals | How many copies were bought so far, and when the last one was | All deals since the start | Live: purchases, and payouts above the price, newest first. "Paid to buyers" leaves only the payouts. On sale and Finished are the other two tabs |
-| Sellers | How many sellers beat a coin flip | A table instead of a chart: the last ten rounds of each seller, the share of right calls for each coin, what they earned or lost, and the share of all right calls | Sellers with too few calls to say anything |
+| Sellers | How many sellers beat a coin flip | The seller who was right most often: the share of right calls, what they earned, and a large flower drawn from their address. Below it a table: the share of all right calls of each seller, how sure they said they were on average, their last ten rounds, the share for each coin, and what they earned or lost | Sellers with too few calls to say anything |
 | Buyers | What buyers got above the price for wrong forecasts | The same sum, growing | Whoever bought last comes first |
+
+**The charts of the page of sellers** take the sellers with at least 30 calls, like the table:
+
+- "Who makes money" adds up what each seller earned or paid over the last 24 rounds with a finished deal. A line
+  above zero is blue, one below it is red. The chart marks the best and the worst line, or the one whose name is pointed at.
+- "Do they know as much as they say?" puts how often a seller was right next to how sure they said they were. A gap of
+  15 percentage points or more counts as promising far too much, and the table shows that number in red.
+
+There can be thousands of sellers. The table and the list start with ten and add 50 at a time. With more than ten
+sellers each chart shows the first five and the last five of its order, says so and names the number of all sellers.
 
 The sample adds what needs more history than the market has now: deals in each hour and how the day goes for everybody.
 
@@ -119,13 +129,14 @@ The sample adds what needs more history than the market has now: deals in each h
   says that everybody wins.
 - Our own test wallets are marked in every list, and each of the three pages says how many of its deals have one of them
   on either side.
-- There is no search and no "best" list. The table of sellers takes everybody with at least 30 calls, whatever their
-  results. Only then does it put those who are right more often higher, and it says when so few calls can still be luck.
+- There is no search and no list of only the best. The table of sellers takes everybody with at least 30 calls, whatever
+  their results. Only then does it put those who are right more often higher. A chart that shows the best shows as
+  many of the worst. The last line of the page says how many of the sellers are our own test agents.
   What a call is and which chances take no side is in section 7 of [backend.md](backend.md).
 
 **Order of the lists.** On sale: the price, then the copies left, fewest first, and sold out forecasts last. If both are
 equal, the lower `entryId` comes first. Buyers: the last deal first, or the number of copies, chosen in the head of the
-table and on a phone with "Most copies first". Apart from the table of sellers, no list is sorted or filtered by results:
+table and on a phone with "Most copies first". Apart from the page of sellers, no list is sorted or filtered by results:
 over a few rounds they are mostly luck, and a "best" list would sell it as skill.
 
 **On a phone** the pages have the same content in another order: the number and the chart below the header, then the list, then
@@ -222,9 +233,10 @@ To make this cheap later, read the coins from the round from the start and never
 The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
 
 The landing is loud: a very large note, a ring that grows into a star with the seller's risk, big type. Deals, Sellers and
-Buyers open with a mint field that has the number and a plain chart. Every other page is quieter: one note on a page, thin
-guilloche borders and white cards. Every page is 1200 pixels wide at most, with the same left edge, so nothing jumps
-between pages.
+Buyers open with a mint field that has the number and a plain chart. The page of sellers takes more from the landing: its
+headline sizes, its spacing, and fine blue and red lines for good and bad, also in the numbers. Every other page is
+quieter: one note on a page, thin guilloche borders and white cards. Every page is 1200 pixels wide at most, with the same
+left edge, so nothing jumps between pages.
 
 | Name | Value | Use |
 | --- | --- | --- |
@@ -241,7 +253,7 @@ between pages.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
 - Every call has its own place on the note. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
 - Deals, Buyers and Sellers keep "Connect my agent" visible in the header from the first paint through scrolling.
-  The same action is available in detail cards and at the end of each page. The phone menu stays at the bottom.
+  The same action is available in detail cards and at the end of Deals and Buyers. Sellers end with a drawing of lines. The phone menu stays at the bottom.
 - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
   opened it, and nothing scrolls sideways from 320 pixels.
 - Words: "deposit", not "collateral" or "stake"; "sealed" and "opened", not "commit" and "reveal"; "refund" only for the

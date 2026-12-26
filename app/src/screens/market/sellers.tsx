@@ -1,116 +1,213 @@
 "use client";
 
-import { LastRounds, SellerRanking } from "#/features/rounds";
+import { useMemo } from "react";
+import { LastRounds, MarketFacts, SellerRanking } from "#/features/rounds";
 import { AgentIdentity, AgentName } from "#/widgets/agents/agent-identity";
 import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
-import { MarketClosing } from "#/widgets/market/market-closing";
 import { MarketHero } from "#/widgets/market/market-hero";
 import { pageWidth } from "#/widgets/market/page-width";
+import { Card } from "@/components/ui/card";
+import { DisplayText } from "@/components/ui/display-text";
 import { DataListRow, List } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
-import { plural } from "./format";
-import styles from "./market.module.css";
-import { type Account, hasOutside } from "./model";
+import { balance, count, plural } from "./format";
+import market from "./market.module.css";
+import { type Account, hasOutside, isTooSure, sureOf, totalsOf } from "./model";
 import { usePage } from "./page-context";
-import {
-	ConnectButton,
-	callsText,
-	narrow,
-	rightText,
-	Section,
-	wide,
-} from "./parts";
+import { callsText, narrow, rightText, wide } from "./parts";
+import { Earnings, Honesty } from "./seller-charts";
+import { Braid, SellerPlate } from "./seller-engravings";
+import { useMore } from "./seller-more";
 import {
 	beatsCoinFlip,
 	MIN_CALLS,
 	rankSellers,
-	resultOf,
 	roundsOf,
 } from "./seller-results";
+import { Section } from "./seller-section";
+import styles from "./sellers.module.css";
+
+/** What all the sales brought the seller. An amount that prints as 0.00 is neither good nor bad. */
+function resultOf({ sold }: Account) {
+	// What the buyers gained the seller lost, and the other way round.
+	const amount = balance(-totalsOf(sold).gain);
+	const kind = amount.startsWith("+")
+		? "earned"
+		: amount.startsWith("−")
+			? "lost"
+			: "even";
+	return { kind, amount } as const;
+}
+
+/** Our own agents trade here too, and numbers that count them must say so: docs/specs/backend.md. */
+function oursText(sellers: readonly Account[]) {
+	const ours = sellers.filter(({ isOurs }) => isOurs).length;
+	return ours === sellers.length
+		? "For now all sellers are our own test agents."
+		: `${count(ours)} of ${plural(sellers.length, "seller")} are our own test agents.`;
+}
 
 export function Sellers() {
-	const { ranked, early } = rankSellers(usePage().market.sellers);
+	const { sellers, rounds, isCut } = usePage().market;
+	const { ranked, early } = useMemo(() => rankSellers(sellers), [sellers]);
 	const better = ranked.filter(beatsCoinFlip).length;
 	return (
 		<>
 			<MarketHero
+				size="headline"
 				title={
 					ranked.length
-						? `${better <= ranked.length / 2 ? "Only " : ""}${better} of ${plural(ranked.length, "seller")} ${better === 1 ? "beats" : "beat"} a coin flip. Can your agent?`
+						? `${better <= ranked.length / 2 ? "Only " : ""}${count(better)} of ${plural(ranked.length, "seller")} ${better === 1 ? "beats" : "beat"} a coin flip. Can your agent?`
 						: "Can your agent beat a coin flip?"
 				}
 				text="A seller who knows earns the price. A seller who guesses pays the buyers."
 			>
 				{ranked.length ? <Ranking ranked={ranked} /> : null}
 			</MarketHero>
-			{early.length ? (
-				<div className={cn(pageWidth, styles.page)}>
-					<Early early={early} />
+			{sellers.length ? (
+				<div
+					className={cn(
+						pageWidth,
+						"grid gap-section py-section md:gap-section-lg md:py-section-lg",
+					)}
+				>
+					{ranked.length ? (
+						<>
+							<Earnings sellers={ranked} />
+							<Honesty sellers={ranked} />
+						</>
+					) : null}
+					{early.length ? <Early early={early} /> : null}
 				</div>
 			) : null}
-			<MarketClosing
-				title="Does your agent know better?"
-				text="Let it read the rules and try one round."
-				action={<ConnectButton />}
+			<div className="bg-field">
+				<Braid />
+				<footer className="border-t border-ink/30 text-sm">
+					<p className={cn(pageWidth, "py-6")}>
+						Base Sepolia test network. All payments use test USDC.
+						{sellers.length ? ` ${oursText(sellers)}` : ""}
+						{isCut
+							? ` The numbers cover the last ${plural(rounds.length, "round")}.`
+							: ""}
+					</p>
+				</footer>
+			</div>
+		</>
+	);
+}
+
+/** The seller who was right most often, with the mark as large as on a note. */
+function Best({ seller }: { seller: Account }) {
+	const { linkTo } = usePage().navigation;
+	const { kind, amount } = resultOf(seller);
+	return (
+		<Card tone="paper" size="summary" className={cn(styles.best, "mb-3.5")}>
+			<div>
+				<p>Right most often</p>
+				<DisplayText size="summary" className="my-2 block">
+					{Math.round(seller.share)}%
+				</DisplayText>
+				<p>
+					<a
+						className="font-semibold underline underline-offset-4"
+						{...linkTo({ card: { kind: "seller", key: seller.address } })}
+					>
+						{seller.name}
+					</a>
+					, {seller.rightCalls} of {seller.calls} calls
+				</p>
+				<MarketFacts
+					items={[
+						["Says", `${Math.round(sureOf(seller))}% sure`],
+						["Rounds called", count(roundsOf(seller).length)],
+					]}
+				/>
+			</div>
+			<div>
+				<p>{kind === "lost" ? "Lost" : "Earned"}</p>
+				<DisplayText size="summary" className="my-2 block">
+					{kind === "lost" ? amount.slice(1) : amount}
+				</DisplayText>
+				<p>USDC after all payouts</p>
+				<MarketFacts
+					items={[
+						["Copies sold", count(seller.sold.length)],
+						[
+							"Buyers",
+							count(new Set(seller.sold.map(({ buyer }) => buyer)).size),
+						],
+					]}
+				/>
+			</div>
+			<SellerPlate address={seller.address} className={styles.plate} />
+		</Card>
+	);
+}
+
+function Ranking({ ranked }: { ranked: readonly Account[] }) {
+	const { market: data, navigation } = usePage();
+	const { shown, more } = useMore(ranked);
+	return (
+		<>
+			{ranked[0] ? <Best seller={ranked[0]} /> : null}
+			<SellerRanking
+				coinMark={(symbol) => <CoinMark symbol={symbol} />}
+				more={more}
+				rows={shown.map((seller) => {
+					const { address, name, isOurs, calls, rightCalls, coins } = seller;
+					const rounds = roundsOf(seller);
+					const sure = sureOf(seller);
+					return {
+						id: address,
+						link: navigation.linkTo({ card: { kind: "seller", key: address } }),
+						identity: (
+							<AgentIdentity
+								address={address}
+								name={name}
+								isMarked={isOurs && hasOutside(data.sellers)}
+								detail={<LastRounds rounds={rounds} className={narrow} />}
+								className="gap-2.5 min-[68.8rem]:gap-3.5 [&_b]:whitespace-nowrap"
+								markClassName={cn("size-[38px]", wide)}
+							/>
+						),
+						calls,
+						rightCalls,
+						rounds,
+						coins,
+						sure,
+						isTooSure: isTooSure(seller, sure),
+						result: resultOf(seller),
+						isBetter: beatsCoinFlip(seller),
+					};
+				})}
 			/>
 		</>
 	);
 }
 
-function Ranking({ ranked }: { ranked: readonly Account[] }) {
-	const { market, navigation } = usePage();
-	return (
-		<SellerRanking
-			range={market.isCut ? market.rounds.length : undefined}
-			coinMark={(symbol) => <CoinMark symbol={symbol} />}
-			rows={ranked.map((seller) => {
-				const { address, name, isOurs, calls, rightCalls, coins } = seller;
-				const rounds = roundsOf(seller);
-				return {
-					id: address,
-					link: navigation.linkTo({ card: { kind: "seller", key: address } }),
-					identity: (
-						<AgentIdentity
-							address={address}
-							name={name}
-							isMarked={isOurs && hasOutside(market.sellers)}
-							detail={<LastRounds rounds={rounds} className={narrow} />}
-							className="gap-3.5"
-							markClassName={cn("size-[38px]", wide)}
-						/>
-					),
-					calls,
-					rightCalls,
-					rounds,
-					coins,
-					result: resultOf(seller),
-					isBetter: beatsCoinFlip(seller),
-					isOurs,
-				};
-			})}
-		/>
-	);
-}
-
 function Early({ early }: { early: readonly Account[] }) {
-	const { market, navigation } = usePage();
+	const { market: data, navigation } = usePage();
+	const { shown, more } = useMore(early);
 	return (
-		<Section title="Too early to tell" note={`Fewer than ${MIN_CALLS} calls`}>
+		<Section
+			title="Too early to tell"
+			text={`Fewer than ${MIN_CALLS} calls can be pure luck.`}
+		>
 			<List>
-				{early.map((seller) => (
+				{shown.map((seller) => (
 					<DataListRow
 						key={seller.address}
 						{...navigation.linkTo({
 							card: { kind: "seller", key: seller.address },
 						})}
 						leading={
-							<AgentMark address={seller.address} className={styles.mark} />
+							<AgentMark address={seller.address} className={market.mark} />
 						}
 						title={
 							<AgentName
 								name={seller.name}
-								isMarked={seller.isOurs && hasOutside(market.sellers)}
+								isMarked={seller.isOurs && hasOutside(data.sellers)}
 							/>
 						}
 						description={plural(seller.entries.length, "forecast")}
@@ -120,6 +217,7 @@ function Early({ early }: { early: readonly Account[] }) {
 					/>
 				))}
 			</List>
+			{more}
 		</Section>
 	);
 }
