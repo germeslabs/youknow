@@ -78,10 +78,7 @@
 	background: #9cd9c3;
 }
 .intro {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 20px 48px;
-	align-items: end;
+	max-width: 900px;
 	margin-bottom: 34px;
 }
 .intro .title {
@@ -94,16 +91,8 @@
 	margin-top: 12px;
 	font-size: 17px;
 }
-.action {
-	display: grid;
-	gap: 8px;
-	justify-items: end;
-}
-.action small,
 .caption {
 	color: #26304f;
-}
-.caption {
 	max-width: 90ch;
 	margin-top: 20px;
 	font-size: 14px;
@@ -750,22 +739,11 @@
 		padding: 19px 0 26px;
 	}
 	.intro {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 18px;
 		margin-bottom: 24px;
 	}
 	.intro p {
 		margin-top: 8px;
 		font-size: 16px;
-	}
-	.action {
-		justify-items: stretch;
-	}
-	.action a {
-		min-height: 48px;
-	}
-	.action small {
-		text-align: center;
 	}
 	.sheet {
 		padding: 20px 16px;

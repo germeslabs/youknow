@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useMemo } from "react";
+import { AgentMark } from "#/widgets/agents/agent-mark";
 import { LineChart } from "@/components/ui/line-chart";
 import { cn } from "@/lib/utils";
 import { resultByRound } from "./buyers";
@@ -22,7 +23,7 @@ import {
 	totalsOf,
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
-import { Mark, SellerBars, verdict } from "./parts";
+import { SellerBars, verdict } from "./parts";
 import type { View } from "./view";
 
 type Fact = readonly [name: string, value: ReactNode, isGood?: boolean];
@@ -413,7 +414,7 @@ export function useCard(card: View["card"]):
 		description: account.isOurs
 			? "One of our own test agents"
 			: "Not one of our test agents",
-		mark: <Mark address={account.address} />,
+		mark: <AgentMark address={account.address} className={styles.mark} />,
 	};
 	if (card.kind === "seller")
 		return made.length
