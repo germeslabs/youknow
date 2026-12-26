@@ -68,6 +68,8 @@ impl Launch {
     fn start(&self) -> std::io::Result<Child> {
         let mut command = Command::new(&self.node);
         command
+            // Otherwise another program of the user could open the debugger of Node with a signal.
+            .arg("--disable-sigusr1")
             .arg(&self.script)
             .current_dir(&self.home)
             // `NODE_OPTIONS` and others could load foreign code, so nothing passes that is not named here.

@@ -8,7 +8,6 @@ import {
 } from "#/contracts/public";
 import {
   type ChainReader,
-  type CredentialState,
   latestValidBefore,
   type NativeHost,
   type Operation,
@@ -28,9 +27,6 @@ const NODE_DISTANCE_SECONDS = 30n;
 
 /** A wallet that is off, and the payments that can still be charged or need a person. */
 export type Stopped = { state: ProfileState; unresolved: readonly Operation[] };
-
-/** `isDamaged`: the store has a set of credentials that it cannot read. The owner can only import again or delete it. */
-type StoredCredentials = CredentialState & { active: { isDamaged?: boolean } | undefined };
 
 /**
  * What the last deletion could not remove, so that the window can say what to do. A `client_entry` that the owner has
@@ -102,12 +98,13 @@ export function createProfileLifecycle({
   store: Pick<ProfileStore, "load" | "save">;
   host: Pick<
     NativeHost,
+    | "credentialState"
     | "importCredentials"
     | "commitCredentials"
     | "eraseCredentials"
     | "removeBindings"
     | "withdrawApprovals"
-  > & { credentialState: (profileId: string) => Promise<Result<StoredCredentials>> };
+  >;
   provider: Pick<WalletProvider, "getAccount">;
   policies: PolicyVerifier;
   chain: Pick<ChainReader, "head" | "hasCode">;
@@ -184,8 +181,8 @@ export function createProfileLifecycle({
     const credentials = await host.credentialState(profileId);
     if (signal.aborted) return refuse("cancelled");
     if (!credentials.ok) return block(credentials.error.code);
-    const { active, staged } = credentials.value;
-    if (active?.isDamaged && !staged) return blockDamaged();
+    const { active, staged, isDamaged } = credentials.value;
+    if (isDamaged && !staged) return blockDamaged();
     candidate = staged ?? active?.profile;
     if (candidate) state = "choosing_address";
     return ok(state);
@@ -200,8 +197,8 @@ export function createProfileLifecycle({
     const credentials = await host.credentialState(profileId);
     if (signal.aborted) return refuse("cancelled");
     if (!credentials.ok) return block(credentials.error.code);
-    const { active } = credentials.value;
-    if (active?.isDamaged) return blockDamaged();
+    const { active, isDamaged } = credentials.value;
+    if (isDamaged) return blockDamaged();
     areKeysDamaged = false;
     if (active?.profile.generation !== generation || !isSameHex(active.address, address))
       return block("wallet_not_configured");
@@ -330,7 +327,7 @@ export function createProfileLifecycle({
       const credentials = await host.credentialState(profileId);
       if (signal.aborted) return refuse("cancelled");
       // The record stays disabled. From here the owner can import again.
-      if (credentials.ok && credentials.value.active?.isDamaged) return blockDamaged();
+      if (credentials.ok && credentials.value.isDamaged) return blockDamaged();
       const found = credentials.ok
         ? (credentials.value.active?.profile ?? credentials.value.staged)
         : undefined;
