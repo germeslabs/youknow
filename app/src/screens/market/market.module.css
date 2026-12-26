@@ -490,18 +490,6 @@
 .bars small {
 	font-size: 14px;
 }
-/* The whole width is every deal. */
-.track {
-	height: 18px;
-	background: rgb(23 23 74 / 0.06);
-}
-.track i {
-	--blend: linear-gradient(90deg, #2b34b5, #c8607a);
-	display: block;
-	height: 18px;
-	background: var(--blend);
-}
-.track i,
 .race i {
 	mask:
 		linear-gradient(black, black) right / 2.25px 100% no-repeat,
@@ -1032,9 +1020,6 @@
 	}
 	.bars.barsNarrow a {
 		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
-	}
-	.track {
-		display: none;
 	}
 	.bars .mark {
 		width: 32px;
