@@ -93,7 +93,7 @@ function createNode() {
   return Object.assign(state, { chain, hashOf });
 }
 
-function createStep(hooks: TransactionHooks = {}) {
+function createStep(hooks: TransactionHooks = {}, timing: { stepMs?: number } = {}) {
   return createSender({
     chain: node.chain,
     store: createSqliteTransactionStore({
@@ -107,6 +107,7 @@ function createStep(hooks: TransactionHooks = {}) {
       report: (code, subject) => void reported.add(`${code} ${subject}`),
       clear: (code, subject) => void reported.delete(`${code} ${subject}`),
     },
+    timing,
     chooseAction: async ({ isDelayed }) => actions.find(({ key }) => !isDelayed(key)),
     maxFeePerGas: LIMIT,
     now: () => time,
@@ -279,6 +280,88 @@ it("waits for a node that has not seen its last transaction or is stuck", async 
   await step();
   expect(rows()).toHaveLength(1);
   expect(problems()).toContain("rpc_behind");
+});
+
+it("sends a mined transaction again when a reorganization drops it", async () => {
+  const step = createStep();
+  await step();
+  node.used = 0;
+  node.receipts.clear();
+  await run(step, 50_000);
+  expect(rows()).toEqual(["a 0 succeeded"]);
+  expect(node.broadcasts).toHaveLength(1);
+
+  node.mines = false;
+  await run(step, 15_000);
+  expect(rows()).toEqual(["a 0 open"]);
+  expect(problems()).toEqual(["transaction_dropped"]);
+  expect(node.broadcasts).toHaveLength(2);
+  expect(node.broadcasts[1]).toBe(node.broadcasts[0]);
+
+  node.mine(node.broadcasts[1] ?? "0x");
+  actions = [];
+  await step();
+  expect(rows()).toEqual(["a 0 succeeded"]);
+  expect(problems()).toEqual([]);
+});
+
+it("leaves a dropped nonce to a person when it was superseded", async () => {
+  node.mines = false;
+  const step = createStep();
+  await step();
+  node.used = 1;
+  actions = [];
+  await run(step, 80_000);
+  expect(rows()).toEqual(["a 0 superseded"]);
+
+  node.used = 0;
+  actions = [action("b")];
+  const before = node.broadcasts.length;
+  await run(step, 80_000);
+  expect(rows()).toEqual(["a 0 superseded"]);
+  expect(node.broadcasts).toHaveLength(before);
+  expect(problems()).toEqual(["foreign_transaction"]);
+});
+
+it("reads nothing older than the block that showed the nonce as used", async () => {
+  node.mines = false;
+  const step = createStep();
+  await step();
+  node.used = 1;
+  node.blockNumber = 200n;
+  await run(step, 80_000);
+  expect(rows()[0]).toBe("a 0 superseded");
+
+  const sent = rows().length;
+  node.mines = true;
+  node.blockNumber = 199n;
+  await step();
+  expect(rows()).toHaveLength(sent);
+});
+
+it("sends nothing after its time is over, even when the node answers later", async () => {
+  const { simulate } = node.chain;
+  const answer = Promise.withResolvers<void>();
+  vi.spyOn(node.chain, "simulate").mockImplementation(async (call, at) => {
+    await answer.promise;
+    return simulate(call, at);
+  });
+  await expect(createStep({}, { stepMs: 10 })()).rejects.toThrow("the step took too long");
+
+  answer.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(rows()).toEqual([]);
+  expect(node.broadcasts).toEqual([]);
+});
+
+it("does not close a transaction after it has lost the lease", async () => {
+  vi.spyOn(node.chain, "broadcast").mockImplementation(async (bytes) => {
+    node.mine(bytes);
+    leaseHeld = false;
+  });
+  await createStep()();
+
+  expect(rows()).toEqual(["a 0 open"]);
 });
 
 it("sends nothing while gas is too expensive or the wallet is empty", async () => {

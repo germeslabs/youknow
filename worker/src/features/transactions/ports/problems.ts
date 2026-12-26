@@ -4,6 +4,7 @@ export type ProblemCode =
   | "gas_empty"
   | "gas_price_high"
   | "rpc_behind"
+  | "transaction_dropped"
   | "transaction_stuck";
 
 /** Reports a problem once when it appears and once when it is gone. */

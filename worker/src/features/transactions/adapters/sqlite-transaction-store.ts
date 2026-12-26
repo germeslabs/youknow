@@ -6,6 +6,7 @@ import type { TransactionStore } from "../ports/transaction-store";
 /** Changes to other tables that must be saved together with the transaction, such as the state of a payment. */
 export type TransactionHooks = {
   onFirstAttempt?: (attempt: Attempt) => void;
+  /** Called again when a transaction was reopened after a chain reorganization and mined once more. */
   onClosed?: (transaction: ClosedTransaction) => void;
 };
 
@@ -71,29 +72,43 @@ export function createSqliteTransactionStore(deps: {
 
     close: (transaction, now) =>
       inTransaction(db, () => {
+        if (!holdsLease()) return "lease lost";
         const { nonce, outcome, hash, blockNumber } = transaction;
-        const others = outcome === "superseded" ? "superseded" : "replaced";
         const closed = db
           .prepare(
-            `UPDATE transactions
-             SET state = CASE WHEN hash = ? THEN ? ELSE ? END,
-                 block_number = CASE WHEN hash = ? THEN ? END,
-                 closed_at = ?
+            `UPDATE transactions SET state = ?, block_number = ?, closed_at = ?
              WHERE chain_id = ? AND wallet = ? AND nonce = ? AND state = 'open'`,
           )
           .run(
-            hash ?? null,
-            outcome,
-            others,
-            hash ?? null,
-            blockNumber === undefined ? null : Number(blockNumber),
+            outcome === "superseded" ? "superseded" : "replaced",
+            Number(blockNumber),
             now,
             chainId,
             wallet,
             nonce,
           );
         if (closed.changes === 0) throw new Error(`no open transaction with nonce ${nonce}`);
+        if (hash) {
+          db.prepare("UPDATE transactions SET state = ? WHERE chain_id = ? AND hash = ?").run(
+            outcome,
+            chainId,
+            hash,
+          );
+        }
         hooks.onClosed?.(transaction);
+        return "closed";
+      }),
+
+    reopen: (nonce) =>
+      inTransaction(db, () => {
+        if (!holdsLease()) return "lease lost";
+        const reopened = db
+          .prepare(
+            `UPDATE transactions SET state = 'open', block_number = NULL, closed_at = NULL
+             WHERE chain_id = ? AND wallet = ? AND nonce = ? AND state <> 'superseded'`,
+          )
+          .run(chainId, wallet, nonce);
+        return reopened.changes > 0 ? "reopened" : "not ours";
       }),
   };
 }

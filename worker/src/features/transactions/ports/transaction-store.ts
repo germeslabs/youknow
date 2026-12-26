@@ -11,5 +11,11 @@ export type TransactionStore = {
    * with another nonce is open.
    */
   add: (attempt: Attempt, now: number) => "added" | "lease lost" | "another is open";
-  close: (transaction: ClosedTransaction, now: number) => void;
+  /** Changes nothing when this worker has lost the lease: the next one closes the transaction itself. */
+  close: (transaction: ClosedTransaction, now: number) => "closed" | "lease lost";
+  /**
+   * Opens the attempts of a mined transaction again after a chain reorganization dropped it. Finds nothing when the
+   * nonce was superseded: the action may have been sent again with a later nonce, so repeating it is not safe.
+   */
+  reopen: (nonce: number) => "reopened" | "not ours" | "lease lost";
 };
