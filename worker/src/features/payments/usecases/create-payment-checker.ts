@@ -64,11 +64,12 @@ export function createPaymentChecker(deps: {
       return;
     }
 
-    if (resolver.isKnown(payment) || (await chain.isAccounted(payment, block.number))) {
+    if (await chain.isAccounted(payment, block.number)) {
       // The queue closes a payment that is on its way: it knows the transaction.
       if (state !== "sent") resolver.resolve(payment, block.number);
       return;
     }
+    resolver.forget(payment);
     if (await chain.isUsed(payment, block.number)) {
       if (payment.reason !== "intercepted" && !store.fail(id, "intercepted")) return;
       intercepted.add(id);

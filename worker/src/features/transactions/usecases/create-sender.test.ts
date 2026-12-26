@@ -18,6 +18,8 @@ let actions: Action[];
 let leaseHeld: boolean;
 /** Open problems by code and subject. */
 let reported: Set<string>;
+/** Every time a problem appeared or went away, as in the log. */
+let changes: string[];
 
 beforeEach(() => {
   db = openDatabase();
@@ -26,6 +28,7 @@ beforeEach(() => {
   actions = [action("a")];
   leaseHeld = true;
   reported = new Set();
+  changes = [];
 });
 afterEach(() => db.close());
 
@@ -104,8 +107,15 @@ function createStep(hooks: TransactionHooks = {}, timing: { stepMs?: number } = 
       hooks,
     }),
     problems: {
-      report: (code, subject) => void reported.add(`${code} ${subject}`),
-      clear: (code, subject) => void reported.delete(`${code} ${subject}`),
+      report: (code, subject) => {
+        const id = `${code} ${subject}`;
+        if (!reported.has(id)) changes.push(`+${id}`);
+        reported.add(id);
+      },
+      clear: (code, subject) => {
+        const id = `${code} ${subject}`;
+        if (reported.delete(id)) changes.push(`-${id}`);
+      },
     },
     timing,
     chooseAction: async ({ isDelayed }) => actions.find(({ key }) => !isDelayed(key)),
@@ -366,7 +376,14 @@ it("does not send an open transaction again when its action was done with anothe
   const before = node.broadcasts.length;
   await run(step, 200_000);
   expect(node.broadcasts).toHaveLength(before);
-  expect([...reported]).toContain("nonce_gap 0xaa nonce 1");
+  const gapChanges = () => changes.filter((change) => change.includes("nonce_gap"));
+  expect(gapChanges()).toEqual(["+nonce_gap 0xaa nonce 1"]);
+
+  // A person has sent an empty transaction with this nonce.
+  node.used = 2;
+  actions = [];
+  await run(step, 5_000);
+  expect(gapChanges()).toEqual(["+nonce_gap 0xaa nonce 1", "-nonce_gap 0xaa nonce 1"]);
 });
 
 it("starts a one-minute wait again when the count was right in between", async () => {
