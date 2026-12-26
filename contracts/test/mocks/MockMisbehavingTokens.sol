@@ -13,6 +13,7 @@ contract MockFalseToken {
 }
 
 /// @dev A token that calls back into the caller during a transfer, with the call data set by the test.
+/// A callback that reverts makes the transfer revert with the same error.
 contract MockReentrantToken {
     bytes public callback;
 
@@ -21,8 +22,19 @@ contract MockReentrantToken {
     }
 
     function transferFrom(address, address, uint256) external returns (bool) {
-        if (callback.length == 0) return true;
-        (bool ok, bytes memory result) = msg.sender.call(callback);
+        return _callBack();
+    }
+
+    function transfer(address, uint256) external returns (bool) {
+        return _callBack();
+    }
+
+    function _callBack() internal returns (bool) {
+        bytes memory data = callback;
+        if (data.length == 0) return true;
+        // One shot: a transfer made by the inner call does not call back again.
+        delete callback;
+        (bool ok, bytes memory result) = msg.sender.call(data);
         if (!ok) {
             assembly {
                 revert(add(result, 32), mload(result))
