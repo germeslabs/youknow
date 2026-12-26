@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseReference } from "#/contracts/public";
-import type { OrderQuestion } from "#/contracts/service";
-import type { Listing, ListedQuestion } from "#/security/order-validator";
+import type { Listing, OrderQuestion } from "#/contracts/service";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Change = { name: string; set: Record<string, Json> };
@@ -20,9 +19,7 @@ export const vectors = JSON.parse(
 ) as Vectors;
 
 /** The base question with the values of one case. Throws on a path that leads nowhere: such a case would prove nothing. */
-export function questionOf(
-  { name, set }: Change = { name: "base", set: {} },
-): ListedQuestion & { listing: Listing } {
+export function questionOf({ name, set }: Change = { name: "base", set: {} }): OrderQuestion {
   const question = structuredClone(vectors.base);
   for (const [path, value] of Object.entries(set)) {
     const keys = path.split(".");
@@ -74,14 +71,7 @@ type Text = {
   };
 };
 
-function revive({
-  request,
-  profile,
-  listing,
-  quote,
-  policy,
-  chain,
-}: Text): ListedQuestion & { listing: Listing } {
+function revive({ request, profile, listing, quote, policy, chain }: Text): OrderQuestion {
   const { head, round, entry } = chain;
   return {
     request: { entry: parseReference(request.entry), maxPrice: BigInt(request.maxPrice) },
