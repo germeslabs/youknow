@@ -210,7 +210,9 @@ Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` o
 `settlement_late` and goes to a person.
 
 The worker makes this check once a minute for each round, one round in a step. The round that has waited longest goes
-first, so slow answers or many overdue rounds make the checks rarer, but every round gets its turn. If the new prices
+first, so slow answers or many overdue rounds make the checks rarer, but every round gets its turn. Only the first
+attempt to settle a round goes ahead of the checks. Repeated attempts come after them, and take at most every second
+step, so that they do not hold up opening and marking either. If the new prices
 are accepted after all, the worker stores them and settles the round.
 
 The worker never voids because of a rejected key, a limit, an outage or missing gas. Those can be repaired, and voiding
@@ -238,7 +240,7 @@ Order in the relayer queue:
 3. other reveals;
 4. refunds and payouts.
 
-Order in the organizer queue: settle, void, open, mark.
+Order in the organizer queue: settle, void, settle again after a failure, open, mark.
 
 ### Sending
 
