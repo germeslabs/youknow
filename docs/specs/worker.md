@@ -283,19 +283,24 @@ itself has no rules about rounds or money.
 5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as used. A lower count usually
    means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
    after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
-   broadcast their stored bytes again and report `transaction_dropped`. A payment goes from `done` back to `sent` in the
-   same database transaction.
+   broadcast their stored bytes again and report `transaction_dropped`. Whatever state its payment had, it goes
+   back to `sent` in the same database transaction. A row that reverts twice counts as one revert.
 6. The count is compared on every step, also while a transaction is open: when an earlier one is dropped, the open one
    cannot be mined, whatever its fee. The dropped one is sent first. This is the only case in which two nonces are open.
 7. A dropped nonce is not repeated if it was `superseded`, is not in the table, or a later transaction has the same
-   action key: the action could be done twice. The worker reports `nonce_gap`, sends nothing and leaves it to a person.
+   action key: the action could be done twice. For the same reason, before a dropped or an open transaction is sent
+   again, the worker looks for the receipts of all other attempts with the same action key. A `superseded` one is public
+   and can still be mined after a reorganization. If one has succeeded, the open one is not sent. In all these cases the
+   worker reports `nonce_gap`, sends nothing and leaves it to a person.
 8. An action is chosen in the same step that sends it, from the state at the block that gave the count. After any wait
    it is chosen again: a dropped `openRound` may have been mined in the meantime.
 
 ### Failures
 
 1. Retry delays grow from 5 seconds to 5 minutes. For settlement, reveals and payments they stop growing at 15 seconds.
-2. A delayed action does not block the queue: the sender takes the next one.
+2. A delayed action does not block the queue: the sender takes the next one. This also holds for a call that the node
+   cannot simulate for another reason than a revert. Only a node that does not answer or limits requests stops the
+   queue.
 3. Three failures of the same action in a row report a problem. The delays and the count are kept in memory and start
    again after a restart.
 4. These errors mean "already done", not a failure: `RoundNotOpen`, `AlreadyScored`, `RefundAlreadyClaimed`,
@@ -507,7 +512,7 @@ Rules:
 | `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
 | `transaction_dropped` | A mined transaction disappeared in a chain reorganization | Nothing at first: the worker sends it again. Look at the log if it stays open |
-| `nonce_gap` | A reorganization dropped a transaction that is not safe to repeat (section 4, Nonces, rule 7) | Stop the worker. From its wallet, send 0 ETH to the same wallet with exactly the nonce from the log. Start the worker: it goes on by itself |
+| `nonce_gap` | A reorganization dropped a transaction that is not safe to repeat (section 4, Nonces, rule 7) | Stop the worker. From its wallet, send 0 ETH to the same wallet with exactly the nonce from the log. Offer twice `MAX_FEE_GWEI`, so that it also replaces an old transaction that is still waiting. If the node answers "nonce too low", the nonce is no longer free: send nothing. In both cases start the worker. It checks everything again and reports the next nonce if there is one |
 | `no_wallet_keys` | There is a current deployment, but both wallet keys are missing | Put the keys into the env file, recreate the container |
 | `gas_price_high` | The gas price is above `MAX_FEE_GWEI` | Wait, or raise the limit and recreate the container |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
@@ -611,6 +616,7 @@ The second, the third and the fourth are team decisions, the others are *propose
 - [ ] On Anvil, a transaction sent from the same key by somebody else does not block the queue forever.
 - [ ] On Anvil, a mined transaction that a reorganization drops is sent again, also when a later one is open, and a
   reverted one is closed.
+- [ ] On Anvil, a round is not opened twice when a `superseded` transaction is mined after a reorganization.
 - [ ] On Anvil, a restarted worker recovers from `transaction_stuck`.
 - [ ] A worker that has lost the lease cannot store or broadcast a new transaction.
 - [ ] Without wallet keys the worker reads events and sends nothing. With only one key it does not start.

@@ -1,4 +1,4 @@
-import type { Attempt, ClosedTransaction } from "../domain/transaction";
+import type { Attempt, ClosedTransaction, Hex } from "../domain/transaction";
 
 /** The stored transactions of one wallet. */
 export type TransactionStore = {
@@ -7,6 +7,10 @@ export type TransactionStore = {
    * open. Then these are the attempts with the lowest nonce, because the others cannot be mined before it.
    */
   openAttempts: () => Attempt[];
+  /** The hashes of every attempt to do this action with another nonce, whatever became of it. */
+  otherAttempts: (actionKey: string, nonce: number) => Hex[];
+  /** What the transaction with this nonce does, if it is ours. */
+  actionOf: (nonce: number) => string | undefined;
   /** The last nonce that is known to be used, and the last known block with a transaction of this wallet, or 0. */
   lastUsed: () => { nonce: number; blockNumber: bigint } | undefined;
   /**

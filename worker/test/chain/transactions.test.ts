@@ -307,6 +307,57 @@ it("goes on after somebody else used the nonce of its transaction", async () => 
   expect(await roundCount()).toBe(1n);
 });
 
+it("does not open a second round when a superseded transaction is mined after a reorganization", async () => {
+  const before = await local.client.snapshot();
+  network = "loses transactions";
+  const step = startWorker(openMissingRound);
+  await step();
+  const superseded = broadcasts[0] ?? "0x";
+  await local.client.sendTransaction({ to: relayer.address, value: 1n });
+  network = "works";
+  await step();
+  await passTime(61_000);
+  await step();
+  await step();
+  expect(states()).toEqual(["superseded", "succeeded"]);
+
+  await local.client.revert({ id: before });
+  await local.client.sendRawTransaction({ serializedTransaction: superseded });
+  await local.client.mine({ blocks: 10 });
+  expect(await roundCount()).toBe(1n);
+  const sent = broadcasts.length;
+  for (let i = 0; i < 4; i++) {
+    await passTime(61_000);
+    await step();
+  }
+  expect(await roundCount()).toBe(1n);
+  expect(broadcasts).toHaveLength(sent);
+  expect(problems).toContain("nonce_gap");
+});
+
+it("delays a call that the node cannot run, and goes on with the next one", async () => {
+  // Code that is only an invalid opcode fails without a revert.
+  const broken: Hex = "0x00000000000000000000000000000000000000fe";
+  await local.client.setCode({ address: broken, bytecode: "0xfe" });
+  const round = openRound(Math.floor(now() / 1000) + 7200);
+  const invalid: Action = { ...round, key: "invalid", call: { to: broken, data: "0x", value: 0n } };
+  const step = startWorker(async ({ isDelayed }) => (isDelayed("invalid") ? round : invalid));
+  await step();
+  await step();
+
+  expect(events[0]).toMatch(/^rejected before sending: /);
+  expect(await roundCount()).toBe(1n);
+});
+
+it("reports a wallet that cannot pay the value of a call", async () => {
+  const { call } = openRound(0);
+  const action = { key: "a", call: { ...call, value: 10n ** 30n }, doneErrors: [], urgent: false };
+  await startWorker(async () => action)();
+
+  expect(problems).toEqual(new Set(["gas_empty"]));
+  expect(broadcasts).toEqual([]);
+});
+
 it("names the error of the contract and broadcasts nothing", async () => {
   const past = Math.floor(now() / 1000) - 60;
   await startWorker(async () => openRound(past))();

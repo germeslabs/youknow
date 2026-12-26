@@ -330,6 +330,84 @@ it("leaves a dropped nonce to a person when it was superseded", async () => {
   expect(problems()).toEqual([]);
 });
 
+it("sends dropped transactions again one after another, and nothing without the lease", async () => {
+  const step = createStep();
+  await step();
+  actions = [action("b")];
+  await step();
+  actions = [];
+  node.used = 0;
+  node.receipts.clear();
+  leaseHeld = false;
+  await run(step, 80_000);
+  expect(rows()).toEqual(["a 0 succeeded", "b 1 succeeded"]);
+  expect(node.broadcasts).toHaveLength(2);
+
+  leaseHeld = true;
+  await run(step, 80_000);
+  expect(rows()).toEqual(["a 0 succeeded", "b 1 succeeded"]);
+  expect(node.used).toBe(2);
+  expect(node.broadcasts.slice(2)).toEqual(node.broadcasts.slice(0, 2));
+});
+
+it("does not send an open transaction again when its action was done with another nonce", async () => {
+  node.mines = false;
+  const step = createStep();
+  await step();
+  const first = node.broadcasts[0] ?? "0x";
+  node.used = 1;
+  await run(step, 62_000);
+  await step();
+  expect(rows()).toEqual(["a 0 superseded", "a 1 open"]);
+
+  // The chain dropped the foreign transaction and mined ours, which was public all the time.
+  node.used = 0;
+  node.mine(first);
+  const before = node.broadcasts.length;
+  await run(step, 200_000);
+  expect(node.broadcasts).toHaveLength(before);
+  expect([...reported]).toContain("nonce_gap 0xaa nonce 1");
+});
+
+it("starts a one-minute wait again when the count was right in between", async () => {
+  const step = createStep();
+  await step();
+  actions = [];
+  node.used = 0;
+  await run(step, 40_000);
+  node.used = 1;
+  await run(step, 2_000);
+  node.used = 0;
+  await run(step, 40_000);
+  expect(rows()).toEqual(["a 0 succeeded"]);
+});
+
+it("lets other actions go on when the wallet cannot pay for one", async () => {
+  actions = [action("a"), action("b")];
+  vi.spyOn(node.chain, "simulate").mockImplementation(async (call) =>
+    call.data === "0xa" ? { unfunded: true } : { gas: 100n },
+  );
+  const step = createStep();
+  await step();
+  expect(problems()).toEqual(["gas_empty"]);
+  await step();
+  expect(rows()).toEqual(["b 0 succeeded"]);
+});
+
+it("keeps the slow retries of an action that is not urgent when it reverts in a later step", async () => {
+  node.mines = false;
+  const step = createStep();
+  for (let nonce = 0; nonce < 3; nonce++) {
+    await run(step, 11_000);
+    node.mine(node.broadcasts.at(-1) ?? "0x", false);
+    const sent = node.broadcasts.length;
+    await run(step, 5_000 * 2 ** nonce - 2_000);
+    expect(node.broadcasts).toHaveLength(sent);
+    await run(step, 4_000);
+  }
+  expect(problems()).toEqual(["action_failing"]);
+});
+
 it("does not repeat a dropped transaction whose action was sent again later", async () => {
   vi.spyOn(node.chain, "broadcast").mockImplementationOnce(async (bytes) =>
     node.mine(bytes, false),
@@ -358,7 +436,11 @@ it("first repeats the dropped transaction when a later one is already open", asy
   node.receipts.clear();
   await run(step, 80_000);
   expect(rows()).toEqual(["a 0 open", "b 1 open"]);
-  expect(hooks.onReopened).toHaveBeenCalledExactlyOnceWith({ nonce: 0, actionKey: "a" });
+  expect(hooks.onReopened).toHaveBeenCalledExactlyOnceWith({
+    nonce: 0,
+    actionKey: "a",
+    previousOutcome: "succeeded",
+  });
   expect(node.broadcasts.at(-1)).toMatch(/^0x0_/);
 
   // Raising the fee of the first one is allowed although the second one is open.
