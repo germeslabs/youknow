@@ -302,10 +302,14 @@ not closed, the worker opens nothing else.
    again. If it is true, rule 3 applies. Otherwise the payment becomes `failed` only if this simulation is rejected too.
    Meanwhile other payments go on. Node errors and timeouts are not rejections, and the worker tries again. A `sent`
    payment never becomes `failed` because of a rejected simulation: an earlier attempt may still be mined. Its nonce
-   must be used first. If the transaction reverted or was `superseded`, and `accounted` is false, the payment goes back
-   to `queued`.
+   must be used first. After a revert or `superseded` the worker reads `accounted`. If it is true, rule 3 applies. If it
+   is false, the payment goes back to `queued`, but after three reverts (*proposed*) it becomes `failed`, reason
+   `reverted`: a payment that passes the simulation and reverts on chain would otherwise burn the relayer's gas until
+   the round starts.
 5. A payment nobody could submit in time becomes `failed` when `validBefore` has passed. For a `sent` payment,
-   `accounted` must also be false at a block after that moment. No answer from the node never means `failed`.
+   `accounted` must also be false at a block after that moment. No answer from the node never means `failed`. This rule
+   does not wait for the nonce to be used. The row in `transactions` stays open and is finished as in section 4, and a
+   revert after that moment does not change the payment.
 6. The row in `transactions` and the state of its payment change in one database transaction, when the bytes are stored
    and when the result is known.
 7. A rejected payment takes no money. But until `validBefore` anyone who has the authorization can submit it to USDC
@@ -457,7 +461,7 @@ Rules:
 | `price_unclear` | The void delay has passed, and Hermes returns neither the old nor a current price | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
 | `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet |
 | `events_behind`, `rpc_behind` | More than a minute behind | Check the node, switch the URL |
-| `payment_intercepted` | Section 5 | Stop the worker, check the transaction, call `returnIntercepted` |
+| `payment_intercepted` | Section 5 | Check the transaction first. Only if the money arrived on the contract, stop the worker and call `returnIntercepted` |
 | `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
 | `action_failing`, `claim_blocked` | The same action keeps failing | Look at the log |
