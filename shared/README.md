@@ -14,11 +14,10 @@ need the old one.
 deployment adds a row with `chainId`, `market`, `abi` (its version), `deployBlock`, `usdc` and `priceSource`. While the list is empty, the worker
 reads nothing.
 
-Planned contents:
+`src/` also has the forecast hash, the text a buyer signs, the phase of a round and the state of an entry, and the price
+feeds. The tests check the first two against the reference examples of the specifications.
 
-- `feeds.json`, `rounds.json`, `sellers.json`: price feeds, round timing, test sellers
-- `src/`: envelope hash, signature text, round phases, seller metrics
-- `test/`: reference examples as tests
+Planned: round templates, names of test sellers, seller numbers.
 
 Import it as `@youknow/shared`. Next.js and the worker's bundler compile the TypeScript source directly, so there is no build step.
 No keys, pages or database queries here. Do not confuse it with `app/src/shared`, which holds UI primitives.
