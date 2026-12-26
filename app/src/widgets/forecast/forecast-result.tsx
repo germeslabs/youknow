@@ -1,19 +1,15 @@
 import {
 	answerOf,
-	type BuyerEnding,
-	buyerEnding,
 	buyerPayout,
 	type DealFacts,
-	depositFor,
+	type Ending,
+	endingOf,
 	formatExactUsdc,
 	formatSignedUsdc,
 	formatUsdc,
 	isUnderCent,
 	returnLimits,
-	type SellerEnding,
-	sellerEnding,
 	sellerGain,
-	sellerPayout,
 } from "#/features/forecast";
 import type { Asset } from "#/features/product-display";
 import { LargeBanknote, type NoteCoupon } from "#/widgets/banknotes";
@@ -30,258 +26,198 @@ import {
 	forecastQuestion,
 } from "./forecast-layout";
 import { noteFace, type OpenedCall } from "./forecast-note";
-import { pillStyles, resultText } from "./result-text";
+import { pillStyles, type ResultText, resultText } from "./result-text";
 
 type FinishedCall = OpenedCall & { endedHigher: boolean };
 export type ForecastResultProps = {
-	side: "buyer" | "visitor" | "seller";
-	/** Calls stay null until the public reveal. Assets are public even in a cancelled round. */
+	/** Calls stay null until the public reveal. */
 	facts: Omit<DealFacts, "calls"> & { calls: readonly FinishedCall[] | null };
-	assets?: readonly Asset[];
+	/** Public even in a cancelled round. */
+	assets: readonly Asset[];
 	round?: number;
 	seller: { address: string; name?: string };
 	price: bigint;
+	/** Whether anybody bought a copy. */
 	sold: number;
-	copies: number;
 	starts: string;
 	ends: string;
 	revealDeadline: string;
 	voidAfter: string;
-	claim?: { claimed: boolean; amount: bigint | null; transactionUrl?: string };
+	/** The payment on the block explorer. */
+	transactionUrl?: string;
 	onOtherSellers: () => void;
 	onSameSeller: () => void;
-	onMakeForecast: () => void;
-	onDeals: () => void;
-	onFinishedRounds?: () => void;
+	onFinishedRounds: () => void;
 };
 
+/** One copy: what it cost, what came back, and what the buyer won. Negative when the seller earned. */
 type Settlement = {
-	ending: BuyerEnding | SellerEnding;
-	paid: bigint;
+	ending: Ending;
+	price: bigint;
 	back: bigint;
 	change: bigint;
 };
 
-function settlement({
-	side,
-	price,
-	copies,
-	sold,
-	facts,
-}: ForecastResultProps): Settlement | null {
-	if (side === "seller") {
-		const ending = sellerEnding(facts, price, sold);
-		return (
-			ending && {
-				ending,
-				paid: depositFor(price, copies),
-				back: sellerPayout(facts, price, { sold, copies }),
-				change: sellerGain(facts, price, sold),
-			}
-		);
-	}
-	const ending = buyerEnding(facts);
-	const back = buyerPayout(facts, price);
-	return (
-		ending && {
-			ending,
-			paid: price,
-			back,
-			change: -sellerGain(facts, price, 1),
-		}
-	);
-}
-
-function coupons(
-	{ paid, back, change }: Settlement,
-	own: boolean,
-): NoteCoupon[] {
+function coupons({ price, back, change }: Settlement): NoteCoupon[] {
 	const gain = change > 0n && !isUnderCent(change);
 	const first = {
-		label: gain ? (own ? "Deposit, back" : "Price, back") : "Came back",
-		value: gain ? formatExactUsdc(paid) : formatUsdc(back),
+		label: gain ? "Price, back" : "Came back",
+		value: gain ? formatExactUsdc(price) : formatUsdc(back),
 		unit: "USDC",
 	};
 	if (isUnderCent(change)) return [first];
 	return [
 		first,
 		{
-			label: gain
-				? own
-					? "Earned"
-					: "From the deposit"
-				: own
-					? "To the buyers"
-					: "To the seller",
+			label: gain ? "From the deposit" : "To the seller",
 			value: gain ? formatSignedUsdc(change) : formatUsdc(change),
 			unit: "USDC",
 		},
 	];
 }
 
-function history(
-	props: ForecastResultProps,
-	result: Settlement,
-	waiting: boolean,
-): ForecastStep[] {
-	const { side, starts, ends, sold, copies, price, facts } = props;
-	const { ending, paid, back, change } = result;
-	const own = side === "seller",
-		visitor = side === "visitor";
-	const seller = props.seller.name ?? "The seller";
-	if (waiting) {
-		const revealedPrice = facts.settledAt !== null;
-		return [
-			[ends, "The round ended", "Nobody can buy or change anything."],
-			[
-				"Now",
-				revealedPrice ? "Waiting for the forecast" : "We wait for the price",
-				revealedPrice
-					? "The end price is in. The forecast is still sealed."
-					: "The first Pyth price after the end counts.",
-			],
-			[
-				"Then",
-				"The money comes",
-				visitor
-					? "Buyers get their money in their wallets."
-					: "It goes to your wallet automatically.",
-			],
-		];
-	}
-	const who = visitor ? "Buyers" : "You";
-	const first: ForecastStep = own
-		? [
-				`Before ${starts}`,
-				"You sealed a forecast",
-				`${copies} ${copies === 1 ? "copy" : "copies"} on sale for ${formatExactUsdc(price)} USDC each. You put in ${formatExactUsdc(paid)} USDC.`,
-			]
-		: [
-				`Before ${starts}`,
-				`${who} paid ${formatExactUsdc(price)}`,
-				`${seller} sealed the forecast and left a deposit.`,
-			];
-	const answers = facts.calls
-		?.map(({ asset, probability }) => {
-			const answer = answerOf(probability);
-			return answer
-				? `${asset.symbol} ${answer.rises ? "will" : "won’t"} rise, ${answer.sure}% sure.`
-				: `${asset.symbol} was skipped.`;
-		})
-		.join(" ");
-	const second: ForecastStep =
-		ending === "nobodyBought"
-			? [starts, "Nobody bought it", "There was nothing to win or lose."]
-			: ending === "neverOpened"
-				? [
-						starts,
-						"The forecast stayed sealed",
-						own
-							? "Your answers never became public."
-							: `${seller} never made the answers public.`,
-					]
-				: [
-						starts,
-						own
-							? `${sold} ${sold === 1 ? "buyer" : "buyers"} bought it`
-							: `${who} could read the answers`,
-						answers ?? "Only buyers could open their copy.",
-					];
-	const movement =
-		facts.calls
-			?.map(({ asset, change }) =>
-				change === undefined
-					? ""
-					: `${asset.symbol} ${Number(change) === 0 ? "stayed flat" : Number(change) > 0 ? `rose ${change}%` : `fell ${change.slice(1)}%`}. `,
-			)
-			.join("") ?? "";
-	const amount = formatUsdc(change);
-	const final: ForecastStep =
-		ending === "cancelled"
-			? [
-					ends,
-					"There was no end price",
-					"Pyth published no price in six hours. Everyone got their money back.",
-				]
-			: isUnderCent(change)
-				? [
-						ends,
-						own ? "The deposit came back" : "The price came back",
-						"Nobody won or lost.",
-					]
-				: own
-					? [
-							ends,
-							change > 0n ? "You earned money" : "The buyers were paid",
-							change > 0n
-								? `${amount} USDC came from the buyers. Your deposit came back.`
-								: `${amount} USDC went to the buyers from your deposit.`,
-						]
-					: [
-							ends,
-							change > 0n
-								? `${who} got ${formatUsdc(back)} back`
-								: `${seller} earned ${amount}`,
-							`${ending === "neverOpened" ? "A hidden forecast counts as the worst one. " : movement}${change > 0n ? `${amount} came from the seller’s deposit.` : `The other ${formatUsdc(back)} came back.`}`,
-						];
-	return [first, second, final];
+function waitingSteps({ ends, facts }: ForecastResultProps): ForecastStep[] {
+	const hasPrice = facts.settledAt !== null;
+	return [
+		[ends, "The round ended", "Nobody can buy or change anything."],
+		[
+			"Now",
+			hasPrice ? "Waiting for the forecast" : "We wait for the price",
+			hasPrice
+				? "The end price is in. The forecast is still sealed."
+				: "The first Pyth price after the end counts.",
+		],
+		[
+			"Then",
+			"The money goes out",
+			"To the buyers and to the seller, straight to their wallets.",
+		],
+	];
 }
 
-function Money({
+function saidAbout({ asset, probability }: FinishedCall) {
+	const answer = answerOf(probability);
+	return answer
+		? `${asset.symbol} ${answer.rises ? "will" : "won’t"} rise, ${answer.sure}% sure.`
+		: `No side for ${asset.symbol}.`;
+}
+
+function moved({ asset, change }: FinishedCall) {
+	if (change === undefined) return "";
+	const value = Number(change);
+	return `${asset.symbol} ${value === 0 ? "stayed flat" : value > 0 ? `rose ${change}%` : `fell ${change.replace(/^[-−]/, "")}%`}. `;
+}
+
+/** How the money moved. A forecast that was never opened is settled only when the time to open it is over. */
+function lastStep(
+	{ ends, revealDeadline, facts, sold }: ForecastResultProps,
+	{ ending, price, back, change }: Settlement,
+	seller: string,
+): ForecastStep {
+	if (ending === "cancelled")
+		return [
+			ends,
+			"There was no price",
+			"Pyth published none in six hours, so everybody got their money back.",
+		];
+	const when = ending === "neverOpened" ? revealDeadline : ends;
+	const hidden = ending === "neverOpened";
+	if (isUnderCent(change))
+		return [when, "The price came back", "Nobody won or lost."];
+	const reason = hidden
+		? `${seller} did not open it for everybody, so it counts as the worst one. `
+		: (facts.calls ?? []).map(moved).join("");
+	const amount = formatUsdc(change);
+	if (sold === 0)
+		return [
+			when,
+			change > 0n
+				? `A buyer would have got ${formatUsdc(back)}`
+				: `A copy would have earned ${amount}`,
+			reason,
+		];
+	return change > 0n
+		? [
+				when,
+				`Buyers got ${formatUsdc(back)} back`,
+				`${reason}${formatExactUsdc(price)} was the price, ${amount} came from the seller’s deposit.`,
+			]
+		: [
+				when,
+				`${seller} earned ${amount}`,
+				`${reason}The other ${formatUsdc(back)} came back.`,
+			];
+}
+
+function finishedSteps(
+	props: ForecastResultProps,
+	result: Settlement,
+	seller: string,
+): ForecastStep[] {
+	const { starts, sold, facts } = props;
+	const price = formatExactUsdc(result.price);
+	return [
+		sold === 0
+			? [`Before ${starts}`, `A copy cost ${price}`, "Nobody bought one."]
+			: [
+					`Before ${starts}`,
+					`Buyers paid ${price}`,
+					`${seller} had sealed the answers and left a deposit.`,
+				],
+		facts.calls && sold > 0
+			? [
+					starts,
+					"Buyers read the answers",
+					facts.calls.map(saidAbout).join(" "),
+				]
+			: [
+					starts,
+					"The round started",
+					facts.calls
+						? facts.calls.map(saidAbout).join(" ")
+						: "Only buyers could open a copy. Nobody else could see the answers.",
+				],
+		lastStep(props, result, seller),
+	];
+}
+
+function OneCopy({
 	props,
-	result,
+	result: { ending, price, back, change },
 	waiting,
 }: {
 	props: ForecastResultProps;
 	result: Settlement;
 	waiting: boolean;
 }) {
-	const { side, seller, claim, onMakeForecast, onOtherSellers, onSameSeller } =
-		props;
-	const { ending, paid, back, change } = result;
-	const own = side === "seller",
-		visitor = side === "visitor";
+	const { seller, transactionUrl, onOtherSellers, onSameSeller } = props;
 	const items = [
 		{
-			label: own ? "Deposit" : waiting && !visitor ? "You paid" : "Price",
-			value: `${formatExactUsdc(paid)} USDC`,
+			label: waiting ? "Price of a copy" : "Price",
+			value: `${formatExactUsdc(price)} USDC`,
 		},
 	];
 	if (!waiting) {
-		items.push(
-			{ label: "Came back", value: `${formatUsdc(back)} USDC` },
-			{
-				label:
-					own || isUnderCent(change)
-						? "Result"
-						: change > 0n
-							? "Extra from the deposit"
-							: "The seller earned",
-				value: `${own ? formatSignedUsdc(change) : formatUsdc(change)} USDC`,
-			},
-		);
+		items.push({ label: "Came back", value: `${formatUsdc(back)} USDC` });
+		if (!isUnderCent(change))
+			items.push({
+				label: change > 0n ? "Extra from the deposit" : "The seller earned",
+				value: `${formatUsdc(change)} USDC`,
+			});
 	}
 	return (
 		<Card>
-			<Heading level={3}>{visitor ? "One copy" : "Your money"}</Heading>
+			<Heading level={3}>One copy</Heading>
 			<KeyValueList items={items} />
-			{!waiting && !visitor && claim && (
-				<p className="text-sm">
-					{formatUsdc(claim.amount ?? back)} USDC is{" "}
-					{claim.claimed ? "in your wallet" : "on its way to your wallet"}
-				</p>
-			)}
-			{waiting || (!own && (ending === "wrong" || ending === "neverOpened")) ? (
+			{waiting || ending === "wrong" || ending === "neverOpened" ? (
 				<Button onClick={onOtherSellers}>See what’s on sale</Button>
-			) : own ? (
-				<Button onClick={onMakeForecast}>Make the next forecast</Button>
 			) : (
 				<Button onClick={onSameSeller}>
 					Next forecast from {seller.name ?? "this seller"}
 				</Button>
 			)}
-			{!waiting && !visitor && claim?.claimed && claim.transactionUrl && (
-				<Link href={claim.transactionUrl} className="text-sm">
+			{!waiting && transactionUrl && (
+				<Link href={transactionUrl} className="text-sm">
 					See the payment on Base Sepolia
 				</Link>
 			)}
@@ -289,18 +225,32 @@ function Money({
 	);
 }
 
+function markOf(status: ResultText["status"]) {
+	return {
+		win: "✕",
+		half: "◐",
+		paid: "✓",
+		never: "▣",
+		cancelled: "⊘",
+		waiting: "◷",
+	}[status];
+}
+
+/** A round that is over, as everybody sees it: what the seller said and what became of one copy. */
 export function ForecastResult(props: ForecastResultProps) {
-	const result = settlement(props);
-	if (!result) return null;
-	const { side, facts, seller, price, starts, ends } = props;
-	const { ending, change } = result;
-	const own = side === "seller",
-		visitor = side === "visitor";
-	const assets = props.assets ?? facts.calls?.map((call) => call.asset) ?? [];
+	const { facts, assets, seller, price, starts, ends } = props;
+	const ending = endingOf(facts);
+	if (!ending) return null;
+	const result: Settlement = {
+		ending,
+		price,
+		back: buyerPayout(facts, price),
+		change: -sellerGain(facts, price),
+	};
+	const name = seller.name ?? "The seller";
 	const text = resultText(ending, {
 		...props,
-		...result,
-		seller: seller.name ?? "The seller",
+		seller: name,
 		calls: facts.calls,
 		mostBack: returnLimits(price).neverOpened,
 		question: forecastQuestion(assets, starts, ends),
@@ -308,26 +258,15 @@ export function ForecastResult(props: ForecastResultProps) {
 	const waiting = text.status === "waiting";
 	const steps = (
 		<ForecastSteps
-			steps={history(props, result, waiting)}
+			steps={waiting ? waitingSteps(props) : finishedSteps(props, result, name)}
 			current={waiting ? 1 : 3}
 		/>
 	);
 	const note = {
 		address: seller.address,
-		coupons: coupons(result, own),
-		torn: !isUnderCent(change) && (own ? change < 0n : change > 0n),
+		coupons: coupons(result),
+		torn: !isUnderCent(result.change) && result.change > 0n,
 	};
-	const mark = waiting
-		? "◷"
-		: ending === "neverOpened"
-			? "▣"
-			: text.status === "cancelled"
-				? "⊘"
-				: text.status === "half"
-					? "◐"
-					: text.status === "win" || text.status === "lose"
-						? "✕"
-						: "✓";
 	return (
 		<section
 			aria-label={text.label}
@@ -338,14 +277,9 @@ export function ForecastResult(props: ForecastResultProps) {
 					variant="link"
 					size="sm"
 					className="px-0"
-					onClick={
-						visitor
-							? (props.onFinishedRounds ?? props.onOtherSellers)
-							: props.onDeals
-					}
+					onClick={props.onFinishedRounds}
 				>
-					<span aria-hidden="true">←</span>
-					{visitor ? "Finished rounds" : "My deals"}
+					<span aria-hidden="true">←</span> Finished rounds
 				</Button>
 				<p
 					className={cn(
@@ -353,7 +287,7 @@ export function ForecastResult(props: ForecastResultProps) {
 						pillStyles[text.status],
 					)}
 				>
-					<span aria-hidden="true">{mark}</span>
+					<span aria-hidden="true">{markOf(text.status)}</span>
 					{text.label}
 				</p>
 				<Heading level={3} size="lg">
@@ -365,9 +299,7 @@ export function ForecastResult(props: ForecastResultProps) {
 				main={
 					waiting ? (
 						steps
-					) : ending === "cancelled" ? (
-						<LargeBanknote {...note} state="cancelled" assets={assets} />
-					) : facts.calls && ending !== "neverOpened" ? (
+					) : facts.calls && ending !== "cancelled" ? (
 						<LargeBanknote
 							{...note}
 							state="opened"
@@ -376,13 +308,13 @@ export function ForecastResult(props: ForecastResultProps) {
 					) : (
 						<LargeBanknote
 							{...note}
-							state={ending === "neverOpened" ? "never" : "sealed"}
+							state={ending === "cancelled" ? "cancelled" : "never"}
 							assets={assets}
 						/>
 					)
 				}
 				more={waiting ? null : steps}
-				side={<Money props={props} result={result} waiting={waiting} />}
+				side={<OneCopy props={props} result={result} waiting={waiting} />}
 			/>
 		</section>
 	);

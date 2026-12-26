@@ -7,11 +7,9 @@ import {
 	activeFilters,
 	clearFilters,
 	type FilterKey,
-	type FilterOptions,
 	type MarketFilters,
 	withoutFilter,
 } from "../domain/filters";
-import { GOOD_PERCENT } from "../domain/records";
 
 function nameOf(key: FilterKey, filters: MarketFilters): string {
 	switch (key) {
@@ -19,10 +17,6 @@ function nameOf(key: FilterKey, filters: MarketFilters): string {
 			return `“${filters.query.trim()}”`;
 		case "maxPrice":
 			return `Up to ${filters.maxPrice} USDC`;
-		case "goodRecord":
-			return `${GOOD_PERCENT}%+ right`;
-		case "boughtBefore":
-			return "Bought before";
 	}
 }
 
@@ -30,7 +24,6 @@ function nameOf(key: FilterKey, filters: MarketFilters): string {
 export function ActiveFilters({
 	filters,
 	onFiltersChange,
-	options,
 	found,
 	total,
 	noun = "forecasts",
@@ -38,7 +31,6 @@ export function ActiveFilters({
 }: {
 	filters: MarketFilters;
 	onFiltersChange: (filters: MarketFilters) => void;
-	options: FilterOptions;
 	found: number;
 	total: number;
 	noun?: string;
@@ -47,7 +39,7 @@ export function ActiveFilters({
 }) {
 	const own = useRef<HTMLParagraphElement>(null);
 	const count = countRef ?? own;
-	const active = activeFilters(filters, options);
+	const active = activeFilters(filters);
 	function change(next: MarketFilters) {
 		onFiltersChange(next);
 		// The pressed button goes away. Without this the keyboard would start again from the top of the page.

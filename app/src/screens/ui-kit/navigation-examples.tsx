@@ -13,12 +13,9 @@ import { Text } from "@/components/ui/text";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { Example } from "./example";
 
-const sections: { name: string; short: string; icon: IconName }[] = [
-	{ name: "Market", short: "Market", icon: "market" },
-	{ name: "Sellers", short: "Sellers", icon: "sellers" },
-	{ name: "Make a forecast", short: "Forecast", icon: "forecast" },
-	{ name: "Agent", short: "Agent", icon: "agent" },
-	{ name: "My deals", short: "My deals", icon: "deals" },
+const sections: { name: string; icon: IconName }[] = [
+	{ name: "Market", icon: "market" },
+	{ name: "Sellers", icon: "sellers" },
 ];
 
 const events = [
@@ -27,14 +24,6 @@ const events = [
 	{ title: "The price is taken", time: "14:55", text: "" },
 	{ title: "The money comes back", time: "after 14:55", text: "" },
 ];
-
-function Count() {
-	return (
-		<span className="block min-w-5 rounded-[10px] bg-ink px-1.5 text-center text-xs leading-5 font-semibold text-white">
-			1<span className="sr-only"> active deal</span>
-		</span>
-	);
-}
 
 function NavigationExamples({ inline = false }: { inline?: boolean }) {
 	const [section, setSection] = useState("Market");
@@ -51,17 +40,16 @@ function NavigationExamples({ inline = false }: { inline?: boolean }) {
 			aria-label={inline ? "Mobile sections" : "Sections"}
 			className={inline ? "static pb-0" : undefined}
 		>
-			{sections.map(({ name, short, icon }) => (
+			{sections.map(({ name, icon }) => (
 				<NavItem
 					key={name}
 					variant="stacked"
 					href="#sections"
 					icon={<Icon name={icon} />}
 					current={section === name}
-					badge={name === "My deals" ? <Count /> : undefined}
 					onClick={open(name)}
 				>
-					{short}
+					{name}
 				</NavItem>
 			))}
 		</BottomNavigation>
@@ -79,7 +67,6 @@ function NavigationExamples({ inline = false }: { inline?: boolean }) {
 							key={name}
 							href="#sections"
 							current={section === name}
-							badge={name === "My deals" ? <Count /> : undefined}
 							onClick={open(name)}
 						>
 							{name}

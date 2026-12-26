@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
 	BanknoteNumeral,
@@ -8,7 +7,6 @@ import {
 } from "./artwork";
 import { NOTE, paperFor } from "./press";
 
-export type { Paper } from "./artwork";
 export {
 	BanknoteNumeral,
 	BanknotePattern,
@@ -19,7 +17,6 @@ export {
 export { Rim } from "./large-artwork";
 export {
 	LargeBanknote,
-	type LargeBanknoteProps,
 	type NoteCoupon,
 	type NoteFace,
 } from "./large-banknote";
@@ -254,49 +251,5 @@ export function BanknoteFan({
 				</li>
 			))}
 		</ol>
-	);
-}
-
-const backgrounds = {
-	win: "bg-good text-white",
-	half: "bg-[#9cd9c3]",
-	paid: "bg-lilac",
-	never: "bg-coral",
-	cancelled: "bg-line",
-	waiting: "bg-sand",
-	earn: "bg-good text-white",
-	lose: "bg-lilac",
-};
-export function ResultBanner({
-	status,
-	label,
-	title,
-	description,
-	children,
-}: {
-	status: keyof typeof backgrounds;
-	label: string;
-	title: string;
-	description: string;
-	children: ReactNode;
-}) {
-	return (
-		<section
-			aria-label={label}
-			className={cn("@container rounded-lg text-ink", backgrounds[status])}
-		>
-			<div className="grid items-center gap-6 p-[4cqw] @[840px]:grid-cols-[1fr_46%]">
-				<div className="grid justify-items-start gap-4">
-					<span className="rounded-full border border-current px-3 py-1 font-semibold">
-						{label}
-					</span>
-					<h3 className={cn(amount, "text-[clamp(26px,6cqw,54px)]")}>
-						{title}
-					</h3>
-					<p>{description}</p>
-				</div>
-				<div className="min-w-0">{children}</div>
-			</div>
-		</section>
 	);
 }

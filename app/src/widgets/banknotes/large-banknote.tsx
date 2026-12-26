@@ -14,10 +14,10 @@ import { paperFor, type Tier } from "./press";
 
 export type NoteFace = {
 	asset: Asset;
-	/** Null for an unanswered coin or a skipped call. */
+	/** Null when the call has no side: the seller skipped the coin or was hardly sure. */
 	answer: { rises: boolean; sure: number } | null;
 	outcome?: "Right" | "Wrong";
-	/** Signed price change, including the percent sign, or a short note for the seller. */
+	/** Signed price change, including the percent sign. */
 	detail?: string;
 };
 
@@ -34,14 +34,13 @@ export type LargeBanknoteProps = {
 			assets: readonly Asset[];
 			faces?: never;
 	  }
-	| { state: "draft" | "opened"; faces: readonly NoteFace[]; assets?: never }
+	| { state: "opened"; faces: readonly NoteFace[]; assets?: never }
 );
 
 const names = {
 	sealed: "Sealed forecast",
 	never: "Never opened forecast",
 	cancelled: "Cancelled forecast",
-	draft: "Your forecast",
 	opened: "Opened forecast",
 };
 const coins: Record<string, string> = {
@@ -71,8 +70,7 @@ function Face({
 		sealed: "Up or not? Sealed",
 		never: "Never opened",
 		cancelled: "No end price",
-		draft: "No answer yet",
-		opened: "Skipped",
+		opened: "No side",
 	};
 	return (
 		<div className={styles.face} data-paper={paper} data-right={right}>

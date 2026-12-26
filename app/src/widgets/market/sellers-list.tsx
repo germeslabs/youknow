@@ -12,20 +12,17 @@ import { type FilterState, MarketList } from "./market-list";
 
 export type ListedSeller = {
 	address: string;
-	offer?: { assets: readonly Asset[]; price: bigint };
+	offer?: { assets: readonly Asset[]; price: bigint; copiesLeft: number };
 	record?: SellerRecord;
-	boughtBefore?: boolean;
 	href: string;
 };
 
-/** All sellers. Sorting by record is offered only when there are records. */
+/** All sellers, the cheapest offer first. Nobody is ranked by results: a short record says too little. */
 export function SellersList({
 	sellers,
-	knowsDeals = false,
 	...state
 }: FilterState & {
 	sellers: readonly ListedSeller[];
-	knowsDeals?: boolean;
 }) {
 	const records = sellers.some((seller) => seller.record !== undefined);
 	return (
@@ -37,12 +34,9 @@ export function SellersList({
 				seller: seller.address,
 				symbols: symbolsOf(seller.offer?.assets ?? []),
 				price: seller.offer?.price,
+				copiesLeft: seller.offer?.copiesLeft,
 			}))}
-			options={{
-				sorts: records ? ["record", "price"] : ["price"],
-				records,
-				boughtBefore: knowsDeals,
-			}}
+			sorts={["price"]}
 			noun="sellers"
 			label="Sellers"
 			empty={

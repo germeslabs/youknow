@@ -58,14 +58,14 @@ function FormControlExamples() {
 					<FormField label="Show first" disabled={disabled}>
 						<Select defaultValue="cheapest">
 							<option value="cheapest">Cheapest</option>
-							<option value="left">Most copies left</option>
-							<option value="best" disabled>
-								Best record, later
+							<option value="copies">Selling out</option>
+							<option value="new" disabled>
+								Newest, later
 							</option>
 						</Select>
 					</FormField>
-					<Checkbox hint="Over five rounds or more" disabled={disabled}>
-						Only sellers right in 55% of calls
+					<Checkbox hint="Up to 2 USDC for a copy" disabled={disabled}>
+						Only cheap forecasts
 					</Checkbox>
 				</div>
 			</Example>

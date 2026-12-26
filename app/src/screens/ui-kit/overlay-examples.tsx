@@ -26,7 +26,7 @@ const prices = ["Any", "Up to 1", "Up to 2", "Up to 5"];
 function OverlayExamples() {
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [price, setPrice] = useState("Any");
-	const [answer, setAnswer] = useState("No answer yet.");
+	const [answer, setAnswer] = useState("Nothing is discarded yet.");
 
 	return (
 		<div className="grid gap-5 md:grid-cols-2">
@@ -36,17 +36,17 @@ function OverlayExamples() {
 				</Text>
 				<Dialog>
 					<DialogTrigger asChild>
-						<Button variant="secondary">Choose a wallet</Button>
+						<Button variant="secondary">Choose an agent</Button>
 					</DialogTrigger>
 					<DialogContent
-						title="Choose a wallet"
-						description="You need it to buy or sell a forecast."
+						title="Choose an agent"
+						description="It buys and sells forecasts from its own wallet."
 					>
 						<Button variant="secondary" fullWidth>
-							Browser wallet
+							Claude Code
 						</Button>
 						<Button variant="secondary" fullWidth>
-							Phone wallet
+							Codex
 						</Button>
 						<DialogClose asChild>
 							<Button variant="link" size="sm">
@@ -61,10 +61,10 @@ function OverlayExamples() {
 					{answer}
 				</Text>
 				<ConfirmationDialog
-					trigger={<Button>Buy the forecast</Button>}
-					title="Buy Meridian’s forecast?"
-					description="You pay 5.00 USDC now. You can’t cancel it."
-					confirmLabel="Pay 5.00 USDC"
+					trigger={<Button>Discard the message</Button>}
+					title="Discard the message?"
+					description="What you wrote will be lost. You can’t get it back."
+					confirmLabel="Discard the message"
 					onConfirm={() => setAnswer("You said yes. This is only an example.")}
 					onCancel={() => setAnswer("You said no.")}
 				/>

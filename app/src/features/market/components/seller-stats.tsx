@@ -1,6 +1,14 @@
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
-import { ENOUGH_ROUNDS, type SellerRecord } from "../domain/records";
+import {
+	countRounds,
+	ENOUGH_ROUNDS,
+	type SellerRecord,
+} from "../domain/records";
+
+/** The same words wherever the number stands. */
+export const AVERAGE_SCORE_NOTE =
+	"Average score: what one forecast brought the seller on average, in percent of its price. All forecasts count the same, so it does not say who made money in total.";
 
 export function signedPercent(value: number): string {
 	const rounded = Math.round(value);
@@ -10,7 +18,8 @@ export function signedPercent(value: number): string {
 
 /** The figures of one seller. Do not render it when nobody counts them. */
 export function SellerStats({ record }: { record: SellerRecord }) {
-	if (record.rounds === 0)
+	const { rounds, calls, right, neverOpened, averageScore } = record;
+	if (rounds === 0)
 		return (
 			<Text tone="muted">
 				No finished forecasts yet. The first results appear here after the
@@ -22,20 +31,16 @@ export function SellerStats({ record }: { record: SellerRecord }) {
 			<StatGroup>
 				<Stat
 					label="Calls right"
-					value={
-						record.calls > 0 ? `${record.right} of ${record.calls}` : "None"
-					}
+					value={calls > 0 ? `${right} of ${calls}` : "None"}
 				/>
-				<Stat
-					label="Average score"
-					value={signedPercent(record.averageScore)}
-				/>
-				<Stat label="Never opened" value={record.neverOpened} />
+				<Stat label="Rounds" value={rounds} />
+				<Stat label="Never opened" value={neverOpened} />
+				<Stat label="Average score" value={signedPercent(averageScore)} />
 			</StatGroup>
 			<Text size="sm" tone="muted">
-				Score above zero: the seller earned money. Below zero: buyers did.
-				{record.rounds < ENOUGH_ROUNDS
-					? ` Only ${record.rounds} finished ${record.rounds === 1 ? "round" : "rounds"}, too few to judge.`
+				{AVERAGE_SCORE_NOTE}
+				{rounds < ENOUGH_ROUNDS
+					? ` Only ${countRounds(rounds)} so far, too few to judge.`
 					: ""}
 			</Text>
 		</div>

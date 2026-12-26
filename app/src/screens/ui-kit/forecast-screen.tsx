@@ -5,7 +5,7 @@ export function ForecastScreen() {
 	return (
 		<UiKitPage
 			title="Forecast"
-			description="Buy, sell and see how a deal ends. Invented data, nothing is signed or sent."
+			description="A forecast on sale, while its hour runs and when it is over. Invented data."
 		>
 			<ForecastExamples />
 		</UiKitPage>

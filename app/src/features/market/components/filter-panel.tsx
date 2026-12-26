@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { CounterBadge } from "@/components/ui/counter-badge";
 import { FormField } from "@/components/ui/form-field";
 import { Icon } from "@/components/ui/icon";
@@ -10,15 +9,13 @@ import { Popover } from "@/components/ui/popover";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
 	activeFilters,
-	type FilterOptions,
 	type MarketFilters,
 	type MarketSort,
+	priceLimit,
 	sortOf,
 } from "../domain/filters";
-import { ENOUGH_ROUNDS, GOOD_PERCENT } from "../domain/records";
 
 const sortNames: Record<MarketSort, string> = {
-	record: "Best",
 	price: "Cheapest",
 	copies: "Selling out",
 };
@@ -28,21 +25,20 @@ const prices = [null, 1, 2, 5];
 export function FilterPanel({
 	filters,
 	onFiltersChange,
-	options,
+	sorts,
 	found,
 	total,
 }: {
 	filters: MarketFilters;
 	onFiltersChange: (filters: MarketFilters) => void;
-	options: FilterOptions;
+	/** The orders that the data allows. */
+	sorts: readonly MarketSort[];
 	found: number;
 	total: number;
 }) {
 	const [open, setOpen] = useState(false);
-	const active = activeFilters(filters, options).filter(
-		(key) => key !== "query",
-	).length;
-	const sort = sortOf(filters, options);
+	const active = activeFilters(filters).filter((key) => key !== "query").length;
+	const sort = sortOf(filters, sorts);
 	return (
 		<Popover
 			title="Filters"
@@ -58,10 +54,10 @@ export function FilterPanel({
 				</Button>
 			}
 		>
-			{sort && options.sorts.length > 1 ? (
+			{sorts.length > 1 ? (
 				<FormField label="Show first">
 					<SegmentedControl
-						options={options.sorts.map((value) => ({
+						options={sorts.map((value) => ({
 							value,
 							label: sortNames[value],
 						}))}
@@ -78,7 +74,7 @@ export function FilterPanel({
 						value: String(price ?? "any"),
 						label: price === null ? "Any" : `Up to ${price}`,
 					}))}
-					value={String(filters.maxPrice ?? "any")}
+					value={String(priceLimit(filters) ?? "any")}
 					onValueChange={(value) =>
 						onFiltersChange({
 							...filters,
@@ -87,38 +83,6 @@ export function FilterPanel({
 					}
 				/>
 			</FormField>
-			{options.records || options.boughtBefore ? (
-				<div>
-					{options.records ? (
-						<Checkbox
-							checked={filters.goodRecord}
-							onChange={(event) =>
-								onFiltersChange({
-									...filters,
-									goodRecord: event.target.checked,
-								})
-							}
-							hint={`After ${ENOUGH_ROUNDS} rounds or more`}
-						>
-							{GOOD_PERCENT}%+ right
-						</Checkbox>
-					) : null}
-					{options.boughtBefore ? (
-						<Checkbox
-							checked={filters.boughtBefore}
-							onChange={(event) =>
-								onFiltersChange({
-									...filters,
-									boughtBefore: event.target.checked,
-								})
-							}
-							hint="Sellers from my deals"
-						>
-							Bought before
-						</Checkbox>
-					) : null}
-				</div>
-			) : null}
 			<Button onClick={() => setOpen(false)}>
 				Show {found} of {total}
 			</Button>

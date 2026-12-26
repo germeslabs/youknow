@@ -2,19 +2,19 @@ import {
 	type DealOutcome,
 	DealRow,
 	exactAmount,
+	hasSide,
 	resultAmounts,
 } from "#/features/market";
 import { type Asset, AssetPair } from "#/features/product-display";
 import { paperFor } from "#/widgets/banknotes";
 import { SectionHeader } from "@/components/ui/section-header";
-import { papers } from "./deal-note";
-import { totals } from "./totals";
+import { cn } from "@/lib/utils";
 
+type Call = { up: boolean; confidence: number; right: boolean };
 type Answer = {
 	symbol: string;
-	up: boolean;
-	confidence: number;
-	right: boolean;
+	/** Null when the seller skipped the coin. */
+	call: Call | null;
 };
 export type SellerResult = {
 	id: string;
@@ -35,19 +35,37 @@ const bands = [
 	[70, "65 to 74% sure"],
 	[80, "75% and more"],
 ] as const;
+const papers = {
+	0: "bg-[#e6eaf3]",
+	60: "bg-[#fbe7cb]",
+	70: "bg-[#e8e2fa]",
+	80: "bg-mint",
+};
 const hour = (row: SellerResult) => row.time.split(" to ")[0];
+const abs = (units: bigint) => (units < 0n ? -units : units);
+
+/** Only calls with a side in opened forecasts. A skipped coin and a call of 45% to 55% are neither right nor wrong. */
+function countedCalls(hours: readonly SellerResult[]) {
+	return hours.flatMap(({ outcome, answers = [] }) =>
+		typeof outcome === "string"
+			? []
+			: answers.flatMap(({ symbol, call }) =>
+					call && hasSide(call.confidence) ? [{ symbol, ...call }] : [],
+				),
+	);
+}
 
 function HourBars({ hours }: { hours: readonly SellerResult[] }) {
 	const bars = hours
 		.map((row) => ({
 			...resultAmounts(row.price, row.back),
+			gain: row.back - row.price,
 			id: row.id,
 			time: hour(row),
 		}))
 		.reverse();
-	const magnitude = (result: string) =>
-		Math.abs(Number(result.replace("−", "-")));
-	const max = Math.max(0.01, ...bars.map((bar) => magnitude(bar.result)));
+	let max = 1n;
+	for (const { gain } of bars) if (abs(gain) > max) max = abs(gain);
 	return (
 		<figure>
 			<div
@@ -57,7 +75,7 @@ function HourBars({ hours }: { hours: readonly SellerResult[] }) {
 					.join(", ")}
 				className="relative flex h-[104px] gap-1.5 px-0.5 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-ink"
 			>
-				{bars.map(({ id, time, result, sign }) => (
+				{bars.map(({ id, time, result, gain, sign }) => (
 					<span
 						key={id}
 						title={`${time}, ${result} USDC for a buyer`}
@@ -66,8 +84,11 @@ function HourBars({ hours }: { hours: readonly SellerResult[] }) {
 						<span
 							className={`absolute inset-x-0 rounded-xs ${sign > 0 ? "bottom-1/2 bg-good" : "top-1/2 bg-[#8b94b6]"}`}
 							style={{
+								// The exact amounts, so that rounding never draws a bar where nothing was won or paid.
 								height:
-									sign === 0 ? 0 : Math.max(2, (magnitude(result) / max) * 46),
+									sign === 0
+										? 0
+										: Math.max(2, Number((abs(gain) * 4600n) / max) / 100),
 							}}
 						/>
 					</span>
@@ -101,12 +122,17 @@ export function SellerHistory({
 	const hours = results.filter((row) => row.outcome !== "cancelled");
 	if (!hours.length)
 		return <p className="text-ink-soft">No finished forecasts yet.</p>;
-	const { paid, back, sign, result } = totals(
-		hours.map((row) => ({ paid: row.price, back: row.back })),
+	const paid = hours.reduce((sum, row) => sum + row.price, 0n);
+	const { back, sign, result } = resultAmounts(
+		paid,
+		hours.reduce((sum, row) => sum + row.back, 0n),
 	);
-	const calls = hours.flatMap((row) =>
-		row.outcome === "never-opened" ? [] : (row.answers ?? []),
-	);
+	const unopened = hours.filter((row) => row.outcome === "never-opened").length;
+	// A round without a single call says nothing about the seller.
+	const rounds = hours.filter(
+		({ outcome }) => typeof outcome === "string" || outcome.calls > 0,
+	).length;
+	const calls = countedCalls(hours);
 	const coins = [...new Set(calls.map((call) => call.symbol))];
 	return (
 		<div className="grid min-w-0 gap-9">
@@ -114,29 +140,33 @@ export function SellerHistory({
 				<SectionHeader level={3} title={`How good is ${name}?`} />
 				<dl className="grid grid-cols-2 gap-4 text-sm text-ink-soft md:grid-cols-[repeat(auto-fit,minmax(112px,1fr))]">
 					{coins.map((symbol) => {
-						const count = hours.filter((row) =>
-							row.assets.some((asset) => asset.symbol === symbol),
-						).length;
-						const right = calls.filter(
-							(call) => call.symbol === symbol && call.right,
-						).length;
+						const own = calls.filter((call) => call.symbol === symbol);
 						return (
 							<div key={symbol}>
 								<dt>Right about {symbol}</dt>
 								<dd className={`${figure} text-ink`}>
-									{right} of {count}
+									{own.filter((call) => call.right).length} of {own.length}
 								</dd>
 							</div>
 						);
 					})}
 					<div>
+						<dt>Rounds</dt>
+						<dd className={`${figure} text-ink`}>{rounds}</dd>
+					</div>
+					<div>
 						<dt>{sign < 0 ? "Cost of buying all" : "Won by buying all"}</dt>
-						<dd className={`${figure} text-ink`}>{result}</dd>
+						<dd className={`${figure} text-ink`}>
+							{result.replace(/^[+−]/, "")}
+						</dd>
 					</div>
 				</dl>
 				<p className="text-sm text-ink-soft">
-					Somebody who bought every forecast paid {paid} USDC and got {back}{" "}
-					back. The bars show each hour.
+					Somebody who bought every forecast paid {exactAmount(paid)} USDC and
+					got {back} back. The bars show each hour.
+					{unopened > 0
+						? ` ${unopened} of ${rounds} rounds never opened: no answers to count, but the buyers were paid.`
+						: null}
 				</p>
 				<HourBars hours={hours} />
 			</section>
@@ -145,7 +175,7 @@ export function SellerHistory({
 					<SectionHeader
 						level={3}
 						title={`Is ${name} right when it is sure?`}
-						description="The surer a wrong seller is, the more you get back."
+						description="The surer a wrong seller is, the more a buyer gets back."
 					/>
 					<dl className="grid grid-cols-3 gap-2">
 						{bands.map(([tier, label]) => {
@@ -194,21 +224,34 @@ function Answers({ outcome, answers }: SellerResult) {
 	}
 	return (
 		<span className="grid min-w-0 auto-cols-fr grid-flow-col gap-2 md:gap-3">
-			{answers?.map(({ symbol, confidence, right, up }) => (
-				<span
-					key={symbol}
-					className={`rounded-lg px-3 py-2 ${papers[paperFor(confidence)]}`}
-				>
-					<strong className="block font-semibold">
-						{symbol} {up ? "↑" : "↓"} {confidence}%
-					</strong>
-					<small
-						className={right ? "text-sm text-good" : "text-sm text-[#9a2b16]"}
+			{answers?.map(({ symbol, call }) => {
+				const counts = call !== null && hasSide(call.confidence);
+				return (
+					<span
+						key={symbol}
+						className={`rounded-lg px-3 py-2 ${papers[counts ? paperFor(call.confidence) : 0]}`}
 					>
-						{right ? "✓ Right" : "✕ Wrong"}
-					</small>
-				</span>
-			))}
+						<strong className="block font-semibold">
+							{symbol}
+							{call ? ` ${call.up ? "↑" : "↓"} ${call.confidence}%` : null}
+						</strong>
+						<small
+							className={cn(
+								"text-sm",
+								counts && (call.right ? "text-good" : "text-[#9a2b16]"),
+							)}
+						>
+							{counts
+								? call.right
+									? "✓ Right"
+									: "✕ Wrong"
+								: call
+									? "No side"
+									: "Skipped"}
+						</small>
+					</span>
+				);
+			})}
 		</span>
 	);
 }
@@ -235,12 +278,9 @@ export function EveryHour({
 								key={row.id}
 								title={row.time}
 								coins={<AssetPair assets={row.assets} />}
-								state={{
-									kind: "finished",
-									outcome: row.outcome,
-									paid: row.price,
-									back: row.back,
-								}}
+								outcome={row.outcome}
+								paid={row.price}
+								back={row.back}
 								href={row.href}
 							/>
 						);

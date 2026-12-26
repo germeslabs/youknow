@@ -2,23 +2,10 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { exactAmount, resultAmounts } from "../domain/amounts";
 import { MarketRow, RowFact } from "./market-row";
-import { RoundCountdown } from "./round-countdown";
 
 export type DealOutcome =
 	/** Only calls that had a side. */
 	{ calls: number; right: number } | "never-opened" | "cancelled";
-
-export type DealState =
-	| { kind: "waiting"; opensAt: number }
-	| { kind: "running"; endsAt: number }
-	| { kind: "counting" }
-	| {
-			kind: "finished";
-			outcome: DealOutcome;
-			/** The price of a copy, or the deposit of a seller. */
-			paid: bigint;
-			back: bigint;
-	  };
 
 function outcomeName(outcome: DealOutcome): string {
 	if (outcome === "never-opened") return "Never opened";
@@ -28,65 +15,14 @@ function outcomeName(outcome: DealOutcome): string {
 		: `${outcome.right} of ${outcome.calls} right`;
 }
 
-function End({ value, children }: { value: ReactNode; children: ReactNode }) {
-	return (
-		<>
-			<strong className="block text-[17px] font-semibold">{value}</strong>
-			<span className="text-sm text-ink-soft">{children}</span>
-		</>
-	);
-}
-
-function DealEnd({
-	state,
-	isDeposit,
-}: {
-	state: DealState;
-	isDeposit: boolean;
-}) {
-	switch (state.kind) {
-		case "waiting":
-			return (
-				<End value={<RoundCountdown until={state.opensAt} />}>
-					until it opens
-				</End>
-			);
-		case "running":
-			return (
-				<End value={<RoundCountdown until={state.endsAt} />}>
-					until the round ends
-				</End>
-			);
-		case "counting":
-			return <End value="Counting">the result comes soon</End>;
-		case "finished": {
-			const { back, result, sign } = resultAmounts(state.paid, state.back);
-			return (
-				<End
-					value={
-						<span
-							className={cn(sign > 0 && "text-good", sign < 0 && "text-bad")}
-						>
-							{result} USDC
-						</span>
-					}
-				>
-					{back} back of {exactAmount(state.paid)}
-					{isDeposit ? " deposit" : null}
-				</End>
-			);
-		}
-	}
-}
-
-/** One deal: in a finished round, on the page of a seller or in "My deals". */
+/** What one copy of a finished forecast brought: in a round, or on the page of a seller. */
 export function DealRow({
 	avatar,
 	title,
 	coins,
-	detail,
-	state,
-	isDeposit = false,
+	outcome,
+	paid,
+	back,
 	href,
 }: {
 	avatar?: ReactNode;
@@ -94,33 +30,36 @@ export function DealRow({
 	title: ReactNode;
 	/** The coins of the round. Every row names them. */
 	coins: ReactNode;
-	/** What else tells the deal apart, such as the time of the round. */
-	detail?: ReactNode;
-	state: DealState;
-	/** The own forecast of a seller: what was paid is the deposit. */
-	isDeposit?: boolean;
+	outcome: DealOutcome;
+	/** The price of a copy, and what came back to its buyer, in the units of USDC. */
+	paid: bigint;
+	back: bigint;
 	href: string;
 }) {
+	const shown = resultAmounts(paid, back);
 	return (
 		<MarketRow
 			avatar={avatar}
 			href={href}
 			title={title}
-			description={
+			description={coins}
+			facts={<RowFact value={outcomeName(outcome)} className="md:w-[170px]" />}
+			end={
 				<>
-					{coins}
-					{detail ? <>, {detail}</> : null}
+					<strong
+						className={cn(
+							"block text-[17px] font-semibold",
+							shown.sign > 0 && "text-good",
+							shown.sign < 0 && "text-bad",
+						)}
+					>
+						{shown.result} USDC
+					</strong>
+					<span className="text-sm text-ink-soft">
+						{shown.back} back of {exactAmount(paid)}
+					</span>
 				</>
 			}
-			facts={
-				state.kind === "finished" ? (
-					<RowFact
-						value={outcomeName(state.outcome)}
-						className="md:w-[170px]"
-					/>
-				) : null
-			}
-			end={<DealEnd state={state} isDeposit={isDeposit} />}
 		/>
 	);
 }

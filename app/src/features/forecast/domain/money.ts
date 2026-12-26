@@ -1,7 +1,5 @@
 import {
 	assetScore,
-	COLLATERAL_DEN,
-	COLLATERAL_NUM,
 	MAX_PROBABILITY,
 	SCORE_SCALE,
 	UNREVEALED_SCORE,
@@ -42,10 +40,6 @@ export function returnLimits(price: bigint) {
 		afterMiss: buyerReturn(price, assetScore(MAX_PROBABILITY, false)),
 		neverOpened: buyerReturn(price, UNREVEALED_SCORE),
 	};
-}
-
-export function depositFor(price: bigint, copies: number): bigint {
-	return (price * COLLATERAL_NUM * BigInt(copies)) / COLLATERAL_DEN;
 }
 
 export function usdc(whole: number): bigint {

@@ -1,13 +1,6 @@
 import { USDC_UNIT } from "./amounts";
-import {
-	compareRecords,
-	GOOD_PERCENT,
-	hasEnoughRounds,
-	type SellerRecord,
-	shareRight,
-} from "./records";
 
-export type MarketSort = "price" | "copies" | "record";
+export type MarketSort = "price" | "copies";
 
 /** Plain values only, so that a page can keep them in the address. */
 export type MarketFilters = {
@@ -15,47 +8,34 @@ export type MarketFilters = {
 	sort: MarketSort;
 	/** Whole USDC, or null for any price. */
 	maxPrice: number | null;
-	/** Only sellers with enough rounds and enough right calls. */
-	goodRecord: boolean;
-	/** Only sellers this person bought from. */
-	boughtBefore: boolean;
 };
 
 export const defaultFilters: MarketFilters = {
 	query: "",
 	sort: "price",
 	maxPrice: null,
-	goodRecord: false,
-	boughtBefore: false,
 };
 
-/** What the data allows to choose. A filter that is not offered is never applied, also when the address has it. */
-export type FilterOptions = {
-	sorts: readonly MarketSort[];
-	records: boolean;
-	boughtBefore: boolean;
-};
-
-export type FilterKey = "query" | "maxPrice" | "goodRecord" | "boughtBefore";
+export type FilterKey = "query" | "maxPrice";
 
 export type Filterable = {
 	seller: string;
 	symbols: readonly string[];
 	price?: bigint;
 	copiesLeft?: number;
-	record?: SellerRecord;
-	boughtBefore?: boolean;
 };
 
-export function activeFilters(
-	filters: MarketFilters,
-	options: FilterOptions,
-): FilterKey[] {
+/** The highest price to show. It can come from the address of a page, so anything but whole USDC is ignored. */
+export function priceLimit({ maxPrice }: MarketFilters): number | null {
+	return maxPrice !== null && Number.isSafeInteger(maxPrice) && maxPrice > 0
+		? maxPrice
+		: null;
+}
+
+export function activeFilters(filters: MarketFilters): FilterKey[] {
 	const active: FilterKey[] = [];
 	if (filters.query.trim()) active.push("query");
-	if (filters.maxPrice !== null) active.push("maxPrice");
-	if (filters.goodRecord && options.records) active.push("goodRecord");
-	if (filters.boughtBefore && options.boughtBefore) active.push("boughtBefore");
+	if (priceLimit(filters) !== null) active.push("maxPrice");
 	return active;
 }
 
@@ -73,9 +53,9 @@ export function clearFilters(filters: MarketFilters): MarketFilters {
 
 export function sortOf(
 	filters: MarketFilters,
-	{ sorts }: FilterOptions,
-): MarketSort | undefined {
-	return sorts.includes(filters.sort) ? filters.sort : sorts[0];
+	sorts: readonly MarketSort[],
+): MarketSort {
+	return sorts.includes(filters.sort) ? filters.sort : "price";
 }
 
 /** A coin, a part of an address, or the short form of an address as the page shows it. */
@@ -90,46 +70,41 @@ function matches({ seller, symbols }: Filterable, query: string): boolean {
 		: address.startsWith(start) && address.endsWith(end);
 }
 
-/** Sold out offers always come last: nobody can buy them. Items that are equal keep their order. */
+type Offer = Pick<Filterable, "price" | "copiesLeft">;
+
+function byPrice(a: Offer, b: Offer) {
+	// A seller with nothing on sale has no price and comes after the others.
+	if (a.price === undefined || b.price === undefined)
+		return Number(a.price === undefined) - Number(b.price === undefined);
+	return a.price < b.price ? -1 : a.price > b.price ? 1 : 0;
+}
+const byCopies = (a: Offer, b: Offer) =>
+	(a.copiesLeft ?? 0) - (b.copiesLeft ?? 0);
+
+/**
+ * By price, then by copies left with the fewest first, or the other way round. Sold out offers always come last:
+ * nobody can buy them. Items that are equal in both keep their order.
+ */
+export const compareOffers =
+	(sort: MarketSort = "price") =>
+	(a: Offer, b: Offer) =>
+		Number(a.copiesLeft === 0) - Number(b.copiesLeft === 0) ||
+		(sort === "copies"
+			? byCopies(a, b) || byPrice(a, b)
+			: byPrice(a, b) || byCopies(a, b));
+
 export function applyFilters<Item extends Filterable>(
 	items: readonly Item[],
 	filters: MarketFilters,
-	options: FilterOptions,
+	sorts: readonly MarketSort[],
 ): Item[] {
-	const active = activeFilters(filters, options);
-	const sort = sortOf(filters, options);
-	const limit =
-		filters.maxPrice === null ? null : BigInt(filters.maxPrice) * USDC_UNIT;
-
-	const byPrice = (a: Item, b: Item) => {
-		// A seller with nothing on sale has no price and comes after the others.
-		if (a.price === undefined || b.price === undefined)
-			return Number(a.price === undefined) - Number(b.price === undefined);
-		return a.price < b.price ? -1 : a.price > b.price ? 1 : 0;
-	};
-	const byCopies = (a: Item, b: Item) =>
-		(a.copiesLeft ?? 0) - (b.copiesLeft ?? 0);
-	const order = {
-		price: (a: Item, b: Item) => byPrice(a, b) || byCopies(a, b),
-		copies: (a: Item, b: Item) => byCopies(a, b) || byPrice(a, b),
-		record: (a: Item, b: Item) =>
-			compareRecords(a.record, b.record) || byPrice(a, b),
-	};
-
-	const found = items.filter(
-		(item) =>
-			(!active.includes("query") || matches(item, filters.query)) &&
-			(limit === null || (item.price !== undefined && item.price <= limit)) &&
-			(!active.includes("goodRecord") ||
-				(item.record !== undefined &&
-					hasEnoughRounds(item.record) &&
-					shareRight(item.record) * 100 >= GOOD_PERCENT)) &&
-			(!active.includes("boughtBefore") || item.boughtBefore === true),
-	);
-	if (!sort) return found;
-	return found.sort(
-		(a, b) =>
-			Number(a.copiesLeft === 0) - Number(b.copiesLeft === 0) ||
-			order[sort](a, b),
-	);
+	const maxPrice = priceLimit(filters);
+	const limit = maxPrice === null ? null : BigInt(maxPrice) * USDC_UNIT;
+	return items
+		.filter(
+			(item) =>
+				(!filters.query.trim() || matches(item, filters.query)) &&
+				(limit === null || (item.price !== undefined && item.price <= limit)),
+		)
+		.sort(compareOffers(sortOf(filters, sorts)));
 }

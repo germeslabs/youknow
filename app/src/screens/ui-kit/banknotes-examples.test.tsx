@@ -63,7 +63,6 @@ it("shows each large note state with readable text and independent paper tiers",
 			.closest("section") as HTMLElement,
 	);
 	const note = () => example.getByRole("figure");
-	expect(within(note()).getAllByText("No answer yet")).toHaveLength(2);
 	click("Sealed");
 	expect(note().textContent).toContain("Opens at");
 	expect(note().innerHTML).not.toMatch(/will rise|won’t rise|% sure/i);

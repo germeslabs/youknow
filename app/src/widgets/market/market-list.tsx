@@ -6,10 +6,10 @@ import {
 	applyFilters,
 	clearFilters,
 	type Filterable,
-	type FilterOptions,
 	FilterPanel,
 	LoadMoreButton,
 	type MarketFilters,
+	type MarketSort,
 	SearchToolbar,
 } from "#/features/market";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ export function MarketList<Item extends Filterable & { id: string }>({
 	items,
 	filters,
 	onFiltersChange,
-	options,
+	sorts,
 	noun,
 	label,
 	lead,
@@ -37,7 +37,8 @@ export function MarketList<Item extends Filterable & { id: string }>({
 	footer,
 }: FilterState & {
 	items: readonly Item[];
-	options: FilterOptions;
+	/** The orders to choose from. By price when there is one. */
+	sorts: readonly MarketSort[];
 	/** What is counted, in plural. */
 	noun: string;
 	/** The name of the list for screen readers. */
@@ -56,7 +57,7 @@ export function MarketList<Item extends Filterable & { id: string }>({
 	const [more, setMore] = useState({ search, limit: FIRST_ROWS });
 	const limit = more.search === search ? more.limit : FIRST_ROWS;
 
-	const found = applyFilters(items, filters, options);
+	const found = applyFilters(items, filters, sorts);
 	const rows = found.slice(0, limit);
 	const rest = found.length - rows.length;
 
@@ -77,7 +78,6 @@ export function MarketList<Item extends Filterable & { id: string }>({
 	const shared = {
 		filters,
 		onFiltersChange,
-		options,
 		found: found.length,
 		total: items.length,
 	};
@@ -89,7 +89,7 @@ export function MarketList<Item extends Filterable & { id: string }>({
 					<SearchToolbar
 						query={filters.query}
 						onQueryChange={(query) => onFiltersChange({ ...filters, query })}
-						filters={<FilterPanel {...shared} />}
+						filters={<FilterPanel {...shared} sorts={sorts} />}
 					/>
 				</div>
 				<div className="min-w-0 md:col-start-1 md:row-start-1 [&>div]:min-h-8 [&>div]:flex-nowrap [&>div]:overflow-x-auto [&>div]:whitespace-nowrap [&>div]:[scrollbar-width:none] [&>div>*]:shrink-0 [&>div>*]:focus-visible:-outline-offset-2 [&_[data-slot=filter-chip]>span:nth-child(2)]:truncate">

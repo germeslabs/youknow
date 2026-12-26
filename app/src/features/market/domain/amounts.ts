@@ -11,19 +11,18 @@ export function exactAmount(units: bigint): string {
 
 /** To the nearest cent. An amount below a cent stays exact, so that it never reads as nothing. */
 function toCents(units: bigint): bigint {
-	return units < CENT ? units : ((units + CENT / 2n) / CENT) * CENT;
+	const amount = units < 0n ? -units : units;
+	if (amount < CENT) return units;
+	const cents = ((amount + CENT / 2n) / CENT) * CENT;
+	return units < 0n ? -cents : cents;
 }
 
-/**
- * What came back and what it means, ready to stand next to each other. The result comes from the rounded amount,
- * so that the three figures of a row always add up.
- */
+/** What came back and what it means. The result and its sign come from the exact amounts. Only the text is rounded. */
 export function resultAmounts(paid: bigint, back: bigint) {
-	const shown = toCents(back);
-	const result = shown - paid;
+	const result = back - paid;
 	return {
-		back: exactAmount(shown),
-		result: `${result > 0n ? "+" : ""}${exactAmount(result)}`,
+		back: exactAmount(toCents(back)),
+		result: `${result > 0n ? "+" : ""}${exactAmount(toCents(result))}`,
 		sign: result > 0n ? 1 : result < 0n ? -1 : 0,
 	};
 }

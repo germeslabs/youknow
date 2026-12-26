@@ -11,12 +11,14 @@ import {
 } from "#/features/forecast";
 import { paperFor } from "#/widgets/banknotes";
 import { ForecastSteps } from "#/widgets/forecast";
+import { PriceMoves } from "#/widgets/price-moves";
 import { Heading } from "@/components/ui/heading";
 import { SectionHeader } from "@/components/ui/section-header";
 import { cn } from "@/lib/utils";
 import {
 	endings,
 	openedFacts,
+	priceMoves,
 	sealedForecast,
 	seller,
 	times,
@@ -26,9 +28,9 @@ const { price, assets } = sealedForecast;
 const papers = { 60: "bg-[#fbe7cb]", 70: "bg-[#e8e2fa]", 80: "bg-[#ddf3ea]" };
 const levels = [60, 70, 80] as const;
 const cases = [
-	["Wrong about both", "The seller pays you"],
+	["Wrong about both", "The seller pays the buyer"],
 	["Right about one", "A little more comes back"],
-	["Right about both", "You paid for a good forecast"],
+	["Right about both", "The buyer paid for a good forecast"],
 ] as const;
 
 /** Example outcomes for two calls with the same confidence. No sealed answers enter this table. */
@@ -45,13 +47,13 @@ const rows = cases.map(([label, hint], right) => ({
 }));
 
 function Returns() {
-	const title = `What comes back from your ${formatExactUsdc(price)} USDC`;
+	const title = `What comes back from ${formatExactUsdc(price)} USDC`;
 	return (
 		<section className="@container grid min-w-0 gap-4">
 			<SectionHeader
 				level={3}
 				title={title}
-				description={`It depends on how sure ${seller.name} was and which answers were right.`}
+				description={`It depends on two things: was ${seller.name} right, and how sure was ${seller.name}.`}
 			/>
 			<table
 				aria-label={title}
@@ -101,7 +103,7 @@ function Returns() {
 				</tbody>
 			</table>
 			<p className="text-sm text-ink-soft">
-				If the seller never opens the forecast, you get{" "}
+				If the seller never opens the forecast, the buyer gets{" "}
 				{formatUsdc(returnLimits(price).neverOpened)} USDC back.
 			</p>
 		</section>
@@ -124,7 +126,7 @@ function Previous({ onOpen }: { onOpen: (item: PastRound) => void }) {
 				{pastRounds.map((item) => {
 					const { round, facts } = item;
 					const back = buyerPayout(facts, price);
-					const change = -sellerGain(facts, price, 1);
+					const change = -sellerGain(facts, price);
 					return (
 						<li key={round}>
 							<button
@@ -152,7 +154,7 @@ function Previous({ onOpen }: { onOpen: (item: PastRound) => void }) {
 													{call.asset.symbol}{" "}
 													{answer
 														? `${answer.rises ? "↑" : "↓"} ${answer.sure}%`
-														: "skipped"}
+														: "no side"}
 												</strong>
 												{answer && (
 													<span
@@ -191,39 +193,36 @@ export function ForecastDetails({
 	stage,
 	onOpen,
 }: {
-	stage: "sale" | "running" | "bought" | "ready" | "open";
+	stage: "sale" | "running";
 	onOpen: (item: PastRound) => void;
 }) {
-	const running = stage !== "sale" && stage !== "bought";
-	const visitor = stage === "running";
-	const who = visitor ? "Buyers" : "You";
+	const running = stage === "running";
 	return (
 		<>
 			<ForecastSteps
 				title="How it goes"
-				current={stage === "sale" ? 0 : 1}
+				current={running ? 1 : 0}
 				steps={[
 					[
 						running ? `Before ${times.starts}` : "Now",
-						`${who} ${stage === "sale" ? "pay" : "paid"} ${formatExactUsdc(price)}`,
-						"The contract holds the money.",
+						`${running ? "Buyers paid" : "A buyer pays"} ${formatExactUsdc(price)}`,
+						"The contract holds the money, not the seller.",
 					],
 					[
 						running ? "Now" : times.starts,
-						`${who} read two answers`,
-						`Will ETH and SOL be higher at ${times.ends}? See how sure ${seller.name} is.`,
+						"Buyers read two answers",
+						`Will ETH and SOL be higher at ${times.ends}, and how sure ${seller.name} is.`,
 					],
 					[
 						times.ends,
 						"The prices decide",
-						visitor
-							? "A wrong forecast pays the buyers. A good one pays the seller."
-							: "A wrong forecast pays you. A good one pays the seller.",
+						"A wrong forecast pays the buyers. A good one keeps most of their money.",
 					],
 				]}
 			/>
 			{!running && <Returns />}
 			<Previous onOpen={onOpen} />
+			<PriceMoves level={3} coins={priceMoves} />
 		</>
 	);
 }

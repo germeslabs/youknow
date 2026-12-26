@@ -2,35 +2,33 @@
 
 import { useEffect, useState } from "react";
 import {
+	AVERAGE_SCORE_NOTE,
 	defaultFilters,
 	type MarketFilters,
 	type MarketView,
 } from "#/features/market";
+import { ConnectAgent } from "#/widgets/ai-agents/connect-agent";
 import {
 	MarketBoard,
 	type MarketData,
-	MyDeals,
 	SellerPage,
 	SellersList,
-	VisitorDeals,
-	type WalletProvider,
 } from "#/widgets/market";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { SectionHeader } from "@/components/ui/section-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
+import { connection } from "./agent-example";
 import {
 	finishedRound,
 	finishedRounds,
 	forecastsFor,
 	listedSellers,
-	myDeals,
 	runningRound,
 	saleRound,
-	sampleWallets,
 	sellerExample,
-	visitorNotes,
 } from "./market-data";
 
 const scenarios = {
@@ -133,23 +131,32 @@ function MarketDemo() {
 					setAsOf(seconds());
 					setScenario("usual");
 				}}
-				knowsDeals
+				saleLead={
+					<ConnectAgent connection={connection} toSell>
+						<button
+							type="button"
+							className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg bg-mint px-4 py-3 text-left hover:bg-mint-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+						>
+							<span>
+								Does your agent know better?{" "}
+								<strong className="font-semibold">
+									Let it sell its own forecast
+								</strong>
+							</span>
+							<span aria-hidden="true">→</span>
+						</button>
+					</ConnectAgent>
+				}
 			/>
 		</>
 	);
 }
 
 function SellersDemo() {
-	const [filters, setFilters] = useState<MarketFilters>({
-		...defaultFilters,
-		sort: "record",
-	});
+	const [filters, setFilters] = useState<MarketFilters>(defaultFilters);
 	return (
 		<section className={part} id="market-sellers">
-			<SectionHeader
-				title="Sellers"
-				description="The list comes when results are counted. The best record is first."
-			/>
+			<SectionHeader title="Sellers" description={AVERAGE_SCORE_NOTE} />
 			<SellersList
 				sellers={listedSellers(true)}
 				filters={filters}
@@ -177,39 +184,16 @@ function SellerDemo() {
 				value={kind}
 				onValueChange={setKind}
 			/>
-			<SellerPage key={kind} level={2} {...sellerExample(kind, start)} />
-		</section>
-	);
-}
-
-function DealsDemo() {
-	const [start] = useState(seconds);
-	const [provider, setProvider] = useState<WalletProvider | null>("metamask");
-	const [hidden, setHidden] = useState<string[]>([]);
-	const connectHref = "/prototype.html?s=a1";
-	const { owner, agents } = sampleWallets(start, provider ?? "metamask");
-	return (
-		<section className={part}>
-			{provider ? (
-				<MyDeals
-					deals={myDeals(start)}
-					wallets={{
-						owner,
-						agents: agents.filter((agent) => !hidden.includes(agent.address)),
-						connectHref,
-						onLogOut: () => setProvider(null),
-						onHide: (address) =>
-							setHidden((previous) => [...previous, address]),
-					}}
-				/>
-			) : (
-				<VisitorDeals
-					notes={visitorNotes(start)}
-					onLogin={setProvider}
-					connectHref={connectHref}
-					helpHref="/prototype.html?s=x4"
-				/>
-			)}
+			<SellerPage
+				key={kind}
+				level={2}
+				{...sellerExample(kind, start)}
+				connect={
+					<ConnectAgent connection={connection}>
+						<Button variant="outline">Connect an agent</Button>
+					</ConnectAgent>
+				}
+			/>
 		</section>
 	);
 }
@@ -220,7 +204,6 @@ export function MarketExamples() {
 			<MarketDemo />
 			<SellersDemo />
 			<SellerDemo />
-			<DealsDemo />
 		</div>
 	);
 }

@@ -1,10 +1,15 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
+	compareOffers,
+	countRounds,
 	exactAmount,
+	percentRight,
 	RoundCountdown,
 	type SellerRecord,
 	SellerStats,
+	TestWalletBadge,
 } from "#/features/market";
 import { AddressDisplay } from "#/features/product-display";
 import { SellerAvatar } from "#/widgets/banknotes";
@@ -30,7 +35,15 @@ type OtherOffer = Omit<SellerOffer, "round"> & {
 	record?: SellerRecord;
 };
 
-function OfferCard({ offer, isOld }: { offer: SellerOffer; isOld: boolean }) {
+function OfferCard({
+	offer,
+	isOld,
+	connect,
+}: {
+	offer: SellerOffer;
+	isOld: boolean;
+	connect?: ReactNode;
+}) {
 	const { round, price, copiesLeft, href } = offer;
 	const isClosed = useReached(round.salesCloseAt);
 	const canBuy = !isClosed && copiesLeft > 0 && !isOld;
@@ -76,9 +89,21 @@ function OfferCard({ offer, isOld }: { offer: SellerOffer; isOld: boolean }) {
 				>
 					<a href={href}>See the forecast, {exactAmount(price)} USDC</a>
 				</Button>
+				{connect}
 			</section>
 		</Card>
 	);
+}
+
+/** The share of right calls never stands without the number of rounds. */
+function recordText(record: SellerRecord) {
+	if (record.rounds === 0) return "New, no results yet";
+	const percent = percentRight(record);
+	const right = percent === null ? "No calls" : `${percent}% right`;
+	const hidden = record.neverOpened
+		? `, ${record.neverOpened} never opened`
+		: "";
+	return `${right} in ${countRounds(record.rounds)}${hidden}`;
 }
 
 function Others({
@@ -92,36 +117,39 @@ function Others({
 		<section className="grid min-w-0 gap-2">
 			<SectionHeader level={3} title={`Others for ${time}`} />
 			<ul className="border-t border-ink">
-				{offers.map(({ address, name, record, price, copiesLeft, href }) => (
-					<li key={address} className="border-b border-line">
-						<a
-							className="flex min-h-[72px] items-center gap-3.5 py-3 hover:bg-ink/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue"
-							href={href}
-						>
-							<span className="flex" aria-hidden="true">
-								<SellerAvatar address={address} />
-							</span>
-							<span className="min-w-0 flex-1 wrap-anywhere">
-								<strong className="block font-semibold">
-									{name ?? <AddressDisplay address={address} compact />}
-								</strong>
-								{record && (
+				{offers
+					.toSorted(compareOffers())
+					.map(({ address, name, record, price, copiesLeft, href }) => (
+						<li key={address} className="border-b border-line">
+							<a
+								className="flex min-h-[72px] items-center gap-3.5 py-3 hover:bg-ink/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue"
+								href={href}
+							>
+								<span className="flex" aria-hidden="true">
+									<SellerAvatar address={address} />
+								</span>
+								<span className="min-w-0 flex-1 wrap-anywhere">
+									<strong className="block font-semibold">
+										{name ?? <AddressDisplay address={address} compact />}{" "}
+										<TestWalletBadge record={record} />
+									</strong>
+									{record && (
+										<small className="text-sm text-ink-soft">
+											{recordText(record)}
+										</small>
+									)}
+								</span>
+								<span className="text-right">
+									<strong className="block font-semibold">
+										{exactAmount(price)} USDC
+									</strong>
 									<small className="text-sm text-ink-soft">
-										Right {record.right} of {record.calls}
+										{copiesLeft} left
 									</small>
-								)}
-							</span>
-							<span className="text-right">
-								<strong className="block font-semibold">
-									{exactAmount(price)} USDC
-								</strong>
-								<small className="text-sm text-ink-soft">
-									{copiesLeft} left
-								</small>
-							</span>
-						</a>
-					</li>
-				))}
+								</span>
+							</a>
+						</li>
+					))}
 			</ul>
 		</section>
 	);
@@ -137,6 +165,7 @@ export function SellerPage({
 	others,
 	results,
 	isOld = false,
+	connect,
 	sellersHref,
 }: {
 	address: string;
@@ -146,15 +175,14 @@ export function SellerPage({
 	record?: SellerRecord;
 	offer?: SellerOffer;
 	others?: readonly OtherOffer[];
-	/** Latest first. Omit while the seller's record is unknown. */
+	/** Latest first. Only together with the record. */
 	results?: readonly SellerResult[];
 	isOld?: boolean;
+	/** A button for those who have no agent yet. */
+	connect?: ReactNode;
 	sellersHref?: string;
 }) {
 	const title = name ?? `${address.slice(0, 6)}…${address.slice(-4)}`;
-	const unopened = results?.filter(
-		(row) => row.outcome === "never-opened",
-	).length;
 	return (
 		<div className="grid min-w-0 gap-8">
 			<div className="grid min-w-0 justify-items-start gap-5">
@@ -172,12 +200,19 @@ export function SellerPage({
 					</span>
 					<PageHeader
 						level={level}
-						title={title}
+						title={
+							<>
+								{title} <TestWalletBadge record={record} />
+							</>
+						}
 						description={
 							<>
 								{description ?? <AddressDisplay address={address} />}
-								{results?.length
-									? ` ${results.length} finished ${results.length === 1 ? "hour" : "hours"}, ${unopened ? `${unopened} never opened` : "every forecast was opened"}.`
+								{record?.rounds
+									? ` ${countRounds(record.rounds)}, ${record.neverOpened ? `${record.neverOpened} never opened` : "every forecast was opened"}.`
+									: null}
+								{record?.testWallet
+									? " This is our own test wallet, its forecasts are random numbers."
 									: null}
 							</>
 						}
@@ -192,7 +227,7 @@ export function SellerPage({
 				) : null}
 				<aside className="grid min-w-0 gap-7 lg:col-start-2">
 					{offer ? (
-						<OfferCard offer={offer} isOld={isOld} />
+						<OfferCard offer={offer} isOld={isOld} connect={connect} />
 					) : (
 						<EmptyState title="Nothing on sale now" level={3}>
 							Look for other sellers on the market.

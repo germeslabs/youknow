@@ -4,6 +4,7 @@ import type { SellerRecord } from "../domain/records";
 import { MarketRow, RowFact } from "./market-row";
 import { RecordFacts } from "./record-facts";
 import { signedPercent } from "./seller-stats";
+import { TestWalletBadge } from "./test-wallet-badge";
 
 /** One seller of the list. Without a record the row says what is on sale and nothing about the past. */
 export function SellerRow({
@@ -25,7 +26,11 @@ export function SellerRow({
 		<MarketRow
 			avatar={avatar}
 			href={href}
-			title={seller}
+			title={
+				<>
+					{seller} <TestWalletBadge record={record} />
+				</>
+			}
 			description={offer ? offer.coins : "Nothing on sale now"}
 			facts={
 				record ? (

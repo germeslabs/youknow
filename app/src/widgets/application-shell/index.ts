@@ -1,4 +1,4 @@
-export { AppHeader, WalletBalance } from "./components/app-header";
+export { AppHeader } from "./components/app-header";
 export {
 	AppNavigation,
 	type AppSection,

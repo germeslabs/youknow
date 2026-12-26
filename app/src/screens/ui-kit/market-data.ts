@@ -1,27 +1,13 @@
-import {
-	assetScore,
-	COLLATERAL_DEN,
-	COLLATERAL_NUM,
-	SCORE_SCALE,
-	UNREVEALED_SCORE,
-} from "@youknow/shared";
-import {
-	exactAmount,
-	resultAmounts,
-	type SellerRecord,
-} from "#/features/market";
+import { assetScore, SCORE_SCALE, UNREVEALED_SCORE } from "@youknow/shared";
+import { hasSide, type SellerRecord } from "#/features/market";
 import type { Asset } from "#/features/product-display";
 import type {
-	AgentWallet,
-	Deal,
-	DealNoteProps,
 	FinishedForecast,
 	FinishedRound,
 	ListedSeller,
 	MarketForecast,
 	MarketRound,
 	SellerResult,
-	WalletProvider,
 } from "#/widgets/market";
 
 /* Invented rounds and sellers. Amounts and records are computed from the invented forecasts, so they agree. */
@@ -47,6 +33,9 @@ const sellers = Array.from({ length: 24 }, (_, seller) => {
 	);
 	return `0x${digits.join("")}`;
 });
+/** One of our own wallets sells here to test the market. */
+const testWalletOf = (seller: number) =>
+	seller === 2 ? "youknow test seller" : null;
 /** The last two sellers are here for the first time. */
 const isNew = (seller: number) => seller >= sellers.length - 2;
 const priceOf = (seller: number) =>
@@ -81,9 +70,20 @@ function resultOf(seller: number, round: PastRoundData) {
 	const calls = round.assets.map(({ symbol }, index) => {
 		const up = round.up[index] ?? false;
 		const right = pick("right", seller, round.id, symbol) < 0.68 - seller / 60;
-		const sure = 5600 + Math.floor(pick("sure", seller, round.id) * 24) * 100;
+		// Some sellers skip a coin, which is sent as 50%, or are hardly sure of it.
+		const skipped = pick("skip", seller, round.id, symbol) > 0.93;
+		const sure = skipped
+			? 5000
+			: 5300 + Math.floor(pick("sure", seller, round.id) * 27) * 100;
 		const score = assetScore(right === up ? sure : 10_000 - sure, up);
-		return { symbol, right, score, up: right === up, confidence: sure / 100 };
+		const confidence = sure / 100;
+		return {
+			symbol,
+			score,
+			hasSide: hasSide(confidence),
+			right,
+			call: skipped ? null : { up: right === up, confidence, right },
+		};
 	});
 	const price = priceOf(seller);
 	const isCancelled = round.changes === null;
@@ -95,6 +95,9 @@ function resultOf(seller: number, round: PastRoundData) {
 				BigInt(calls.length);
 	return { calls, price, isCancelled, neverOpened, score };
 }
+
+const sided = (calls: ReturnType<typeof resultOf>["calls"]) =>
+	calls.filter((call) => call.hasSide);
 
 function forecastOf(seller: number, round: PastRoundData): FinishedForecast {
 	const { calls, price, isCancelled, neverOpened, score } = resultOf(
@@ -110,7 +113,10 @@ function forecastOf(seller: number, round: PastRoundData): FinishedForecast {
 			? "cancelled"
 			: neverOpened
 				? "never-opened"
-				: { calls: calls.length, right: calls.filter((c) => c.right).length },
+				: {
+						calls: sided(calls).length,
+						right: sided(calls).filter((call) => call.right).length,
+					},
 		href: "/prototype.html?s=r2",
 	};
 }
@@ -119,42 +125,45 @@ function recordOf(seller: number): SellerRecord {
 	const past = isNew(seller)
 		? []
 		: finished.map((round) => ({ round, ...resultOf(seller, round) }));
-	const scored = past.filter((result) => !result.isCancelled);
-	const opened = scored.filter((result) => !result.neverOpened);
-	const calls = scored.flatMap((result) => result.calls);
-	const right = opened.flatMap((result) =>
-		result.calls.filter((call) => call.right),
+	// A cancelled round and an opened forecast without a single call say nothing about the seller.
+	const scored = past.filter(
+		(result) =>
+			!result.isCancelled &&
+			(result.neverOpened || sided(result.calls).length > 0),
 	);
+	const opened = scored.filter((result) => !result.neverOpened);
+	const calls = opened.flatMap((result) => sided(result.calls));
 	const total = scored.reduce((sum, { score }) => sum + score, 0n);
 	return {
 		rounds: scored.length,
 		calls: calls.length,
-		right: right.length,
+		right: calls.filter((call) => call.right).length,
 		neverOpened: scored.length - opened.length,
 		averageScore:
 			scored.length === 0
 				? 0
 				: Number((total * 100n) / SCORE_SCALE) / scored.length,
+		testWallet: testWalletOf(seller),
 		recent: past
 			.slice(0, 8)
 			.reverse()
 			.map((result) => ({
 				id: result.round.id,
-				calls: result.calls.map(({ symbol, right }) => ({
+				calls: result.calls.map(({ symbol, right, hasSide }) => ({
 					symbol,
 					result: result.isCancelled
 						? "no-side"
 						: result.neverOpened
 							? "never-opened"
-							: right
-								? "right"
-								: "wrong",
+							: !hasSide
+								? "no-side"
+								: right
+									? "right"
+									: "wrong",
 				})),
 			})),
 	};
 }
-
-const boughtFrom = [0, 1, 4, 7];
 
 function listing(
 	seller: number,
@@ -169,8 +178,6 @@ function listing(
 		copies,
 		sold:
 			seller === 6 ? copies : Math.floor(pick("sold", seller, round) * copies),
-		isBought: seller === 1,
-		boughtBefore: boughtFrom.includes(seller),
 		record: withRecords ? recordOf(seller) : undefined,
 		href: "/prototype.html?s=b1",
 	};
@@ -221,19 +228,22 @@ export function finishedRound(
 			.filter((seller) => !isNew(seller))
 			.map((seller) => ({
 				...forecastOf(seller, round),
-				boughtBefore: boughtFrom.includes(seller),
 				record: withRecords ? recordOf(seller) : undefined,
 			})),
 	};
+}
+
+function offerOf(seller: number) {
+	const { price, copies, sold } = listing(seller, "14", { withRecords: false });
+	return { assets: pair, price, copiesLeft: copies - sold };
 }
 
 export function listedSellers(withRecords: boolean): ListedSeller[] {
 	return everyone.map((seller) => ({
 		address: sellers[seller] ?? "",
 		// One seller of the list takes a break.
-		offer: seller === 3 ? undefined : { assets: pair, price: priceOf(seller) },
+		offer: seller === 3 ? undefined : offerOf(seller),
 		record: withRecords ? recordOf(seller) : undefined,
-		boughtBefore: boughtFrom.includes(seller),
 		href: "/prototype.html?s=g5",
 	}));
 }
@@ -286,164 +296,4 @@ export function sellerExample(
 		record: kind === "unknown" ? undefined : recordOf(seller),
 		results: kind === "unknown" ? undefined : results,
 	};
-}
-
-const myWallet = "0x4f1b81ce91e90c7c67f7987254b634e1fe03a2c8";
-
-const copyPrice = priceOf(2);
-const offeredCopies = 3n;
-const deposit = (copyPrice * COLLATERAL_NUM * offeredCopies) / COLLATERAL_DEN;
-
-/** Three copies of an own forecast. All of the deposit was locked, and the result comes from every copy. */
-function ownForecast(round: PastRoundData): Deal {
-	const { score } = resultOf(2, round);
-	return {
-		id: `own-${round.id}`,
-		kind: "sold",
-		seller: myWallet,
-		assets: round.assets,
-		time: round.time,
-		state: {
-			kind: "finished",
-			outcome: forecastOf(2, round).outcome,
-			paid: deposit,
-			back: deposit + offeredCopies * shareOf(copyPrice, score),
-		},
-		href: "/prototype.html?s=s6",
-	};
-}
-
-export function myDeals(now: number): Deal[] {
-	const [sale, running] = [saleRound(now), runningRound(now)];
-	const active: Deal[] = [
-		{
-			id: "14-1",
-			name: "Slowhand",
-			held: priceOf(1),
-			kind: "bought",
-			seller: sellers[1] ?? "",
-			assets: sale.assets,
-			time: sale.time,
-			state: { kind: "waiting", opensAt: sale.startAt },
-			href: "/prototype.html?s=b5",
-		},
-		{
-			id: "13-0",
-			name: "Meridian",
-			held: priceOf(0),
-			confidence: 70,
-			kind: "bought",
-			seller: sellers[0] ?? "",
-			assets: running.assets,
-			time: running.time,
-			state: { kind: "running", endsAt: running.endAt },
-			href: "/prototype.html?s=b6",
-		},
-	];
-	const bought = finished.slice(0, 9).map((round, index): Deal => {
-		const { id, seller, price, back, outcome, href } = forecastOf(
-			boughtFrom[index % boughtFrom.length] ?? 0,
-			round,
-		);
-		return {
-			id,
-			kind: "bought",
-			seller,
-			assets: round.assets,
-			time: round.time,
-			state: { kind: "finished", outcome, paid: price, back },
-			href,
-		};
-	});
-	return [...active, ...finished.slice(1, 2).map(ownForecast), ...bought];
-}
-
-const claude = "0x9b21e7add841be71fd3649c6e866a2b9e4c777e0";
-export function sampleWallets(now: number, icon: WalletProvider) {
-	const running = runningRound(now);
-	const history = myDeals(now).filter(
-		(deal) => deal.kind === "bought" && deal.state.kind === "finished",
-	);
-	const agents: AgentWallet[] = [
-		{
-			name: "Claude Code",
-			address: claude,
-			icon: "code",
-			balance: 14_960_000n,
-			taskHref: "/prototype.html?s=a6",
-			deals: [
-				{
-					kind: "sold",
-					id: "13-agent",
-					seller: claude,
-					copiesSold: "2 of 3 copies sold",
-					held: deposit,
-					assets: running.assets,
-					time: running.time,
-					state: { kind: "running", endsAt: running.endAt },
-					href: "/prototype.html?s=s5",
-				},
-				{
-					kind: "bought",
-					id: "13-2",
-					name: "Plumb",
-					seller: sellers[2] ?? "",
-					held: priceOf(2),
-					assets: running.assets,
-					time: running.time,
-					state: { kind: "running", endsAt: running.endAt },
-					href: "/prototype.html?s=b6",
-				},
-				...history.slice(0, 3),
-			],
-		},
-		{
-			name: "Codex",
-			address: "0x5c07af8492fa91291c68aa852c27b2ccfe2677e0",
-			icon: "codex",
-			balance: 19_220_000n,
-			taskHref: "/prototype.html?s=a6",
-			deals: [],
-		},
-	];
-	return { owner: { address: myWallet, icon, balance: 26_800_000n }, agents };
-}
-
-export function visitorNotes(now: number): DealNoteProps[] {
-	const history = myDeals(now);
-	const bought = history.find(
-		(deal) =>
-			deal.kind === "bought" &&
-			deal.state.kind === "finished" &&
-			deal.state.back > deal.state.paid,
-	);
-	const sold = history.find((deal) => deal.kind === "sold");
-	if (bought?.state.kind !== "finished" || sold?.state.kind !== "finished")
-		return [];
-	return [
-		{
-			paper: "navy",
-			address: sellers[0] ?? "",
-			title: "Meridian",
-			detail: `Bought for ${exactAmount(priceOf(0))}`,
-			value: "12:40",
-			caption: "until it opens",
-		},
-		{
-			paper: 80,
-			address: bought.seller,
-			title: "A buyer’s forecast",
-			detail: `Bought for ${exactAmount(bought.state.paid)}`,
-			value: resultAmounts(bought.state.paid, bought.state.back).back,
-			caption: "came back",
-		},
-		{
-			paper: 60,
-			address: myWallet,
-			title: "Your own forecast",
-			detail: "3 of 3 copies sold",
-			value: resultAmounts(sold.state.paid, sold.state.back).result,
-			caption: "your result",
-		},
-	];
 }

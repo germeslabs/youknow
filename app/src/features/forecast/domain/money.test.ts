@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	buyerReturn,
-	depositFor,
 	formatExactUsdc,
 	formatSignedUsdc,
 	formatUsdc,
@@ -51,10 +50,6 @@ describe("what comes back", () => {
 		// The sum is -4,964,320,360. Rounding down would end with 454.
 		expect(scoreOf(calls)).toBe(-1_654_773_453n);
 	});
-});
-
-it("asks 4.80 for three copies at 1 USDC", () => {
-	expect(formatExactUsdc(depositFor(usdc(1), 3))).toBe("4.80");
 });
 
 describe("amounts on the screen", () => {

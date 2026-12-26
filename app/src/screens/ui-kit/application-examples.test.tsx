@@ -16,37 +16,30 @@ import { ApplicationExamples } from "./application-examples";
 
 afterEach(cleanup);
 
-it("keeps both menus in sync and opens deals from the wallet", () => {
+it("keeps both menus in sync and connects an agent from the header", () => {
 	render(<ApplicationExamples />);
-	const menus = screen.getAllByRole("navigation", { name: "Main" });
-	const desktop = menus.at(0);
-	const phone = menus.at(1);
+	// The first page has no menu at the bottom and offers the same action twice.
+	expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(1);
+	expect(
+		screen.getAllByRole("button", { name: "Connect an agent" }),
+	).toHaveLength(2);
+	fireEvent.click(screen.getByRole("button", { name: "Watch the market" }));
+	expect(document.activeElement).toBe(
+		screen.getByRole("heading", { name: "Market" }),
+	);
+	const [desktop, phone] = screen.getAllByRole("navigation", { name: "Main" });
 	if (!desktop || !phone) throw new Error("Missing menus");
-	fireEvent.click(within(phone).getByRole("link", { name: "Sell" }));
+	expect(within(phone).getAllByRole("link")).toHaveLength(2);
+	fireEvent.click(within(phone).getByRole("link", { name: "Sellers" }));
 	expect(
 		within(desktop).getByRole("link", { current: "page" }).textContent,
-	).toBe("Sell a forecast");
-	fireEvent.click(screen.getByRole("button", { name: "Log in" }));
-	expect(document.activeElement).toBe(
-		screen.getByRole("heading", { name: "Sell a forecast" }),
-	);
-	expect(screen.getAllByText("test USDC")).toHaveLength(1);
-	fireEvent.click(
-		screen.getByRole("button", { name: /15[.]00.*test USDC.*My deals/ }),
-	);
-	expect(
-		within(phone).getByRole("link", {
-			current: "page",
-			name: /My deals.*1 active deal/,
-		}),
-	).toBeTruthy();
-	fireEvent.click(screen.getByRole("button", { name: "Log out" }));
-	expect(screen.getByText(/Log in to see/)).toBeTruthy();
-	expect(screen.queryByText("test USDC")).toBeNull();
+	).toBe("Sellers");
 	fireEvent.click(screen.getByRole("link", { name: "youknow, home" }));
 	expect(screen.queryByRole("link", { current: "page" })).toBeNull();
-	fireEvent.click(screen.getByRole("button", { name: "Open market" }));
-	expect(screen.getByRole("heading", { name: "Market" })).toBeTruthy();
+	const [header] = screen.getAllByRole("button", { name: "Connect an agent" });
+	if (!header) throw new Error("Missing button");
+	fireEvent.click(header);
+	expect(screen.getByRole("dialog", { name: "Connect an agent" })).toBeTruthy();
 });
 it("preserves exact amounts, signs and the full wallet address", () => {
 	render(<ApplicationExamples />);

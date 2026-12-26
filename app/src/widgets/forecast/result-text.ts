@@ -1,19 +1,14 @@
 import {
-	type BuyerEnding,
 	countRight,
-	formatExactUsdc,
+	type Ending,
 	formatUsdc,
-	isUnderCent,
 	type ScoredCall,
-	type SellerEnding,
 } from "#/features/forecast";
 
 export const pillStyles = {
 	win: "bg-good text-white",
-	earn: "bg-good text-white",
 	half: "bg-[#9cd9c3]",
 	paid: "bg-[#d5cbf5]",
-	lose: "bg-[#d5cbf5]",
 	never: "bg-[#f2ae96]",
 	cancelled: "bg-line",
 	waiting: "bg-[#f8d9ae]",
@@ -23,19 +18,6 @@ export type ResultText = {
 	label: string;
 	title: string;
 	description: string;
-};
-
-type TextInput = {
-	side: "buyer" | "visitor" | "seller";
-	seller: string;
-	round?: number;
-	paid: bigint;
-	change: bigint;
-	calls: readonly ScoredCall[] | null;
-	question: string;
-	revealDeadline: string;
-	voidAfter: string;
-	mostBack: bigint;
 };
 
 function verdict(who: string, calls: readonly ScoredCall[]) {
@@ -50,96 +32,79 @@ function verdict(who: string, calls: readonly ScoredCall[]) {
 	return `${who} was ${right ? "right" : "wrong"}${scope}`;
 }
 
+/** The site tells everybody the same: what the seller said and what became of one copy. */
 export function resultText(
-	ending: BuyerEnding | SellerEnding,
-	input: TextInput,
-): ResultText {
-	const {
-		side,
-		round,
+	ending: Ending,
+	{
 		seller,
-		change,
-		question,
+		round,
 		calls,
+		question,
 		revealDeadline,
 		voidAfter,
 		mostBack,
-	} = input;
-	const visitor = side === "visitor",
-		own = side === "seller";
-	const paid = formatExactUsdc(input.paid);
-	const amount = formatUsdc(change);
-	const counting = visitor ? "Counting the result" : "Counting your result";
+	}: {
+		seller: string;
+		round?: number;
+		calls: readonly ScoredCall[] | null;
+		question: string;
+		revealDeadline: string;
+		voidAfter: string;
+		mostBack: bigint;
+	},
+): ResultText {
+	const finished = {
+		label: round === undefined ? "Finished" : `Finished, round ${round}`,
+		description: `This round is over. The question was: ${question}`,
+	};
 	switch (ending) {
 		case "counting":
 			return {
 				status: "waiting",
 				label: "The round is over",
-				title: counting,
+				title: "Counting the result",
 				description:
-					"It takes about two minutes. You can close this page. The money comes by itself.",
+					"It takes about two minutes. Then the money goes out by itself.",
 			};
 		case "noPrice":
 			return {
 				status: "waiting",
 				label: "No end price yet",
-				title: visitor ? "Waiting for the price" : `Your ${paid} USDC is safe`,
-				description: `We wait for the price until ${voidAfter}. If there is none, the round is cancelled and everyone gets their money back.`,
+				title: "Waiting for the price",
+				description: `Pyth has not published the end price. If there is none by ${voidAfter}, the round is cancelled and everyone gets their own money back.`,
 			};
 		case "waitingForSeller":
 			return {
 				status: "waiting",
-				label: own ? "Your forecast is still sealed" : "Waiting for the seller",
-				title: counting,
-				description: own
-					? `Open the forecast by ${revealDeadline} or lose the deposit for every sold copy.`
-					: `The forecast can be opened until ${revealDeadline}. If it stays hidden, ${visitor ? "each buyer gets" : "you get"} ${formatUsdc(mostBack)} USDC.`,
+				label: "Waiting for the seller",
+				title: "Counting the result",
+				description: `The forecast can be opened until ${revealDeadline}. If it stays hidden, each buyer gets ${formatUsdc(mostBack)} USDC.`,
+			};
+		case "cancelled":
+			return {
+				...finished,
+				status: "cancelled",
+				label: "Round cancelled",
+				title: `${round === undefined ? "The round" : `Round ${round}`} was cancelled`,
+			};
+		case "neverOpened":
+			return {
+				...finished,
+				status: "never",
+				title: `${seller} never opened the forecast`,
+			};
+		default:
+			return {
+				...finished,
+				status: (
+					{
+						wrong: "win",
+						right: "paid",
+						mixed: "half",
+						noOpinion: "half",
+					} as const
+				)[ending],
+				title: verdict(seller, calls ?? []),
 			};
 	}
-	const statuses = {
-		wrong: "win",
-		right: "paid",
-		mixed: "half",
-		noOpinion: "half",
-		neverOpened: "never",
-		cancelled: "cancelled",
-		earned: "earn",
-		lost: "lose",
-		even: "half",
-		nobodyBought: "cancelled",
-	} as const;
-	const status = statuses[ending];
-	const label =
-		ending === "cancelled"
-			? "Round cancelled"
-			: ending === "nobodyBought"
-				? "Nobody bought it"
-				: ending === "neverOpened"
-					? own
-						? "Your forecast was never opened"
-						: `${seller} never opened the forecast`
-					: verdict(own ? "Your forecast" : seller, calls ?? []);
-	const description = `The question for this round was “${question}”`;
-	if (visitor)
-		return {
-			status,
-			label: round === undefined ? "Finished" : `Finished, round ${round}`,
-			title:
-				ending === "cancelled"
-					? `${round === undefined ? "The round" : `Round ${round}`} was cancelled`
-					: label,
-			description,
-		};
-	const title = own
-		? status === "cancelled"
-			? "You got the deposit back"
-			: isUnderCent(change)
-				? "You lost nothing and earned nothing"
-				: `You ${change > 0n ? "earned" : "lost"} ${amount} USDC`
-		: ending === "cancelled"
-			? `You got all ${paid} USDC back`
-			: isUnderCent(change)
-				? "You lost nothing"
-				: `You ${change > 0n ? "made" : "paid"} ${amount} USDC${ending === "right" ? " for a good forecast" : ""}`;
-	return { status, label, title, description };
 }

@@ -62,7 +62,7 @@ const outcomes = [
 	{ label: "Wrong about both", own: 5, deposit: 7.52 },
 ];
 
-const initialFilters = ["Up to 2 USDC", "55%+ right"];
+const initialFilters = ["Up to 2 USDC", "“Meridian”"];
 
 function DataDisplayExamples() {
 	const [seconds, setSeconds] = useState(731);
@@ -88,7 +88,7 @@ function DataDisplayExamples() {
 						<Avatar size="lg" label="Meridian">
 							<Icon name="agent" className="size-9" />
 						</Avatar>
-						<CounterBadge count={2} label="2 active deals" />
+						<CounterBadge count={2} label="2 filters in use" />
 						<CounterBadge count={140} label="140 results" />
 					</div>
 					<div className="flex flex-wrap gap-2">
@@ -110,7 +110,7 @@ function DataDisplayExamples() {
 							Saved sellers
 						</Chip>
 						<Chip pressed={false} disabled>
-							Best record, later
+							Selling out, later
 						</Chip>
 					</div>
 					<div className="flex flex-wrap items-center gap-2">

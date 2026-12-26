@@ -69,32 +69,46 @@ it("shows prices and coins, and no statistics, until results are counted", () =>
 	}
 	press("Filters");
 	const panel = within(screen.getByRole("dialog", { name: "Filters" }));
-	expect(panel.queryByRole("radio", { name: "Best" })).toBeNull();
-	expect(panel.queryByRole("checkbox", { name: "55%+ right" })).toBeNull();
+	expect(
+		panel
+			.getAllByRole("radio")
+			.map((radio) => radio.parentElement?.textContent),
+	).toEqual([
+		"Cheapest",
+		"Selling out",
+		"Any",
+		"Up to 1",
+		"Up to 2",
+		"Up to 5",
+	]);
+	expect(panel.queryByRole("checkbox")).toBeNull();
 	fireEvent.click(panel.getByRole("button", { name: "Show 24 of 24" }));
 
 	fireEvent.click(
 		screen.getByRole("checkbox", { name: "Results of sellers are counted" }),
 	);
-	expect(market().getAllByText(/^\d+% right$/).length).toBeGreaterThan(0);
-	expect(market().getAllByText("New").length).toBeGreaterThan(0);
-	press("Filters");
-	expect(screen.getByRole("radio", { name: "Best" })).toBeTruthy();
-	expect(screen.getByRole("checkbox", { name: "55%+ right" })).toBeTruthy();
+	press("Show 16 more");
+	const all = rows("Forecasts on sale");
+	const known = all.filter((row) => /% right/.test(row.textContent ?? ""));
+	expect(known.length).toBeGreaterThan(0);
+	// A share never stands without the number of rounds.
+	for (const row of known) expect(row.textContent).toMatch(/\d+ rounds/);
+	expect(market().getAllByText("New")).toHaveLength(2);
+	expect(market().getAllByText("Test wallet")).toHaveLength(1);
 });
 
 it("removes filters one by one, keeps the focus and clears an empty search", () => {
 	render(<MarketExamples />);
 	press("Filters");
 	fireEvent.click(screen.getByRole("radio", { name: "Up to 1" }));
-	fireEvent.click(screen.getByRole("checkbox", { name: "Bought before" }));
 	fireEvent.click(screen.getByRole("button", { name: /^Show \d+ of 24$/ }));
+	search("eth");
 	const both = status().textContent;
-	press("Remove filter: Bought before");
+	press("Remove filter: Up to 1 USDC");
 	expect(status().textContent).not.toBe(both);
 	expect(document.activeElement).toBe(status());
 	expect(
-		market().getByRole("button", { name: "Remove filter: Up to 1 USDC" }),
+		market().getByRole("button", { name: "Remove filter: “eth”" }),
 	).toBeTruthy();
 
 	search("doge");
@@ -219,59 +233,6 @@ it("shows a seller without a past as complete", () => {
 	expect(screen.queryByText("Average score")).toBeNull();
 });
 
-it("filters finished deals and keeps the active ones", () => {
-	render(<MarketExamples />);
-	fireEvent.click(screen.getByRole("button", { name: /^My forecasts/ }));
-	const history = within(screen.getByRole("list", { name: "Finished deals" }));
-	expect(history.getAllByRole("listitem")).toHaveLength(1);
-	expect(history.getByRole("link", { name: "Your forecast" })).toBeTruthy();
-	expect(history.getByText(/back of 4[.]80 deposit/)).toBeTruthy();
-	expect(
-		within(screen.getByRole("list", { name: "Active deals" })).getAllByRole(
-			"listitem",
-		),
-	).toHaveLength(2);
-});
-
-it("keeps deal history, active funds and actions with the selected wallet", () => {
-	render(<MarketExamples />);
-	const summary = () => within(screen.getByRole("region", { name: "Summary" }));
-	const selectWallet = (name: RegExp) =>
-		fireEvent.click(screen.getByRole("button", { name }));
-	expect(summary().getByText("7.00")).toBeTruthy();
-	selectWallet(/^My forecasts/);
-	selectWallet(/^Claude Code/);
-	expect(
-		screen.getByRole("button", { name: /^Claude Code/, pressed: true }),
-	).toBeTruthy();
-	expect(summary().getByText("5.80")).toBeTruthy();
-	expect(summary().getByRole("link", { name: "What to ask it" })).toBeTruthy();
-	expect(
-		screen.getByRole("button", { name: "All 3", pressed: true }),
-	).toBeTruthy();
-	expect(screen.getByText("2 of 3 copies sold")).toBeTruthy();
-	selectWallet(/^Codex/);
-	expect(screen.getByText(/Codex has nothing running/)).toBeTruthy();
-	expect(screen.getByText(/^Finished deals will be here/)).toBeTruthy();
-	selectWallet(/^stop showing it/);
-	expect(screen.queryByRole("button", { name: /^Codex/ })).toBeNull();
-	expect(
-		screen.getByRole("button", { name: /^You/, pressed: true }),
-	).toBeTruthy();
-});
-
-it("shows a visitor three wallets and a way to add an agent without logging in", () => {
-	render(<MarketExamples />);
-	fireEvent.click(screen.getByRole("button", { name: "Log out" }));
-	expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
-	const wallets = within(screen.getByRole("group", { name: "Wallets" }));
-	expect(wallets.getAllByRole("button")).toHaveLength(3);
-	expect(screen.getByRole("link", { name: /have a wallet/ })).toBeTruthy();
-	expect(screen.getByRole("link", { name: "Connect an agent" })).toBeTruthy();
-	fireEvent.click(wallets.getByRole("button", { name: "Coinbase Wallet" }));
-	expect(screen.getByRole("region", { name: "Summary" })).toBeTruthy();
-});
-
 it("shows per-coin answers and keeps cancelled hours out of the buyer chart", () => {
 	render(<MarketExamples />);
 	expect(
@@ -295,4 +256,26 @@ it("shows per-coin answers and keeps cancelled hours out of the buyer chart", ()
 	expect(
 		screen.getByRole("heading", { name: "Others for 14:00 to 14:55" }),
 	).toBeTruthy();
+	// By price, then by copies left.
+	const names = ["Plumb", "Lantern", "Slowhand"].map((name) =>
+		screen.getByText(name),
+	);
+	for (const [index, name] of names.slice(1).entries())
+		expect(names[index]?.compareDocumentPosition(name)).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+});
+
+it("connects an agent to sell from the market and from the page of a seller", () => {
+	render(<MarketExamples />);
+	press(/Let it sell its own forecast/);
+	const dialog = within(screen.getByRole("dialog"));
+	expect(dialog.getByText("3 of 3")).toBeTruthy();
+	expect(dialog.getByRole("radio", { name: "Sell a forecast" })).toHaveProperty(
+		"checked",
+		true,
+	);
+	fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+	fireEvent.click(screen.getByRole("button", { name: "Connect an agent" }));
+	expect(within(screen.getByRole("dialog")).getByText("1 of 3")).toBeTruthy();
 });

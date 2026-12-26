@@ -6,18 +6,17 @@ import { exactAmount } from "../domain/amounts";
 import type { SellerRecord } from "../domain/records";
 import { MarketRow, RowFact, rowLink } from "./market-row";
 import { RecordFacts } from "./record-facts";
+import { TestWalletBadge } from "./test-wallet-badge";
 
 /** `paused` means that the data is too old to sell from it. */
 export type ForecastStatus =
-	"sale" | "bought" | "sold-out" | "closed" | "paused" | "sealed" | "ready";
+	"sale" | "sold-out" | "closed" | "paused" | "sealed";
 
 const statusNames: Record<Exclude<ForecastStatus, "sale">, string> = {
-	bought: "Bought",
 	"sold-out": "Sold out",
 	closed: "Sales closed",
 	paused: "Can’t buy now",
 	sealed: "Sealed",
-	ready: "Ready to open",
 };
 
 /** One forecast on sale or running. It is sealed, so there is no property for what it says. */
@@ -54,7 +53,11 @@ export function ForecastRow({
 	return (
 		<MarketRow
 			avatar={avatar}
-			title={<span id={`${id}-seller`}>{seller}</span>}
+			title={
+				<span id={`${id}-seller`}>
+					{seller} <TestWalletBadge record={record} />
+				</span>
+			}
 			description={<span id={`${id}-coins`}>{coins}</span>}
 			facts={
 				<>
@@ -88,9 +91,7 @@ export function ForecastRow({
 							id={`${id}-action`}
 							className="grid justify-items-end gap-0.5"
 						>
-							<Badge tone={status === "ready" ? "mint" : "neutral"}>
-								{statusNames[status]}
-							</Badge>{" "}
+							<Badge tone="neutral">{statusNames[status]}</Badge>{" "}
 							<span className="text-sm text-ink-soft">{amount}</span>
 						</span>
 					</NextLink>

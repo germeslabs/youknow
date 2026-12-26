@@ -10,6 +10,7 @@ import {
 	PerformanceLegend,
 	RoundCountdown,
 	type SellerRecord,
+	TestWalletBadge,
 } from "#/features/market";
 import { type Asset, AssetPair } from "#/features/product-display";
 import { Alert } from "@/components/ui/alert";
@@ -45,8 +46,6 @@ export type MarketForecast = {
 	price: bigint;
 	sold: number;
 	copies: number;
-	isBought?: boolean;
-	boughtBefore?: boolean;
 	record?: SellerRecord;
 	href: string;
 };
@@ -66,7 +65,6 @@ export type FinishedForecast = {
 	/** What a buyer got back for one copy. */
 	back: bigint;
 	outcome: DealOutcome;
-	boughtBefore?: boolean;
 	record?: SellerRecord;
 	href: string;
 };
@@ -99,8 +97,8 @@ export type MarketBoardProps = FilterState & {
 	data: MarketData | "loading" | "error";
 	onRetry: () => void;
 	onRoundChange: (id: string) => void;
-	/** Set when the person is known, so that the filter "Bought before" makes sense. */
-	knowsDeals?: boolean;
+	/** What stands above the forecasts on sale, such as an offer to connect an agent. */
+	saleLead?: ReactNode;
 	/** Place of the title in the outline of the page. */
 	level?: 1 | 2;
 };
@@ -216,12 +214,12 @@ function toItems(
 function SaleView({
 	sale,
 	isOld,
-	knowsDeals,
+	lead,
 	...state
 }: FilterState & {
 	sale: RoundWithForecasts;
 	isOld: boolean;
-	knowsDeals: boolean;
+	lead?: ReactNode;
 }) {
 	const isClosed = useReached(sale.round.salesCloseAt);
 	const records = hasRecords(sale.forecasts);
@@ -229,11 +227,8 @@ function SaleView({
 		<MarketList
 			{...state}
 			items={toItems(sale, true)}
-			options={{
-				sorts: records ? ["price", "copies", "record"] : ["price", "copies"],
-				records,
-				boughtBefore: knowsDeals,
-			}}
+			sorts={["price", "copies"]}
+			lead={lead}
 			noun="forecasts"
 			label="Forecasts on sale"
 			empty={
@@ -250,15 +245,13 @@ function SaleView({
 					price={forecast.price}
 					copies={{ left: copiesLeft, total: forecast.copies }}
 					status={
-						forecast.isBought
-							? "bought"
-							: copiesLeft === 0
-								? "sold-out"
-								: isClosed
-									? "closed"
-									: isOld
-										? "paused"
-										: "sale"
+						copiesLeft === 0
+							? "sold-out"
+							: isClosed
+								? "closed"
+								: isOld
+									? "paused"
+									: "sale"
 					}
 					record={forecast.record}
 					href={forecast.href}
@@ -270,19 +263,14 @@ function SaleView({
 
 function RunningView({
 	running,
-	knowsDeals,
 	...state
-}: FilterState & { running: RoundWithForecasts; knowsDeals: boolean }) {
+}: FilterState & { running: RoundWithForecasts }) {
 	const records = hasRecords(running.forecasts);
 	return (
 		<MarketList
 			{...state}
 			items={toItems(running, false)}
-			options={{
-				sorts: records ? ["price", "record"] : ["price"],
-				records,
-				boughtBefore: knowsDeals,
-			}}
+			sorts={["price"]}
 			noun="forecasts"
 			label="Running forecasts"
 			empty={
@@ -297,7 +285,7 @@ function RunningView({
 					{...sellerCells(forecast.seller)}
 					coins={<AssetPair assets={running.round.assets} />}
 					price={forecast.price}
-					status={forecast.isBought ? "ready" : "sealed"}
+					status="sealed"
 					record={forecast.record}
 					href={forecast.href}
 				/>
@@ -310,28 +298,18 @@ function FinishedView({
 	finished: { round, forecasts },
 	rounds,
 	onRoundChange,
-	knowsDeals,
 	...state
 }: FilterState & {
 	finished: NonNullable<MarketData["finished"]>;
 	rounds: readonly FinishedRound[];
 	onRoundChange: (id: string) => void;
-	knowsDeals: boolean;
 }) {
 	const symbols = symbolsOf(round.assets);
-	const items = forecasts
-		.map((forecast) => ({ ...forecast, symbols }))
-		// What buyers won most comes first.
-		.sort((a, b) => Number(b.back - b.price - (a.back - a.price)));
 	return (
 		<MarketList
 			{...state}
-			items={items}
-			options={{
-				sorts: [],
-				records: hasRecords(forecasts),
-				boughtBefore: knowsDeals,
-			}}
+			items={forecasts.map((forecast) => ({ ...forecast, symbols }))}
+			sorts={["price"]}
 			noun="forecasts"
 			label="Results of the round"
 			lead={
@@ -352,14 +330,15 @@ function FinishedView({
 					<DealRow
 						key={forecast.id}
 						avatar={avatar}
-						title={seller}
+						title={
+							<>
+								{seller} <TestWalletBadge record={forecast.record} />
+							</>
+						}
 						coins={<AssetPair assets={round.assets} />}
-						state={{
-							kind: "finished",
-							outcome: forecast.outcome,
-							paid: forecast.price,
-							back: forecast.back,
-						}}
+						outcome={forecast.outcome}
+						paid={forecast.price}
+						back={forecast.back}
 						href={forecast.href}
 					/>
 				);
@@ -373,7 +352,7 @@ function Views({
 	data,
 	onRetry,
 	onRoundChange,
-	knowsDeals = false,
+	saleLead,
 	...state
 }: Omit<MarketBoardProps, "data" | "onViewChange" | "level"> & {
 	data: MarketData;
@@ -382,18 +361,13 @@ function Views({
 	let content: ReactNode;
 	if (view === "sale")
 		content = data.sale ? (
-			<SaleView
-				{...state}
-				sale={data.sale}
-				isOld={isOld}
-				knowsDeals={knowsDeals}
-			/>
+			<SaleView {...state} sale={data.sale} isOld={isOld} lead={saleLead} />
 		) : (
 			<NoSale nextSaleAt={data.nextSaleAt} />
 		);
 	else if (view === "running")
 		content = data.running ? (
-			<RunningView {...state} running={data.running} knowsDeals={knowsDeals} />
+			<RunningView {...state} running={data.running} />
 		) : (
 			<EmptyState title="No round is running" level={3}>
 				A round starts when its sales are over.
@@ -406,7 +380,6 @@ function Views({
 				finished={data.finished}
 				rounds={data.finishedRounds}
 				onRoundChange={onRoundChange}
-				knowsDeals={knowsDeals}
 			/>
 		) : (
 			<EmptyState title="No finished rounds yet" level={3}>

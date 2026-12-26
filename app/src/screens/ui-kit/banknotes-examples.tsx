@@ -31,7 +31,6 @@ const short = (address: string) =>
 	`${address.slice(0, 6)}…${address.slice(-4)}`;
 const deposit = "from the seller’s deposit";
 const states = [
-	"No answer yet",
 	"Sealed",
 	"Sand and lilac",
 	"Mint, coupon torn off",
@@ -40,7 +39,7 @@ const states = [
 ] as const;
 type State = (typeof states)[number];
 function Settlement({ address }: { address: string }) {
-	const [state, setState] = useState<State>("No answer yet");
+	const [state, setState] = useState<State>("Sand and lilac");
 	const { price, assets } = sealedForecast;
 	const facts =
 		state === "Never opened"
@@ -51,7 +50,7 @@ function Settlement({ address }: { address: string }) {
 					? endings["Both wrong"].facts
 					: endings["Both right"].facts;
 	const back = buyerPayout(facts, price);
-	const change = -sellerGain(facts, price, 1);
+	const change = -sellerGain(facts, price);
 	const unit = "USDC";
 	const coupons =
 		change > 0n
@@ -81,13 +80,7 @@ function Settlement({ address }: { address: string }) {
 				))}
 			</div>
 			<div aria-live="polite" className="w-full max-w-[772px] min-w-0">
-				{state === "No answer yet" ? (
-					<LargeBanknote
-						state="draft"
-						address={address}
-						faces={assets.map((asset) => ({ asset, answer: null }))}
-					/>
-				) : state === "Sealed" ? (
+				{state === "Sealed" ? (
 					<LargeBanknote
 						state="sealed"
 						assets={assets}
@@ -211,7 +204,7 @@ export function BanknotesExamples() {
 			<Example number="04" title="What comes back">
 				<p>
 					If both calls are wrong, a more confident seller pays more from the
-					deposit. You paid 5.00 USDC.
+					deposit. The copy cost 5.00 USDC.
 				</p>
 				<div className="max-w-[510px]">
 					<BanknoteFan

@@ -1,36 +1,17 @@
-import { CurrencyAmount, IntegrationLogo } from "#/features/product-display";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
 import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 import { AppNavigation, type NavigationProps } from "./app-navigation";
 
-type BalanceProps = { balance: string; onOpen: () => void };
-export function WalletBalance({ balance, onOpen }: BalanceProps) {
-	return (
-		<Button
-			size="sm"
-			variant="secondary"
-			className="min-w-0 px-2 lg:px-3.5"
-			onClick={onOpen}
-		>
-			<IntegrationLogo name="usdc" label="" className="size-[18px]" />
-			<span className="min-w-0 leading-tight">
-				<CurrencyAmount value={balance} currency="" />
-				<span className="block text-xs text-ink-soft">test USDC</span>
-			</span>
-			<span className="sr-only">My deals</span>
-		</Button>
-	);
-}
-
 export function AppHeader({
-	wallet,
+	action,
 	homeHref,
 	onHome,
 	className,
 	...navigation
 }: NavigationProps & {
-	wallet: BalanceProps | { onConnect: () => void };
+	/** The main action of the site: a button that opens "Connect an agent". */
+	action: ReactNode;
 	homeHref: string;
 	className?: string;
 	onHome?: () => void;
@@ -64,15 +45,7 @@ export function AppHeader({
 					/>
 				</a>
 				<AppNavigation {...navigation} />
-				<div className="ml-auto min-w-0">
-					{"balance" in wallet ? (
-						<WalletBalance {...wallet} />
-					) : (
-						<Button size="sm" variant="outline" onClick={wallet.onConnect}>
-							Log in
-						</Button>
-					)}
-				</div>
+				<div className="ml-auto min-w-0">{action}</div>
 			</div>
 		</header>
 	);

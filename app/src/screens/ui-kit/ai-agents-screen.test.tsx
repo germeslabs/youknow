@@ -17,7 +17,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AiAgentsScreen } from "./ai-agents-screen";
 
 const mcp = "https://example.invalid/api/mcp";
-const wallet = "0x9b213f6c81d2a94b7e05c8f1d36a2b9e4c7077e0";
 
 afterEach(() => {
 	cleanup();
@@ -29,18 +28,22 @@ function clipboard() {
 	vi.stubGlobal("navigator", { clipboard: { writeText } });
 	return writeText;
 }
-function click(name: string | RegExp) {
-	fireEvent.click(screen.getByRole("button", { name }));
+/** Opens the window with one of the buttons of the page. The pictures below them have the same words. */
+function open(name: string) {
+	render(<AiAgentsScreen />);
+	const [trigger] = screen.getAllByRole("button", { name });
+	if (!trigger) throw new Error(`No button ${name}`);
+	fireEvent.click(trigger);
 }
-function add(address: string) {
-	fireEvent.change(screen.getByRole("textbox"), { target: { value: address } });
-	click(/^Add /);
+const dialog = () => within(screen.getByRole("dialog"));
+function click(name: string) {
+	fireEvent.click(dialog().getByRole("button", { name }));
 }
 
 it("offers six agents, says which are tested and copies the text of each", async () => {
 	const write = clipboard();
-	render(<AiAgentsScreen />);
-	expect(screen.getAllByRole("radio")).toHaveLength(6);
+	open("Connect an agent");
+	expect(dialog().getAllByRole("radio")).toHaveLength(6);
 	const texts = {
 		"Claude Code": ["Tested", `claude mcp add --transport http youknow ${mcp}`],
 		Codex: ["Tested", `codex mcp add youknow --url ${mcp}`],
@@ -53,90 +56,58 @@ it("offers six agents, says which are tested and copies the text of each", async
 		"Another agent": ["Not tested yet", mcp],
 	};
 	for (const [name, [tested, text]] of Object.entries(texts)) {
-		const option = screen.getByRole("radio", { name });
+		const option = dialog().getByRole("radio", { name });
 		fireEvent.click(option);
 		const hint = option.getAttribute("aria-describedby") ?? "";
 		expect(document.getElementById(hint)?.textContent).toBe(tested);
 		click("Copy");
-		await screen.findByRole("button", { name: "Copied" });
+		await dialog().findByRole("button", { name: "Copied" });
 		expect(write).toHaveBeenLastCalledWith(text);
 	}
 });
 
-it("refuses what is not a wallet address and keeps the focus in the field", () => {
-	render(<AiAgentsScreen />);
-	const field = screen.getByRole("textbox", {
-		name: "Wallet address of Claude Code",
-	});
-	for (const wrong of ["", "0x123", `${wallet}0`, wallet.replace("9", "g")]) {
-		add(wrong);
-		expect(screen.getByRole("alert").textContent).toBe(
-			"This is not a wallet address. It starts with 0x and has 42 characters.",
-		);
-		expect(field.getAttribute("aria-invalid")).toBe("true");
-		expect(document.activeElement).toBe(field);
-	}
-	fireEvent.change(field, { target: { value: "0x" } });
-	expect(screen.queryByRole("alert")).toBeNull();
-});
-
-it("follows the wallet, waits after the copy and shows the first deal", async () => {
-	const write = clipboard();
-	render(<AiAgentsScreen />);
-	add(`  ${wallet} `);
-	const title = screen.getByRole("heading", { name: "Claude Code is added" });
-	expect(document.activeElement).toBe(title);
-	expect(screen.getByText(wallet)).toBeTruthy();
-	expect(
-		screen.getByRole("heading", { name: "Then you see it here" }),
-	).toBeTruthy();
-
-	click("Copy this message");
-	await screen.findByRole("heading", { name: "Waiting for its first deal" });
-	expect(write).toHaveBeenCalledOnce();
-	expect(screen.getByText(/We only look at its wallet/)).toBeTruthy();
-
-	click(/the wallet makes a deal/);
-	expect(
-		screen.getByRole("heading", { name: "What it is doing" }),
-	).toBeTruthy();
-	expect(screen.getByText("Bought for 1.00")).toBeTruthy();
-	expect(screen.getByRole("button", { name: "All its deals" })).toBeTruthy();
-
-	click("Set up an agent");
-	const option = screen.getByRole("radio", { name: "Claude Code" });
-	const hint = option.getAttribute("aria-describedby") ?? "";
-	expect(document.getElementById(hint)?.textContent).toBe("Added");
-	click("Send it a message");
-	expect(
-		screen.getByRole("heading", { name: "Claude Code is added" }),
-	).toBeTruthy();
-});
-
-it("does not wait for a deal when the copy was denied", async () => {
-	clipboard().mockRejectedValueOnce(new Error("Denied"));
-	render(<AiAgentsScreen />);
-	add(wallet);
-	click("Copy this message");
-	await screen.findByRole("button", { name: "Copy failed" });
-	expect(
-		screen.getByRole("heading", { name: "Then you see it here" }),
-	).toBeTruthy();
+it("goes through three steps and back, and asks for nothing", () => {
+	open("Connect an agent");
+	const at = (step: string, title: string) => {
+		expect(dialog().getByText(step)).toBeTruthy();
+		return dialog().getByRole("heading", { name: title });
+	};
+	at("1 of 3", "Give it our address");
+	expect(dialog().queryByRole("button", { name: "Back" })).toBeNull();
+	fireEvent.click(dialog().getByRole("radio", { name: "Codex" }));
+	click("Next");
+	expect(document.activeElement).toBe(
+		at("2 of 3", "It pays from its own wallet"),
+	);
+	expect(dialog().getAllByRole("listitem")).toHaveLength(3);
+	click("Next");
+	expect(document.activeElement).toBe(at("3 of 3", "Give it a task"));
+	expect(dialog().queryByRole("textbox")).toBeNull();
+	click("Back");
+	click("Back");
+	expect(dialog().getByRole("radio", { name: "Codex" })).toHaveProperty(
+		"checked",
+		true,
+	);
+	click("Next");
+	click("Next");
+	click("Done");
+	expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("tells the agent the most it may pay and what to check before signing", async () => {
 	const write = clipboard();
-	render(<AiAgentsScreen />);
-	add(wallet);
-	const tasks = within(screen.getByRole("group", { name: "Task" }));
+	open("Let it sell its own forecast");
+	const task = (name: string) => dialog().getByRole("radio", { name });
+	expect(task("Sell a forecast")).toHaveProperty("checked", true);
+	expect(dialog().getByText(/seals a forecast/)).toBeTruthy();
 	click("Copy this message");
 	await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
-	fireEvent.click(tasks.getByRole("radio", { name: "Sell a forecast" }));
-	expect(screen.getByText(/seals a forecast/)).toBeTruthy();
+	fireEvent.click(task("Buy a forecast"));
 	click("Copy this message");
 	await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
 
-	const [buy, sell] = write.mock.calls.map(([text]) => String(text));
+	const [sell, buy] = write.mock.calls.map(([text]) => String(text));
 	expect(buy).toMatch(/^Look at the next round on youknow/);
 	expect(buy).toContain("prepare_buy, and only if it costs 5 USDC or less");
 	expect(buy).toContain(COMMIT_NONCE_TAG);
@@ -152,4 +123,29 @@ it("tells the agent the most it may pay and what to check before signing", async
 		expect(message).toContain("0x000000000000000000000000000000000000dEaD");
 		expect(message).toContain("do not sign and tell me");
 	}
+});
+
+it("keeps the chosen forecast in the message for those who connect an agent first", async () => {
+	const write = clipboard();
+	open("Let my agent buy it");
+	expect(
+		screen.getByRole("dialog", { name: "Ask your agent to buy it" }),
+	).toBeTruthy();
+	click("Copy this message");
+	await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+	click("No agent yet? Connect one");
+	expect(document.activeElement).toBe(
+		dialog().getByRole("heading", { name: "Give it our address" }),
+	);
+	click("Next");
+	click("Next");
+	click("Copy this message");
+	await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+	const [first, second] = write.mock.calls.map(([text]) => String(text));
+	expect(first).toMatch(/^Buy the forecast of Meridian for 14:00 to 14:55/);
+	expect(first).toContain(
+		"The entry is 84532/0x000000000000000000000000000000000000dEaD/12.",
+	);
+	expect(first).toContain("only if it costs 5.00 USDC or less");
+	expect(second).toBe(first);
 });

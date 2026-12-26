@@ -1,4 +1,7 @@
-/** What became of one call. A cancelled round and a call of exactly 50% have no side. */
+/**
+ * What became of one call. A cancelled round has no side, and neither has a call from 45% to 55%:
+ * docs/specs/backend.md, section 7.
+ */
 export type CallResult = "right" | "wrong" | "never-opened" | "no-side";
 
 export type PastRound = {
@@ -9,37 +12,32 @@ export type PastRound = {
 
 /** Results of a seller. It exists only when the backend counts it: never fill it with a guess. */
 export type SellerRecord = {
+	/** Finished rounds, also those where the forecast was never opened. Whether a seller is new is decided by it. */
 	rounds: number;
-	/** Calls that had a side, and how many of them were right. A call that was never opened counts as not right. */
+	/** Calls with a side in opened forecasts, and how many of them were right. */
 	calls: number;
 	right: number;
+	/** Rounds where the forecast was never opened. They are not in `calls`. */
 	neverOpened: number;
-	/** Percent of the price. Above zero the seller earned money. */
+	/** The mean result of one forecast in percent of its price. Every forecast has the same weight. */
 	averageScore: number;
+	/** The name of our own wallet that sells test forecasts, or null. */
+	testWallet: string | null;
 	/** Oldest first. */
 	recent: readonly PastRound[];
 };
 
 /** Fewer rounds say nothing about a seller. */
 export const ENOUGH_ROUNDS = 5;
-/** Right calls, in percent. */
-export const GOOD_PERCENT = 55;
 
-export function shareRight({ calls, right }: SellerRecord): number {
-	return calls === 0 ? 0 : right / calls;
+/** How sure a seller must be of a direction, in percent, so that the call has a side. */
+const NO_SIDE = 55;
+export const hasSide = (confidence: number) => confidence > NO_SIDE;
+
+/** Right calls in whole percent. Null when there were no calls to count. */
+export function percentRight({ calls, right }: SellerRecord): number | null {
+	return calls === 0 ? null : Math.round((right / calls) * 100);
 }
 
-export function hasEnoughRounds(record: SellerRecord | undefined): boolean {
-	return record !== undefined && record.rounds >= ENOUGH_ROUNDS;
-}
-
-/** The better record first. Sellers with few or no rounds come after the others. */
-export function compareRecords(
-	a: SellerRecord | undefined,
-	b: SellerRecord | undefined,
-): number {
-	const known = Number(hasEnoughRounds(b)) - Number(hasEnoughRounds(a));
-	if (known !== 0) return known;
-	if (!a || !b) return Number(Boolean(b)) - Number(Boolean(a));
-	return shareRight(b) - shareRight(a) || b.averageScore - a.averageScore;
-}
+export const countRounds = (rounds: number) =>
+	`${rounds} ${rounds === 1 ? "round" : "rounds"}`;

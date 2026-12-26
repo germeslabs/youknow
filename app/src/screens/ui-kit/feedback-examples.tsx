@@ -80,7 +80,7 @@ function FeedbackExamples() {
 						</Alert>
 					) : null}
 					<Alert title="This is test USDC">It has no value.</Alert>
-					<Alert tone="good" title="The money is in your wallet" />
+					<Alert tone="good" title="The money is in the agent’s wallet" />
 					<Alert tone="warning" title="This page shows old data">
 						Buying is off until the data is up to date.
 					</Alert>

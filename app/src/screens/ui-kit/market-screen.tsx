@@ -5,7 +5,7 @@ export function MarketScreen() {
 	return (
 		<UiKitPage
 			title="Market"
-			description="Find a forecast, a seller or an old deal. All data is invented."
+			description="Find a forecast, a seller or a finished round. All data is invented."
 		>
 			<MarketExamples />
 		</UiKitPage>
