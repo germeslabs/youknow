@@ -30,7 +30,12 @@ function Countdown({
 		<time
 			data-slot="countdown"
 			dateTime={`PT${Math.max(0, Math.floor(seconds))}S`}
-			className={cn("whitespace-nowrap tabular-nums", className)}
+			className={cn(
+				"whitespace-nowrap",
+				// Digits of one width also widen the colon, which looks like a gap inside a sentence.
+				format !== "compact" && "tabular-nums",
+				className,
+			)}
 			{...props}
 		>
 			{formatDuration(seconds, format)}
