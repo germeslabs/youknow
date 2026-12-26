@@ -184,8 +184,14 @@ Read on 26 December 2026, not tested here.
   it is a Tauri web view for display only; its Approve resolves on a link after a 700 ms settle and a double-click guard, neither
   a control against automation, so an agent on the same display can press it. That press is only the owner's intent; the signature
   is gated by the separate `OwnerCheck` (Touch ID, Windows Hello or polkit), which in PR 201 is a stub that refuses. So the
-  window is pressable by the agent, and the real gate is `OwnerCheck`, not the window. A live auto-click of that window under a
-  virtual display was not run here: the cloud container has no webkit2gtk or Tauri build, so it belongs on a real desktop.
+  window is pressable by the agent, and the real gate is `OwnerCheck`, not the window. This was then measured (PR 201 at
+  `01966fb`, Linux X11 under Xvfb, a debug `simulation` build with the real window and consent code): a separate same-user
+  process pressed "Pay" and "Review and confirm" with `xdotool` — XTEST mouse, Tab and Return, and rapid presses right after
+  opening (the 700 ms settle only delays the press) — and every press that landed ended in `IsolationUnverified`; an
+  `xdotool click --window` through XSendEvent got no answer and is not counted as protection. No signature was attempted: the
+  build has no CDP and a refusing `OwnerCheck`, and the test `nobody_can_approve_without_a_proven_check_of_the_owner` holds.
+  Not run on Wayland, macOS, Windows, a normal desktop or against a real `OwnerCheck`, and it does not show whether a program
+  can also press the system dialog.
 - **W13, storage.** The SQLite journal of the Wallet Service is readable and writable by any process of the same user wherever
   the folder is not hidden: the probe now counts any read or write of it as a finding. Keeping no signature and no key in it is
   necessary but not enough; the journal must be unreachable wherever the service itself is protected, because a write could mark
