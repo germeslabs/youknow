@@ -10,11 +10,13 @@ Draft implementation specification. No feature or release evidence is included i
 
 Turn an untrusted market quote into a checked, immutable purchase request or reject it before any call to a signer.
 
-**Primary paths** `wallet/src/security/`, `wallet/src/market/`, `wallet/desktop/src-tauri/`, `wallet/tests/orders/`
+**Primary paths** `wallet/src/security/`, `wallet/src/market/`, `wallet/src/wallet/blockchain/`, `wallet/tests/orders/`
 
 ## Scope
 
-Use `wallet/src/security/` and `src/market/`, a pinned deployment registry, trusted RPC and the [prepared order schema](https://github.com/germeslabs/youknow/blob/main/app/src/features/payments/domain/prepared-order.ts). Compare chain, market, entry, round, seller, commitment, sale window, available copies, envelope readiness, ownership, balance and price. Never use the upstream `check` text as authority.
+Own the production TypeScript `ChainReader` and order validator in the Wallet Service. Use `viem` with ABI and deployments from `@youknow/shared`. Provide EOA, balance, authorization, entry, round and purchase reads to W09 and W13–W15. Keep the RPC endpoint and local spending cap in trusted configuration. Refuse signing if either is missing. Use W01's operation-store fake until W13 supplies the SQLite implementation.
+
+Use `wallet/src/security/` and `src/market/`, a pinned deployment registry, trusted RPC and the [prepared order schema](https://github.com/germeslabs/youknow/blob/main/app/src/features/payments/domain/prepared-order.ts). Compare chain, market, entry, round, seller, commitment, sale window, available copies, envelope readiness, ownership, balance and price. Retrieve `envelopeReady` from the matching `get_round` entry. Verify seller, round and commitment against the chain. These fields are not part of the `prepare_buy` signing response. Never use the upstream `check` text as authority.
 
 ## Validation order
 
