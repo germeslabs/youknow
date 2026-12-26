@@ -232,3 +232,12 @@ What the demo shows for each ruling:
 | The other answer | The seller loses the collateral, the buyer gets everything back with compensation |
 | The seller's answer | The court confirmed a false answer: shown as it happened, with the payout by the table |
 | Refused | Both sides are refunded. We say that the jurors did not decide, and open a second case if there is time |
+
+## 12. Before the first case
+
+A case costs real money and its files cannot be changed, so no case is opened on Gnosis until all of this is done:
+
+- [ ] **Court version.** On Gnosis, `deploy`, `offer` and `buy` stop if the implementation behind the court proxy is not the reviewed one, `0x87E1bfEB31Ac4FA857a08471847122ec338F3cF2`. `answer`, `dispute` and the claims only warn: they have deadlines or return money.
+- [ ] **Published source.** The source code of the deployed `CourtMarket` is verified in a public explorer.
+- [ ] **Question and evidence files.** Both are checked against the [Kleros case format](https://skills.kleros.io/kleros-v1-create-dispute/references/case-format.md) before the upload, and again by their link before a transaction uses them.
+- [ ] **Court steps.** The script draws jurors for our case before it tries to change the court phase, and does not draw again when all our seats are taken.
