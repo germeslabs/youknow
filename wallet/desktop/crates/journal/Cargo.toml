@@ -1,0 +1,20 @@
+[package]
+name = "youknow-wallet-journal"
+description = "Purchase journal of the wallet service: one payment for one buyer and entry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+getrandom = "0.4"
+# Bundled, so that all three systems run the same SQLite.
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
