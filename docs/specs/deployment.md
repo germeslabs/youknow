@@ -5,9 +5,9 @@ How youknow runs on the server and which rules the code must follow to run there
 
 Alex made the main choices on 26 December 2026: Docker Compose with separate containers and one shared SQLite file,
 automatic updates of `web` and manual updates of `worker`, backups, alerts, and who has server access. This is the target state.
-"Not built" marks behaviour that has no code yet. The worker is a skeleton: it
-starts, stops, holds its lease and records its heartbeat, but does no work on the chain yet. Storage, payments and MCP
-in `web` are not built either.
+"Not built" marks behaviour that has no code yet. The worker
+only copies contract events into the database so far: it opens and settles no rounds and sends nothing. Storage and
+payments in `web` are not built either, and its MCP server is built in part, see [mcp.md](mcp.md).
 
 Out of scope: contract deployment, round logic, API design.
 
@@ -64,7 +64,8 @@ flowchart LR
 
 1. One SQLite file in a named volume, in WAL mode. Both containers must be on the same host: WAL does not work over a
    network file system.
-2. A write that meets a lock waits up to 5 seconds. Start every write transaction with `BEGIN IMMEDIATE`: one that reads
+2. A write that meets a lock waits up to 5 seconds. The worker's lease renewal and heartbeat wait only 250 ms, because
+   waiting stops its whole process: the renewal is tried again after a second, the heartbeat after the next step. Start every write transaction with `BEGIN IMMEDIATE`: one that reads
    first and writes later can fail at once instead of waiting. Keep transactions short, and never hold one open during
    a network request.
 3. Rebuilding or replacing containers keeps the data. Deleting the volume deletes it.

@@ -5,8 +5,13 @@ import {
 	RoundStatus,
 	youKnowMarketAbis,
 } from "@youknow/shared";
-import { verifyMessage } from "viem";
-import { askChain, type ChainClient } from "#/platform/chain/client";
+import { hashMessage, verifyMessage } from "viem";
+import {
+	askChain,
+	type ChainClient,
+	nodeIsBehind,
+} from "#/platform/chain/client";
+import { isAcceptedByWallet } from "#/platform/chain/smart-wallet";
 import type { MarketReader } from "../ports/market-reader";
 
 export function createViemMarketReader(client: ChainClient): MarketReader {
@@ -45,6 +50,13 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					functionName: "getEntry",
 					args: [entryId],
 				});
+				// The two reads can reach different servers, and one of them can be behind.
+				if (
+					entry.status === EntryStatus.None ||
+					entry.roundId !== roundId ||
+					entry.seller.toLowerCase() !== seller.toLowerCase()
+				)
+					throw nodeIsBehind();
 				return entry.commitHash;
 			}),
 		loadPurchase: (deployment, entryId, buyer) =>
@@ -68,27 +80,30 @@ export function createViemMarketReader(client: ChainClient): MarketReader {
 					}),
 					client.getBlock(),
 				]);
+				// Without this the start would be 0, and the forecast would open before the round.
+				if (round.status === RoundStatus.None) throw nodeIsBehind();
 				return {
 					roundId: entry.roundId,
 					seller: entry.seller.toLowerCase() as `0x${string}`,
 					commitHash: entry.commitHash,
 					// Bought, or bought and refunded: both have paid.
 					hasBought: purchase !== 0,
+					assets: round.assets,
 					start: round.start,
 					now: block.timestamp,
 				};
 			}),
 		isSignedByBuyer: async (request) => {
-			const signed = {
-				address: request.buyer,
-				message: openForecastMessage(request),
-				signature: request.signature,
-			};
+			const { buyer, signature } = request;
+			const message = openForecastMessage(request);
+			const signed = { address: buyer, message, signature };
 			// An ordinary wallet needs no request to the node. The function throws for a signature it cannot read.
 			if (await verifyMessage(signed).catch(() => false)) return true;
 			return askChain(async () => {
-				const code = await client.getCode({ address: request.buyer });
-				return code ? client.verifyMessage(signed) : false;
+				const code = await client.getCode({ address: buyer });
+				return code
+					? isAcceptedByWallet(client, buyer, hashMessage(message), signature)
+					: false;
 			});
 		},
 	};

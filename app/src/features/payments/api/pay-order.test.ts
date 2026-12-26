@@ -1,18 +1,18 @@
-import { ExactEvmScheme } from "@x402/evm";
+import { authorizationTypes, ExactEvmScheme } from "@x402/evm";
 import {
 	decodePaymentResponseHeader,
 	wrapFetchWithPayment,
 	x402Client,
 } from "@x402/fetch";
-import type { Deployment } from "@youknow/shared";
+import { commitNonce, type Deployment } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { privateKeyToAccount } from "viem/accounts";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
 import { createSqlitePaymentStore } from "../adapters/sqlite-payment-store";
 import { createWorkerStatus } from "../adapters/sqlite-worker-status";
 import { createViemMarketReader } from "../adapters/viem-market-reader";
-import type { Authorization, Order } from "../domain/order";
+import { type Authorization, type Order, usdcDomain } from "../domain/order";
 import type { Payment } from "../domain/payment";
 import { acceptPayment } from "../usecases/accept-payment";
 import { getPayment, waitForPayment } from "../usecases/get-payment";
@@ -32,10 +32,50 @@ const deployment: Deployment = {
 // The private key 1, which everybody knows.
 const signer = privateKeyToAccount(`0x${"1".padStart(64, "0")}`);
 const wallet = signer.address.toLowerCase();
-const commitHash = `0x${"7".repeat(64)}`;
+const commitHash = `0x${"7".repeat(64)}` as const;
 const entryUrl = `http://localhost/api/x402/rounds/84532/${deployment.market}/1/entries`;
 const purchaseUrl = `http://localhost/api/x402/entries/84532/${deployment.market}/5/purchase`;
 const entryBody = { commitHash, price: "100000", collateral: "320000" };
+
+const entryNonce = commitNonce({
+	chainId: 84532,
+	market: deployment.market,
+	roundId: 1n,
+	commitHash,
+	price: BigInt(entryBody.price),
+	collateral: BigInt(entryBody.collateral),
+});
+
+/** What a seller's client has to do: the ordinary one signs a random nonce. */
+class CommitScheme extends ExactEvmScheme {
+	override createPaymentPayload: ExactEvmScheme["createPaymentPayload"] =
+		async (x402Version, { amount, maxTimeoutSeconds }) => {
+			const authorization = {
+				from: signer.address,
+				to: deployment.market,
+				value: amount,
+				validAfter: "0",
+				validBefore: String(Math.floor(Date.now() / 1000) + maxTimeoutSeconds),
+				nonce: entryNonce,
+			};
+			const signature = await signer.signTypedData({
+				domain: {
+					...usdcDomain,
+					chainId: 84532,
+					verifyingContract: deployment.usdc,
+				},
+				types: authorizationTypes,
+				primaryType: "TransferWithAuthorization",
+				message: {
+					...authorization,
+					value: BigInt(authorization.value),
+					validAfter: 0n,
+					validBefore: BigInt(authorization.validBefore),
+				},
+			});
+			return { x402Version, payload: { authorization, signature } };
+		};
+}
 
 /** `finish` is what the worker does with the payment while the request waits. */
 function setup(finish?: { state: string; reason?: string }) {
@@ -90,7 +130,7 @@ function setup(finish?: { state: string; reason?: string }) {
 		},
 	};
 	const application = {
-		checkRate: () => {},
+		checkRate: vi.fn(),
 		quoteOrder: (order: Order) => quoteOrder(deps, order),
 		acceptPayment: (order: Order, authorization: Authorization) =>
 			acceptPayment(deps, order, authorization),
@@ -120,6 +160,10 @@ function setup(finish?: { state: string; reason?: string }) {
 		"eip155:84532",
 		new ExactEvmScheme(signer),
 	);
+	const sellerClient = new x402Client().register(
+		"eip155:84532",
+		new CommitScheme(signer),
+	);
 	return {
 		application,
 		beat,
@@ -127,6 +171,7 @@ function setup(finish?: { state: string; reason?: string }) {
 		server,
 		client,
 		pay: wrapFetchWithPayment(server, client),
+		payAsSeller: wrapFetchWithPayment(server, sellerClient),
 		rows: () => db.prepare("SELECT * FROM payments").all(),
 	};
 }
@@ -136,8 +181,8 @@ const post = (body?: unknown): RequestInit => ({
 	...(body ? { body: JSON.stringify(body) } : {}),
 });
 
-it("takes a payment for an entry from the ordinary x402 client", async () => {
-	const { pay, rows, requests } = setup({ state: "done" });
+it("takes a payment for an entry from an x402 client that signs its nonce", async () => {
+	const { payAsSeller: pay, rows, requests } = setup({ state: "done" });
 	const response = await pay(entryUrl, post(entryBody));
 	expect(response.status).toBe(200);
 	expect(await response.json()).toEqual({
@@ -162,6 +207,28 @@ it("takes a payment for an entry from the ordinary x402 client", async () => {
 	expect(requests).toHaveLength(2);
 });
 
+it("tells an ordinary client why it cannot pay for an entry", async () => {
+	const { pay, server, rows } = setup();
+	const response = await pay(entryUrl, post(entryBody));
+	expect(response.status).toBe(402);
+	expect((await response.json()).error).toMatchObject({
+		code: "payments.wrong_nonce",
+		message: expect.stringContaining("commitNonceOf"),
+	});
+	expect(rows()).toEqual([]);
+
+	const quote = await server(entryUrl, post(entryBody));
+	const required = JSON.parse(
+		Buffer.from(
+			quote.headers.get("PAYMENT-REQUIRED") ?? "",
+			"base64",
+		).toString(),
+	);
+	expect(required.accepts[0].extra.commitNonce).toBe(entryNonce);
+	expect(required.resource.description).toContain("commitNonceOf");
+	expect((await quote.json()).error.message).toContain("commitNonceOf");
+});
+
 it("answers 202 when the purchase takes long, and the client does not pay twice", async () => {
 	const { pay, rows, requests, application } = setup();
 	const response = await pay(purchaseUrl, post());
@@ -173,11 +240,20 @@ it("answers 202 when the purchase takes long, and the client does not pay twice"
 	});
 	expect(requests).toHaveLength(2);
 	expect(rows()).toHaveLength(1);
+	expect(response.headers.get("Cache-Control")).toBe("no-store");
+	expect(application.checkRate.mock.calls.map(([, kind]) => kind)).toEqual([
+		"write",
+		"write",
+	]);
 
 	const status = await readPayment(
 		application,
 		new Request("http://localhost/api/payments/pay_1"),
 		Promise.resolve({ paymentId: "pay_1" }),
+	);
+	expect(application.checkRate).toHaveBeenLastCalledWith(
+		expect.anything(),
+		"read",
 	);
 	const text = await status.text();
 	expect(JSON.parse(text)).toMatchObject({ state: "queued" });
@@ -247,12 +323,14 @@ it("names the public address and the unsupported wallets before the payment", as
 		headers: { host: "app.example.com", "x-forwarded-proto": "https" },
 	});
 	expect(response.status).toBe(402);
+	expect(response.headers.get("Cache-Control")).toBe("no-store");
 	const required = JSON.parse(
 		Buffer.from(
 			response.headers.get("PAYMENT-REQUIRED") ?? "",
 			"base64",
 		).toString(),
 	);
+	expect(required.x402Version).toBe(2);
 	expect(required.resource.url).toBe(
 		purchaseUrl.replace("http://localhost", "https://app.example.com"),
 	);

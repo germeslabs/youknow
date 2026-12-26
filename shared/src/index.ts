@@ -1,4 +1,5 @@
 export { type AbiVersion, youKnowMarketAbis } from "./abi";
+export { COMMIT_NONCE_TAG, commitNonce } from "./commit-nonce";
 export { type Deployment, type Deployments, deployments, parseDeployments } from "./deployments";
 export { findDeployment } from "./find-deployment";
 export { type Feed, feeds, findFeed } from "./feeds";
@@ -13,3 +14,4 @@ export {
 	type RoundTimes,
 	roundPhase,
 } from "./phases";
+export * from "./market-rules";

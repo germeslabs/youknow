@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: check-${{ github.ref }}
+  # Every push to main has a group of its own. The ABI check compares it with the commit before, so none may be skipped.
+  group: check-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
   quality:
@@ -53,9 +54,12 @@ jobs:
       - run: forge fmt --check
       - run: forge build
       - name: The ABI in shared/ matches the contract
+        env:
+          # On main itself, the commit before this push: an old pull request may have been merged without a new run.
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || 'main' }}
         run: |
-          git fetch --depth=1 origin +main:refs/remotes/origin/main
-          node ../shared/scripts/abi.mjs --check
+          git fetch --depth=1 origin "$BEFORE"
+          node ../shared/scripts/abi.mjs --check FETCH_HEAD
       - run: forge test
   worker-chain:
     runs-on: ubuntu-latest

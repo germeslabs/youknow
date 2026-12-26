@@ -1,3 +1,5 @@
+import { COMMIT_NONCE_TAG, commitNonce } from "@youknow/shared";
+
 type Hex = `0x${string}`;
 
 /** What a participant pays for. */
@@ -48,6 +50,19 @@ export const transferTypes = {
 } as const;
 
 /**
+ * The rule of the contract. A seller signs one certain nonce, so the payment is good for this entry only. A buyer
+ * chooses the nonce, but not one that looks like a seller's.
+ */
+export function hasValidNonce(
+	order: Order,
+	{ nonce }: Pick<Authorization, "nonce">,
+): boolean {
+	return order.kind === "commit"
+		? nonce === commitNonce(order)
+		: !nonce.startsWith(COMMIT_NONCE_TAG);
+}
+
+/**
  * An id of an entry is not enough: after a chain reorganization the same id can belong to another forecast. The
  * contract accepts a copied hash, so the seller belongs to it too.
  */
@@ -84,6 +99,17 @@ export type Quote = {
 
 /** The worker needs time to send a payment. The contract refuses everything from the first second of the round. */
 export const SECONDS_BEFORE_START = { commit: 60n, buy: 30n } as const;
+
+/** The latest moment to hand in a signed payment. Its signature is valid for a little longer. */
+export function acceptedUntil(
+	kind: Order["kind"],
+	start: bigint,
+	validBefore: bigint,
+): bigint {
+	const lastArrival = start - SECONDS_BEFORE_START[kind];
+	return lastArrival < validBefore ? lastArrival : validBefore;
+}
+
 /** A signature lives this long at most, */
 export const MAX_SIGNATURE_SECONDS = 300n;
 /** and ends this long before the round starts: the contract refuses one that ends later than the start. */

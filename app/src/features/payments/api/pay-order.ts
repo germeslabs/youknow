@@ -15,9 +15,9 @@ import {
 	PAYMENT_REQUIRED,
 	PAYMENT_RESPONSE,
 	readAuthorization,
+	signingAdvice,
 	toPaymentRequired,
 	toPaymentResponse,
-	WALLET_WARNING,
 } from "./x402";
 
 export type PayOrderDeps = {
@@ -93,7 +93,7 @@ async function payOrder(
 				{
 					error: {
 						code: "payments.required",
-						message: `Sign the payment described in the header ${PAYMENT_REQUIRED} and repeat the request. ${WALLET_WARNING}`,
+						message: `Sign the payment described in the header ${PAYMENT_REQUIRED} and repeat the request. ${signingAdvice(order)}`,
 					},
 				},
 				{

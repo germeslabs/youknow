@@ -12,7 +12,7 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { expect, it, vi } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
-import { type Authorization, transferTypes, usdcDomain } from "../domain/order";
+import { type Authorization, transferTypes } from "../domain/order";
 import { createViemMarketReader } from "./viem-market-reader";
 
 const address = (digit: string) => `0x${digit.repeat(40)}` as const;
@@ -44,8 +44,10 @@ const yes = async () => "0x1626ba7e";
 
 async function sign(): Promise<Authorization> {
 	const signature = await signer.signTypedData({
+		// Written out: name and version must be those of the real USDC.
 		domain: {
-			...usdcDomain,
+			name: "USDC",
+			version: "2",
 			chainId: deployment.chainId,
 			verifyingContract: deployment.usdc,
 		},
@@ -117,4 +119,56 @@ it("does not take a silent node for a refusal", async () => {
 	await expect(
 		setup("0xef0100", silent).isSignedBy(deployment, await sign()),
 	).rejects.toMatchObject({ code: "chain.unavailable" });
+});
+
+it("asks to repeat when one server of the node knows the entry of a seller and another does not", async () => {
+	const load = (entry: object) => {
+		const readContract = async ({ functionName }: { functionName: string }) =>
+			functionName === "entryIdOf" ? 5n : entry;
+		return createViemMarketReader({
+			readContract,
+		} as unknown as ChainClient).loadEntryOf(deployment, 1n, address("1"));
+	};
+	const entry = {
+		status: 1,
+		roundId: 1n,
+		seller: address("1"),
+		commitHash: `0x${"7".repeat(64)}`,
+	};
+	expect(await load(entry)).toEqual({
+		entryId: 5n,
+		commitHash: entry.commitHash,
+	});
+	for (const change of [
+		{ status: 0 },
+		{ roundId: 2n },
+		{ seller: address("2") },
+	])
+		await expect(load({ ...entry, ...change })).rejects.toMatchObject({
+			code: "chain.behind",
+		});
+});
+
+it("asks USDC about the balance and the nonce of the signer", async () => {
+	const signed = { ...message, signature: "0x12" } as const;
+	const readContract = vi.fn(async ({ functionName }) =>
+		functionName === "balanceOf" ? 7n : true,
+	);
+	const reader = createViemMarketReader({
+		readContract,
+	} as unknown as ChainClient);
+	expect(await reader.loadWallet(deployment, signed)).toEqual({
+		balance: 7n,
+		isNonceUsed: true,
+	});
+	expect(
+		readContract.mock.calls.map(([call]) => [
+			call.address,
+			call.functionName,
+			call.args,
+		]),
+	).toEqual([
+		[deployment.usdc, "balanceOf", [message.from]],
+		[deployment.usdc, "authorizationState", [message.from, message.nonce]],
+	]);
 });

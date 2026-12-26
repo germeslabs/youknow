@@ -4,6 +4,7 @@ import type { GenerateIdFn } from "#/core/ports/id-generator";
 import {
 	type Authorization,
 	type Forecast,
+	hasValidNonce,
 	isSameForecast,
 	type Order,
 	type Quote,
@@ -25,6 +26,9 @@ export type AcceptPaymentDeps = QuoteDeps & {
 	clock: IClock;
 };
 
+/** The database keeps no larger number. */
+const MAX_STORED_TIME = 2n ** 63n - 1n;
+
 /**
  * Checks a signed payment and puts it in the queue of the worker. A repeat never takes money twice: the same signature
  * returns its payment, and a new signature for an order that is done or on its way returns the existing one. No message
@@ -39,7 +43,7 @@ export async function acceptPayment(
 ): Promise<Payment> {
 	const { reader, store, generateId, clock } = deps;
 	const deployment = servedMarket(deps, order);
-	const { from, nonce } = authorization;
+	const { from, nonce, validAfter, validBefore } = authorization;
 	const wrongPayment = () =>
 		paymentRequired(
 			"The payment is for another market or amount",
@@ -47,6 +51,15 @@ export async function acceptPayment(
 		);
 
 	if (authorization.to !== deployment.market) throw wrongPayment();
+	if (!hasValidNonce(order, authorization))
+		throw paymentRequired(
+			order.kind === "commit"
+				? "The nonce is not for this entry. Sign commitNonceOf(roundId, commitHash, price, collateral) of the market as the nonce"
+				: "The nonce looks like one of an entry. Sign again with a random one",
+			"payments.wrong_nonce",
+		);
+	if (validBefore > MAX_STORED_TIME) throw validTooLong();
+	if (validAfter > MAX_STORED_TIME) throw notValidYet();
 	// Before anything is said about earlier payments: otherwise a stranger could ask in the name of a participant.
 	if (!(await reader.isSignedBy(deployment, authorization)))
 		throw paymentRequired(
@@ -54,7 +67,7 @@ export async function acceptPayment(
 			"payments.bad_signature",
 		);
 	// Before the contract is asked: a participant gets their payment whatever has happened to the entry since.
-	const repeated = await store.findByNonce(order.chainId, from, nonce);
+	const repeated = await store.findRepeat(order.chainId, authorization);
 	if (repeated) return answerToRepeat(repeated, order);
 
 	const loaded = await loadOrder(deps, order);
@@ -137,7 +150,7 @@ function isForOrder(stored: StoredPayment, order: Order): boolean {
 
 /** The participant may have made the same entry or purchase directly, without this server. */
 async function findMadeOrder(
-	{ reader }: AcceptPaymentDeps,
+	{ reader, checkNodeKnows }: AcceptPaymentDeps,
 	{ deployment, quote }: LoadedOrder,
 	from: `0x${string}`,
 ): Promise<Payment | undefined> {
@@ -150,12 +163,31 @@ async function findMadeOrder(
 		txHash: null,
 		reason: null,
 	});
-	if (order.kind === "buy")
-		return (await reader.hasBought(deployment, order.entryId, from))
-			? done(order.entryId)
-			: undefined;
-	const entry = await reader.loadEntryOf(deployment, order.roundId, from);
-	if (!entry) return undefined;
+	const { chainId, market } = order;
+	if (order.kind === "buy") {
+		const { entryId } = order;
+		if (await reader.hasBought(deployment, entryId, from)) return done(entryId);
+		await checkNodeKnows({
+			chainId,
+			market,
+			name: "ForecastBought",
+			entryId,
+			account: from,
+		});
+		return undefined;
+	}
+	const { roundId } = order;
+	const entry = await reader.loadEntryOf(deployment, roundId, from);
+	if (!entry) {
+		await checkNodeKnows({
+			chainId,
+			market,
+			name: "ForecastCommitted",
+			roundId,
+			account: from,
+		});
+		return undefined;
+	}
 	if (entry.commitHash === order.commitHash) return done(entry.entryId);
 	throw conflict(
 		"You already have another forecast in this round. It cannot be changed",
@@ -169,14 +201,20 @@ function checkTimes(
 ): void {
 	if (validBefore <= round.now)
 		throw paymentRequired("The signature has expired", "payments.expired");
-	if (validAfter >= round.now)
-		throw paymentRequired(
-			"The signature is not valid yet",
-			"payments.not_valid_yet",
-		);
-	if (validBefore > round.start)
-		throw paymentRequired(
-			"The signature must end before the round starts",
-			"payments.valid_too_long",
-		);
+	if (validAfter >= round.now) throw notValidYet();
+	if (validBefore > round.start) throw validTooLong();
+}
+
+function notValidYet() {
+	return paymentRequired(
+		"The signature is not valid yet",
+		"payments.not_valid_yet",
+	);
+}
+
+function validTooLong() {
+	return paymentRequired(
+		"The signature must end before the round starts",
+		"payments.valid_too_long",
+	);
 }

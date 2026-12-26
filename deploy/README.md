@@ -2,7 +2,7 @@
 
 Docker Compose runs the project on one server. `web` (Next.js) and `worker` (rounds) are separate containers with their own images. They share one SQLite file in the `youknow_data` volume. Only the worker gets keys. nginx and certbot run on the host and pass requests to `web` on `127.0.0.1:3100`.
 
-The worker is off while it is a skeleton that does no work, see `compose.yaml`.
+The worker is off until the market contract is deployed: without it there are no events to read, and the rest of its work is not built yet. See `compose.yaml`.
 
 Never commit the server address, user names, the domain or filled-in env files.
 
