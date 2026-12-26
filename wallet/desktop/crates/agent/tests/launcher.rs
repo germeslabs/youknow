@@ -5,7 +5,12 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::{Mutex, PoisonError},
 };
+
+/// One test at a time. A program started by one while the other still writes its copy of the launcher would keep that file
+/// open, and Linux does not start a file that is open for writing.
+static ALONE: Mutex<()> = Mutex::new(());
 
 const NODE: &str = if cfg!(windows) { "node.exe" } else { "node" };
 
@@ -36,6 +41,7 @@ fn text(output: &Output) -> (String, String) {
 #[cfg(unix)]
 #[test]
 fn starts_the_installed_server_with_nothing_from_the_client() {
+    let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     use std::os::unix::fs::PermissionsExt;
     let root = tempfile::Builder::new()
         .prefix("Моя папка $HOME ")
@@ -83,6 +89,7 @@ fn starts_the_installed_server_with_nothing_from_the_client() {
 
 #[test]
 fn does_not_look_for_another_node() {
+    let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     let root = tempfile::tempdir().unwrap();
     let (launcher, runtime) = install(root.path());
     fs::write(runtime.join("agent.js"), "").unwrap();

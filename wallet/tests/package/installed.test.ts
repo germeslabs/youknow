@@ -2,6 +2,7 @@ import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_pr
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,6 +15,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -57,6 +59,29 @@ const filesOf = (folder: string) =>
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
     .toSorted();
+
+/** Without sockets and the temporary files of SQLite, which come and go while the app is open. */
+const ownerFiles = () => filesOf(data).filter((file) => !/\.sock$|-(journal|wal|shm)$/.test(file));
+/** Of a database its tables and rows: SQLite changes the header of the file already when it opens it. */
+function contentOf(file: string): string {
+  if (!file.endsWith(".sqlite")) return sha256(join(data, file));
+  // A copy, because the running app holds the lock of its own file.
+  const folder = mkdtempSync(join(home, "copy-"));
+  for (const end of ["", "-wal", "-journal"])
+    if (existsSync(join(data, file + end)))
+      cpSync(join(data, file + end), join(folder, `db${end}`));
+  const db = new DatabaseSync(join(folder, "db"));
+  try {
+    const tables = db.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").all();
+    const rows = db
+      .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+      .all()
+      .map(({ name }) => db.prepare(`SELECT * FROM "${String(name)}"`).all());
+    return JSON.stringify([tables, rows]);
+  } finally {
+    db.close();
+  }
+}
 
 let launch: { installationId: string; profileId: string };
 const isListening = async () => {
@@ -102,13 +127,14 @@ async function startAgent(program = computer.agent, extra: Record<string, string
 }
 const call = (client: Client, name: string, args = {}) =>
   client.callTool({ name, arguments: args });
-/** The app listens a moment before its wallet service is ready. */
+/** The app listens a moment before its wallet service is ready. Linux without a protected keyring is `blocked`. */
 const expectSetup = (client: Client) =>
   vi.waitFor(
-    async () =>
-      expect((await call(client, "setup_wallet")).structuredContent).toEqual({
-        state: "unconfigured",
-      }),
+    async () => {
+      const { structuredContent } = await call(client, "setup_wallet");
+      const states = process.platform === "linux" ? ["unconfigured", "blocked"] : ["unconfigured"];
+      expect(states.map((state) => ({ state }))).toContainEqual(structuredContent);
+    },
     { timeout: 30_000, interval: 500 },
   );
 async function expectRounds(client: Client) {
@@ -135,9 +161,12 @@ it("an update keeps the installation, its data and the registered path", async (
 
   // Stands for the journal with an uncertain payment: the real one is made by the wallet service, W13.
   mkdirSync(join(data, "stand-in"));
-  writeFileSync(join(data, "stand-in", "journal.db"), "pending_verification");
-  const before = filesOf(data).filter((file) => !file.endsWith(".sock"));
-  const hashes = before.map((file) => sha256(join(data, file)));
+  const journal = new DatabaseSync(join(data, "stand-in", "journal.sqlite"));
+  journal.exec("CREATE TABLE one (state TEXT); INSERT INTO one VALUES ('pending_verification')");
+  journal.close();
+  const before = ownerFiles();
+  const contents = before.map(contentOf);
+  expect(contents.join()).toContain("pending_verification");
   const registered = launch;
 
   // The app and an agent are open, as they are for a real owner.
@@ -145,7 +174,7 @@ it("an update keeps the installation, its data and the registered path", async (
   await stopApps();
   await startApp();
   expect(launch).toEqual(registered);
-  expect(before.map((file) => sha256(join(data, file)))).toEqual(hashes);
+  expect(before.map(contentOf)).toEqual(contents);
   const { client: next } = await startAgent();
   await expectSetup(next);
   await expectRounds(next);
@@ -351,10 +380,10 @@ it.runIf(isWindows)("Windows accepts the signature of Node", () => {
 });
 
 it("removing the app removes its files and nothing of the owner", async () => {
-  const kept = filesOf(data).filter((file) => !file.endsWith(".sock"));
+  const kept = ownerFiles();
   expect(kept).toContain("wallet.json");
   await stopApps();
   await computer.uninstall();
   expect(computer.installed.filter((path) => existsSync(path))).toEqual([]);
-  expect(filesOf(data).filter((file) => !file.endsWith(".sock"))).toEqual(kept);
+  expect(ownerFiles()).toEqual(kept);
 });
