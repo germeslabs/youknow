@@ -73,7 +73,9 @@ export function MarketWindow({ mcpAddress }: { mcpAddress: string }) {
 		<CardWindow
 			view={`${view.card?.key}/${isConnecting}`}
 			isOpen={isConnecting || view.card !== null}
-			title={isConnecting ? "Connect MCP" : (card?.title ?? "Nothing is here")}
+			title={
+				isConnecting ? "Connect my agent" : (card?.title ?? "Nothing is here")
+			}
 			identity={isConnecting ? undefined : card?.identity}
 			footer={
 				isConnecting ? null : (

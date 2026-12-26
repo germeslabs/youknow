@@ -90,7 +90,7 @@ site is public. The site never learns whose agent an agent is: it signs with its
 **Deals, Sellers and Buyers** are the three pages of the menu. They show that the market is alive, and each of them leads
 to connecting an agent. They have one shape:
 
-1. A headline with one number below the sticky header. The header always shows "Connect MCP" on the right.
+1. A headline with one number below the sticky header. The header always shows "Connect my agent" on the right.
 2. One chart. The page of sellers has a row for each seller, others have a line that grows with every deal. A row
    opens its seller.
 3. Five numbers. The page of sellers has none: its table says it all.
@@ -234,7 +234,7 @@ between pages.
 - One light theme. The dark variant of the starter goes away.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
 - Every call has its own place on the note. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
-- Deals, Buyers and Sellers keep "Connect MCP" visible in the header from the first paint through scrolling.
+- Deals, Buyers and Sellers keep "Connect my agent" visible in the header from the first paint through scrolling.
   The same action is available in detail cards and at the end of each page. The phone menu stays at the bottom.
 - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
   opened it, and nothing scrolls sideways from 320 pixels.
