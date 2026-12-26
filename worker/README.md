@@ -69,7 +69,8 @@ docker compose exec worker node dist/commands.js request-round demo --delay 120
 ```
 
 `demo` lasts 8 minutes, `hour` 55. `--market <address>` chooses another market from `shared/src/deployments.json`. The
-command waits and prints the number of the round, or the reason why it was not opened.
+command waits and prints the number of the round, or the reason why it was not opened. If it says that there is no answer
+yet, look at the market before asking again: the round may exist.
 
 ## Commands
 

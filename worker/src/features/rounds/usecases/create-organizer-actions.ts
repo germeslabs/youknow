@@ -237,7 +237,8 @@ export function createOrganizerActions(deps: {
       (item) => item.chainId === chainId && item.market === request.market,
     );
     if (!deployment) return fail("the worker does not watch this market");
-    // Not read in this step. The next one tries again.
+    // Not read in this step. The next one tries again, also after the start: the round may exist, opened by an earlier
+    // process, and only a reading can tell.
     const rounds = markets.find((market) => market.deployment === deployment)?.rounds;
     if (!rounds) return undefined;
 
