@@ -7,12 +7,13 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
+use serde_json::json;
 use tempfile::TempDir;
 use youknow_wallet_host::{CredentialState, Credentials, ProfileKey, StoredProfile};
-use youknow_wallet_import::ORIGINAL_FILES_WARNING;
 use youknow_wallet_import::native::{Dialogs, StoredCredentials, Wanted};
 use youknow_wallet_import::store::StoreError;
 use youknow_wallet_import::testing::{Marker, MemoryStore};
+use youknow_wallet_import::{BuyerSecrets, ORIGINAL_FILES_WARNING};
 use youknow_wallet_ipc::{Address, ErrorCode, Name};
 
 /// Chooses the prepared files one after another, then closes the window.
@@ -240,6 +241,53 @@ async fn a_damaged_set_is_named_so_that_it_can_be_replaced_or_erased() {
     assert_eq!(second, key(2));
     desk.credentials.erase(&second).await.unwrap();
     assert_eq!(desk.state().await, Ok(CredentialState::default()));
+}
+
+#[tokio::test]
+async fn keys_that_could_not_be_deleted_are_reported_until_a_retry_deletes_them() {
+    let desk = Desk::new();
+    let first = desk.import_marker(&Marker::new(1)).await;
+    let address = wire_address("ab");
+    desk.credentials.commit(&first, &address).await.unwrap();
+    let second = desk.import_marker(&Marker::new(2)).await;
+    desk.store.refuse_deletions(true);
+    desk.credentials.commit(&second, &address).await.unwrap();
+
+    // The new set works all the same, and nothing can use the old one.
+    let expected = CredentialState {
+        active: Some(StoredProfile {
+            profile: second.clone(),
+            address: address.clone(),
+        }),
+        has_leftovers: true,
+        ..CredentialState::default()
+    };
+    assert_eq!(desk.state().await, Ok(expected.clone()));
+    let is_second = |secrets: &BuyerSecrets| Marker::new(2).is_same(secrets);
+    let signing = desk.credentials.with_buyer_secrets(&second, is_second);
+    assert_eq!(signing.await, Ok(true));
+    let signing = desk.credentials.with_buyer_secrets(&first, |_| ());
+    assert_eq!(signing.await, Err(ErrorCode::Unbound));
+    // The service hears that something is left, and not what.
+    assert_eq!(
+        serde_json::to_value(&expected).unwrap(),
+        json!({
+            "active": { "profile": second, "address": address },
+            "staged": null,
+            "hasLeftovers": true,
+        })
+    );
+
+    desk.store.refuse_deletions(false);
+    let expected = CredentialState {
+        has_leftovers: false,
+        ..expected
+    };
+    assert_eq!(desk.state().await, Ok(expected));
+    let names = desk.store.names();
+    assert!(!names.iter().any(|name| name.contains("/1/")), "{names:?}");
+    let signing = desk.credentials.with_buyer_secrets(&second, is_second);
+    assert_eq!(signing.await, Ok(true));
 }
 
 #[tokio::test]

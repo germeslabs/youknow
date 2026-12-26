@@ -161,6 +161,7 @@ impl<S: SecretItems + Send + 'static> StoredCredentials<S> {
             active,
             staged: staged.transpose()?,
             is_damaged: status.is_damaged,
+            has_leftovers: status.has_leftovers,
         })
     }
 

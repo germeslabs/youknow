@@ -46,6 +46,7 @@ export function createProfile(
   let active: { profile: ProfileKey; address: Hex } | undefined;
   let staged: ProfileKey | undefined;
   let isDamaged = false;
+  let hasLeftovers = false;
   let accounts: View["accounts"] = [];
   let policy: PolicyScope | undefined;
   let isAddressFound = false;
@@ -77,6 +78,7 @@ export function createProfile(
       problem: problem ?? null,
       remaining,
       areKeysDamaged: isDamaged,
+      hasOldKeys: hasLeftovers,
       // Without the journal nothing can have been bought.
       unresolved: [],
       setupAskedBy,
@@ -118,6 +120,7 @@ export function createProfile(
     active = undefined;
     staged = undefined;
     isDamaged = false;
+    hasLeftovers = false;
     policy = undefined;
     isAddressFound = false;
     balance = undefined;
@@ -130,7 +133,7 @@ export function createProfile(
       const { code } = stored.error;
       return fail(code, code === "delete_pending" ? code : "blocked");
     }
-    ({ active, staged, isDamaged = false } = stored.value);
+    ({ active, staged, isDamaged = false, hasLeftovers = false } = stored.value);
     if (active && !isDamaged) run(verify());
     else if (staged) run(readAccounts(staged));
     else if (isDamaged) fail("storage_unavailable", "blocked");
@@ -176,6 +179,11 @@ export function createProfile(
     isDamaged = false;
     accounts = [];
     setupAskedBy = null;
+    // The new set is active, but only the store knows whether the former one is gone.
+    const stored = await host.credentialState(PROFILE_ID);
+    if (signal.aborted) return;
+    if (!stored.ok) return fail(stored.error.code, "blocked");
+    ({ hasLeftovers = false } = stored.value);
     await verify();
   }
 

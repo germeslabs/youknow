@@ -73,6 +73,8 @@ export const viewSchema = z.strictObject({
   remaining: z.enum(["credentials", "client_entry"]).nullable(),
   /** The stored keys are of no use any more. The owner imports them again or deletes them. */
   areKeysDamaged: z.boolean(),
+  /** Keys of another import could not be deleted. The wallet does not use them, and `reconnect` tries again. */
+  hasOldKeys: z.boolean(),
   /** Shown before a disconnect or a deletion, which cancel none of them. Null when the journal cannot be read. */
   unresolved: z.array(unresolvedSchema).max(100).nullable(),
   setupAskedBy: askerSchema.nullable(),

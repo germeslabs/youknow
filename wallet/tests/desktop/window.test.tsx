@@ -128,6 +128,24 @@ describe("the page can only ask", () => {
     expect(service.act).toHaveBeenCalledWith(read("blocked-damaged"), { kind });
   });
 
+  it.each(["ready-old-keys", "blocked-old-keys"] as const)(
+    "says that old keys are left and tries again: %s",
+    async (name) => {
+      const { service, send } = await show(name);
+      const retry = screen.getByRole("button", { name: "Delete the old keys" });
+      await act(async () => fireEvent.click(retry));
+      expect(service.act).toHaveBeenCalledExactlyOnceWith(read(name), { kind: "reconnect" });
+      send({ ...read(name), hasOldKeys: false });
+      expect(screen.queryByRole("region", { name: "Old keys" })).toBeNull();
+    },
+  );
+
+  it("does not offer the retry while the wallet is off, because it would connect it again", async () => {
+    const { send } = await show("disabled");
+    send({ ...read("disabled"), hasOldKeys: true });
+    expect(screen.queryByRole("button", { name: "Delete the old keys" })).toBeNull();
+  });
+
   it.each([
     ["ready-unresolved", /check it by hand/],
     ["ready-unknown-payments", /cannot be read/],

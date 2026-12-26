@@ -26,6 +26,8 @@ pub struct View {
     pub remaining: Option<Remaining>,
     /// The stored keys are of no use any more. The owner imports them again or deletes them.
     pub are_keys_damaged: bool,
+    /// Keys of another import could not be deleted. The wallet does not use them, and `reconnect` tries again.
+    pub has_old_keys: bool,
     /// Shown before a disconnect or a deletion, which cancel none of them. `None` when the journal cannot be read.
     pub unresolved: Option<Vec<Unresolved>>,
     /// The agent that has called `setup_wallet`.

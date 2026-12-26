@@ -405,6 +405,54 @@ describe("damaged keys", () => {
   });
 });
 
+describe("keys of an earlier import that could not be deleted", () => {
+  const second = { ...profileKey, generation: 2 };
+  const replaced = { active: { profile: second, address: buyer }, staged: null };
+
+  it("are reported right after the import, and until a retry has deleted them", async () => {
+    const host = await startHost(
+      { credential_state: { ...stored, isDamaged: true }, import_credentials: { staged: second } },
+      provider(),
+    );
+    await host.press({ kind: "import" });
+    await settle();
+    host.table.credential_state = { ...replaced, hasLeftovers: true };
+    const before = host.views.length;
+    await host.press({ kind: "choose_address", address: buyer });
+    await settle();
+    // The new keys are in use all the same.
+    expect(host.views.at(-1)).toMatchObject({
+      generation: 2,
+      address: buyer,
+      checks: { address: true, policy: true },
+      areKeysDamaged: false,
+      hasOldKeys: true,
+    });
+    const states = host.views.slice(before, -1).map(({ state }) => state);
+    expect(new Set(states)).toEqual(new Set(["verifying_policy"]));
+
+    await host.press({ kind: "reconnect" });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ hasOldKeys: true });
+    host.table.credential_state = replaced;
+    await host.press({ kind: "reconnect" });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ generation: 2, address: buyer, hasOldKeys: false });
+    expect(host.count("erase_credentials")).toBe(0);
+  });
+
+  it("block the wallet when the store does not answer after the import", async () => {
+    const host = await startHost(
+      { credential_state: { active: null, staged: second } },
+      provider(),
+    );
+    host.table.credential_state = "wallet_locked";
+    await host.press({ kind: "choose_address", address: buyer });
+    await settle();
+    expect(host.views.at(-1)).toMatchObject({ state: "blocked", problem: "wallet_locked" });
+  });
+});
+
 it("does not use keys that are being deleted", async () => {
   const usdcBalance = vi.fn<WalletProvider["usdcBalance"]>(async () => ok(1n));
   const host = await startHost(

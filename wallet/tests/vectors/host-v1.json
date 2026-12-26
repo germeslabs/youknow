@@ -885,6 +885,28 @@
       }
     },
     {
+      "name": "credential_state, leftovers",
+      "message": {
+        "v": 1,
+        "id": "0123456789abcdef0123456789abcdef",
+        "binding": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "op": "credential_state",
+        "ok": true,
+        "result": {
+          "active": {
+            "profile": {
+              "installationId": "install-1",
+              "profileId": "buyer",
+              "generation": 1
+            },
+            "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+          },
+          "staged": null,
+          "hasLeftovers": true
+        }
+      }
+    },
+    {
       "name": "import_credentials",
       "message": {
         "v": 1,

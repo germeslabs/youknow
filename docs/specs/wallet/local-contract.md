@@ -100,7 +100,7 @@ neither the agent nor the page can import it. Frames are the same, up to 4 MiB, 
 | --- | --- |
 | `publish_view`, `show_window` | The window. The host checks the view against the schema of the page |
 | `readiness` | Whether isolation is proven for this connection. Otherwise only reads |
-| `credential_state`, `import_credentials`, `commit_credentials`, `erase_credentials` | The store. Answers have only the generation, the address and an error code |
+| `credential_state`, `import_credentials`, `commit_credentials`, `erase_credentials` | The store. Answers have only the generation, the address, whether the keys are damaged or old ones are left, and an error code |
 | `remove_bindings` | Our entry in the settings of Codex and Claude Code |
 | `request_approval`, `withdraw_approvals` | One decision of the owner about one request |
 | `open_cdp`, `cdp_exchange`, `close_cdp` | The CLI for one purpose, one message and its answer at a time |

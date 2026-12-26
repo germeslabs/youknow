@@ -23,6 +23,7 @@ youknow-wallet-ipc = { path = "../ipc" }
 zeroize = "1"
 
 [dev-dependencies]
+serde_json.workspace = true
 tempfile.workspace = true
 youknow-wallet-import = { path = ".", features = ["testing"] }
 
