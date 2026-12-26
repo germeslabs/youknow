@@ -48,8 +48,25 @@ function isSameJson(one: unknown, other: unknown): boolean {
 }
 
 /**
+ * Drops the fields that the schema does not know, so that a new field on the market does not break installed servers and
+ * never reaches the agent. Any other difference stays an error. Only for reads: an order to sign has to match exactly.
+ */
+function dropUnknownFields(value: unknown, issues: readonly z.core.$ZodIssue[]): unknown {
+  const copy: unknown = structuredClone(value);
+  for (const issue of issues) {
+    if (issue.code !== "unrecognized_keys") return value;
+    const owner = issue.path.reduce<unknown>(
+      (parent, key) => (parent as Record<PropertyKey, unknown>)[key],
+      copy,
+    );
+    for (const key of issue.keys) delete (owner as Record<string, unknown>)[key];
+  }
+  return copy;
+}
+
+/**
  * The market sends each answer twice, as text and as an object, because some clients show the model only one of them. If
- * the two differ, or a field is missing, wrong or unknown, nothing of the answer is used.
+ * the two differ, or a known field is missing or wrong, nothing of the answer is used.
  */
 export function readResult<Name extends PublicTool>(
   name: Name,
@@ -66,7 +83,11 @@ export function readResult<Name extends PublicTool>(
     return refuse(knownCodes.get(code) ?? "market_unavailable", retryAfterSeconds);
   }
   if (!isSameJson(parseJson(text), structuredContent)) return refuse("market_unavailable");
-  const parsed = toolContracts[name].output.safeParse(structuredContent);
+  const { output } = toolContracts[name];
+  const strict = output.safeParse(structuredContent);
+  const parsed = strict.success
+    ? strict
+    : output.safeParse(dropUnknownFields(structuredContent, strict.error.issues));
   // The compiler cannot see that the schema under `Name` describes the output of `Name`.
   return parsed.success ? ok(parsed.data as ToolOutput<Name>) : refuse("market_unavailable");
 }

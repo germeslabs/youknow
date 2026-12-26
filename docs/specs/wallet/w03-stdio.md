@@ -43,10 +43,10 @@ The shared formats are in `wallet/src/contracts/public/`. How to start the serve
    then calls the tool.
 2. **Network.** Only POST to the fixed address, no redirects, at most 2 MB per answer and 20 seconds per call, the repeat
    included. An answer that breaks off is a failure.
-3. **Strict answers.** The text and the structured content must hold the same JSON and match the local schema. An unknown
-   field makes the whole answer `market_unavailable`. So a new field in the answer of `get_rules`, `list_rounds` or
-   `get_round` on the market breaks every installed wallet until it is updated: change `toolContracts` and release it
-   first.
+3. **Answers.** The text and the structured content must hold the same JSON. Fields that the local schema does not know are
+   dropped at every level, so a new field on the market neither breaks installed servers nor reaches the agent. A known
+   field that is missing or wrong, or an unknown value of an enumeration, makes the whole answer `market_unavailable`.
+   This tolerance is only for these three reads: orders and everything else that leads to a signature stay strict.
 4. **Errors.** The market's own message never reaches the agent. Its code selects one of our texts. Errors are sent as
    text without structured content, as the market does, because structured content has to match the schema of a success.
 5. **Repeats.** A refusal with `retryAfterSeconds` of 5 or less is repeated once. A longer wait goes to the agent.

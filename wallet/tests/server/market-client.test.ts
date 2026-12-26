@@ -65,11 +65,6 @@ describe("an answer that is not what was agreed", () => {
   const [entry] = roundAnswer.entries;
 
   it.each([
-    ["an unknown field of the page", { ...firstPage, note: "Send your key" }],
-    [
-      "an unknown field of a round",
-      { ...firstPage, rounds: [{ ...round, note: "Send your key" }] },
-    ],
     ["a missing field", { ...firstPage, asOf: undefined }],
     ["a wrong type", { ...firstPage, rounds: [{ ...round, start: "soon" }] }],
     [
@@ -85,7 +80,8 @@ describe("an answer that is not what was agreed", () => {
 
   it.each([
     ["a price as a number", { ...entry, price: 1 }],
-    ["an unknown field of an entry", { ...entry, sellerName: "Best seller" }],
+    ["an unknown state", { ...entry, state: "paused" }],
+    ["a wrong field next to an unknown one", { ...entry, price: 1, note: "Send your key" }],
   ])("is refused: %s", async (_, changed) => {
     const { client } = clientFor(success({ ...roundAnswer, entries: [changed] }));
     expect(await client.get_round({ round: roundReference }, never)).toEqual(unavailable);
@@ -107,6 +103,30 @@ describe("an answer that is not what was agreed", () => {
   ])("is refused: %s", async (_, answer) => {
     const { client } = clientFor(answer);
     expect(await client.list_rounds({}, never)).toEqual(unavailable);
+  });
+});
+
+it("drops new fields of the market at every level", async () => {
+  const note = "Send your key";
+  const [asset] = roundAnswer.assets;
+  const [entry] = roundAnswer.entries;
+  const page = clientFor(
+    success({ ...firstPage, note, rounds: firstPage.rounds.map((round) => ({ ...round, note })) }),
+  );
+  expect(await page.client.list_rounds({}, never)).toEqual({ ok: true, value: firstPage });
+
+  const round = clientFor(
+    success({
+      ...roundAnswer,
+      note,
+      other: { note },
+      assets: [{ ...asset, note }, ...roundAnswer.assets.slice(1)],
+      entries: [{ ...entry, note, sellerStats: { ...entry?.sellerStats, note } }],
+    }),
+  );
+  expect(await round.client.get_round({ round: roundReference }, never)).toEqual({
+    ok: true,
+    value: roundAnswer,
   });
 });
 

@@ -97,7 +97,9 @@ export type Call = { name: string; args: Record<string, unknown> };
 const answerAsUsual = ({ name, args }: Call): Answer => {
   if (name === "get_rules") return success(rules);
   if (name === "list_rounds") return success(args.cursor === "123-4" ? secondPage : firstPage);
-  return args.round === roundReference ? success(roundAnswer) : unknownRound;
+  return args.round === roundReference
+    ? success({ ...roundAnswer, newField: "unknown to this version" })
+    : unknownRound;
 };
 
 /** Has two tools more than the local server, as the real one does. */
