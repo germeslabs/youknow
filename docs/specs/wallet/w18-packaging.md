@@ -14,7 +14,7 @@ Provide self-contained candidate builds for all three operating systems. An owne
 
 ## Scope
 
-Package the Tauri desktop service, the local stdio executable, its runtime and the verified CDP CLI artifact. Record the supported OS, CPU, runtime and client versions chosen in W01. Build a release candidate for each declared target. Keep store publication, distribution and live payments outside this task.
+Package the Tauri 2 Rust host, React UI, two separate TypeScript entry points (stdio MCP and Wallet Service), their pinned Node 26 runtime and the verified CDP CLI artifact. Include and test the service's SQLite runtime and migrations. Only the native host starts the managed service and CDP children. Record the supported OS, CPU, runtime and client versions chosen in W01. Build a release candidate for each declared target. Keep store publication, distribution and live payments outside this task.
 
 ## Packaging and verification
 
@@ -27,7 +27,7 @@ Package the Tauri desktop service, the local stdio executable, its runtime and t
 
 - [ ] All three target families produce installable test artifacts. On each clean OS, launch the desktop UI, register both clients, read a round and restart.
 - [ ] A controlled upgrade preserves the address, Keychain or equivalent access restrictions and payment reservations. A failed update cannot enable signing in a previously disabled profile.
-- [ ] Inspect artifacts for bundled credentials, developer paths, fixtures and debug settings. Verify clean removal and publish no release from this task. Supply the exact candidate identifiers to W19.
+- [ ] Inspect artifacts for bundled credentials, developer paths, fixtures and debug settings. Confirm distinct processes, restricted service IPC and no private modules in the stdio or webview bundle. Verify clean removal and publish no release from this task. Supply the exact candidate identifiers to W19.
 
 ## Implementation handoff
 
