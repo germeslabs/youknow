@@ -30,7 +30,8 @@ function setup(options: { now?: bigint; committed?: `0x${string}` } = {}) {
 	let salts = 0;
 	const deps = {
 		findMarket: (chainId: number, market: string) =>
-			chainId === deployment.chainId && market === deployment.market
+			chainId === deployment.chainId &&
+			market.toLowerCase() === deployment.market
 				? deployment
 				: undefined,
 		reader: {
@@ -46,6 +47,7 @@ function setup(options: { now?: bigint; committed?: `0x${string}` } = {}) {
 		clock: { now: () => new Date(0) },
 	};
 	return {
+		deps,
 		submit: (change: Partial<SubmitEnvelopeInput> = {}) =>
 			submitEnvelope(deps, { ...input, ...change }),
 		/** What the worker has read from the contract. */
@@ -84,6 +86,34 @@ it("accepts the same forecast again and keeps one row", async () => {
 	const { submit, rows } = setup();
 	expect(await submit()).toEqual(await submit());
 	expect(rows()).toHaveLength(1);
+});
+
+it("answers a repeat without asking the node, also when it is silent", async () => {
+	const { deps, submit } = setup();
+	const first = await submit();
+	deps.reader.loadRound = async () => {
+		throw new Error("asked the node");
+	};
+	expect(await submit()).toEqual(first);
+});
+
+it("stores one row however the address of the market is typed", async () => {
+	const { submit, rows } = setup();
+	await submit();
+	await submit({ market: `0x${"A".repeat(40)}` });
+	expect(rows()).toHaveLength(1);
+});
+
+it("does not repeat a value of a wrong size in the error", async () => {
+	const { submit } = setup();
+	for (const change of [
+		{ probs: [70_123, 4500] },
+		{ salt: "0xfeedbeef" },
+	] as const) {
+		const error = await submit(change).catch((caught) => caught);
+		expect(error).toMatchObject({ code: "envelopes.bad_forecast" });
+		expect(`${error.stack} ${error.cause}`).not.toMatch(/70123|feedbeef/);
+	}
 });
 
 it("makes a new salt every time when there is none, so a repeat tells nothing about the first", async () => {
