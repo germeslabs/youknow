@@ -19,9 +19,12 @@ import { connectLocal } from "#/ipc/transport";
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 const suffix = process.platform === "win32" ? ".exe" : "";
 const app = path(`../../desktop/target/release/youknow-wallet${suffix}`);
-const agentArgs = ["--import", path("../server/fake-network.ts"), path("../../dist/agent.js")];
+// Windows takes a drive letter for a protocol here, so this one is a URL.
+const network = new URL("../server/fake-network.ts", import.meta.url).href;
+const agentArgs = ["--import", network, path("../../dist/agent.js")];
 
-const home = mkdtempSync(join(tmpdir(), "yk-"));
+// The temporary folder of macOS is so long that the path of a socket in it does not fit.
+const home = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "yk-"));
 const env = Object.fromEntries(
   // oxlint-disable-next-line node/no-process-env -- the app needs the desktop session of this run
   Object.entries({ ...process.env, HOME: home, USERPROFILE: home }).filter(
@@ -98,12 +101,12 @@ it("the agent reads the market without the app, and finds the app once it is ope
   // The same agent process, after a start, a crash and another start of the app.
   const first = startApp();
   await untilListening();
-  expect((await setup(agent)).structuredContent).toEqual({ state: "unconfigured" });
+  expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" });
   await kill(first);
   expect(textOf(await setup(agent))).toEqual(unavailable);
   startApp();
   await untilListening();
-  expect((await setup(agent)).structuredContent).toEqual({ state: "unconfigured" });
+  expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" });
 });
 
 it("two clients and a second start of the app use the same app", async () => {
@@ -195,13 +198,12 @@ describe.runIf(process.platform === "linux")("the processes of the app", () => {
     const { child, service } = await startWithService();
     const agents = await Promise.all([startAgent(), startAgent()]);
     for (const agent of agents)
-      expect((await setup(agent)).structuredContent).toEqual({ state: "unconfigured" });
+      expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" });
     process.kill(Number(service), "SIGKILL");
     // The same two agents, without a restart of anything by hand.
     for (const agent of agents)
       await vi.waitFor(
-        async () =>
-          expect((await setup(agent)).structuredContent).toEqual({ state: "unconfigured" }),
+        async () => expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" }),
         { timeout: 20_000, interval: 100 },
       );
     const now = servicesOf(child);

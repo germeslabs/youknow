@@ -7,6 +7,7 @@ use std::{
 };
 use tokio::{
     process::{Child, Command},
+    task::spawn_blocking,
     time::{sleep, timeout},
 };
 
@@ -30,7 +31,12 @@ pub async fn supervise(launch: &Launch, service: &Arc<Service>) {
     let mut pause = FIRST_PAUSE;
     loop {
         let started = Instant::now();
-        match launch.start() {
+        // On Windows a virus scanner can hold this call for seconds, and agents connect in the meantime.
+        let starting = launch.clone();
+        let child = spawn_blocking(move || starting.start())
+            .await
+            .unwrap_or_else(|error| Err(error.into()));
+        match child {
             Ok(mut child) => {
                 if let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) {
                     service.talk(output, input).await;
