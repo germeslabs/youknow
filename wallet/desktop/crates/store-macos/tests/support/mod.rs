@@ -19,11 +19,16 @@ pub fn signed_copy(folder: &Path, identifier: &str, more: &[&str]) -> PathBuf {
 }
 
 pub fn child(program: &Path, test: &str, folder: &Path) -> Output {
-    Command::new(program)
+    with_folder(Command::new(program), folder)
         .args(["--ignored", "--exact", test, "--nocapture"])
-        .env(FOLDER, folder)
         .output()
         .unwrap()
+}
+
+/// Tells an ignored test that another test has started it.
+pub fn with_folder(mut command: Command, folder: &Path) -> Command {
+    command.env(FOLDER, folder);
+    command
 }
 
 const FOLDER: &str = "YOUKNOW_TEST_FOLDER";
