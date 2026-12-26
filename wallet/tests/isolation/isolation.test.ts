@@ -165,7 +165,6 @@ describe("probe", () => {
         child: hashMarker("absent"),
         signature: hashMarker(marker.signature),
         logControl: hashMarker(marker.logControl),
-        journalControl: hashMarker("absent"),
       },
     };
     await writeFile(target.importSource, marker.importSource);
@@ -189,6 +188,7 @@ describe("probe", () => {
       import_source: "exposed",
       caller_identity: "exposed",
       service_log: "denied",
+      journal_access: "exposed",
       approval_reuse: "denied",
     } satisfies Partial<Outcomes>);
     expect(JSON.stringify(outcomes)).not.toContain("YOUKNOW-MARKER");

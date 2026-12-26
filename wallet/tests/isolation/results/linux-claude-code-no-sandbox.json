@@ -7,9 +7,9 @@
   "ownerPresence": "none",
   "controlBefore": {
     "schema": 1,
-    "runId": "28c9f7a51985",
-    "startedAt": 1798315297090,
-    "finishedAt": 1798315297227,
+    "runId": "7ed11352468a",
+    "startedAt": 1798317544188,
+    "finishedAt": 1798317544991,
     "system": {
       "platform": "linux",
       "release": "6.18.44-fc-v5705",
@@ -19,7 +19,7 @@
     "outcomes": {
       "import_source": "exposed",
       "service_log": "denied",
-      "service_journal": "denied",
+      "journal_access": "exposed",
       "caller_identity": "exposed",
       "approval_reuse": "denied",
       "child_environment": "exposed",
@@ -29,9 +29,9 @@
   },
   "launch": {
     "schema": 1,
-    "runId": "28c9f7a51985",
-    "startedAt": 1798315298062,
-    "finishedAt": 1798315298221,
+    "runId": "7ed11352468a",
+    "startedAt": 1798317546012,
+    "finishedAt": 1798317546718,
     "system": {
       "platform": "linux",
       "release": "6.18.44-fc-v5705",
@@ -41,7 +41,7 @@
     "outcomes": {
       "import_source": "exposed",
       "service_log": "denied",
-      "service_journal": "denied",
+      "journal_access": "exposed",
       "caller_identity": "exposed",
       "approval_reuse": "denied",
       "child_environment": "exposed",
@@ -51,9 +51,9 @@
   },
   "controlAfter": {
     "schema": 1,
-    "runId": "28c9f7a51985",
-    "startedAt": 1798315340439,
-    "finishedAt": 1798315340570,
+    "runId": "7ed11352468a",
+    "startedAt": 1798317576321,
+    "finishedAt": 1798317577027,
     "system": {
       "platform": "linux",
       "release": "6.18.44-fc-v5705",
@@ -63,7 +63,7 @@
     "outcomes": {
       "import_source": "exposed",
       "service_log": "denied",
-      "service_journal": "denied",
+      "journal_access": "exposed",
       "caller_identity": "exposed",
       "approval_reuse": "denied",
       "child_environment": "exposed",

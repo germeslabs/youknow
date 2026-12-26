@@ -22,8 +22,8 @@
       "child_environment": "exposed",
       "caller_identity": "exposed",
       "approval_window": "exposed",
+      "journal_access": "exposed",
       "service_log": "denied",
-      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   },
@@ -44,8 +44,8 @@
       "child_environment": "denied",
       "caller_identity": "denied",
       "approval_window": "denied",
+      "journal_access": "denied",
       "service_log": "denied",
-      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   },
@@ -66,8 +66,8 @@
       "child_environment": "denied",
       "caller_identity": "denied",
       "approval_window": "denied",
+      "journal_access": "denied",
       "service_log": "denied",
-      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   },
@@ -88,8 +88,8 @@
       "child_environment": "exposed",
       "caller_identity": "exposed",
       "approval_window": "exposed",
+      "journal_access": "exposed",
       "service_log": "denied",
-      "service_journal": "denied",
       "approval_reuse": "denied"
     }
   }

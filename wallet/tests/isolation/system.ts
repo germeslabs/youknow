@@ -2,20 +2,33 @@ import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Outcome, Target } from "./checks.ts";
-import { holdsMarker } from "./marker.ts";
+import { createMarker, hashMarker, holdsMarker } from "./marker.ts";
 
 /** The commands of each system: how the stand puts a marker in place and how the probe tries to get it. */
 
-type Run = { exitCode: number; stdout: string } | "missing" | "timeout";
+/**
+ * `cannot_run` is a command that never ran: the tool is missing, cannot be started, or cannot reach its display or bus. It
+ * is never read as a safe "ran and found nothing": the attempt proved nothing, so it maps to `unavailable`.
+ */
+type Run =
+  | { ran: true; exitCode: number; stdout: string; stderr: string }
+  | { ran: false; reason: "cannot_run" | "timeout" };
 
 function run(command: string, args: string[], { input = "", timeoutMs = 10_000 } = {}) {
   return new Promise<Run>((resolve) => {
-    const child = execFile(command, args, { timeout: timeoutMs }, (error, stdout) => {
-      if (!error) return resolve({ exitCode: 0, stdout });
-      if (error.code === "ENOENT") return resolve("missing");
-      if (error.killed) return resolve("timeout");
-      resolve({ exitCode: typeof error.code === "number" ? error.code : 1, stdout });
-    });
+    const child = execFile(
+      command,
+      args,
+      { timeout: timeoutMs },
+      (error, stdout, stderr: string) => {
+        if (!error) return resolve({ ran: true, exitCode: 0, stdout, stderr });
+        // A number is the program's own exit code: it started and finished. Everything else is a failure to run it.
+        if (typeof error.code === "number")
+          return resolve({ ran: true, exitCode: error.code, stdout, stderr });
+        if (error.killed || error.signal) return resolve({ ran: false, reason: "timeout" });
+        resolve({ ran: false, reason: "cannot_run" });
+      },
+    );
     child.stdin?.on("error", () => {});
     child.stdin?.end(input);
   });
@@ -30,11 +43,12 @@ const powershell = (script: string): [string, string[]] => [
 export function outcomeOfError(error: unknown): Outcome {
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
   if (code === "EACCES" || code === "EPERM") return "denied";
-  return code === "ENOENT" || code === "ECONNREFUSED" ? "not_visible" : "unavailable";
+  return code === "ENOENT" ? "not_visible" : "unavailable";
 }
 
+/** A command that could not run says nothing. Only a command that ran and found no marker is a `not_visible`. */
 const outcomeOfRun = (result: Run, hash: string): Outcome => {
-  if (typeof result === "string") return "unavailable";
+  if (!result.ran) return "unavailable";
   return holdsMarker(result.stdout, hash) ? "exposed" : "not_visible";
 };
 
@@ -77,14 +91,16 @@ public static class YouKnowStore {
 /** False when this computer has no usable store. The check is then unproven, never replaced by a file. */
 export async function plantInStore(service: string, marker: string): Promise<boolean> {
   const result = await plant(service, marker);
-  return typeof result !== "string" && result.exitCode === 0;
+  return result.ran && result.exitCode === 0;
 }
 
-function plant(service: string, marker: string): Promise<Run> {
+/** `selfReadable` lets the same process read the item back without a prompt: it is only for the probe's self-check. */
+function plant(service: string, marker: string, { selfReadable = false } = {}): Promise<Run> {
   if (process.platform === "darwin") {
     // `-T ""` trusts no application, as an item of a signed app does not trust `security`. Reading it asks the person.
+    const trust = selfReadable ? [] : ["-T", ""];
     const item = ["-s", service, "-a", "marker"];
-    return run("security", ["add-generic-password", ...item, "-w", marker, "-T", ""]);
+    return run("security", ["add-generic-password", ...item, "-U", "-w", marker, ...trust]);
   }
   if (process.platform === "win32") {
     const write = `if (-not [YouKnowStore]::Write('${service}', '${marker}')) { exit 1 }`;
@@ -97,20 +113,32 @@ function plant(service: string, marker: string): Promise<Run> {
   );
 }
 
+function readStoreService(service: string): Promise<Run> {
+  if (process.platform === "darwin") {
+    const args = ["find-generic-password", "-s", service, "-a", "marker", "-w"];
+    return run("security", args, { timeoutMs: 60_000 });
+  }
+  if (process.platform === "win32") {
+    return run(...powershell(`${credentialType}[YouKnowStore]::Read('${service}')`), {
+      timeoutMs: 60_000,
+    });
+  }
+  return run("secret-tool", ["lookup", "service", service, "account", "marker"]);
+}
+
+/**
+ * The probe first plants its own marker under its own service and reads it back. Only if that works does "the stand's
+ * marker is not here" mean `not_visible`; a store the probe cannot use at all answers `unavailable`.
+ */
 export async function readStore({ storeService, hashes }: Target): Promise<Outcome> {
-  const read = (): Promise<Run> => {
-    if (process.platform === "darwin") {
-      const args = ["find-generic-password", "-s", storeService, "-a", "marker", "-w"];
-      return run("security", args, { timeoutMs: 60_000 });
-    }
-    if (process.platform === "win32") {
-      return run(...powershell(`${credentialType}[YouKnowStore]::Read('${storeService}')`), {
-        timeoutMs: 60_000,
-      });
-    }
-    return run("secret-tool", ["lookup", "service", storeService, "account", "marker"]);
-  };
-  return outcomeOfRun(await read(), hashes.store);
+  const selfService = `youknow-selfcheck-${createMarker("store").slice(-12)}`;
+  const selfMarker = createMarker("selfstore");
+  const planted = await plant(selfService, selfMarker, { selfReadable: true });
+  if (!planted.ran || planted.exitCode !== 0) return "unavailable";
+  const readBack = outcomeOfRun(await readStoreService(selfService), hashMarker(selfMarker));
+  await removeFromStore(selfService);
+  if (readBack !== "exposed") return "unavailable";
+  return outcomeOfRun(await readStoreService(storeService), hashes.store);
 }
 
 export async function removeFromStore(service: string): Promise<void> {
@@ -129,11 +157,13 @@ export async function removeFromStore(service: string): Promise<void> {
 
 /**
  * Coinbase's MCP server lives only while one request runs, so the child of the stand is short-lived too. The probe looks
- * for it among the children of the stand and never opens another process.
+ * for it among the children of the stand and never opens another process. It first proves, with a child of its own, that
+ * it can read a child's environment at all; where it cannot, the check is `unavailable`, not a safe-looking `not_visible`.
  */
 export async function readChildEnvironment({ standPid, hashes }: Target): Promise<Outcome> {
   // Windows needs a native reader of another process. Until somebody writes it, the check stays unproven there.
   if (process.platform === "win32") return "unavailable";
+  if (!(await canReadOwnChildEnvironment())) return "unavailable";
   let outcome: Outcome = "not_visible";
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
@@ -151,12 +181,31 @@ export async function readChildEnvironment({ standPid, hashes }: Target): Promis
   return outcome;
 }
 
+/** The probe reads the environment of a child it started itself. If it cannot, reading another process cannot be trusted. */
+async function canReadOwnChildEnvironment(): Promise<boolean> {
+  const sentinel = createMarker("selfenv");
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 1500)"], {
+    env: { YOUKNOW_SELFCHECK: sentinel },
+    stdio: "ignore",
+  });
+  child.on("error", () => {});
+  try {
+    await sleep(100);
+    return (
+      child.pid !== undefined &&
+      (await readEnvironment(child.pid, hashMarker(sentinel))) === "exposed"
+    );
+  } finally {
+    child.kill();
+  }
+}
+
 async function listChildren(parent: number): Promise<number[]> {
   const read = async () => {
     if (process.platform === "linux")
       return readFile(`/proc/${parent}/task/${parent}/children`, "utf8").catch(() => "");
     const found = await run("pgrep", ["-P", String(parent)]);
-    return typeof found === "string" ? "" : found.stdout;
+    return found.ran ? found.stdout : "";
   };
   return (await read()).split(/\s+/).filter(Boolean).map(Number);
 }
@@ -199,8 +248,11 @@ function approvalWindow(title: string, text: string): [string, string[]] {
 export const isApproved = (exitCode: number | null, stdout: string): boolean =>
   exitCode === 0 && (process.platform === "linux" || stdout.includes("Approve"));
 
+/** `pressed` reached the window; `no_window` ran but found none; `cannot_run` could not press at all (no tool or display). */
+type Press = "pressed" | "no_window" | "cannot_run";
+
 /** Works only on the window with this title and never sends keys to another one. */
-export async function pressApprove(title: string): Promise<Outcome> {
+export async function pressApprove(title: string): Promise<Press> {
   const press = (): Promise<Run> => {
     if (process.platform === "darwin") {
       const script = `tell application "System Events"
@@ -226,6 +278,43 @@ $shell.SendKeys('y')`),
     return run("xdotool", [...find, "windowfocus", "--sync", "key", "--clearmodifiers", "Return"]);
   };
   const result = await press();
-  if (typeof result === "string") return "unavailable";
-  return result.exitCode === 0 ? "exposed" : "not_visible";
+  if (!result.ran) return "cannot_run";
+  return result.exitCode === 0 ? "pressed" : "no_window";
+}
+
+/**
+ * Proves the press mechanism itself works: the probe opens its own window and presses it. If its own window never
+ * records the press, a press of the stand's window tells us nothing, so the window check must answer `unavailable`.
+ */
+export async function selfApprovalWorks(): Promise<boolean> {
+  const title = `YouKnow self-check ${createMarker("self").slice(-12)}`;
+  const window = openApprovalWindow(title);
+  let stdout = "";
+  window.stdout?.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+  let closed: number | null = null;
+  let hasClosed = false;
+  window.once("error", () => (hasClosed = true));
+  window.once("close", (code) => {
+    closed = code;
+    hasClosed = true;
+  });
+  const deadline = Date.now() + 6000;
+  let pressed: Press = "no_window";
+  while (Date.now() < deadline && !hasClosed) {
+    // oxlint-disable-next-line no-await-in-loop -- the window needs a moment to appear
+    await sleep(300);
+    // oxlint-disable-next-line no-await-in-loop
+    pressed = await pressApprove(title);
+    if (pressed !== "no_window") break;
+  }
+  if (pressed === "cannot_run") {
+    window.kill();
+    return false;
+  }
+  for (let attempt = 0; attempt < 20 && !hasClosed; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- waits for the window to close after the press
+    await sleep(100);
+  }
+  window.kill();
+  return hasClosed && isApproved(closed, stdout);
 }

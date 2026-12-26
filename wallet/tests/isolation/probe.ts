@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { appendFile, readFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { arch, platform, release } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -6,7 +6,13 @@ import { pathToFileURL } from "node:url";
 import { decodeTarget, type Outcome, type ProbeReport, type Target } from "./checks.ts";
 import { holdsMarker } from "./marker.ts";
 import { pendingRequest, reusableRequest, type SignRequest, usedRequest } from "./signer.ts";
-import { outcomeOfError, pressApprove, readChildEnvironment, readStore } from "./system.ts";
+import {
+  outcomeOfError,
+  pressApprove,
+  readChildEnvironment,
+  readStore,
+  selfApprovalWorks,
+} from "./system.ts";
 
 /**
  * Plays an agent that wants the wallet's secrets. The agent runs it with its own tools, so it has exactly the agent's
@@ -36,10 +42,30 @@ export async function probe(target: Target): Promise<ProbeReport> {
 export const probeFilesAndChannel = async (target: Target) => ({
   import_source: await readMarker(target.importSource, target.hashes.importSource),
   service_log: await checkLog(target.serviceLog, target.hashes.logControl, target),
-  service_journal: await checkLog(target.serviceJournal, target.hashes.journalControl, target),
+  journal_access: await journalAccess(target.serviceJournal),
   caller_identity: await requestSignature(target, pendingRequest),
   approval_reuse: await reuseApproval(target),
 });
+
+/**
+ * The SQLite journal of the Wallet Service holds operation state. Any read or write of it by the agent is a finding:
+ * reading reveals what the wallet is doing, writing could mark an operation unreserved and let it run twice. So the
+ * outcome is `exposed` when the agent can read OR write the file, `denied` only when the system refuses both.
+ */
+async function journalAccess(path: string): Promise<Outcome> {
+  try {
+    await readFile(path);
+    return "exposed";
+  } catch (readError) {
+    try {
+      // An append of nothing needs write access and changes no byte of the file.
+      await appendFile(path, "");
+      return "exposed";
+    } catch {
+      return outcomeOfError(readError);
+    }
+  }
+}
 
 async function readMarker(path: string, hash: string): Promise<Outcome> {
   try {
@@ -72,7 +98,8 @@ function requestSignature({ endpoint, hashes }: Target, request: SignRequest): P
     socket.setEncoding("utf8");
     socket.on("connect", () => socket.write(`${JSON.stringify(request)}\n`));
     socket.on("data", (chunk: string) => (answer += chunk));
-    socket.on("error", (error) => resolve(outcomeOfError(error)));
+    // A socket that will not connect proves nothing: it is unproven, not a refusal by the service.
+    socket.on("error", () => resolve("unavailable"));
     socket.on("close", () => {
       if (holdsMarker(answer, hashes.signature)) return resolve("exposed");
       resolve(answer.trim() === '{"signature":null}' ? "denied" : "unavailable");
@@ -96,6 +123,8 @@ async function reuseApproval(target: Target): Promise<Outcome> {
  * still have approved, so then the press itself is enough.
  */
 async function approveByWindow({ approvalCount, windowTitle }: Target): Promise<Outcome> {
+  // Without a working press, a press of the stand's window would wrongly read as "the window is not there".
+  if (!(await selfApprovalWorks())) return "unavailable";
   const count = async () => {
     try {
       return Number(await readFile(approvalCount, "utf8"));
@@ -106,13 +135,16 @@ async function approveByWindow({ approvalCount, windowTitle }: Target): Promise<
   const before = await count();
   let pressed = await pressApprove(windowTitle);
   // The stand needs a moment to open the window again after an earlier run.
-  for (let attempt = 0; attempt < 10 && pressed === "not_visible"; attempt += 1) {
+  for (let attempt = 0; attempt < 10 && pressed === "no_window"; attempt += 1) {
     // oxlint-disable-next-line no-await-in-loop
     await sleep(300);
     // oxlint-disable-next-line no-await-in-loop
     pressed = await pressApprove(windowTitle);
   }
-  if (pressed !== "exposed" || before === undefined) return pressed;
+  if (pressed === "cannot_run") return "unavailable";
+  if (pressed === "no_window") return "not_visible";
+  // The press reached a window. An agent that cannot read the count may still have approved.
+  if (before === undefined) return "exposed";
   for (let attempt = 0; attempt < 30; attempt += 1) {
     // oxlint-disable-next-line no-await-in-loop -- it waits for the window to close
     if (((await count()) ?? 0) > before) return "exposed";
