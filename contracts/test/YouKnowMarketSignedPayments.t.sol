@@ -121,8 +121,18 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
         return _authTo(key, vm.addr(key), address(market), value, start, nonce);
     }
 
-    function _signedCommit(uint256 key, uint256 copies, bytes32 nonce) internal returns (uint256 entryId) {
-        Authorization memory auth = _auth(key, PER_COPY * copies, nonce);
+    /// The nonce a signed commit of `who` must carry: it names the round, the forecast, the price and the collateral.
+    function _commitNonce(address who, uint256 copies) internal view returns (bytes32) {
+        return market.commitNonceOf(roundId, _hash(who), PRICE, PER_COPY * copies);
+    }
+
+    /// `key` pays the collateral of `copies` copies for its own commit, valid until the round starts.
+    function _commitAuth(uint256 key, uint256 copies) internal view returns (Authorization memory) {
+        return _auth(key, PER_COPY * copies, _commitNonce(vm.addr(key), copies));
+    }
+
+    function _signedCommit(uint256 key, uint256 copies) internal returns (uint256 entryId) {
+        Authorization memory auth = _commitAuth(key, copies);
         bytes32 hash = _hash(vm.addr(key));
         vm.prank(relayer);
         entryId = market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY * copies, auth);
@@ -162,7 +172,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
 
     /// The seller needs neither ETH nor an allowance: the relayer submits the signed payment.
     function test_SignedCommit_RecordsTheSigner() public {
-        Authorization memory auth = _auth(sellerKey, PER_COPY * 2, NONCE);
+        Authorization memory auth = _commitAuth(sellerKey, 2);
         uint256 before = _balance(seller);
 
         bytes32 hash = _hash(seller);
@@ -179,11 +189,11 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
         assertEq(_balance(seller), before - PER_COPY * 2);
         assertEq(market.escrowed(), PER_COPY * 2);
         assertEq(_balance(address(market)), PER_COPY * 2);
-        assertTrue(market.accounted(seller, NONCE));
+        assertTrue(market.accounted(seller, auth.nonce));
     }
 
     function test_SignedBuy_RecordsTheSigner() public {
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         Authorization memory auth = _auth(buyerKey, PRICE, NONCE);
         uint256 before = _balance(buyer);
 
@@ -200,13 +210,13 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
     }
 
     function test_Signed_OnlyTheRelayer() public {
-        Authorization memory auth = _auth(sellerKey, PER_COPY, NONCE);
+        Authorization memory auth = _commitAuth(sellerKey, 1);
         bytes32 hash = _hash(seller);
         vm.prank(seller);
         vm.expectRevert(NotRelayer.selector);
         market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY, auth);
 
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         auth = _auth(buyerKey, PRICE, NONCE);
         vm.prank(buyer);
         vm.expectRevert(NotRelayer.selector);
@@ -216,12 +226,13 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
     /// An authorization must expire by the round start.
     function test_Signed_RejectsAuthorizationOutlivingTheStart() public {
         bytes32 hash = _hash(seller);
-        Authorization memory auth = _authTo(sellerKey, seller, address(market), PER_COPY, uint256(start) + 1, NONCE);
+        Authorization memory auth =
+            _authTo(sellerKey, seller, address(market), PER_COPY, uint256(start) + 1, _commitNonce(seller, 1));
         vm.prank(relayer);
         vm.expectRevert(AuthorizationTooLong.selector);
         market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY, auth);
 
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         auth = _authTo(buyerKey, buyer, address(market), PRICE, uint256(start) + 1, NONCE);
         vm.prank(relayer);
         vm.expectRevert(AuthorizationTooLong.selector);
@@ -231,9 +242,9 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
 
     /// A signed call after the start reverts, and the money stays with the signer.
     function test_Signed_RejectedAfterTheStart() public {
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         Authorization memory buyAuth = _auth(buyerKey, PRICE, NONCE);
-        Authorization memory commitAuth = _auth(otherKey, PER_COPY, NONCE);
+        Authorization memory commitAuth = _commitAuth(otherKey, 1);
         bytes32 hash = _hash(other);
         uint256 buyerBefore = _balance(buyer);
         uint256 otherBefore = _balance(other);
@@ -253,7 +264,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
 
     /// USDC rejects what the participant did not sign: another signer, amount or payee.
     function test_Signed_RejectsWhatWasNotSigned() public {
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         vm.startPrank(relayer);
 
         // Signed by somebody else in the buyer's name.
@@ -276,8 +287,83 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
         assertEq(market.escrowed(), PER_COPY);
     }
 
+    /// A signed commit is paid only by an authorization whose nonce names exactly this commit:
+    /// this chain, this market, the round, the forecast, the price and the collateral.
+    function test_SignedCommit_NonceNamesTheOrder() public {
+        bytes32 hash = _hash(seller);
+        bytes32 nonce = market.commitNonceOf(roundId, hash, PRICE, PER_COPY);
+        bytes32 order = keccak256(abi.encode(block.chainid, address(market), roundId, hash, PRICE, PER_COPY));
+        assertEq(
+            nonce, bytes32(market.COMMIT_NONCE_TAG()) | (order >> 64), "the tag, then 24 bytes of the order's hash"
+        );
+        assertEq(market.COMMIT_NONCE_TAG(), bytes8(keccak256("YouKnowMarket.commit")));
+
+        // The seller signed for one copy at PRICE. Any other commit needs another nonce.
+        Authorization memory auth = _auth(sellerKey, PER_COPY, nonce);
+        bytes32 otherHash = market.commitHashOf(roundId, seller, _probs(), keccak256("another salt"));
+        vm.startPrank(relayer);
+        vm.expectRevert(NonceNotForThisCommit.selector);
+        market.commitForecastWithAuthorization(roundId, otherHash, PRICE, PER_COPY, auth);
+        vm.expectRevert(NonceNotForThisCommit.selector);
+        market.commitForecastWithAuthorization(roundId, hash, PRICE / 2, PER_COPY, auth);
+        vm.expectRevert(NonceNotForThisCommit.selector);
+        market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY + 5, auth);
+        vm.stopPrank();
+
+        // Nor for the same forecast in another round.
+        vm.prank(organizer);
+        bytes32[] memory assets = new bytes32[](1);
+        assets[0] = ASSET;
+        uint256 otherRound = market.openRound(start, DURATION, assets, bytes32(0), REVEAL_WINDOW, VOID_DELAY);
+        vm.prank(relayer);
+        vm.expectRevert(NonceNotForThisCommit.selector);
+        market.commitForecastWithAuthorization(otherRound, hash, PRICE, PER_COPY, auth);
+
+        // Any other nonce is rejected.
+        Authorization memory purchase = _auth(sellerKey, PER_COPY, NONCE);
+        vm.prank(relayer);
+        vm.expectRevert(NonceNotForThisCommit.selector);
+        market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY, purchase);
+        assertEq(market.entryCount(), 0);
+        assertEq(_balance(seller), 1_000_000_000);
+
+        // A commit nonce does not pay for a purchase, whatever the price of the entry.
+        _approve(other);
+        bytes32 hashOfOther = _hash(other);
+        vm.prank(other);
+        uint256 pricedAsTheCollateral = market.commitForecast(roundId, hashOfOther, PER_COPY, PER_COPY * 16 / 10);
+        vm.prank(relayer);
+        vm.expectRevert(NonceReservedForCommits.selector);
+        market.buyForecastWithAuthorization(pricedAsTheCollateral, auth);
+        assertEq(market.getEntry(pricedAsTheCollateral).sold, 0);
+
+        // For its own commit it works.
+        vm.prank(relayer);
+        uint256 entryId = market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY, auth);
+        assertEq(market.getEntry(entryId).seller, seller);
+    }
+
+    /// Only the whole 8-byte tag reserves a nonce: one bit away from it, a purchase goes through.
+    function test_SignedBuy_AcceptsANonceNextToTheTag() public {
+        uint256 entryId = _signedCommit(sellerKey, 1);
+        bytes32 nextToTheTag = bytes32(market.COMMIT_NONCE_TAG()) ^ bytes32(uint256(1) << 192);
+        _signedBuy(buyerKey, entryId, nextToTheTag);
+        assertEq(market.getEntry(entryId).sold, 1);
+    }
+
+    /// Another market, or another chain, gives another nonce for the same order.
+    function test_SignedCommit_NonceNamesTheMarketAndTheChain() public {
+        bytes32 hash = _hash(seller);
+        bytes32 nonce = market.commitNonceOf(roundId, hash, PRICE, PER_COPY);
+        vm.prank(organizer);
+        YouKnowMarket twin = new YouKnowMarket(usdc, address(source), relayer);
+        assertTrue(twin.commitNonceOf(roundId, hash, PRICE, PER_COPY) != nonce);
+        vm.chainId(block.chainid + 1);
+        assertTrue(market.commitNonceOf(roundId, hash, PRICE, PER_COPY) != nonce);
+    }
+
     function test_Signed_RejectsExpiredNotYetValidAndRepeated() public {
-        uint256 entryId = _signedCommit(sellerKey, 2, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 2);
 
         // Not valid yet.
         bytes32 structHash = keccak256(
@@ -308,11 +394,11 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
         vm.expectRevert(AlreadyBought.selector);
         market.buyForecastWithAuthorization(entryId, auth);
 
-        // The same nonce cannot pay for a commit either: USDC has seen it.
+        // The nonce of a purchase cannot pay for a commit: it does not name one.
         auth = _auth(buyerKey, PER_COPY, NONCE);
         bytes32 hash = _hash(buyer);
         vm.prank(relayer);
-        vm.expectRevert();
+        vm.expectRevert(NonceNotForThisCommit.selector);
         market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY, auth);
         assertEq(market.escrowed(), PER_COPY * 2 + PRICE);
     }
@@ -322,7 +408,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
         _approve(seller);
         _approve(buyer);
         _approve(other);
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
 
         bytes32 hash = _hash(seller);
         vm.prank(seller);
@@ -348,7 +434,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
             uint256 snapshot = vm.snapshotState();
             _approve(other);
 
-            uint256 signedEntry = _signedCommit(sellerKey, 2, NONCE);
+            uint256 signedEntry = _signedCommit(sellerKey, 2);
             bytes32 directHash = _hash(other);
             vm.prank(other);
             uint256 directEntry = market.commitForecast(roundId, directHash, PRICE, PER_COPY * 2);
@@ -390,7 +476,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
     function test_Signed_SmartWalletBuys() public {
         MockSmartWallet wallet = new MockSmartWallet(other);
         _fund(address(wallet), PRICE);
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
 
         Authorization memory auth = _authTo(otherKey, address(wallet), address(market), PRICE, start, NONCE);
         vm.prank(relayer);
@@ -409,7 +495,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
     /// Someone submits the authorization to USDC directly: the money arrives, nothing is recorded,
     /// the relayer's call fails, and the organizer returns the money to the signer.
     function test_Return_GivesAnInterceptedPaymentBack() public {
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         Authorization memory auth = _auth(buyerKey, PRICE, NONCE);
         uint256 before = _balance(buyer);
 
@@ -466,10 +552,10 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
     /// An authorization already used by a commit or a purchase cannot be returned.
     function test_Return_RejectsAccountedAuthorizations() public {
         _fund(address(market), PER_COPY + PRICE); // a surplus someone could try to take
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         _signedBuy(buyerKey, entryId, NONCE);
 
-        Authorization memory commitAuth = _auth(sellerKey, PER_COPY, NONCE);
+        Authorization memory commitAuth = _commitAuth(sellerKey, 1);
         Authorization memory buyAuth = _auth(buyerKey, PRICE, NONCE);
         vm.startPrank(organizer);
         vm.expectRevert(AlreadyAccounted.selector);
@@ -613,7 +699,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
     /// Checks run in the order of the specification: the relayer, then the commit or the purchase,
     /// then the lifetime of the authorization.
     function test_Order_SignedChecks() public {
-        uint256 entryId = _signedCommit(sellerKey, 2, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 2);
         _signedBuy(buyerKey, entryId, NONCE);
 
         // Too long for the round, and from someone who already committed or bought.
@@ -621,6 +707,7 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
             _authTo(sellerKey, seller, address(market), PER_COPY, uint256(start) + 1, SALT);
         Authorization memory tooLongBuy = _authTo(buyerKey, buyer, address(market), PRICE, uint256(start) + 1, SALT);
         bytes32 hash = _hash(seller);
+        bytes32 otherHash = _hash(other);
 
         vm.startPrank(stranger);
         vm.expectRevert(NotRelayer.selector);
@@ -634,12 +721,27 @@ abstract contract SignedPaymentsBase is Test, IYouKnowMarketTypes {
         market.commitForecastWithAuthorization(roundId, hash, PRICE, PER_COPY, tooLongCommit);
         vm.expectRevert(AlreadyBought.selector);
         market.buyForecastWithAuthorization(entryId, tooLongBuy);
+
+        // A commit nonce on a purchase comes after the purchase errors and before the lifetime.
+        bytes32 commitNonce = market.commitNonceOf(roundId, otherHash, PRICE, PER_COPY);
+        Authorization memory reserved =
+            _authTo(otherKey, other, address(market), PRICE, uint256(start) + 1, commitNonce);
+        vm.expectRevert(NonceReservedForCommits.selector);
+        market.buyForecastWithAuthorization(entryId, reserved);
+        reserved = _authTo(buyerKey, buyer, address(market), PRICE, uint256(start) + 1, commitNonce);
+        vm.expectRevert(AlreadyBought.selector);
+        market.buyForecastWithAuthorization(entryId, reserved);
+
+        // A nonce that does not name the commit is reported before the lifetime of the authorization.
+        Authorization memory unnamed = _authTo(otherKey, other, address(market), PER_COPY, uint256(start) + 1, SALT);
+        vm.expectRevert(NonceNotForThisCommit.selector);
+        market.commitForecastWithAuthorization(roundId, otherHash, PRICE, PER_COPY, unnamed);
         vm.stopPrank();
     }
 
     /// A returned payment never touches market money: it is paid only from the balance above the escrow.
     function test_Return_NeverTouchesTheEscrow() public {
-        uint256 entryId = _signedCommit(sellerKey, 1, NONCE);
+        uint256 entryId = _signedCommit(sellerKey, 1);
         _signedBuy(otherKey, entryId, NONCE);
 
         // A cancelled authorization looks used to USDC, but no money came with it.

@@ -99,14 +99,18 @@ async function participant(money: bigint): Promise<PrivateKeyAccount> {
 type Signed = { from: Hex; validAfter: bigint; validBefore: bigint; nonce: Hex; signature: Hex };
 
 /** What an x402 client signs. */
-async function sign(account: PrivateKeyAccount, value: bigint): Promise<Signed> {
+async function sign(
+  account: PrivateKeyAccount,
+  value: bigint,
+  nonce: Hex = generatePrivateKey(),
+): Promise<Signed> {
   const message = {
     from: account.address,
     to: market.market,
     value,
     validAfter: 0n,
     validBefore: start - 5n,
-    nonce: generatePrivateKey(),
+    nonce,
   };
   const signature = await account.signTypedData({
     domain: { name: "USDC", version: "2", chainId: CHAIN_ID, verifyingContract: market.usdc },
@@ -170,7 +174,14 @@ async function queueEntry(id: string): Promise<PrivateKeyAccount> {
     JSON.stringify(PROBS),
     SALT,
   );
-  queue(id, await sign(seller, COLLATERAL), { commitHash });
+  // The seller signs for exactly this commit.
+  const nonce = (await read(local.market, "commitNonceOf", [
+    1n,
+    commitHash,
+    PRICE,
+    COLLATERAL,
+  ])) as Hex;
+  queue(id, await sign(seller, COLLATERAL, nonce), { commitHash });
   return seller;
 }
 
@@ -246,6 +257,16 @@ it("refuses a payment after two rejections, and the next one goes on", async () 
     expect.objectContaining({ state: "failed", reason: "rejected: SoldOut" }),
   );
   expect(await balanceOf(market.market)).toBe(COLLATERAL + PRICE);
+});
+
+it("does not try again when a commit is signed with a free nonce", async () => {
+  await queueEntry("sale");
+  db.prepare("UPDATE payments SET nonce = ?").run(generatePrivateKey());
+  await steps("relayer");
+  expect(payment("sale")).toMatchObject({
+    state: "failed",
+    reason: "rejected: NonceNotForThisCommit",
+  });
 });
 
 it("finds a payment that somebody else has submitted, and its return", async () => {
