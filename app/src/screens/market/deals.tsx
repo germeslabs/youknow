@@ -5,19 +5,12 @@ import type { PriceSeries } from "#/features/prices";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
 import { ColumnChart } from "@/components/ui/column-chart";
+import { Countdown } from "@/components/ui/countdown";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
-import {
-	ago,
-	amount,
-	clock,
-	dollars,
-	move,
-	plural,
-	signed,
-	timer,
-} from "./format";
+import { ago, amount, clock, dollars, move, plural, signed } from "./format";
 import { LineChart } from "./line-chart";
 import styles from "./market.module.css";
 import {
@@ -130,7 +123,8 @@ function MainRound({ round }: { round: Round }) {
 	const isRunning = now < round.end;
 	const isDone = !isRunning && round.isSettled && round.isPaid;
 	const series = usePrices<PriceSeries>(round, isRunning && now >= round.start);
-	const asset = round.assets.find(({ symbol }) => symbol === coin);
+	const asset =
+		round.assets.find(({ symbol }) => symbol === coin) ?? round.assets[0];
 
 	const draw = useMemo(() => {
 		const prices = (asset && series?.prices[asset.symbol]) || [];
@@ -147,27 +141,28 @@ function MainRound({ round }: { round: Round }) {
 		});
 	}, [asset, series, round.start, round.end]);
 
+	/** Null while there is no price: that is not the same as a price that stands still. */
 	const change = (symbol: string) => {
 		const settled = round.assets.find((one) => one.symbol === symbol);
 		if (settled?.startPrice && settled.endPrice)
 			return move((settled.endPrice / settled.startPrice - 1) * 100);
 		const prices = series?.prices[symbol];
 		const [first, last] = [prices?.[0], prices?.at(-1)];
-		return first && last ? move((last / first - 1) * 100) : "…";
+		return first && last ? move((last / first - 1) * 100) : null;
 	};
 	return (
 		<div className={styles.sheet}>
 			<div className={styles.sheetTop}>
 				<div>
 					<b className={styles.big} role="timer">
-						{isDone
-							? signed(extraOf(round))
-							: timer(
-									Math.max(
-										0,
-										(now < round.start ? round.start : round.end) - now,
-									),
-								)}
+						{isDone ? (
+							signed(extraOf(round))
+						) : (
+							<Countdown
+								format="compact"
+								seconds={(now < round.start ? round.start : round.end) - now}
+							/>
+						)}
 					</b>
 					<p>
 						{now < round.start
@@ -179,26 +174,27 @@ function MainRound({ round }: { round: Round }) {
 									: "Counting the result"}
 					</p>
 				</div>
-				<fieldset className={styles.coins} aria-label="Coin">
-					{round.assets.map(({ symbol }) => (
-						<button
-							key={symbol}
-							type="button"
-							aria-pressed={symbol === coin}
-							onClick={() => setCoin(symbol)}
-						>
-							<span className={styles.coin}>
-								<CoinMark symbol={symbol} />
-								{symbol}
-							</span>
-							<b>{change(symbol)}</b>
-						</button>
-					))}
-				</fieldset>
+				<SegmentedControl
+					variant="detailed"
+					aria-label="Coin"
+					value={asset?.symbol ?? ""}
+					onValueChange={setCoin}
+					options={round.assets.map(({ symbol }) => ({
+						value: symbol,
+						label: symbol,
+						leading: <CoinMark symbol={symbol} />,
+						detail: change(symbol) ?? (
+							<>
+								<span aria-hidden="true">…</span>
+								<span className="sr-only">no price yet</span>
+							</>
+						),
+					}))}
+				/>
 			</div>
 			<LineChart
 				draw={draw}
-				label={`Price of ${coin} since the round began`}
+				label={`Price of ${asset?.symbol} since the round began`}
 				className={styles.priceChart}
 			/>
 			<p className={styles.axis}>
@@ -337,7 +333,12 @@ function OnSale({ round }: { round: Round | undefined }) {
 	return (
 		<Section
 			title={`On sale for ${clockOf(round.start)}`}
-			note={`Sales close in ${timer(Math.max(0, round.start - SALE_ENDS - now))}`}
+			note={
+				<>
+					Sales close in{" "}
+					<Countdown format="compact" seconds={round.start - SALE_ENDS - now} />
+				</>
+			}
 		>
 			{entries.length ? (
 				<ul className={styles.list}>

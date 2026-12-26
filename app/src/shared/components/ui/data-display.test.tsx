@@ -120,6 +120,20 @@ it.each([
 	expect(formatDuration(seconds)).toBe(text);
 });
 
+it.each([
+	[0, "0:00"],
+	[9, "0:09"],
+	[65, "1:05"],
+	[3600, "60:00"],
+	[-5, "0:00"],
+])("formats %s seconds as %s in the compact format", (seconds, text) => {
+	expect(formatDuration(seconds, "compact")).toBe(text);
+	render(<Countdown format="compact" seconds={seconds} />);
+	expect(screen.getByText(text).getAttribute("datetime")).toBe(
+		`PT${Math.max(0, seconds)}S`,
+	);
+});
+
 it("gives a countdown a machine-readable duration", () => {
 	render(<Countdown seconds={731} />);
 	expect(screen.getByText("12:11").getAttribute("datetime")).toBe("PT731S");

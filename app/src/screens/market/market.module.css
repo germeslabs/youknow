@@ -137,39 +137,10 @@
 .big + p {
 	margin-top: 4px;
 }
-.coins {
-	display: flex;
-	gap: 8px;
-}
-.coins button {
-	min-width: 122px;
-	padding: 10px 14px;
-	border-radius: 6px;
-	text-align: left;
-	font-weight: 600;
-	cursor: pointer;
-}
-.coins button:hover {
-	background: rgb(23 23 74 / 0.04);
-}
-.coins button[aria-pressed="true"] {
-	background: rgb(23 23 74 / 0.08);
-}
 .coin {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-}
-.coins b {
-	display: block;
-	font-family: var(--besley), Rockwell, Georgia, serif;
-	font-size: 21px;
-	line-height: 1.35;
-	letter-spacing: -0.02em;
-	white-space: nowrap;
-}
-.root .coins b {
-	font-weight: 500;
 }
 .axis {
 	display: flex;
@@ -831,17 +802,6 @@
 	}
 	.big {
 		font-size: 46px;
-	}
-	.coins {
-		gap: 6px;
-	}
-	.coins button {
-		flex: 1;
-		min-width: 0;
-		padding: 8px 9px;
-	}
-	.coins b {
-		font-size: 17px;
 	}
 	.priceChart {
 		height: 220px;
