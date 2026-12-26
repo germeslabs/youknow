@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import logo from "./know.svg";
+import { Logo } from "@/components/ui/logo";
 
 function Banknote() {
 	return (
@@ -58,12 +58,8 @@ function UiKitPage({
 		<div className="min-h-dvh bg-[#f4f7f6] text-[#17174a] antialiased scheme-light">
 			<header className="border-b border-[#d3dbd9]">
 				<div className="mx-auto flex min-h-16 max-w-[1128px] items-center gap-3 px-4 sm:gap-5 sm:px-6">
-					<a
-						href="/prototype.html"
-						className="h-6 w-20 bg-contain bg-left bg-no-repeat focus-visible:outline-offset-4 sm:h-7 sm:w-[93px]"
-						style={{ backgroundImage: `url(${logo.src})` }}
-					>
-						<span className="sr-only">Know home</span>
+					<a href="/prototype.html" className="focus-visible:outline-offset-4">
+						<Logo label="Know home" className="h-6 w-20 sm:h-7 sm:w-[93px]" />
 					</a>
 					<span className="border-l border-[#b0bfbb] pl-3 font-medium sm:pl-5">
 						UI Kit
