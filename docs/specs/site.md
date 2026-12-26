@@ -47,15 +47,23 @@ shorter ones of its own, such as `/app` and `/connect`.
 | --- | --- | --- |
 | `/` | Landing | `g1` |
 | `/market` | Forecasts on sale, running and finished; search and filters | `g2`, `g3`, `g6`, `m1`; later `g7` |
-| `/f/{entry}` | One forecast, from sale to result | `b1`, `e3`, `b5`, `b9`, `b6`, `b10`, `r1` to `r6` |
+| `/f/{entry}` | One forecast, from sale to result. After the result it is open to everybody | `b1`, `e3`, `b5`, `b9`, `b6`, `b10`, `r1` to `r6`, `g8` |
 | `/make` | Make a forecast for the next round, in three steps | `s1`, `s9`, `s10`, `s8`, `s2`, `s3`; later `s11` |
 | `/f/{entry}` for its seller | The seller's own forecast, from sale to result | `s4`, `s5`, `s6`, `s7` |
-| `/me` | My deals: active ones first, then history | `x6` |
-| `/agent` | Connect an agent | `a1`, `x1`, `a6` |
+| `/me` | My deals: the wallets, the total, active deals, then history. The same for the wallet of an agent | `x6`, `x8`, `x9` |
+| `/agent` | Connect an agent and add the address of its wallet | `a1`, `a2`, `a6`, `a7` |
 | `/seller/{address}` | All results of a seller. A list of sellers comes with `sellerStats` | `g5` |
 
-Everything except `/me` works without a wallet. A wallet is asked for at the moment of buying or selling, and afterwards
-the person is back where they were.
+Everything except your own deals works without a wallet. A wallet is asked for at the moment of buying or selling, and
+afterwards the person is back where they were. Without a wallet `/me` offers the wallets at once and shows what will be
+there (`x8`).
+
+**My deals.** The first row is wallets: yours and those of the agents you added, each with its balance. Choosing one changes
+everything below: what it made, paid, got back and has in active deals; active deals with a timer; history with a filter.
+"Log out" stands next to the title. Agents stay in the list after logging out, because the list belongs to the browser.
+
+**A finished forecast of somebody else** (`g8`) says first that the round is over, what the question was and who was right.
+Then come the open note, the money of one copy, what happened at each hour, and other forecasts of this seller.
 
 ## 3. Buying
 
@@ -63,7 +71,7 @@ One window with three steps. The person always sees which step they are at.
 
 | Step | Screen | What happens |
 | --- | --- | --- |
-| Look | `b1` | The note is sealed: the page never hints at the forecast. It says what comes back if the seller was 60, 70 or 80% sure |
+| Look | `b1` | The note is sealed: the page never hints at the forecast. A table says what comes back if the seller was 60, 70 or 80% sure and right about both, one or none. Below it: how often the seller is right about each coin, what came back in each past hour and what the seller said then |
 | Wallet | `b2`, `x4` | Choose a wallet. Without one: three steps to get MetaMask. Wrong network: ask to switch to Base Sepolia |
 | No money | `x7` | Too little USDC: copy the address, open Circle's faucet, come back |
 | 1. Check | `b7` | Price now, range of what can come back, "You can't cancel it" |
@@ -108,15 +116,15 @@ Then the page shows both calls and what would come back if the round ended now (
 
 ## 4. How a deal ends
 
-In the first version of the screens a win and a loss looked the same. Now every ending has its own colour, picture and
-headline, and the headline is the money. The colour is never the only sign: there is always a badge with words.
+Every ending has its own badge, picture and headline, and the headline is the money. The colour below is the colour of the
+badge, not of the page. It is never the only sign: the badge always has words.
 
 | Ending | Condition | Colour | Headline | Note |
 | --- | --- | --- | --- | --- |
 | Seller wrong (`r2`) | `revealed`, no call right | Dark green | You made 7.52 USDC | Torn, the stub is the seller's money |
 | One of two (`r6`) | `revealed`, some calls right | Mint | You made 0.21 USDC, or You paid | Whole |
-| Seller right (`r1`) | `revealed`, all calls right | Lilac | You paid 2.94 USDC for a good forecast | Whole, with a seal |
-| Never opened (`r3`) | `unrevealed` | Coral | You made 8.00 USDC | Dark, torn, stamp "Never opened" |
+| Seller right (`r1`) | `revealed`, all calls right | Lilac | You paid 2.94 USDC for a good forecast | Whole |
+| Never opened (`r3`) | `unrevealed` | Coral | You made 8.00 USDC | Dark, torn, "Never opened" under each coin |
 | Cancelled (`r5`) | `voided` | Grey | You got all 5.00 USDC back | Stamp "Cancelled" |
 | Counting (`b10`) | Round over, no result yet | Sand | Counting your result | Four steps instead of a note |
 | No price (`r4`) | `awaiting` for more than 10 minutes | Sand | Your 5.00 USDC is safe | Says until when we wait (`voidAfter`) |
@@ -129,7 +137,8 @@ headline, and the headline is the money. The colour is never the only sign: ther
    claim can be null for a few seconds: show the computed amount and no link.
 4. After a wrong or hidden forecast the main button leads to other sellers, after a good one to the next forecast of the
    same seller.
-5. Somebody who did not buy sees the same page about "each buyer".
+5. Somebody who did not buy sees the same page about one copy. Its headline is about the seller, not about money: "Meridian
+   was right about both" (`g8`).
 
 ## 5. Selling
 
@@ -138,8 +147,8 @@ the menu.
 
 | Step | Screen | What the seller does |
 | --- | --- | --- |
-| 1. Answer | `s1`, `s9` | Each coin is a card with two buttons, "Will rise" and "Won't rise". After a tap the card takes the colour of its note and a slider asks how sure, from 56 to 80%. One coin is enough, "Skip ETH" removes an answer |
-| 2. Price | `s10`, `s8` | Two numbers with minus and plus, or typed: the price of one copy, 1 to 100 USDC, and how many copies, 1 to 20. A stack of sealed notes above shows what is for sale. The deposit stands next to the button. If the wallet has less, the button is off and the page says what to do |
+| 1. Answer | `s1`, `s9` | A large empty note, and for each coin a card with two buttons, "Will rise" and "Won't rise". After a tap the answer is printed on the note, the paper takes the colour of the level and a slider asks how sure, from 56 to 80%. Below: how the prices moved in the last hours. One coin is enough, "Skip ETH" removes an answer |
+| 2. Price | `s10`, `s8` | Two numbers with minus and plus, or typed: the price of one copy, 1 to 100 USDC, and how many copies, 1 to 20. The note above has a tear-off stub for each copy. The deposit stands next to the button. If the wallet has less, the button is off and the page says what to do |
 | 3. Check | `s2`, `s3` | The answer, the price, the gain if the calls are right and the loss if they are wrong, with all copies sold. "Change" leads back to a step and keeps the rest. The button says how much is put in and opens the signature. Next to it stands the most a wrong forecast loses; a forecast that is never opened loses the whole deposit of every sold copy |
 
 People reach it from the menu ("Sell a forecast", on a phone "Sell"), from a line on top of the market and from the
@@ -185,12 +194,19 @@ Earned or lost depends on the money, not on the number of right calls: with one 
 badge says "1 of 2 right", or "1 of 1 right" after a skipped coin. Counting and "No price" look the same as for a buyer.
 
 **By an agent.** The agent uses its own wallet and the tools of the [MCP server](mcp.md), `prepare_commit` for selling and
-`prepare_buy` for buying. The page `/agent` gives the address of the server (`a1`, `x1`) and two ready messages: buy a forecast, or
-make and sell one (`a6`). It tells people to give the agent a separate wallet with a small amount.
+`prepare_buy` for buying. The page `/agent` has three steps:
 
-The budget, the daily limit, the pause and "what my agent did" (`a3`, `a4`, `a5`, `x2`, `a7`, `a10`, `x3`, `a8`, `e4`, `a9`)
-need balances in the contract, which are proposed for its second version. Do not build these screens now, and do not show a limit that nothing
-enforces.
+1. The address of the server, as the line to copy for each agent (`a1`). No account and no key.
+2. A wallet only for the agent, with a small amount: what is in it is the most the agent can lose.
+3. The address of that wallet, pasted by the person (`a2`). The site can't notice that an agent has connected, it can only
+   read what a wallet does. The address gives no access to money, and the page does not claim that the wallet is theirs.
+   The name and the address are kept in this browser.
+
+Then the page gives two ready messages, buy a forecast or make and sell one (`a6`), and shows what the agent has bought
+(`a7`). All its deals are in "My deals" (`x9`).
+
+There is no budget, daily limit or pause: the contract has none of them, so the site does not show them. They were removed
+from the prototype.
 
 ### When there are more coins
 
@@ -212,6 +228,10 @@ To make this cheap later, read the coins from the round from the start and never
 ## 6. Look
 
 The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
+
+The landing is loud: a very large note, a fan of notes, big type. Inside the app the same note is quieter: one note on a
+page, thin guilloche borders, white cards, and no coloured pages. Every page is 1200 pixels wide at most, with the same left
+edge, so nothing jumps between pages.
 
 | Name | Value | Use |
 | --- | --- | --- |
@@ -241,10 +261,8 @@ The idea is a banknote. The full rules are visible in the prototype, its CSS var
 | Share of right calls, "Best record", last 8 rounds, the 55% filter | `sellerStats` has the share of right calls, and a page must show `rounds` and `testWallet` next to it. The last 8 rounds are not in the API yet. Sort by price, then by copies left |
 | A signature to log in (`b3`, `e1`) | Connecting the wallet is enough. The backend has no accounts, and every private thing asks for its own signature |
 | My deals with full history (`x6`) | Needs a new use case, "entries and purchases of an address", built from `events`. `claims` alone does not show deals before the round ends |
-| The page notices that an agent has connected and goes on by itself (`a2`) | A page that stays as it is. MCP needs no account, so the site cannot know who connected |
-| Messages that send an agent to `youknow.markets/skill.md` | That file does not exist. The message gives the MCP address |
-| "Works with" and six agents to choose from | Only what was tested. MCP is tested with Claude Code and Codex |
-| Budget and limit of an agent | Section 5 |
+| Names of agents in "My deals" (`x9`) | Any wallet address can be added, its deals are public. The name is kept in this browser |
+| "Works with" and six agents to choose from | MCP is tested with Claude Code and Codex. The rest say "Not tested yet" |
 | Twelve coins (`g7`, `s11`) | Section 5, "When there are more coins" |
 | Payment on Base | Link to the transaction on Sepolia's explorer |
 | "Remind me" | A calendar file made in the browser |
@@ -260,7 +278,7 @@ Also needed and not in the prototype:
 
 ## 8. Open questions
 
-1. The name in the header: "know", as in the prototype, or "youknow".
+1. The name in the header: the prototype now says "youknow", as the domain does. The team has not confirmed it.
 2. `/make` on the site: the first task for this site was a place to look, with trading left to agents. Konstantin asked
    for buying and selling by hand on 26 December. The team has not confirmed it.
 
