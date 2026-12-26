@@ -1,0 +1,41 @@
+import { cva, type VariantProps } from "class-variance-authority";
+import type * as React from "react";
+
+import { cn } from "@/lib/utils";
+
+const containerVariants = cva(
+	"mx-auto grid w-[calc(100%-40px)] min-w-0 content-start gap-7 *:min-w-0 md:w-[calc(100%-48px)] md:gap-8",
+	{
+		variants: {
+			width: { default: "max-w-[1080px]", narrow: "max-w-[600px]" },
+			layout: {
+				single: "grid-cols-[minmax(0,1fr)]",
+				// The second child is the side panel. On a phone everything follows the order of the markup.
+				aside:
+					"grid-cols-[minmax(0,1fr)] items-start md:grid-cols-[minmax(0,1fr)_340px] md:gap-x-12 md:[&:has(>:nth-child(3))>:nth-child(2)]:row-span-2",
+			},
+		},
+		defaultVariants: { width: "default", layout: "single" },
+	},
+);
+
+/**
+ * Page width and columns. With `layout="aside"` pass the main part, the side panel and, if needed, a third
+ * part that belongs under the main one. On a phone the panel then sits between the two.
+ */
+function Container({
+	width,
+	layout,
+	className,
+	...props
+}: React.ComponentProps<"div"> & VariantProps<typeof containerVariants>) {
+	return (
+		<div
+			data-slot="container"
+			className={cn(containerVariants({ width, layout }), className)}
+			{...props}
+		/>
+	);
+}
+
+export { Container, containerVariants };
