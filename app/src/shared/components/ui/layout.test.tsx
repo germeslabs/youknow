@@ -38,6 +38,16 @@ it("leaves out the empty parts of a header", () => {
 	expect(container.querySelectorAll("header div")).toHaveLength(1);
 });
 
+it("shows a zero", () => {
+	render(
+		<>
+			<PageHeader title="Market" description={0} actions={0} />
+			<SectionHeader title="Results" description={0} action={0} />
+		</>,
+	);
+	expect(screen.getAllByText("0")).toHaveLength(4);
+});
+
 it("turns a card into the element it wraps", () => {
 	render(
 		<Card asChild tone="highlight">

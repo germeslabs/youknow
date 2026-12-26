@@ -20,16 +20,21 @@ function SectionHeader({
 	return (
 		<div
 			data-slot="section-header"
-			className={cn("grid min-w-0 gap-1", className)}
+			className={cn(
+				"grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 wrap-break-word",
+				className,
+			)}
 			{...props}
 		>
 			<div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
 				<Heading level={level}>{title}</Heading>
-				{action ? (
+				{action != null ? (
 					<div className="min-w-0 text-sm text-ink-soft">{action}</div>
 				) : null}
 			</div>
-			{description ? <div className="text-ink-soft">{description}</div> : null}
+			{description != null ? (
+				<div className="text-ink-soft">{description}</div>
+			) : null}
 		</div>
 	);
 }

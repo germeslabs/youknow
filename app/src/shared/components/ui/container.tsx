@@ -10,9 +10,10 @@ const containerVariants = cva(
 			width: { default: "max-w-[1080px]", narrow: "max-w-[600px]" },
 			layout: {
 				single: "grid-cols-[minmax(0,1fr)]",
-				// The second child is the side panel. On a phone everything follows the order of the markup.
+				// The second child is the side panel. On a phone everything follows the order of the markup. The last
+				// row takes the extra height of a tall panel, so that the third part stays right under the first.
 				aside:
-					"grid-cols-[minmax(0,1fr)] items-start md:grid-cols-[minmax(0,1fr)_340px] md:gap-x-12 md:[&:has(>:nth-child(3))>:nth-child(2)]:row-span-2",
+					"grid-cols-[minmax(0,1fr)] items-start md:grid-cols-[minmax(0,1fr)_340px] md:gap-x-12 md:has-[>:nth-child(3)]:grid-rows-[auto_1fr] md:[&:has(>:nth-child(3))>:nth-child(2)]:row-span-2",
 			},
 		},
 		defaultVariants: { width: "default", layout: "single" },
@@ -22,6 +23,7 @@ const containerVariants = cva(
 /**
  * Page width and columns. With `layout="aside"` pass the main part, the side panel and, if needed, a third
  * part that belongs under the main one. On a phone the panel then sits between the two.
+ * Without a panel use the single layout: the third part would move into its column.
  */
 function Container({
 	width,
