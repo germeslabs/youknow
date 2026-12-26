@@ -33,8 +33,8 @@ Use fake responses in CI. In a dedicated owner-authorized environment require ev
 
 ## How the check works
 
-`createPolicyVerifier` implements `PolicyVerifier` of W01. It is the TypeScript reference. A service in Rust has to pass
-the same cases before it may sign.
+`createPolicyVerifier` implements `PolicyVerifier` of W01 and runs in the TypeScript Wallet Service. Only this code
+interprets policies. The Rust host gets the revision as a part of the approval that it binds, and never the rules.
 
 **How Coinbase decides**, from its [policy overview](https://docs.cdp.coinbase.com/wallets/security-and-policies/policy-engine/overview.md)
 and the API description inside `@coinbase/cdp-cli` 2.0.182:
