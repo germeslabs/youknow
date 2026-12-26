@@ -276,8 +276,9 @@ itself has no rules about rounds or money.
    transaction took the nonce. Close the row as `superseded`, read the state again and report `foreign_transaction`.
    Otherwise this row would block the queue forever. The row keeps the number of the block that showed the nonce as
    used, and rule 4 applies to it: a node that is behind could hide a round that was in fact opened.
-4. After a transaction is mined or `superseded`, the worker reads only at that block or later. Different nodes stand behind a public
-   address, and one that is behind would show the old state. If a node does not know the block yet, repeat the read.
+4. After a transaction is mined or `superseded`, the worker reads only at that block or later. Different nodes stand
+   behind a public address, and one that is behind would show the old state. If a node does not know the block yet,
+   repeat the read.
 5. A new nonce is always higher than every nonce of this wallet that `transactions` shows as used. A lower count usually
    means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
    after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
