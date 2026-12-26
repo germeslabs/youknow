@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import { SectionHeader } from "@/components/ui/section-header";
 
-/** A part of the page of sellers, with a title like on the start page. */
+/** A part of a page, with a title like on the start page. */
 export function Section({
 	title,
 	text,
 	children,
 }: {
 	title: string;
-	text: string;
+	text: ReactNode;
 	children: ReactNode;
 }) {
 	return (

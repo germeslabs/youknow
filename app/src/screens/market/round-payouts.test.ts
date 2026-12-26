@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 import type { MarketEntry, MarketRound } from "#/features/rounds";
-import { signed } from "./format";
-import { toMarket } from "./model";
-import { paidRounds, payoutOf } from "./round-payouts";
+import { extraOf, toMarket } from "./model";
+import { earnedOf, paidRounds } from "./round-payouts";
 
 const START = Date.UTC(2026, 11, 26, 10) / 1000;
 const address = (digit: number) => `0x${`${digit}`.repeat(40)}` as const;
@@ -49,23 +48,18 @@ const roundOf = (
 const now = START + 20 * 600;
 const marketOf = (rounds: MarketRound[]) =>
 	toMarket({ now, asOf: now, isCut: true, rounds, testWallets: {} });
-const payoutFor = (entries: MarketEntry[]) => {
-	const [round] = marketOf([roundOf(1, entries)]).rounds;
-	if (!round) throw new Error("No round");
-	return payoutOf(round);
-};
 const won = (id: string) => forecast(id, -0.5, [150_000]);
 
-it("adds up only what came on top, and shows a forecast once for all its copies", () => {
-	const payout = payoutFor([
-		forecast("1", -0.5, [150_000, 150_000]),
-		forecast("2", 0.4, [60_000]),
-	]);
-	expect(signed(payout.extra)).toBe("+0.10");
-	expect(payout.paidExtra).toBe(2);
-	expect(payout.deals).toHaveLength(3);
-	expect(payout.highlights.map(({ entry }) => entry.id)).toEqual(["1"]);
-	expect(payout.highlights[0]?.back).toBeCloseTo(0.15);
+it("keeps the money of the buyers and of the sellers apart", () => {
+	const [round] = marketOf([
+		roundOf(1, [
+			forecast("1", -0.5, [150_000, 150_000]),
+			forecast("2", 0.4, [60_000]),
+		]),
+	]).rounds;
+	if (!round) throw new Error("No round");
+	expect(extraOf(round)).toBeCloseTo(0.1);
+	expect(earnedOf(round)).toBeCloseTo(0.04);
 });
 
 it("takes only finished rounds where every buyer has a result", () => {
@@ -81,10 +75,6 @@ it("takes only finished rounds where every buyer has a result", () => {
 	]);
 	const rounds = paidRounds(market, now, 10);
 	expect(rounds.map(({ roundId }) => roundId)).toEqual(["1", "7"]);
-	expect(rounds.map((round) => payoutOf(round).height > 0)).toEqual([
-		true,
-		false,
-	]);
 });
 
 it("keeps the newest rounds in the order they ended", () => {
@@ -97,22 +87,4 @@ it("keeps the newest rounds in the order they ended", () => {
 		);
 	expect(ids(10)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 	expect(ids(6)).toEqual([7, 8, 9, 10, 11, 12]);
-});
-
-it("shows three forecasts, the ones that paid the most, and equal ones as they came", () => {
-	const { highlights } = payoutFor([
-		forecast("1", -0.2, [120_000]),
-		forecast("2", -0.5, [150_000]),
-		forecast("3", -0.2, [120_000]),
-		forecast("4", -0.8, [180_000]),
-		forecast("5", -0.9, []),
-	]);
-	expect(highlights.map(({ entry }) => entry.id)).toEqual(["4", "2", "1"]);
-});
-
-it("counts a tiny payment but draws no column for it", () => {
-	const payout = payoutFor([forecast("1", -0.0004, [100_040])]);
-	expect(payout.paidExtra).toBe(1);
-	expect(payout.height).toBe(0);
-	expect(payout.highlights).toEqual([]);
 });

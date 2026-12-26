@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { count } from "./format";
 
-/** There can be thousands of sellers, so a list shows the first ones and the rest in steps. */
+/** There can be thousands of agents and deals, so a list shows the first ones and the rest in steps. */
 const [FIRST, STEP] = [10, 50];
 
 /** The part of a list that is on the page, and the button that adds the next part. */
