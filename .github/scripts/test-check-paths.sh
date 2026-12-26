@@ -24,7 +24,7 @@ check() {
   fi
   : > .git/outputs
   GITHUB_OUTPUT="$repo/.git/outputs" bash "$script" > /dev/null
-  for name in changed contracts worker-chain site-image worker-image; do
+  for name in changed contracts worker-chain site-image worker-image wallet-native; do
     value=false
     if [[ " $expected " == *" $name "* ]]; then value=true; fi
     echo "$name=$value"
@@ -35,10 +35,10 @@ check() {
   fi
 }
 
-all="changed contracts worker-chain site-image worker-image"
+all="changed contracts worker-chain site-image worker-image wallet-native"
 # The initial commit has no first parent. Keep the expected git error out of the CI log.
 check "$all" 2>.git/missing-parent.log
-check "" README.md docs/specs/site.md .claude/example.sh LICENSE worker/README.md
+check "" README.md docs/specs/site.md .claude/example.sh LICENSE worker/README.md wallet/README.md docs/specs/wallet/w01-foundation.md
 check "$all" .github/PULL_REQUEST_TEMPLATE.md
 check "$all" .github/workflows/check.yml
 check "changed worker-chain" app/src/page.tsx docs/notes.md
@@ -48,8 +48,8 @@ check "changed site-image" docs/design/journey.html
 check "changed site-image" app/public/journey.html
 check "changed worker-chain site-image" app/package.json
 check "changed worker-chain site-image worker-image" worker/package.json
-check "changed worker-chain site-image worker-image" package.json
-check "changed worker-chain site-image worker-image" pnpm-lock.yaml
+check "changed worker-chain site-image worker-image wallet-native" package.json
+check "changed worker-chain site-image worker-image wallet-native" pnpm-lock.yaml
 check "$all" .nvmrc
 check "changed contracts worker-chain" .gitmodules
 check "changed contracts worker-chain" contracts/src/Market.sol
@@ -58,8 +58,19 @@ check "changed contracts worker-chain worker-image" shared/src/abi/market.ts
 check "changed contracts worker-chain worker-image" shared/src/deployments.json
 check "changed worker-chain worker-image" shared/src/db/index.ts
 check "changed worker-chain worker-image" worker/src/main.ts
+check "changed" wallet/src/server/main.ts wallet/src/security/order.ts wallet/tests/server/server.test.ts
+check "changed wallet-native" wallet/package.json
+check "changed wallet-native" wallet/desktop/src-tauri/src/main.rs
+check "changed wallet-native" wallet/src/ipc/client.ts
+check "changed wallet-native" wallet/src/config/profile.ts
+check "changed wallet-native" wallet/src/contracts/public/tools.ts
+check "changed wallet-native" wallet/tests/vectors/ipc-v1.json
+check "changed wallet-native" wallet/tests/native/window.test.ts
+check "changed wallet-native" wallet/tooling/boundaries.ts
+check "changed worker-chain worker-image" wallet/src/server/main.ts shared/src/forecast.ts
+check "changed worker-chain site-image worker-image wallet-native" wallet/package.json pnpm-lock.yaml
 git mv worker/src/main.ts docs/example.md
 git commit -qm rename
 check "changed worker-chain worker-image"
 check "changed worker-chain worker-image" $'worker/notes.md\nexample.ts'
-check "$all" contracts/src/Other.sol worker/src/other.ts deploy/compose.yaml
+check "changed contracts worker-chain site-image worker-image" contracts/src/Other.sol worker/src/other.ts deploy/compose.yaml

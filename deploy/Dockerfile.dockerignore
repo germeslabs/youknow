@@ -6,6 +6,7 @@ docs
 !docs/design/prototype.html
 !docs/design/journey.html
 worker
+wallet
 **/node_modules
 **/.next
 **/.env*
