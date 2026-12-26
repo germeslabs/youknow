@@ -272,7 +272,7 @@
 		display: grid;
 		grid-template-rows: repeat(5, auto);
 		grid-auto-flow: column;
-		column-gap: 16px;
+		column-gap: 14px;
 	}
 	.earnings li {
 		position: static;
@@ -312,5 +312,12 @@
 	.earnings .hatch {
 		stroke-width: 0.5;
 		opacity: 0.3;
+	}
+}
+/* The narrowest phones have no room for two columns of names and amounts. */
+@media (max-width: 374px) {
+	.earnings ul {
+		grid-template-rows: none;
+		grid-auto-flow: row;
 	}
 }
