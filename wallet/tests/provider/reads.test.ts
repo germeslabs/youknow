@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { errorTexts } from "#/contracts/public";
 import type { SecretStore } from "#/contracts/service";
 import { buyer, fakeSecretStore, marker, profileKey, seller } from "../support/fakes";
 import { balance, signal, stubReader } from "./stub";
@@ -227,8 +226,7 @@ describe("secrets", () => {
       },
     });
     const answer = await reader.listAccounts(profileKey, signal);
-    expect(answer).toEqual({ ok: false, error: { code: "internal" } });
-    expect(Object.keys(errorTexts)).toContain("internal");
+    expect(answer).toEqual({ ok: false, error: { code: "provider_unavailable" } });
     expect(reports).toEqual([
       { operation: "listAccounts", outcome: "key_refused", elapsedMs: expect.any(Number) },
     ]);

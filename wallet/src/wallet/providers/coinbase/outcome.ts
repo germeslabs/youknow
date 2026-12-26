@@ -22,19 +22,18 @@ export const failed = (failure: CdpFailure): { ok: false; failure: CdpFailure } 
   failure,
 });
 
-/** There is no public code for "Coinbase does not answer" yet, so most failures are `internal`. */
 const codes: Readonly<Record<CdpFailure, ErrorCode>> = {
-  artifact_mismatch: "internal",
-  not_started: "internal",
-  unknown_shape: "internal",
-  malformed: "internal",
-  exited: "internal",
-  timeout: "internal",
+  artifact_mismatch: "provider_unavailable",
+  not_started: "provider_unavailable",
+  unknown_shape: "provider_unavailable",
+  malformed: "provider_unavailable",
+  exited: "provider_unavailable",
+  timeout: "provider_unavailable",
   cancelled: "cancelled",
-  key_refused: "internal",
+  key_refused: "provider_unavailable",
   not_found: "not_found",
   rate_limited: "rate_limited",
-  request_failed: "internal",
+  request_failed: "provider_unavailable",
 };
 
 export const refuseFor = (failure: CdpFailure) => refuse(codes[failure]);

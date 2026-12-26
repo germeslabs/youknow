@@ -28,7 +28,7 @@ describe("a child that breaks", () => {
     const { reader, reports } = await stubReader({ faults: { [step]: fault } });
     expect(await reader.listAccounts(profileKey, signal)).toEqual({
       ok: false,
-      error: { code: outcome === "rate_limited" ? "rate_limited" : "internal" },
+      error: { code: outcome === "rate_limited" ? "rate_limited" : "provider_unavailable" },
     });
     expect(reports).toMatchObject([{ outcome }]);
   });

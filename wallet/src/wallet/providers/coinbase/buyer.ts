@@ -30,7 +30,7 @@ export async function checkBuyer(
   const wanted = address.toLowerCase() as Hex;
   const account = await accounts.getAccount(profile, wanted, signal);
   if (!account.ok) return account.error.code === "not_found" ? ok({ status: "missing" }) : account;
-  if (account.value.address.toLowerCase() !== wanted) return refuse("internal");
+  if (account.value.address.toLowerCase() !== wanted) return refuse("provider_unavailable");
 
   const head = await chain.head();
   if (!head.ok) return head;

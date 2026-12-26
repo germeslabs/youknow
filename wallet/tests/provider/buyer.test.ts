@@ -122,8 +122,8 @@ describe("describeWallet", () => {
   it("does not turn a failed read into a zero balance or a lost account", async () => {
     const silent = {
       ...accounts,
-      getAccount: async () => refuse("internal"),
-      usdcBalance: async () => refuse("internal"),
+      getAccount: async () => refuse("provider_unavailable"),
+      usdcBalance: async () => refuse("provider_unavailable"),
     };
     expect(await describeWith({}, { accounts: silent, chain })).toMatchObject({
       state: "ready",

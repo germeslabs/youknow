@@ -59,13 +59,12 @@ project is the same. `describeWallet` makes the answer of `get_wallet`.
 ### Open
 
 - The import of W05: the tests use the fake store of W01.
-- The local tool `get_wallet` in `wallet/src/tools/` and the choice of the address in the window: they need the desktop service.
-- Errors of Coinbase reach the agent as `internal`, because there is no public code for them yet.
+- The local tool `get_wallet` in `wallet/src/tools/`: it waits for the common wrapper of wallet tools from W04. The choice of the address in the window waits for the desktop service.
 - The process that runs this code. W01 gives the child to the native service. If that is Rust, this code is the reference.
 - On Linux a program of the same user can read the environment of a running child, and the API key is there while a read
   runs. W02 has to decide whether that is acceptable.
-- A real key, Windows and macOS are not tested. `real-package.test.ts` starts the real CLI without a question to Coinbase,
-  and is skipped until the package is a dev dependency.
+- A real key, Windows and macOS are not tested. `real-package.test.ts` starts the real CLI on
+  the computer that runs the tests, without a question to Coinbase.
 
 ## Acceptance tests
 
