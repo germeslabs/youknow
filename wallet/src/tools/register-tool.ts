@@ -9,7 +9,8 @@ import {
   type ToolOutput,
   type WalletTool,
 } from "#/contracts/public";
-import type { IpcPayload, ServiceLink } from "#/ipc";
+import type { IpcPayload } from "#/ipc";
+import type { ServiceLink } from "#/ipc/transport";
 
 export type ToolText = { title: string; description: string };
 

@@ -60,6 +60,8 @@ export type PaymentEvidence = PaymentQuestion & {
     | { state: "used_without_event" }
     | { state: "transferred"; txHash: Hex; to: Hex; amount: bigint }
     | { state: "cancelled"; txHash: Hex };
+  /** What the entry with this id says in the same block. After a reorganization it can be another forecast. */
+  recorded: { seller: Hex; commitHash: Hex } | undefined;
   /** Whether the market has taken this payment into its books. */
   isAccounted: boolean;
   purchase:
