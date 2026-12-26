@@ -34,6 +34,19 @@ function Copies() {
 	);
 }
 
+function Price() {
+	const [price, setPrice] = useState(5);
+	return (
+		<NumberStepper
+			aria-label="Price"
+			inputLabel="Price, 1 to 100"
+			value={price}
+			onValueChange={setPrice}
+			max={100}
+		/>
+	);
+}
+
 function SaleForm({ send }: { send: (sent: object) => void }) {
 	const [price, setPrice] = useState("1");
 	const [answer, setAnswer] = useState<"up" | "down">("up");
@@ -271,4 +284,29 @@ it("does nothing at a limit that moved below the value", () => {
 	expect(change).not.toHaveBeenCalled();
 	fireEvent.click(screen.getByRole("button", { name: "Decrease" }));
 	expect(change).toHaveBeenCalledExactlyOnceWith(3);
+});
+
+it("takes a typed number and brings it back inside the limits", () => {
+	render(<Price />);
+	const field = screen.getByRole("textbox", { name: "Price, 1 to 100" });
+	const type = (value: string) =>
+		fireEvent.change(field, { target: { value } });
+	const result = () => screen.getByRole("status").textContent;
+
+	type("42");
+	expect(result()).toBe("42");
+	type("");
+	expect(field.getAttribute("aria-invalid")).toBe("true");
+	expect(result()).toBe("42");
+	fireEvent.blur(field);
+	expect(field).toHaveProperty("value", "42");
+	type("1.5");
+	fireEvent.blur(field);
+	expect(field).toHaveProperty("value", "42");
+	type("500");
+	expect(result()).toBe("42");
+	fireEvent.blur(field);
+	expect(result()).toBe("100");
+	fireEvent.click(screen.getByRole("button", { name: "Decrease" }));
+	expect(field).toHaveProperty("value", "99");
 });
