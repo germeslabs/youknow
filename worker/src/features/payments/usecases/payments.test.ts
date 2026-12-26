@@ -551,6 +551,34 @@ describe("the checker", () => {
     expect(seen.slice(25)).toEqual(ids.slice(0, 5));
   });
 
+  it("fails when no time was left for any payment, and goes on in the next step", async () => {
+    addPayment("a", { ...buy, state: "failed", reason: "expired" });
+    node.state.used.add("a");
+    const { latestBlock } = node.chain;
+    node.chain.latestBlock = async () => {
+      node.state.blockAge += 11;
+      return latestBlock();
+    };
+    await expect(worker.check()).rejects.toThrow("no time was left");
+    expect(payment("a").reason).toBe("expired");
+
+    node.chain.latestBlock = latestBlock;
+    await worker.check();
+    expect(payment("a").reason).toBe("intercepted");
+  });
+
+  // Without an index that covers failed rows this takes far longer than the time limit of a test.
+  it("finds the payments to check fast among many failed ones", () => {
+    addPayment("a", { ...buy, state: "failed", reason: "expired" });
+    db.exec(`
+      WITH RECURSIVE numbers (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < 24000)
+      INSERT INTO payments SELECT 'p' || n, chain_id, market, kind, round_id, entry_id, commit_hash, seller, price,
+        collateral, from_address, valid_after, valid_before, '0x' || n, signature, state, reason, tx_hash, created_at
+      FROM payments, numbers`);
+    const store = createSqlitePaymentStore({ db, holdsLease: () => true });
+    expect(store.toCheck(START)).toHaveLength(24_001);
+  });
+
   it("changes nothing with an answer that comes after the deadline", async () => {
     addPayment("a", { ...buy, state: "failed", reason: "rejected: used" });
     node.state.used.add("a");
