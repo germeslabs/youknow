@@ -10,23 +10,6 @@ import {ICourtEvidence, IKlerosCourt} from "../../src/court/IKlerosCourt.sol";
 import {MockKlerosCourt} from "../mocks/MockKlerosCourt.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
 
-/// @dev USDC.e has a blocklist, which `MockUSDC` leaves out.
-contract BlocklistUSDC is MockUSDC {
-    mapping(address account => bool) public blocked;
-
-    error Blocked(address account);
-
-    function setBlocked(address account, bool value) external {
-        blocked[account] = value;
-    }
-
-    function _update(address from, address to, uint256 value) internal override {
-        if (blocked[from]) revert Blocked(from);
-        if (blocked[to]) revert Blocked(to);
-        super._update(from, to, value);
-    }
-}
-
 /// @dev Buyer or seller contract that calls back into the market when it receives native coin.
 contract CallbackReceiver {
     CourtMarket private immutable market;
@@ -73,7 +56,7 @@ abstract contract CourtMarketBase is Test {
     uint64 internal constant TIMEOUT = 3 days;
     uint128 internal constant P = 1e6;
 
-    BlocklistUSDC internal usdc;
+    MockUSDC internal usdc;
     MockKlerosCourt internal court;
     CourtMarket internal market;
     address internal seller = makeAddr("seller");
@@ -83,7 +66,7 @@ abstract contract CourtMarketBase is Test {
 
     function setUp() public virtual {
         vm.warp(1_800_000_000);
-        usdc = new BlocklistUSDC();
+        usdc = new MockUSDC();
         court = new MockKlerosCourt();
         // A foreign dispute first, so that dispute ids and deal ids differ.
         court.createDispute{value: 0.06 ether}(2, abi.encode(21, 3));
@@ -664,7 +647,7 @@ contract CourtMarketTest is CourtMarketBase {
         uint256 id = _disputed(P, 8000, true);
         _rule(id, 0);
         usdc.setBlocked(buyer, true);
-        vm.expectRevert(abi.encodeWithSelector(BlocklistUSDC.Blocked.selector, buyer));
+        vm.expectRevert(abi.encodeWithSelector(MockUSDC.Blocked.selector, buyer));
         market.claimBuyer(id);
         market.claimSeller(id);
         usdc.setBlocked(buyer, false);
@@ -832,7 +815,7 @@ contract CourtMarketForkTest is CourtMarketBase {
         market = new CourtMarket(USDC_E, COURT, 21, 3, MAX_PRICE, WINDOW, WINDOW, TIMEOUT);
         salesClose = uint64(block.timestamp + 1 hours);
         answerTime = uint64(block.timestamp + 2 hours);
-        usdc = BlocklistUSDC(USDC_E);
+        usdc = MockUSDC(USDC_E);
         address[2] memory sides = [seller, buyer];
         for (uint256 i; i < 2; ++i) {
             deal(USDC_E, sides[i], 100e6);
