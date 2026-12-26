@@ -38,7 +38,7 @@ const entry: EntryData = {
 	commitHash: `0x${"4".repeat(64)}`,
 	price: "1000000",
 	sold: 1,
-	maxCopies: "3",
+	maxCopies: 3,
 	envelopeReady: true,
 	state: "sealed",
 	probs: null,
