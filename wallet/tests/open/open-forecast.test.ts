@@ -1,10 +1,15 @@
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { openForecastMessage } from "@youknow/shared";
 import { verifyMessage } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import { ok, refuse, type Result, toolContracts } from "#/contracts/public";
 import type { MarketService, PurchaseSnapshot } from "#/contracts/service";
+import { createServiceLink } from "#/ipc/transport";
+import { createServer } from "#/server/create-server";
 import { createOpenForecast } from "#/wallet/service/open-forecast";
+import { serveAgent } from "#/wallet/service/serve-agent";
 import { buyer, caller, setup, signWith, stranger } from "../approval/setup";
+import { connectionPair } from "../support/connection";
 import * as fakes from "../support/fakes";
 import { sceneOf } from "./vectors";
 
@@ -309,4 +314,34 @@ it("keeps the text of an unexpected error inside", async () => {
   const { open, market } = scene();
   market.openForecast.mockRejectedValue(new Error("holds a signature"));
   expect(await open(caller, input, never)).toEqual(refuse("internal"));
+});
+
+it("works from the MCP client of an agent through the local channel", async () => {
+  const { open, sent } = scene();
+  const { installationId, profileId } = fakes.profileKey;
+  const link = createServiceLink({ installationId, profileId }, async () => {
+    const [agentEnd, serviceEnd] = connectionPair();
+    const service = fakes.fakeWalletService({ open_forecast: open });
+    serveAgent(serviceEnd, { bind: fakes.fakeBind(), service });
+    return agentEnd;
+  });
+  // This test reads nothing from the public part of the market.
+  const server = createServer({} as Parameters<typeof createServer>[0], link);
+  const client = new Client({ name: "test", version: "1" });
+  const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverEnd), client.connect(clientEnd)]);
+
+  const answer = await client.callTool({ name: "open_forecast", arguments: input });
+  expect(answer.structuredContent).toEqual(opened.value);
+  expect(answer.content).toEqual([{ type: "text", text: JSON.stringify(opened.value) }]);
+  expect(JSON.stringify(answer)).not.toContain(sent[0]?.signature.slice(2));
+
+  const forged = await client.callTool({
+    name: "open_forecast",
+    arguments: { ...input, signature: "0x51" },
+  });
+  expect(forged.isError).toBe(true);
+  expect(sent).toHaveLength(1);
+  await client.close();
+  link.close();
 });
