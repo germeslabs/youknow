@@ -40,7 +40,8 @@
 .bad {
 	color: #b5331a;
 }
-.root a:focus-visible,
+/* The links of the menus have their own outline: this one would leave the bar at the bottom of a phone. */
+.root a:not([data-slot="nav-item"]):focus-visible,
 .root button:focus-visible,
 .chart:focus-visible {
 	outline: 2px solid #2b34b5;
@@ -63,25 +64,6 @@
 }
 .logo {
 	padding: 6px 0;
-}
-.header nav {
-	display: flex;
-	gap: 28px;
-	margin-right: auto;
-}
-.header nav a {
-	display: grid;
-	align-items: center;
-	height: 44px;
-}
-.header nav a:hover span,
-.header nav [aria-current] span {
-	text-decoration: underline;
-	text-decoration-thickness: 2px;
-	text-underline-offset: 8px;
-}
-.header nav [aria-current] {
-	font-weight: 600;
 }
 .stale {
 	padding: 10px 40px;
@@ -855,29 +837,9 @@
 	.width {
 		width: calc(100% - 40px);
 	}
-	.root {
-		padding-bottom: calc(57px + env(safe-area-inset-bottom));
-	}
 	.headerRow {
-		justify-content: space-between;
 		gap: 12px;
 		height: 60px;
-	}
-	/* The sections are at the bottom, under the thumb. */
-	.header nav {
-		position: fixed;
-		inset: auto 0 0;
-		z-index: 20;
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0;
-		padding-bottom: env(safe-area-inset-bottom);
-		border-top: 1px solid #d3dbd9;
-		background: white;
-	}
-	.header nav a {
-		height: 56px;
-		text-align: center;
 	}
 	.stale {
 		padding-inline: 20px;
