@@ -38,12 +38,21 @@ function Connect({ mcpAddress }: { mcpAddress: string }) {
 	const question = useQuestion();
 	return (
 		<>
-			<AgentSetup address={mcpAddress} agent={agent} setAgent={setAgent} />
+			<Text>
+				Add youknow to your agent as an MCP server, and it can read the market
+				and its rules for you.
+			</Text>
+			<AgentSetup
+				address={mcpAddress}
+				agent={agent}
+				setAgent={setAgent}
+				hasManualCopy
+			/>
 			<div className="grid gap-2 *:min-w-0">
 				<p>
 					<strong className="font-semibold">Then ask your agent</strong>
 				</p>
-				<CodeBlock text={question} copyLabel="Copy question" />
+				<CodeBlock text={question} copyLabel="Copy question" hasManualCopy />
 			</div>
 			<Text size="detail" tone="muted">
 				Looking is free and needs no wallet. To buy or sell, your agent needs a

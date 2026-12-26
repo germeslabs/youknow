@@ -34,10 +34,13 @@ export function AgentSetup({
 	address,
 	agent,
 	setAgent,
+	hasManualCopy = false,
 }: {
 	address: string;
 	agent: Agent;
 	setAgent: (agent: Agent) => void;
+	/** Whether a refused copy explains how to copy by hand. */
+	hasManualCopy?: boolean;
 }) {
 	const { name, how, text } = agents[agent];
 	return (
@@ -47,7 +50,11 @@ export function AgentSetup({
 				<p aria-live="polite">
 					<strong className="font-semibold">{name}.</strong> {how}
 				</p>
-				<CodeBlock key={agent} text={text(address)} />
+				<CodeBlock
+					key={agent}
+					text={text(address)}
+					hasManualCopy={hasManualCopy}
+				/>
 			</div>
 		</>
 	);
