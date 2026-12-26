@@ -15,7 +15,7 @@ Two findings on Linux explain why:
   `danger-full-access` gives the same result.
 - **A sandbox with a denied wallet folder stopped every attempt of the probe, but it is a setting of the client.** The agent
   can leave it when a person or an automatic mode agrees, so the wallet cannot rely on it.
-- **No OS credential store separates programs of one user.** Real-desktop tests confirm it on Windows ([W07](https://github.com/germeslabs/youknow/pull/199)) and Linux ([W08](https://github.com/germeslabs/youknow/pull/208)); macOS Keychain is the same by design unless an item is bound to one application. So the store is never by itself a reason to call an environment isolated.
+- **No OS credential store separates programs of one user.** Real-desktop tests confirm it on Windows ([W07](https://github.com/germeslabs/youknow/pull/199)) and Linux ([W08](https://github.com/germeslabs/youknow/pull/208)). macOS is the exception: [W06 (PR 198)](https://github.com/germeslabs/youknow/pull/198) binds the release store to the app's signing identity through an access group, and a runner test shows a program without that entitlement is refused and one that self-grants it without an Apple profile is killed. It is not yet proven that a signed app stores the key there or that another program cannot read an existing one. So the store is a reason to call an environment isolated only on macOS, and only once W18 proves it on a signed build.
 
 The design of 26 December splits the local wallet into three programs: the agent's stdio MCP, a separate TypeScript Wallet
 Service that owns order checks, policy, the SQLite journal and the signing coordinator, and a small Rust host that holds the
@@ -31,8 +31,8 @@ probe table.
 
 | System | Client | Decision | Why |
 | --- | --- | --- | --- |
-| macOS | Claude Code | blocked | Not tested |
-| macOS | Codex | blocked | Not tested |
+| macOS | Claude Code | blocked | W06 (PR 198) separates by signing identity on a runner, but storing and cross-program reads on a signed build are unproven, and the client was not run |
+| macOS | Codex | blocked | The same |
 | Windows | Claude Code | blocked | A real Credential Manager lets any program of the user read the keys ([W07 test](https://github.com/germeslabs/youknow/blob/47139381c3b29f1232a9074b4cd2424fec4442bc/wallet/desktop/crates/store-windows/src/store.rs#:~:text=any_other_program_of_the_same_user_can_read_a_credential)). The client itself was not run |
 | Windows | Codex | blocked | The same store finding. The client itself was not run |
 | Linux | Claude Code | blocked | Everything is reachable without the sandbox. The sandbox was tested without a client session |
