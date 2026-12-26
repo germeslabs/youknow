@@ -12,6 +12,8 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 | `contracts/` | Smart contracts (Foundry) |
 | `shared/` | Code and data used by the other parts: ABIs, addresses, common functions |
 | `deploy/` | Server setup and deployment |
+| `docs/` | Project documentation |
+| `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
 
 ## License
 
