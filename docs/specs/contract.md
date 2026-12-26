@@ -15,6 +15,7 @@ The contract, `YouKnowMarket`, runs forecast rounds, holds buyers' payments and 
 | SOL/USD feed | `0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d` |
 | BTC/USD feed | `0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43` |
 | HYPE/USD feed | `0x4279e31cc369bbcc2faf022b382b080e32a8e689ff20fbc530d2a603eb6cd98b` |
+| BNB/USD feed | `0x2f95862b045670cd22bee3114c39763a4a08beeb663b145d283c31d7d1101c4f` |
 
 Not in this version: protocol fee, compensation for a forecast that was sold but not delivered, a minimum history for the rating, an on-chain registry of contract versions.
 
