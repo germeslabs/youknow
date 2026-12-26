@@ -221,7 +221,7 @@ export function InsufficientBalance({
 				<TimelineItem title="Paste it at Circle’s faucet on Base Sepolia">
 					{faucet}
 				</TimelineItem>
-				<TimelineItem title="Come back here to buy" />
+				<TimelineItem title="Come back here and go on" />
 			</Timeline>
 		</>
 	);

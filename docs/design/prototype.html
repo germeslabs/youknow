@@ -393,7 +393,7 @@ app(){const r=14+S.t,tab=S.tab,ac=mineOf(true);let all=0,paid=0,dep=0;
 
 f(id){const e=E[id];if(!e||st(e.r)==='later')return P.app();const s=SELL[e.i],z=st(e.r),m=mine(e),q=res(e),R=recU(e.i),L=left(e),op=m&&(m!=='me'||S.op[id]),show=z==='run'&&op;if(z==='wait')return m?counting(e,1):counting(e,1).replace('Your '+usd(s.P)+' USDC is safe','Waiting for the price').replace('your wallet','buyers’ wallets');if(z==='done')return S.cnt&&m&&e.r===12+S.t?counting(e):result(e);
  const time=`${hr(e.r)} to ${he(e.r)}`,next=`<button class="b p" data-go="/f/${14+S.t}-${e.i}">Next forecast from ${s.n}</button>`;
- const sealed=(big,sub,rb=`+${usd(s.P*1.6)}`,rs='from the seller’s deposit',ra='If wrong, up to')=>`<div class="lift"><div class="nt dk"><div class="slip l">${cv('sealed',id)}<p>Round ${e.r}</p><div class="d big">${big}</div><p>${sub}</p></div><div class="slip r">${cv('stub','navy')}${ra?`<p>${ra}</p>`:''}<div class="d">${rb}</div><p>${rs}</p></div></div></div>`;
+ const sealed=(big,sub,rb=`+${usd(s.P*1.504)}`,rs='from the seller’s deposit',ra='If wrong, up to')=>`<div class="lift"><div class="nt dk"><div class="slip l">${cv('sealed',id)}<p>Round ${e.r}</p><div class="d big">${big}</div><p>${sub}</p></div><div class="slip r">${cv('stub','navy')}${ra?`<p>${ra}</p>`:''}<div class="d">${rb}</div><p>${rs}</p></div></div></div>`;
  let t=`${s.n}’s forecast`,sub=`${pair}, ${time}`,note='',card='';
  if(z==='sale'){note=sealed('Sealed',`Opens at ${hr(e.r)}`);
   if(!m){const w=S.pay==='agent'&&S.agent&&!S.paused?'agent':'me',no=S.user?why(id,w):S.cd<=30?'Sales are closed.':L<=0?'All copies are sold.':'',alt=ranked().find(o=>o.i!==e.i&&left(E[e.r+'-'+o.i])>0&&!S.buys[e.r+'-'+o.i]);
