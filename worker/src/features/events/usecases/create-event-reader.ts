@@ -6,7 +6,7 @@ import type { ReportProblemFn } from "../ports/problems";
 /** 5 minutes on Base Sepolia. Its `safe` block was up to 129 seconds behind the latest one. */
 const BLOCKS_PER_PART = 1_500;
 const REREAD_EVERY_MS = 60_000;
-/** After it come one more request timeout, 10 seconds, and 5 seconds for a locked database. A step must end within 25. */
+/** After it come one more request timeout, 10 seconds, and the waits for a locked database. A step must end within 25. */
 const LAST_PART_STARTS_MS = 9_000;
 const BEHIND_AFTER_S = 60;
 
@@ -56,9 +56,14 @@ export function createEventReader(deps: {
     await Promise.all(
       deployments.map(async (deployment) => {
         const { market } = deployment;
-        await read(deployment).catch((error: unknown) => failures.push({ market, error }));
-        const caughtUpTo = store.loadCursor(deployment)?.caughtUpTo ?? 0;
-        reportProblem("events_behind", market, isBehind(caughtUpTo));
+        try {
+          await read(deployment).finally(() => {
+            const caughtUpTo = store.loadCursor(deployment)?.caughtUpTo ?? 0;
+            reportProblem("events_behind", market, isBehind(caughtUpTo));
+          });
+        } catch (error) {
+          failures.push({ market, error });
+        }
       }),
     );
     // One broken deployment must not slow down the others. When all fail, the loop has to know.

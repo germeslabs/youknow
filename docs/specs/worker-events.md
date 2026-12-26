@@ -52,8 +52,9 @@ For each deployment:
    key: a reorganization can move a transaction to a later block. The cursor never moves back. The transaction
    first checks that the cursor is still where this step left it. If not, somebody deleted the rows: nothing is saved, and
    the next step starts over.
-5. Start no new part later than 9 seconds after the start of the step. The next step continues from the cursor. With a
-   10-second timeout and a 5-second wait for a locked database, the step still ends within 25 seconds.
+5. Start no new part later than 9 seconds after the start of the step. The next step continues from the cursor. After
+   that come at most a 10-second timeout and 1 second for each write that meets a locked database, so the step ends within
+   25 seconds.
 
 Deployments are read at the same time, so a slow one does not use up the time of the others.
 
@@ -103,7 +104,7 @@ Two problems are logged with their code, once when they appear and once when the
 
 ## 5. Tables
 
-Defined in `shared/src/db/events.ts`. Only the worker writes to them.
+Defined in `shared/src/db/index.ts`. Only the worker writes to them.
 
 `events`, unique by `chain_id`, `tx_hash`, `log_index`:
 

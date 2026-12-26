@@ -120,13 +120,13 @@ it("repeats a failed re-read before it moves on", async () => {
   const step = createStep();
   source.getEvents.mockRejectedValueOnce(new Error("timeout"));
   await expect(step()).rejects.toThrow("No market could be read");
-  pass(100);
+  pass(10);
   await step();
 
   expect(ranges()).toEqual([
     [3_501, 5_000],
     [3_501, 5_000],
-    [5_001, 5_500],
+    [5_001, 5_050],
   ]);
 });
 
@@ -169,6 +169,7 @@ it("stops taking parts after 9 seconds, and moves on in the next step although t
 
   await step();
   expect(ranges()).toEqual([[1_000, 2_499]]);
+  expect(db.prepare("SELECT caught_up_to FROM cursors").get()).toEqual({ caught_up_to: null });
   await step();
   expect(ranges().at(-1)).toEqual([2_500, 3_999]);
 });
@@ -199,6 +200,24 @@ it("builds the same rows again after they are deleted", async () => {
   await step();
 
   expect(db.prepare("SELECT * FROM events").all()).toEqual(rows);
+});
+
+it("saves nothing of a part when one of its events cannot be saved", async () => {
+  chain.events = [bought(1_010, "a")];
+  const step = createStep();
+  await step();
+  const good = chain.events;
+
+  pass(60);
+  const broken = { ...bought(1_030, "c"), name: null as unknown as string };
+  chain.events = [bought(1_020, "b"), broken];
+  await expect(step()).rejects.toThrow("No market could be read");
+  expect(stored()).toEqual(["a@1010"]);
+  expect(cursor()).toBe(1_100);
+
+  chain.events = good;
+  await step();
+  expect(cursor()).toBe(1_400);
 });
 
 it("starts over when the rows are deleted while it waits for the node", async () => {
