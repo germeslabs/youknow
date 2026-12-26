@@ -96,8 +96,9 @@ rejected, and 400 requests, 8 at a time, took 7 seconds without an error. A day 
    is read again as soon as a node has reached the cursor.
 6. Before the first step the worker checks that the node reports the chain of the deployments and that every market
    address has code. It exits with a clear message if the chain is wrong or `current` has no code. Any other deployment
-   without code is logged as an error and not read, so that it does not stop the work on the current one. If the node does
-   not answer, the worker keeps trying.
+   without code is logged as an error and not read, so that it does not stop the work on the current one. The worker
+   looks for its code again every 30 seconds, because a node that is behind may not show it yet. Once the code is there,
+   all loops work on this deployment without a restart. If the node does not answer, the worker keeps trying.
 
 Two problems are logged with their code, once when they appear and once when they are gone:
 

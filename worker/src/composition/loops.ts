@@ -11,6 +11,7 @@ import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-rou
 import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
 import type { ChooseActionFn } from "#/features/transactions/usecases/create-sender";
+import { createDeploymentSearch } from "#/platform/chain/check-deployments";
 import type { ChainClient } from "#/platform/chain/client";
 import { findMarketMistakes } from "#/platform/chain/check-market";
 import { createRoundReader, feedsOf } from "#/platform/chain/read-rounds";
@@ -56,7 +57,9 @@ export function createLoops(deps: {
   series?: { lastStart: bigint };
   sending?: SenderSettings;
 }): LoopDefinition[] {
-  const { db, client, logger, deployments, configured, pythApiKey, series, sending } = deps;
+  const { db, client, logger, configured, pythApiKey, series, sending } = deps;
+  // The loop `deployments` adds to this list, and the others read it in every step.
+  const deployments = [...deps.deployments];
   const readEvents = createEventReader({
     source: createViemEventSource(client, logger),
     store: createSqliteEventStore(db),
@@ -112,6 +115,16 @@ export function createLoops(deps: {
     { name: "events", intervalMs: 10_000, step: readEvents },
     // Gets the missing signed prices of open rounds.
     { name: "prices", intervalMs: 3_000, step: collectPrices },
+    // Looks again for the markets that the node has not shown at the start.
+    ...(deployments.length < configured.length
+      ? [
+          {
+            name: "deployments",
+            intervalMs: 30_000,
+            step: createDeploymentSearch({ client, logger, all: configured, found: deployments }),
+          },
+        ]
+      : []),
     ...(sending ? senderLoops(sending) : []),
   ];
 }

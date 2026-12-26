@@ -174,3 +174,39 @@ it("opens nothing when the node did not show the contract of another market at t
   expect(await organizerStep([deployment])).toBe(1n);
   db.close();
 });
+
+it("gets the events and the prices of a market that the node did not show at the start", async () => {
+  const { client, market } = local;
+  const start = (await client.getBlock()).timestamp + 600n;
+  const args = [start, 480n, [`0x${"1".repeat(64)}`], `0x${"0".repeat(64)}`, 600n, 3_600n];
+  const hash = await client.writeContract({ ...market, functionName: "openRound", args });
+  await client.waitForTransactionReceipt({ hash });
+  await client.setNextBlockTimestamp({ timestamp: start + 480n });
+  await client.mine({ blocks: 1 });
+
+  const db = openDatabase();
+  let log = "";
+  const loops = createLoops({
+    db,
+    client: createChainClient(local.url),
+    logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
+    deployments: [],
+    configured: [deployment],
+    // The collector then reports the missing key for every price it needs.
+    pythApiKey: undefined,
+  });
+  const step = async (name: string) =>
+    loops.find((loop) => loop.name === name)?.step({ holdsLease: () => true });
+  const events = () => db.prepare("SELECT name FROM events").all();
+  await step("events");
+  await step("prices");
+  expect(events()).toEqual([]);
+  expect(log).not.toContain("pyth_key_rejected");
+
+  await step("deployments");
+  await step("events");
+  await step("prices");
+  expect(events()).toMatchObject([{ name: "RoundOpened" }]);
+  expect(log).toContain(`${deployment.market} round 1 end`);
+  db.close();
+});

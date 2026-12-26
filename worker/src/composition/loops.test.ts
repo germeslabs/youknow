@@ -43,5 +43,11 @@ it("runs the two senders only when there is something to send with", () => {
     "organizer",
     "relayer",
   ]);
+  // One market has no contract yet.
+  expect(names(createLoops({ ...deps, deployments: [] }))).toEqual([
+    "events",
+    "prices",
+    "deployments",
+  ]);
   db.close();
 });
