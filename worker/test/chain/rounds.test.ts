@@ -5,6 +5,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createLoops } from "#/composition/loops";
 import { createSqlitePriceStore } from "#/features/prices/adapters/sqlite-price-store";
+import { createSettlementTrial } from "#/features/rounds/adapters/viem-settlement-trial";
 import { checkDeployments } from "#/platform/chain/check-deployments";
 import { createChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
@@ -74,6 +75,7 @@ it("opens one round of the series, settles it with the exact fee and opens the n
       client: chain,
       logger,
       deployments: [deployment],
+      current: deployment,
       configured: [deployment],
       pythApiKey: undefined,
       series: { lastStart: 10n ** 11n },
@@ -147,6 +149,7 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
     deployments: [lowercase],
+    current: lowercase,
     configured: [lowercase],
     pythApiKey: undefined,
     sending: {
@@ -244,6 +247,7 @@ it("marks an unsold entry that nobody has revealed, from the organizer wallet", 
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: () => {} } }),
     deployments: [deployment],
+    current: deployment,
     configured: [deployment],
     pythApiKey: undefined,
     sending: {
@@ -277,6 +281,44 @@ it("marks an unsold entry that nobody has revealed, from the organizer wallet", 
   db.close();
 });
 
+it("learns from the contract why it refuses the prices of a round", async () => {
+  const { client, market, priceSource } = local;
+  const start = (await client.getBlock()).timestamp + 600n;
+  const feed: Hex = `0x${"1".repeat(64)}`;
+  const send = async (contract: LocalChain["market"], functionName: string, args: unknown[]) => {
+    const hash = await client.writeContract({ ...contract, functionName, args });
+    expect((await client.waitForTransactionReceipt({ hash })).status).toBe("success");
+  };
+  await send(market, "openRound", [start, 480n, [feed], `0x${"0".repeat(64)}`, 600n, 3_600n]);
+  await client.setNextBlockTimestamp({ timestamp: start + 480n });
+  await client.mine({ blocks: 1 });
+  const trial = createSettlementTrial(createChainClient(local.url), organizer.address);
+  const attempt = async (fee: bigint) =>
+    trial.rejection(deployment, 1n, { start: [], end: [], fee }, await client.getBlockNumber());
+  const setPrice = async (at: bigint, price: bigint) =>
+    send(priceSource, "setPrices", [at, [{ price, expo: -8, publishTime: at }]]);
+
+  expect(await attempt(0n)).toBe("BadOracleData");
+  await setPrice(start, 0n);
+  await setPrice(start + 480n, 1n);
+  expect(await attempt(0n)).toBe("BadOraclePrice");
+  await setPrice(start, 1n);
+  expect(await attempt(0n)).toBeUndefined();
+  // The feed was silent for the whole round, and one price would count for both ends.
+  await send(priceSource, "setPrices", [
+    start,
+    [{ price: 1n, expo: -8, publishTime: start + 480n }],
+  ]);
+  expect(await attempt(0n)).toBe("BadOraclePrice");
+  await send(priceSource, "setPrices", [
+    start,
+    [{ price: 1n, expo: -8, publishTime: start + 479n }],
+  ]);
+  expect(await attempt(0n)).toBeUndefined();
+  await send(priceSource, "setFee", [5n]);
+  expect(await attempt(1n)).toBe("InsufficientFee");
+});
+
 it("opens nothing when the node did not show the contract of another market at the start", async () => {
   const { client } = local;
   const db = openDatabase();
@@ -297,6 +339,7 @@ it("opens nothing when the node did not show the contract of another market at t
       logger,
       deployments: usable,
       configured,
+      current: deployment,
       pythApiKey: undefined,
       series: { lastStart: 10n ** 11n },
       sending: {
@@ -333,6 +376,7 @@ it("gets the events and the prices of a market that the node did not show at the
     client: createChainClient(local.url),
     logger: createLogger({ stream: { write: (line: string) => void (log += line) } }),
     deployments: [],
+    current: undefined,
     configured: [deployment],
     // The collector then reports the missing key for every price it needs.
     pythApiKey: undefined,

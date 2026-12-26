@@ -29,6 +29,12 @@ const answerSchema = z.object({
   ),
 });
 
+const latestSchema = z.object({
+  parsed: z.array(
+    z.object({ id: hex.transform(toHex), price: z.object({ publish_time: z.int() }) }),
+  ),
+});
+
 /** The price server of Pyth. It is the only one that gives out signed prices, and only with a key. */
 export function createHermes(deps: {
   apiKey: string | undefined;
@@ -36,8 +42,8 @@ export function createHermes(deps: {
 }): PriceServer {
   const { apiKey, fetch: request = fetch } = deps;
 
-  async function ask(feeds: readonly Hex[], second: number, key: string): Promise<PriceAnswer> {
-    const url = new URL(`${URL_BASE}/v2/updates/price/${second}`);
+  async function get(when: string, feeds: readonly Hex[], key: string): Promise<Response> {
+    const url = new URL(`${URL_BASE}/v2/updates/price/${when}`);
     for (const feed of feeds) url.searchParams.append("ids[]", feed);
     url.searchParams.set("encoding", "hex");
     url.searchParams.set("parsed", "true");
@@ -49,6 +55,11 @@ export function createHermes(deps: {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) await response.body?.cancel();
+    return response;
+  }
+
+  async function ask(feeds: readonly Hex[], second: number, key: string): Promise<PriceAnswer> {
+    const response = await get(String(second), feeds, key);
     const reason = `Hermes answered ${response.status}`;
     if (response.status === 404) return { kind: "not found" };
     if (response.status === 401 || response.status === 403) return { kind: "key rejected", reason };
@@ -62,6 +73,18 @@ export function createHermes(deps: {
   }
 
   return {
+    latestTimes: async (feeds) => {
+      if (!apiKey) return undefined;
+      try {
+        const response = await get("latest", feeds, apiKey);
+        const answer = response.ok && latestSchema.parse(await response.json());
+        if (!answer) return undefined;
+        return new Map(answer.parsed.map(({ id, price }) => [id, price.publish_time]));
+      } catch {
+        // Whoever asks reports that the state of the prices is unclear.
+        return undefined;
+      }
+    },
     pricesAt: async (feeds, second) => {
       if (!apiKey) return { kind: "key rejected", reason: "PYTH_API_KEY is not set" };
       try {

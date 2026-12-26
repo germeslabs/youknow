@@ -6,6 +6,7 @@ import { createSenderStep } from "#/composition/sender-step";
 import { checkMarket } from "#/platform/chain/check-market";
 import { createChainClient } from "#/platform/chain/client";
 import { createLogger } from "#/platform/logging/logger";
+import { createProblems } from "#/platform/problems/create-problems";
 import { CHAIN_ID, type LocalChain, organizer, relayer, startLocalChain } from "./local-chain";
 
 let local: LocalChain;
@@ -52,6 +53,7 @@ it("sends through the connected queue only under the lease, and logs the result"
     db,
     client,
     logger,
+    problems: createProblems({ db, logger, now: Date.now }),
     sending,
     account: relayer,
     chooseAction: async () => ({
@@ -81,6 +83,7 @@ it("sends nothing from the real loops when the series is off and there are no ro
     client,
     logger,
     deployments: [market],
+    current: market,
     configured: [market],
     pythApiKey: undefined,
     sending,
