@@ -15,6 +15,7 @@ Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA track.
 | `deploy/` | Docker image of the site, Compose file and server setup |
 | `docs/` | Project documentation |
 | `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
+| `docs/design/` | Clickable prototype of the site and the map of user journeys |
 
 ## Getting started
 
