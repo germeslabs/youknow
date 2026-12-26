@@ -17,10 +17,12 @@ export type CheckedOpening = {
   readonly expiresAt: bigint;
 };
 
-export type Action =
-  | { kind: "pay"; order: CheckedOrder }
+type Actions = {
+  pay: { kind: "pay"; order: CheckedOrder };
   /** Free, but the forecast becomes visible to the named agent. */
-  | { kind: "open"; opening: CheckedOpening };
+  open: { kind: "open"; opening: CheckedOpening };
+};
+export type Action = Actions[keyof Actions];
 
 export type ApprovalRequest<Kind extends Action["kind"] = Action["kind"]> = {
   /** Made by the service. */
@@ -29,14 +31,14 @@ export type ApprovalRequest<Kind extends Action["kind"] = Action["kind"]> = {
   policyRevision: string;
   /** Unix seconds. */
   deadline: bigint;
-  action: Extract<Action, { kind: Kind }>;
+  action: Actions[Kind];
 };
 
 /** One decision of the owner about exactly this request. */
 export type Approval<Kind extends Action["kind"] = Action["kind"]> = {
   readonly [approved]: true;
   readonly requestId: string;
-  readonly action: Extract<Action, { kind: Kind }>;
+  readonly action: Actions[Kind];
   readonly caller: BoundCaller;
   readonly policyRevision: string;
   readonly deadline: bigint;

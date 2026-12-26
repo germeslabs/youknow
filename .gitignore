@@ -23,6 +23,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# Rust and the generated files of Tauri
+target/
+/wallet/desktop/src-tauri/gen/
+
 # Foundry (out/ is covered above; real deployment records in broadcast/ stay tracked)
 /contracts/cache/
 /contracts/broadcast/*/31337/
