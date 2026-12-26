@@ -10,11 +10,13 @@ Draft implementation specification. No feature or release evidence is included i
 
 Turn an untrusted market quote into a checked, immutable purchase request or reject it before any call to a signer.
 
-**Primary paths** `wallet/src/security/`, `wallet/src/market/`, `wallet/desktop/src-tauri/`, `wallet/tests/orders/`
+**Primary paths** `wallet/src/security/`, `wallet/src/market/`, `wallet/src/wallet/blockchain/`, `wallet/tests/orders/`
 
 ## Scope
 
-Use `wallet/src/security/` and `src/market/`, a pinned deployment registry, trusted RPC and the [prepared order schema](https://github.com/germeslabs/youknow/blob/main/app/src/features/payments/domain/prepared-order.ts). Compare chain, market, entry, round, seller, commitment, sale window, available copies, envelope readiness, ownership, balance and price. Never use the upstream `check` text as authority.
+Own the production TypeScript `ChainReader` and order validator in the Wallet Service. Use `viem` with ABI and deployments from `@youknow/shared`. Provide EOA, balance, authorization, entry, round and purchase reads to W09 and W13–W15. Keep the RPC endpoint and local spending cap in trusted configuration. Refuse signing if either is missing. Use W01's operation-store fake until W13 supplies the SQLite implementation.
+
+Use `wallet/src/security/` and `src/market/`, a pinned deployment registry, trusted RPC and the [prepared order schema](https://github.com/germeslabs/youknow/blob/main/app/src/features/payments/domain/prepared-order.ts). Compare chain, market, entry, round, seller, commitment, sale window, available copies, envelope readiness, ownership, balance and price. Retrieve `envelopeReady` from the matching `get_round` entry. Verify seller, round and commitment against the chain. These fields are not part of the `prepare_buy` signing response. Never use the upstream `check` text as authority.
 
 ## Validation order
 
@@ -27,10 +29,9 @@ Test block-time boundaries independently. With 100 seconds until start and the l
 
 ## Implementation notes
 
-The reference is TypeScript: [`order-validator.ts`](../../../wallet/src/security/order-validator.ts) decides and
-[`chain-reader.ts`](../../../wallet/src/security/chain-reader.ts) reads the chain. The trusted desktop service is native,
-so nothing may be signed until its own check gives the same answers for
-[`orders.json`](../../../wallet/tests/vectors/orders.json).
+[`order-validator.ts`](../../../wallet/src/security/order-validator.ts) decides and
+[`chain-reader.ts`](../../../wallet/src/wallet/blockchain/chain-reader.ts) reads the chain, both in the Wallet Service.
+[`orders.json`](../../../wallet/tests/vectors/orders.json) holds the examples. A test of the market runs them too.
 
 - **Result.** The check is pure and takes its time only from the block. It returns a frozen order or a code without any
   text of the market. The signer gets data built again from the checked fields, never the object that the market sent.
@@ -53,8 +54,10 @@ so nothing may be signed until its own check gives the same answers for
   purchase. To release an entry or to report a conflict ask for `safe`, which is up to about two minutes older. The node
   gives events of at most 200 blocks at once, so the block of a change is found by halving over the state. This needs a
   node that keeps old states; the public one does. An event that is not found is reported as such, never as "unused".
-- **Envelope readiness.** The market makes no order for an entry without the forecast. It is the only one who knows, so
-  this stays its promise, and the chain cannot confirm it.
+- **Envelope readiness.** It comes from the entry in `get_round`, whose round, seller and commit hash have to match the
+  chain. Whether the market really has the forecast is known only to the market, so this stays its promise.
+- **Settings.** The service passes the address of the node and the owner's limit. Without an HTTPS address every read is
+  refused, and a limit of zero allows no price.
 
 ## Acceptance tests
 
