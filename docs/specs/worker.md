@@ -1,8 +1,8 @@
 # Worker
 
-Status: approved as a draft. Built so far: the four loops, the lease, the heartbeat, a clean stop, the reading of
-contract events, the transaction queue, connected to both wallets, and the loop that collects prices. No action is
-written yet, so the worker sends nothing. [worker/README.md](../../worker/README.md) says what works now.
+Status: approved as a draft. Built so far: the five loops, the lease, the heartbeat, a clean stop, the reading of
+contract events, the transaction queue, connected to both wallets, the loop that collects prices, and signed payments. No
+other action is written yet. [worker/README.md](../../worker/README.md) says what works now.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -46,12 +46,13 @@ flowchart LR
   rel -->|transactions| chain
 ```
 
-Four loops run in one process. A slow or failing one does not stop the others.
+Five loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
 | Event reader | 10 seconds, decided | Copies contract events into the database |
 | Prices | 3 seconds | Gets the missing signed prices of every open round, however old the boundary is |
+| Payment check | 5 seconds | Ends payments that are late and finds intercepted ones (section 5, rules 5 and 7). Sends nothing and needs no wallet |
 | Organizer sender | 3 seconds | Opens, settles, voids and marks |
 | Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
 
@@ -220,7 +221,7 @@ flight.
 Order in the relayer queue:
 
 1. reveals with less than a quarter of their window left (*proposed*);
-2. payments, the nearest round start first;
+2. payments, the one that expires first comes first;
 3. other reveals;
 4. refunds and payouts.
 
@@ -262,7 +263,8 @@ not closed, the worker opens nothing else.
 share one deadline of 22 seconds. After it the step fails and does nothing more, so it stays within its 25 seconds.
 
 **What the queue does not know.** It takes an action from the code of rounds, payments or payouts: the action key, the
-call, the value, and the contract errors that mean "already done". That code may also change its own rows in the two
+call, the value, and the contract errors that mean "already done". When a contract rejects the simulation, the queue tells
+that code the error and the block, but not when the node failed. That code may also change its own rows in the two
 database transactions that store the first attempt and close the last one; section 5 needs this for payments. The queue
 itself has no rules about rounds or money.
 
@@ -329,45 +331,79 @@ itself has no rules about rounds or money.
 | `done` | The contract has the entry or the purchase. `entryId` and `txHash` are filled in |
 | `failed` | It will not become an entry or a purchase. `reason` says why |
 
-1. A payment is unique by chain, `from` and `nonce` of the authorization. The same signature sent again returns the same
-   row.
+1. Among payments that have not failed, one is unique by chain, `from` and `nonce` of the authorization. The same
+   signature sent again returns the same row. The nonce of a new entry depends only on the order, so a seller who signs
+   the same order again after a payment has failed gets a new row with the same nonce. The worker then looks only at the
+   newest one.
 2. Before it sends a `queued` payment, the worker checks that the round has not started, `validBefore` has not passed
    and is not later than the round start, and for a new entry that the database holds a matching forecast. It computes
    the hash again from the stored forecast and the payment's own `round_id` and `from_address`, compares it with the
    payment's `commit_hash`, and checks that the number of probabilities equals the number of assets in the round. If
    something does not match, nothing is sent and the payment becomes `failed`. Otherwise the entry could be sold but
-   never revealed, and the seller would lose the collateral. The round is read at a fresh block, as in rule 4. Status 0
-   means that the node does not know the round yet: the worker tries again and does not fail the payment. A `sent`
-   payment is not checked this way: it follows section 4 until its nonce is used, even after the round has started.
+   never revealed, and the seller would lose the collateral. For a purchase it compares the round, seller, `commitHash`
+   and price of the entry with the payment: after a chain reorganization the same id can belong to an entry the buyer
+   has not agreed to. The round is read at a fresh block, as in rule 4. Status 0 means that the node does not know the
+   round yet: the worker tries again and does not fail the payment. A `sent` payment is not checked this way: except for
+   rule 5 it follows section 4 until its nonce is used, even after the round has started.
 3. Before every attempt it asks the contract about `accounted(from, nonce)`. If it is true, the authorization was
-   already used, and the worker looks for the result at the same block: an entry of this seller in the round with the
-   same `commitHash`, or a purchase by this buyer. Found means `done`. Not found means that the money was returned:
-   `failed`, reason `returned`. This also covers a database restored from an older copy.
+   already used by an entry, a purchase or a return. The contract does not say which, and a buyer whose payment was
+   returned may have bought the same entry in another way. So the worker waits until the events are stored up to the
+   block of this answer and looks there. `InterceptedReturned` with this signer and nonce means `failed`, reason
+   `returned`. Otherwise `ForecastCommitted` of this seller, round and `commitHash`, or `ForecastBought` of this buyer and
+   entry, means `done`, and gives `entryId` and `txHash`. If there is neither, the worker reports `payment_unclear` and
+   changes nothing. It asks for `accounted` at a new block every time: a chain reorganization can undo the answer. Only
+   a new answer "false" lets the payment be sent again or expire, never a missing event alone. This also covers a database restored from an older copy.
 4. This rule is for a `queued` payment. One rejection is not final. A node that is behind can answer `UnknownEntry` or
    report too little money for a valid payment. After a named contract error or a USDC error the worker waits 5 seconds
    (*proposed*) and simulates again on a fresh block: later than the first one, not older than any block the worker has
    seen, and at most 10 seconds behind the server clock (*proposed*). At that same block it first reads `accounted`
    again. If it is true, rule 3 applies. Otherwise the payment becomes `failed` only if this simulation is rejected too.
+   `NonceNotForThisCommit` and `NonceReservedForCommits` are final at once: they depend only on the signed payment.
    Meanwhile other payments go on. Node errors and timeouts are not rejections, and the worker tries again. A `sent`
    payment never becomes `failed` because of a rejected simulation: an earlier attempt may still be mined. Its nonce
-   must be used first. After a revert or `superseded` the worker reads `accounted`. If it is true, rule 3 applies. If it
-   is false, the payment goes back to `queued`, but after three reverts (*proposed*) it becomes `failed`, reason
-   `reverted`: a payment that passes the simulation and reverts on chain would otherwise burn the relayer's gas until
-   the round starts.
+   must be used first; only rule 5 is an exception. After a revert or `superseded` the payment goes back to `queued`,
+   and the worker reads `accounted` before it does anything else with it. After three reverts (*proposed*) it becomes
+   `failed`, reason `reverted`: a payment that passes the simulation and reverts on chain would otherwise burn the
+   relayer's gas until the round starts. Reverts are counted in `transactions`: the different nonces with a `reverted`
+   attempt of this payment. A restart does not reset the count, and several attempts with one nonce count once.
 5. A payment nobody could submit in time becomes `failed` when `validBefore` has passed. For a `sent` payment,
    `accounted` must also be false at a block after that moment. No answer from the node never means `failed`. This rule
    does not wait for the nonce to be used. The row in `transactions` stays open and is finished as in section 4, and a
-   revert after that moment does not change the payment.
+   revert or `superseded` after that moment does not change the payment. The payment check does this, so it also works
+   while the relayer's transaction is stuck.
 6. The row in `transactions` and the state of its payment change in one database transaction, when the bytes are stored
    and when the result is known.
 7. A rejected payment takes no money. But until `validBefore` anyone who has the authorization can submit it to USDC
-   directly, even if the worker never broadcast it. So the worker checks every failed payment once more, at a block
-   after `validBefore`. If `accounted` is true, rule 3 applies. If USDC has used the authorization and the contract has
-   not accounted it, the reason becomes `intercepted` and a person is called. USDC does not tell a used authorization
-   from a cancelled one, so the person first checks the transaction as [contract.md](contract.md) requires, and only
-   then returns the money with `returnIntercepted`.
-8. *Proposed:* `web` accepts no new payments while the worker has been silent for a minute, or `payments_paused` or
-   `no_wallet_keys` is open.
+   directly, even if the worker never broadcast it. So the worker checks every failed payment every 5 seconds until a
+   block after `validBefore`, and once more after a restart. If `accounted` is true, rule 3 applies. If USDC has used the
+   authorization and the contract has not accounted it, the reason becomes `intercepted` and a person is called at once.
+   The money can be returned only while the wallet still accepts the signature, and a smart wallet may stop accepting it
+   at `validBefore`. USDC does not tell a used authorization from a cancelled one, so the person first checks the
+   transaction as [contract.md](contract.md) requires, and only then returns the money with `returnIntercepted`. The
+   worker sees the return and changes the reason to `returned`. When there are more payments than one step can check,
+   the next step goes on where this one stopped, so every payment gets its turn. A step that has no time left for even
+   one payment fails.
+8. *Proposed:* `web` accepts no new payments when the row `payments_ready` of `worker_status` is missing or older than a
+   minute. The relayer's loop renews it at least every 20 seconds while it is free to send and has enough ETH
+   (section 7). So it stops with a silent worker, missing keys, low gas, a stuck transaction or a node that is behind.
+   It is not a loop: its age is a pause of payments, not a hanging worker. The state of accepted payments stays readable.
+9. The worker sends a payment to the market in its row. If it does not know that market, because the site was updated and
+   the worker was not, it reports `unknown_market`, sends the other payments, and lets this one expire.
+
+`reason` of a `failed` payment. The participant sees it.
+
+| Reason | Meaning |
+| --- | --- |
+| `expired` | Not submitted before `validBefore` |
+| `rejected: <error>` | The contract or USDC refused it twice, for example `rejected: SoldOut` |
+| `reverted` | Three transactions with it were mined and reverted |
+| `no_forecast`, `forecast_mismatch`, `wrong_forecast_length` | Rule 2: the stored forecast is missing or does not fit |
+| `entry_changed` | Rule 2: the entry id now belongs to another round, seller, price or forecast than the buyer agreed to |
+| `valid_too_long` | Rule 2: the authorization ends after the round start |
+| `intercepted` | Somebody else has submitted it to USDC, or the signer has cancelled it |
+| `returned` | It was intercepted, and the money is back |
+| `cancelled` | Set by a person: the signer has cancelled the authorization, and no money has moved |
+| `unknown_market` | Rule 9 |
 
 ## 6. Reading events
 
@@ -454,21 +490,21 @@ Tables shared by `web` and the worker. The rules for transactions, locks and sch
 | Table | One row | Key | Written by |
 | --- | --- | --- | --- |
 | `envelopes` | A submitted forecast: `probs`, `salt`, `roundId`, `seller` | chain, market, `commitHash` | `web` |
-| `payments` | A signed payment and its state | chain, `from`, `nonce` | `web` adds it, the worker changes it |
+| `payments` | A signed payment and its state | `id`; chain, `from` and `nonce` among those that have not failed | `web` adds it, the worker changes it |
 | `events` | A contract event with its data as JSON | chain, transaction hash, log index | Worker |
 | `cursors` | The last stored block of a deployment | chain, market | Worker |
 | `price_updates` | Signed prices for one boundary | chain, market, `roundId`, `start` or `end` | Worker |
 | `transactions` | One signed attempt: wallet, nonce, hash, bytes, action key, state | chain, hash | Worker |
 | `round_requests` | A round requested by a person | Request id | The command adds it, the worker changes it |
-| `worker_status` | The lease, and the last completed step of each loop | Name | Worker |
+| `worker_status` | The lease, the last completed step of each loop, and `payments_ready` | Name | Worker |
 | `worker_problems` | A problem: code, subject, since when, when it was resolved | Code and subject | Worker |
 
 The columns that `web` and the worker must agree on (*proposed*):
 
 - `payments`: `id` (random), `chain_id`, `market`, `kind` (`commit` or `buy`), `round_id`, `entry_id`, `commit_hash`,
   `price`, `collateral`, `from_address`, `valid_after`, `valid_before`, `nonce`, `signature`, `state`, `reason`,
-  `tx_hash`, `created_at`. `entry_id` is empty for a commit until it is `done`. `commit_hash` and `collateral` are empty
-  for a purchase.
+  `tx_hash`, `created_at`, `seller`. `entry_id` is empty for a commit until it is `done`. For a purchase `collateral` is empty, and
+  `seller` and `commit_hash` say which forecast the buyer agreed to. `seller` is empty for a commit.
 - `envelopes`: `chain_id`, `market`, `commit_hash`, `round_id`, `seller`, `probs` (JSON), `salt`, `created_at`.
 - `price_updates`: `chain_id`, `market`, `round_id`, `boundary` (`start` or `end`), `second` (the time of the boundary),
   `feeds` (JSON, the feeds that the round needs),
@@ -503,8 +539,9 @@ Rules:
 
 1. Each loop writes the time of its last completed step, also when there was nothing to do. A sender writes it after
    every transaction or retry. A timer must not write it, otherwise a hanging loop looks alive.
-   A fresh row says that the loop runs, not that it has anything to do yet. So a fresh `relayer` row alone does not allow
-   `web` to accept payments: the worker must say separately that it can submit them.
+   A fresh row says that the loop runs, not that it can do its work. So `web` does not look at the loops to decide
+   whether to accept payments, but at `payments_ready` (section 5, rule 8). A worker that
+   cannot submit payments does not renew this row, and it is too old after a minute.
 2. Every network request has a timeout: 10 seconds for the node, 15 for Hermes.
 3. `/api/health` reports the oldest of these times, how far event reading is behind, and the codes of open problems. It
    shows no addresses, keys or error texts, because it is public.
@@ -524,7 +561,9 @@ Rules:
 | `price_unclear` | The void delay has passed, and Hermes returns neither the old nor a current price | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
 | `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet |
 | `events_behind`, `rpc_behind` | More than a minute behind | Check the node, switch the URL |
-| `payment_intercepted` | Section 5 | Check the transaction first. Only if the money arrived on the contract, stop the worker and call `returnIntercepted` |
+| `payment_intercepted` | Section 5 | Find the USDC transaction with this signer and nonce, soon. If it holds `AuthorizationUsed`, followed directly by a `Transfer` from the signer to the market for exactly the amount of the payment, stop the worker, call `returnIntercepted` and start it again. If it holds `AuthorizationCanceled`, no money has moved: run `UPDATE payments SET reason = 'cancelled' WHERE id = '<id from the log>'` in the database. Both close the problem |
+| `payment_unclear` | Section 5, rule 3: the contract has accounted for a payment, and the stored events do not say how | Look for missing events. Deleting the `events` and `cursors` rows makes the worker read them again |
+| `unknown_market` | `web` accepts payments for a market that the worker does not know | Update the worker |
 | `transaction_stuck` | No attempt is mined after the last fee increase | Follow the steps in section 4 |
 | `foreign_transaction` | Section 4 | Find who else uses the key |
 | `transaction_dropped` | A mined transaction disappeared in a chain reorganization | Nothing at first: the worker sends it again. Look at the log if it stays open |
@@ -640,6 +679,7 @@ The second, the third and the fourth are team decisions, the others are *propose
 - [ ] A round is not voided when Hermes returns an incomplete set.
 - [ ] A payment that someone else submits to USDC directly is reported as intercepted, also when the worker never
   broadcast it.
+- [ ] A returned payment of a buyer who then bought the same entry in another way is `returned`, not `done`.
 - [ ] A valid payment rejected once by a node that is behind still becomes an entry or a purchase.
 - [ ] With the relayer below its limit no payments are sent, but reveals and payouts continue.
 - [ ] A second worker started on the server sends nothing.

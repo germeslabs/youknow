@@ -11,6 +11,8 @@ import type { ChainClient } from "#/platform/chain/client";
 import { createRoundReader } from "#/platform/chain/read-rounds";
 import type { Logger } from "#/platform/logging/logger";
 import { createProblemLog as createProblems } from "#/platform/logging/problem-log";
+import { firstAction } from "./first-action";
+import { createPayments } from "./payments";
 import { createSenderStep, type SenderSettings } from "./sender-step";
 
 export type StepContext = {
@@ -52,6 +54,15 @@ export function createLoops(deps: {
     onError: (error, market) => logger.error({ err: error, market }, "could not read a market"),
     now: Date.now,
   });
+  let holdsLease = () => false;
+  const payments = createPayments({
+    db,
+    client,
+    logger,
+    deployments,
+    relayer: sending?.accounts.relayer.address,
+    holdsLease: () => holdsLease(),
+  });
   const collectPrices = createPriceCollector({
     rounds: createRoundReader(client),
     server: createHermes({ apiKey: pythApiKey }),
@@ -63,13 +74,24 @@ export function createLoops(deps: {
     onStored: (details) => logger.info(details, "stored the prices of a round"),
     now: Date.now,
   });
-  return [
+  const loops: LoopDefinition[] = [
     // Copies contract events into the database. When to change the pause: docs/specs/worker-events.md, section 3.
     { name: "events", intervalMs: 10_000, step: readEvents },
     // Gets the missing signed prices of open rounds.
     { name: "prices", intervalMs: 3_000, step: collectPrices },
-    ...(sending ? createSenderLoops({ db, client, logger, sending }) : []),
+    // Ends payments that are late and finds the ones that somebody else has submitted.
+    { name: "payments", intervalMs: 5_000, step: payments.check },
+    ...(sending
+      ? createSenderLoops({ db, client, logger, sending, payments: payments.sender })
+      : []),
   ];
+  return loops.map((loop) => ({
+    ...loop,
+    step: (context) => {
+      holdsLease = context.holdsLease;
+      return loop.step(context);
+    },
+  }));
 }
 
 function createSenderLoops(deps: {
@@ -77,20 +99,28 @@ function createSenderLoops(deps: {
   client: ChainClient;
   logger: Logger;
   sending: SenderSettings;
+  payments: ReturnType<typeof createPayments>["sender"];
 }): LoopDefinition[] {
+  const { payments, ...common } = deps;
   const { organizer, relayer } = deps.sending.accounts;
   return [
     // Sends from the organizer wallet: opens, settles, voids and marks.
     {
       name: "organizer",
       intervalMs: 3_000,
-      step: createSenderStep({ ...deps, account: organizer, chooseAction: nothingToSendYet }),
+      step: createSenderStep({ ...common, account: organizer, chooseAction: nothingToSendYet }),
     },
     // Sends from the relayer wallet: payments, reveals, refunds and payouts.
     {
       name: "relayer",
       intervalMs: 1_000,
-      step: createSenderStep({ ...deps, account: relayer, chooseAction: nothingToSendYet }),
+      step: createSenderStep({
+        ...common,
+        account: relayer,
+        // The order is in docs/specs/worker.md, section 4.
+        chooseAction: firstAction([payments.chooseAction]),
+        hooks: payments.hooks,
+      }),
     },
   ];
 }
