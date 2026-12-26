@@ -108,8 +108,8 @@ the worker has not found yet, the request waits, because nobody would collect th
 
 While the market of a request cannot be read, the request stays `queued`, also after its start: an earlier process may
 have opened the round, and a failed reading does not prove that it does not exist. The next successful reading finishes
-it, with the number of the round or with the missed start. Until then the command says that the outcome is unknown.
-Nothing is ever opened after the start.
+it, with the number of the round or with the missed start, before the worker chooses its next transaction. Until then
+the command says that the outcome is unknown. Nothing is ever opened after the start.
 
 ### What the worker does at each stage
 
