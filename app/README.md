@@ -2,10 +2,7 @@
 
 The Next.js app: site, API and MCP. The background worker is a separate application in [`worker/`](../worker/README.md).
 
-**The app started from a generic template written before the hackathon.** The original home page, `GET /api/health`
-and the building blocks below came from the private `next-starter` repository. The team wrote the product code
-in `src/features/` during the event. See the [backend](../docs/specs/backend.md) and [MCP](../docs/specs/mcp.md)
-specifications.
+See the [backend](../docs/specs/backend.md) and [MCP](../docs/specs/mcp.md) specifications.
 
 Run from the repository root, with Node 26:
 

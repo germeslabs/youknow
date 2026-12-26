@@ -114,8 +114,3 @@ git submodule update --init --recursive
 ```
 
 The image is built from the repository root, because it needs `shared/`: `docker build -f worker/Dockerfile .`
-
-## Made before the hackathon
-
-The tooling setup, the logger and the polling loop started from `latest-node-boilerplate`, a generic private template
-that a team member wrote before the hackathon. It has no product logic.

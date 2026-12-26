@@ -98,13 +98,6 @@ pnpm dev        # http://localhost:3000
 pnpm validate   # every check CI runs
 ```
 
-## Made before the hackathon
-
-The Next.js code in `app/` started from `next-starter`, a generic template that a team member wrote before the
-hackathon. It covers the folder structure, tooling, UI primitives and a health endpoint, and has no product logic. The tooling, logger and polling loop
-in `worker/` started from `latest-node-boilerplate`, another generic template of the same kind. The product is built on
-top of them during the event.
-
 ## License
 
 See [LICENSE](LICENSE).

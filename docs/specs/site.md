@@ -228,7 +228,7 @@ between pages.
 - Headlines and amounts are Besley, everything else Schibsted Grotesk, addresses and messages to copy DM Mono. All three
   are on Google Fonts; the root layout loads them with `next/font`.
 - Components take the colours from the names in `app/src/app/globals.css`, such as `text-ink` or `bg-mint`.
-- One light theme. The dark variant of the starter goes away.
+- One light theme. The dark variant goes away.
 - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
 - Every call has its own place on the note. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
 - Deals, Buyers and Sellers keep "Connect my agent" visible in the header from the first paint through scrolling.
