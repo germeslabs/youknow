@@ -3,11 +3,13 @@
 //! The rules of the wallet are in the service, `wallet/src/wallet/service/`. The page in the window is not trusted. It
 //! gets a `View` and may press a few buttons, see `capabilities/main.json`.
 
+mod clients;
 mod dialogs;
 mod screen;
 mod settings;
 mod view;
 
+pub use clients::{Offers, ShownClient, Written};
 pub use dialogs::SystemDialogs;
 pub use screen::{Screen, Window};
 pub use settings::Settings;
@@ -42,6 +44,7 @@ pub struct Desk {
     pub settings: Settings,
     pub screen: Arc<Screen>,
     pub service: Arc<Service>,
+    pub offers: Offers,
 }
 impl Desk {
     pub fn new(settings: Settings, window: Box<dyn Window>) -> Self {
@@ -60,6 +63,7 @@ impl Desk {
             settings,
             screen,
             service,
+            offers: Offers::default(),
         }
     }
 }
@@ -100,6 +104,24 @@ fn request_review(desk: State<'_, Desk>, generation: u32, request_id: RequestId)
         Outcome::Stale
     }
 }
+/// The agent clients on this computer, each with the change that would connect it. Nothing is written here.
+#[tauri::command]
+async fn find_clients(desk: State<'_, Desk>) -> Result<Vec<ShownClient>, ErrorCode> {
+    let registration = &*desk.service.native().registration;
+    let settings = &desk.settings;
+    desk.offers
+        .renew(
+            registration,
+            &settings.profile_id,
+            &settings.launch_profile(),
+        )
+        .await
+}
+/// Writes one of the changes that `find_clients` answered last, after the owner agreed to it on the page.
+#[tauri::command]
+async fn connect_client(desk: State<'_, Desk>, id: RequestId) -> Result<Written, ErrorCode> {
+    desk.offers.write(&id).await
+}
 #[tauri::command]
 fn quit<R: Runtime>(app: AppHandle<R>) {
     app.exit(0);
@@ -111,6 +133,8 @@ pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R
         get_view,
         act,
         request_review,
+        find_clients,
+        connect_client,
         quit
     ])
 }
@@ -159,13 +183,15 @@ pub fn run() -> Result<(), StartError> {
             #[cfg(feature = "simulation")]
             let is_simulated = simulate(&desk.screen)?;
             app.manage(desk);
-            open_window(handle)?;
             #[cfg(feature = "simulation")]
             if is_simulated {
+                open_window(handle)?;
                 return Ok(());
             }
+            // Before the window: Windows needs seconds to create one, and lets a single agent wait until `accept`.
             let launch = launch(&app.path().resource_dir()?, home);
             tauri::async_runtime::spawn(youknow_wallet_host::run(launch, listener, service));
+            open_window(handle)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -212,6 +238,7 @@ fn open_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>
         .min_inner_size(380.0, 520.0)
         // Nothing of the page is kept on the disk.
         .incognito(true)
+        .data_directory(app.path().app_local_data_dir()?.join("webview"))
         .devtools(cfg!(debug_assertions))
         .on_navigation(is_own_page)
         .on_new_window(|_, _| NewWindowResponse::Deny)

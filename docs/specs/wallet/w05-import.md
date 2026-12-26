@@ -59,7 +59,7 @@ Every import has a new generation number, which is never used twice in a profile
 
 All of it runs in the Rust host. The TypeScript Wallet Service gets only the generation number, the state (`Status`) and the code of an error, never a credential. The two methods that lend credentials are for the code in the host that starts the CDP child. Lending ends when the child has them, so a child that hangs does not block a disconnect.
 
-Every use reads the store again. A locked store is `wallet_locked`. Refused access, a store that does not work and a missing or damaged part are `storage_unavailable`, and a new import repairs a damaged part. A damaged manifest is never replaced, because it may name credentials that still exist. How the owner gets out of that is open.
+Every use reads the store again. A locked store is `wallet_locked`. Refused access, a store that does not work and a missing or damaged part are `storage_unavailable`, and a new import repairs a damaged part. The manifest has a copy, which is written before each change and used when the manifest is missing or damaged. `reopen` then restores both. If both are damaged, nothing is replaced, because they may name credentials that still exist. The owner can then only delete the entries in the credential store of the system.
 
 ### In the native host
 
@@ -67,7 +67,7 @@ Every use reads the store again. A locked store is `wallet_locked`. Refused acce
 
 | Request of the service | What happens |
 | --- | --- |
-| `credential_state` | `reopen`, then the active and the staged generation |
+| `credential_state` | `reopen`, then the active and the staged generation, and whether the active set is damaged |
 | `import_credentials` | Checks that the store can be used, asks for the files, then `stage` |
 | `commit_credentials` | `commit` with the address |
 | `erase_credentials` | Deletes this one generation. That of the active set also deletes a staged one |
@@ -78,7 +78,7 @@ A wrong file is `invalid_request` for the service. The exact reason goes to the 
 
 The code that starts the Coinbase CLI gets a clone of `StoredCredentials` and borrows the credentials with `with_api_key` or `with_buyer_secrets`. Work with the store runs one at a time and outside the threads of the channel.
 
-If a part of the active set is damaged, `credential_state` is `storage_unavailable`, so the service does not know the generation. It then offers no import on the page and refuses a deletion, although a new import would repair the set. That way out is open, like the one for a damaged manifest.
+If a part of the active set is missing or damaged while the store works, `credential_state` still names the set and its address and says `isDamaged`. The service can then offer a new import, which replaces the set, or its deletion. A store that does not work is `storage_unavailable`, because it says nothing about the set. The same goes for a manifest whose copy is damaged too.
 
 ### For W06, W07 and W08
 

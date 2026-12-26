@@ -153,6 +153,7 @@ impl<S: SecretItems + Send + 'static> StoredCredentials<S> {
         Ok(CredentialState {
             active,
             staged: staged.transpose()?,
+            is_damaged: status.is_damaged,
         })
     }
 
