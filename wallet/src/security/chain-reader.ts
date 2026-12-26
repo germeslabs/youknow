@@ -15,7 +15,7 @@ import {
   type Transport,
 } from "viem";
 import { baseSepolia } from "viem/chains";
-import { ok, refuse, type Result } from "#/contracts/public";
+import { ok, type Reference, refuse, type Result } from "#/contracts/public";
 import type {
   ChainHead,
   ChainReader,
@@ -24,6 +24,7 @@ import type {
   PurchaseSnapshot,
 } from "#/contracts/service";
 import { type Hex, toLower } from "./hex";
+import { readPaymentEvidence } from "./payment-evidence";
 
 /** A constant on purpose, like the address of the market: whoever chooses the node decides what the checks see. */
 export const RPC_URL = "https://sepolia.base.org";
@@ -43,34 +44,37 @@ export const createChainClient = (url: string = RPC_URL) =>
     cacheTime: 0,
     transport: http(url, {
       timeout: REQUEST_TIMEOUT_MS,
-      retryCount: 1,
+      // Pauses of 0.15, 0.3 and 0.6 seconds: enough to get below the limit of the node again.
+      retryCount: 3,
       fetchOptions: { redirect: "error" },
     }),
   });
 type ChainClient = PublicClient<Transport, typeof baseSepolia>;
 
-/** Our own reading of Base Sepolia. The market takes no part in it. `paymentEvidence` comes in the next pull request. */
+/** Our own reading of Base Sepolia. The market takes no part in it. */
 export function createChainReader({
   client = createChainClient(),
   clock,
 }: {
   client?: ChainClient;
   clock: Clock;
-}): Omit<ChainReader, "paymentEvidence"> {
+}): ChainReader {
   /**
    * Every value is read at one block. A node can be behind, on another chain, or drop the block in a reorganization
    * while we read, so the block is checked before and after. The texts of errors hold the request and stay here.
    */
-  async function atHead<Value>(
+  async function readAt<Value>(
+    tag: "latest" | "safe",
     read: (head: ChainHead) => Promise<Result<Value>>,
   ): Promise<Result<Value>> {
     try {
-      const [chainId, block] = await Promise.all([client.getChainId(), client.getBlock()]);
-      const { number: blockNumber, hash: blockHash, timestamp: time } = block;
+      const [chainId, latest] = await Promise.all([client.getChainId(), client.getBlock()]);
       if (chainId !== baseSepolia.id) return refuse("chain_unavailable");
-      const distance = clock.now() - time;
+      const distance = clock.now() - latest.timestamp;
       if (distance > MAX_BLOCK_DISTANCE_SECONDS || distance < -MAX_BLOCK_DISTANCE_SECONDS)
         return refuse("chain_unavailable");
+      const block = tag === "safe" ? await client.getBlock({ blockTag: "safe" }) : latest;
+      const { number: blockNumber, hash: blockHash, timestamp: time } = block;
       const result = await read({ chainId, blockNumber, blockHash, time });
       const after = await client.getBlock({ blockNumber });
       return after.hash === blockHash ? result : refuse("chain_unavailable");
@@ -78,6 +82,8 @@ export function createChainReader({
       return refuse("chain_unavailable");
     }
   }
+  const atHead = <Value>(read: (head: ChainHead) => Promise<Result<Value>>) =>
+    readAt("latest", read);
 
   const readCode = async (address: Hex, { blockNumber }: ChainHead) =>
     ((await client.getCode({ address, blockNumber })) ?? "0x") !== "0x";
@@ -175,13 +181,22 @@ export function createChainReader({
       current ? ok(await read(current.usdc, head)) : refuse("chain_unavailable"),
     );
 
+  const findPinned = ({ chainId, market }: Reference) =>
+    chainId === baseSepolia.id ? findDeployment(deployments, chainId, market) : undefined;
+
   return {
     head: () => atHead(async (head) => ok(head)),
     purchaseSnapshot: async (question) => {
-      const { chainId, market } = question.entry;
-      const deployment = findDeployment(deployments, chainId, market);
-      if (!deployment || chainId !== baseSepolia.id) return refuse("not_found");
+      const deployment = findPinned(question.entry);
+      if (!deployment) return refuse("not_found");
       return atHead((head) => readPurchase(deployment, question, head));
+    },
+    paymentEvidence: async (question, at) => {
+      const deployment = findPinned(question.entry);
+      if (!deployment) return refuse("not_found");
+      return readAt(at, async (head) =>
+        ok(await readPaymentEvidence(client, deployment, question, head, at === "safe")),
+      );
     },
     hasCode: (address) => atHead(async (head) => ok(await readCode(address, head))),
     usdcBalance: (address) => withUsdc((usdc, head) => readBalance(usdc, address, head)),
