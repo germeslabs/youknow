@@ -1,4 +1,4 @@
-import type { Deployment } from "@youknow/shared";
+import { commitNonce, type Deployment } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { privateKeyToAccount } from "viem/accounts";
 import { expect, it } from "vitest";
@@ -6,7 +6,7 @@ import type { ChainClient } from "#/platform/chain/client";
 import { createSqliteOrderStore } from "../adapters/sqlite-order-store";
 import { createSqlitePaymentStore } from "../adapters/sqlite-payment-store";
 import { createViemMarketReader } from "../adapters/viem-market-reader";
-import type { Order } from "../domain/order";
+import type { CommitOrder, Order } from "../domain/order";
 import type { TypedData } from "../domain/prepared-order";
 import { prepareOrder, submitOrder } from "./prepare-order";
 
@@ -26,7 +26,7 @@ const signer = account("1");
 const stranger = account("2");
 const wallet = signer.address.toLowerCase() as `0x${string}`;
 const market = { chainId: 84532, market: deployment.market };
-const commit: Order = {
+const commit: CommitOrder = {
 	kind: "commit",
 	...market,
 	roundId: 1n,
@@ -83,6 +83,7 @@ function setup() {
 		prepare: (order: Order, from = wallet) => prepareOrder(deps, order, from),
 		submit: (orderId: string, signature: `0x${string}`) =>
 			submitOrder(deps, orderId, signature),
+		fail: () => db.exec("UPDATE payments SET state = 'failed'"),
 		payments: () => db.prepare("SELECT * FROM payments").all(),
 		orders: () => db.prepare("SELECT * FROM orders").all(),
 	};
@@ -180,6 +181,22 @@ it("makes a new order every time, but one payment", async () => {
 	const first = await submit(one.orderId, await sign(one.typedData));
 	expect(await submit(two.orderId, await sign(two.typedData))).toEqual(first);
 	expect(payments()).toHaveLength(1);
+});
+
+it("lets a seller prepare the same entry again after its payment has failed", async () => {
+	const { prepare, submit, fail, chain, payments } = setup();
+	const one = await prepare(commit);
+	expect(one.authorization.nonce).toBe(commitNonce(commit));
+	const signature = await sign(one.typedData);
+	const first = await submit(one.orderId, signature);
+	fail();
+	chain.now = 600n;
+	const two = await prepare(commit);
+	expect(two.authorization.nonce).toBe(one.authorization.nonce);
+	const second = await submit(two.orderId, await sign(two.typedData));
+	expect(second).toMatchObject({ state: "queued" });
+	expect(second.paymentId).not.toBe(first.paymentId);
+	expect(payments()).toHaveLength(2);
 });
 
 it("refuses the signature of another wallet or another order", async () => {
