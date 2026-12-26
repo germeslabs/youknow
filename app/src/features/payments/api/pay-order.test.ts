@@ -61,6 +61,7 @@ function setup(finish?: { state: string; reason?: string }) {
 			isSignedBy,
 			loadWallet: async () => ({ balance: 10_000_000n, isNonceUsed: false }),
 		},
+		checkNodeKnows: async () => {},
 		hasEnvelope: async () => true,
 		canSendPayments: () => true,
 		store: createSqlitePaymentStore(db),
