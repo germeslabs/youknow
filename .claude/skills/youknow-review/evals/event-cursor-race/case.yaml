@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: event-cursor-race
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  #35 before its review. Deleting the stored events during a step loses history without a trace.

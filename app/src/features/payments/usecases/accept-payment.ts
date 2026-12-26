@@ -3,6 +3,7 @@ import type { IClock } from "#/core/ports/clock";
 import type { GenerateIdFn } from "#/core/ports/id-generator";
 import {
 	type Authorization,
+	hasValidNonce,
 	isSameForecast,
 	type Order,
 	type Quote,
@@ -43,6 +44,13 @@ export async function acceptPayment(
 		);
 
 	if (authorization.to !== deployment.market) throw wrongPayment();
+	if (!hasValidNonce(order, authorization))
+		throw paymentRequired(
+			order.kind === "commit"
+				? "The nonce is not for this entry. Sign commitNonceOf(roundId, commitHash, price, collateral) of the market as the nonce"
+				: "The nonce looks like one of an entry. Sign again with a random one",
+			"payments.wrong_nonce",
+		);
 	// Before anything is said about earlier payments: otherwise a stranger could ask in the name of a participant.
 	if (!(await reader.isSignedBy(deployment, authorization)))
 		throw paymentRequired(
@@ -50,7 +58,7 @@ export async function acceptPayment(
 			"payments.bad_signature",
 		);
 	// Before the contract is asked: a participant gets their payment whatever has happened to the entry since.
-	const repeated = await store.findByNonce(order.chainId, from, nonce);
+	const repeated = await store.findRepeat(order.chainId, authorization);
 	if (repeated) return answerToRepeat(repeated, order);
 
 	const loaded = await loadOrder(deps, order);
@@ -66,7 +74,9 @@ export async function acceptPayment(
 	const wallet = await reader.loadWallet(deployment, authorization);
 	if (wallet.isNonceUsed)
 		throw paymentRequired(
-			"This payment was already used or cancelled",
+			order.kind === "commit"
+				? "This payment was already used or cancelled. Commit the forecast again with a new salt"
+				: "This payment was already used or cancelled",
 			"payments.used",
 		);
 	if (wallet.balance < quote.amount)
