@@ -1,20 +1,39 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { ok, refuse, type Result, type View, viewSchema } from "#/contracts/public";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  formatReference,
+  ok,
+  refuse,
+  type Result,
+  type View,
+  viewSchema,
+} from "#/contracts/public";
 import type { WalletProvider } from "#/contracts/service";
 import { type Connection, connectIpc, createFrameReader, encodeFrame } from "#/ipc";
 import { MAX_HOST_FRAME_BYTES } from "#/ipc/host";
 import { HELLO_TIMEOUT_MS } from "#/wallet/service/agents";
 import { absentParts } from "#/wallet/service/absent-parts";
+import { createParts } from "#/wallet/service/parts";
 import { type ServiceParts, startService } from "#/wallet/service/service";
+import { openJournal } from "#/wallet/storage";
+import { openProfileStore } from "#/wallet/storage/profiles";
+import { watchJournal } from "#/wallet/service/watch-journal";
 import { connectionPair } from "#test/connection";
+import { advanceTo, entry as paidEntry, open, paid, reserve } from "../recovery/support";
 import {
   buyer,
   entry,
+  fakeChainReader,
+  fakeClock,
+  fakeMarketService,
   fakePolicyVerifier,
   fakeWalletProvider,
   marker,
   profileKey,
   seller,
+  snapshot,
 } from "#test/fakes";
 
 type Message = Record<string, unknown> & { op: string; payload: Record<string, unknown> };
@@ -28,6 +47,43 @@ const provider = (overrides: Partial<WalletProvider> = {}) => ({
 });
 const stored = { active: { profile: profileKey, address: buyer }, staged: null };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+function newFolder() {
+  const folder = mkdtempSync(join(tmpdir(), "youknow-service-"));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+/** The real parts on files in a new folder. `isConnected` stands for a wallet that the owner has chosen earlier. */
+function partsIn(isConnected: boolean, folder = newFolder()): ServiceParts {
+  const clock = fakeClock(snapshot.head.time);
+  const parts = createParts({
+    folder,
+    chain: { ...fakeChainReader(), reviewSpending: async () => ok("clear") },
+    rules: { get_rules: async () => refuse("market_unavailable") },
+    market: fakeMarketService(),
+    clock,
+    wait: async () => {},
+    hasTestSignature: false,
+    ...absentParts,
+  });
+  if (isConnected) {
+    // A start without a saved profile makes the journal, as the first start of the app does.
+    openJournalOnce(folder, clock);
+    const store = openProfileStore({ path: join(folder, "profiles.sqlite"), clock });
+    if (!store.ok) throw new Error(store.error.code);
+    const { generation } = profileKey;
+    const saved = { ...profile, generation, state: "connected", address: buyer } as const;
+    store.value.save({ ...saved, heldSince: undefined });
+    store.value.close();
+  }
+  return parts;
+}
+function openJournalOnce(folder: string, clock: ReturnType<typeof fakeClock>) {
+  const journal = openJournal({ path: join(folder, "journal.sqlite"), mayCreate: true, clock });
+  if (!journal.ok) throw new Error(journal.error.code);
+  journal.value.close();
+}
 
 /** Plays the native host by hand: Rust has the same part in `desktop/crates/host`. */
 async function startHost(
@@ -46,6 +102,10 @@ async function startHost(
     readiness: { mode: "reads_only", reason: "unproven_isolation" },
     ...answers,
   };
+  let committed = () => {};
+  const onCommit = (then: () => void) => {
+    committed = then;
+  };
   const send = (message: object) =>
     hostEnd.send(encodeFrame({ v: 1, binding, ...message }, MAX_HOST_FRAME_BYTES));
 
@@ -60,6 +120,7 @@ async function startHost(
       asked.push(message);
       if (op === "publish_view") views.push(viewSchema.parse(payload.view));
       const connection = agents.get(payload.connectionId as string);
+      if (op === "commit_credentials") committed();
       if (op === "agent_send") connection?.send(encodeFrame(payload.message));
       if (op === "agent_close") connection?.close();
       const answer = table[op] ?? {};
@@ -69,7 +130,9 @@ async function startHost(
     }
   });
   const onEnd = vi.fn();
-  startService(serviceEnd, { ...absentParts, ...parts }, onEnd);
+  const { active } = (answers.credential_state ?? {}) as { active?: unknown };
+  const isConnected = active === stored.active;
+  startService(serviceEnd, { ...partsIn(isConnected), ...parts }, onEnd);
 
   const ask = (op: string, payload: object) => {
     const id = crypto.randomUUID().replaceAll("-", "");
@@ -101,7 +164,7 @@ async function startHost(
   await ask("start", { installationId });
   await settle();
   const count = (op: string) => asked.filter((one) => one.op === op).length;
-  return { ask, press, connect, agent, views, asked, count, table, onEnd, hostEnd };
+  return { ask, press, connect, agent, views, asked, count, table, onCommit, onEnd, hostEnd };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -197,6 +260,9 @@ describe("the window", () => {
     expect(await host.press(choose(seller))).toMatchObject({ error: { code: "unbound" } });
     expect(host.count("commit_credentials")).toBe(0);
 
+    const active = { profile: staged, address: buyer };
+    host.table.credential_state = { active: null, staged };
+    host.onCommit(() => (host.table.credential_state = { active, staged: null }));
     expect(await host.press(choose(buyer))).toMatchObject({
       result: { state: "verifying_policy" },
     });
@@ -224,11 +290,16 @@ describe("the window", () => {
   });
 
   it("does not take a store that is closed for an empty one", async () => {
-    const host = await startHost({ credential_state: "wallet_locked" }, provider());
+    const host = await startHost(
+      { credential_state: "wallet_locked" },
+      { ...partsIn(true), ...provider() },
+    );
     expect(host.views.at(-1)).toMatchObject({ state: "blocked", problem: "wallet_locked" });
     const agent = await host.agent();
     expect(await agent.call("setup_wallet", {})).toEqual(ok({ state: "blocked" }));
-    expect(await agent.call("get_wallet", {})).toEqual(refuse("wallet_locked"));
+    expect(await agent.call("get_wallet", {})).toMatchObject({
+      value: { state: "blocked", address: buyer, canBuy: false },
+    });
     expect(await agent.call("open_forecast", { entry })).toEqual(refuse("wallet_locked"));
     host.table.credential_state = stored;
     await host.press({ kind: "reconnect" });
@@ -237,7 +308,10 @@ describe("the window", () => {
   });
 
   it("says when not everything is deleted", async () => {
-    const host = await startHost({ credential_state: stored, erase_credentials: "delete_pending" });
+    const host = await startHost(
+      { credential_state: stored, erase_credentials: "delete_pending" },
+      provider(),
+    );
     const agent = await host.agent();
     await host.press({ kind: "delete" });
     await settle();
@@ -273,17 +347,12 @@ describe("the window", () => {
 });
 
 describe("a balance that is read slowly", () => {
-  const other = {
-    active: { profile: { ...profileKey, generation: 2 }, address: seller },
-    staged: null,
-  };
-  /** The first wallet has 111 and the second 222. While `slow` is set, the first one waits for `answer`. */
+  /** While `slow` is set, the balance waits for `answer`. */
   async function startSlow() {
     let answer: (money: Result<bigint>) => void = () => {};
     const control = { slow: false, answer: () => answer(ok(111n)) };
-    const usdcBalance: WalletProvider["usdcBalance"] = (_, address, signal) =>
+    const usdcBalance: WalletProvider["usdcBalance"] = (_, __, signal) =>
       new Promise((resolve) => {
-        if (address !== buyer) return resolve(ok(222n));
         if (!control.slow) return resolve(ok(111n));
         answer = resolve;
         signal.addEventListener("abort", () => resolve(refuse("cancelled")));
@@ -292,23 +361,21 @@ describe("a balance that is read slowly", () => {
     return { host, control };
   }
 
-  it("is never shown under another address", async () => {
+  it("is not shown for a wallet that was switched off meanwhile", async () => {
     const { host, control } = await startSlow();
     const old = await host.agent();
     control.slow = true;
     const late = old.call("get_wallet", {});
     await settle();
-    host.table.credential_state = other;
-    await host.ask("invalidate", { profileId: "buyer", reason: "profile_changed" });
+    await host.press({ kind: "disconnect" });
     await settle();
     const fresh = await host.agent();
     control.answer();
     expect(await late).toEqual(refuse("unbound"));
     expect(await fresh.call("get_wallet", {})).toMatchObject({
-      value: { address: seller, balance: "222" },
+      value: { state: "disabled", balance: null },
     });
-    await fresh.call("setup_wallet", {});
-    expect(host.views.at(-1)).toMatchObject({ address: seller, balance: "222" });
+    expect(host.views.at(-1)).toMatchObject({ state: "disabled", balance: null });
   });
 
   it("stays on the page when an agent cancels", async () => {
@@ -325,20 +392,22 @@ describe("a balance that is read slowly", () => {
 });
 
 it("does not look like no wallet while the host is asked", async () => {
-  const host = await startHost({ credential_state: stored }, provider());
-  host.table.credential_state = "never";
-  await host.ask("invalidate", { profileId: "buyer", reason: "locked" });
+  const host = await startHost({ credential_state: "never" });
   const agent = await host.agent();
   expect(await agent.call("get_wallet", {})).toEqual(refuse("storage_unavailable"));
   expect(host.views.at(-1)?.state).toBe("blocked");
 });
 
 it("says which part a deletion has left", async () => {
-  const host = await startHost({ credential_state: stored, erase_credentials: "delete_pending" });
+  const host = await startHost(
+    { credential_state: stored, erase_credentials: "delete_pending" },
+    provider(),
+  );
   await host.press({ kind: "delete" });
   await settle();
   expect(host.views.at(-1)).toMatchObject({ state: "delete_pending", remaining: "credentials" });
   host.table.erase_credentials = {};
+  host.table.credential_state = { active: null, staged: null };
   host.table.remove_bindings = "delete_pending";
   await host.press({ kind: "delete" });
   await settle();
@@ -351,8 +420,11 @@ it("says which part a deletion has left", async () => {
 });
 
 it("finishes a deletion after a restart, when the store names no keys any more", async () => {
-  const host = await startHost({ credential_state: "delete_pending" });
-  expect(host.views.at(-1)?.state).toBe("delete_pending");
+  const host = await startHost(
+    { credential_state: "delete_pending" },
+    { ...partsIn(true), ...provider() },
+  );
+  expect(host.views.at(-1)).toMatchObject({ state: "delete_pending", problem: "delete_pending" });
   host.table.credential_state = { active: null, staged: null };
   expect(await host.press({ kind: "delete" })).toMatchObject({ ok: true });
   await settle();
@@ -387,6 +459,8 @@ describe("damaged keys", () => {
     await settle();
     expect(host.views.at(-1)).toMatchObject({ state: "blocked", areKeysDamaged: true });
     host.table.import_credentials = { staged };
+    const active = { profile: staged, address: buyer };
+    host.onCommit(() => (host.table.credential_state = { active, staged: null }));
     await host.press({ kind: "import" });
     await settle();
     await host.press({ kind: "choose_address", address: buyer });
@@ -403,6 +477,80 @@ describe("damaged keys", () => {
     expect(erased?.payload).toEqual({ profile: profileKey });
     expect(host.views.at(-1)).toMatchObject({ state: "unconfigured", areKeysDamaged: false });
   });
+});
+
+describe("a disconnect", () => {
+  it("is still there after a restart, and is undone only with the address", async () => {
+    const folder = newFolder();
+    const before = await startHost(
+      { credential_state: stored },
+      { ...partsIn(true, folder), ...provider() },
+    );
+    expect(before.views.at(-1)).toMatchObject({ address: buyer, unresolved: [] });
+    expect(await before.press({ kind: "disconnect" })).toMatchObject({
+      result: { state: "disabled" },
+    });
+    await settle();
+    await before.ask("stop", {});
+    await settle();
+
+    const after = await startHost(
+      { credential_state: stored },
+      { ...partsIn(false, folder), ...provider() },
+    );
+    expect(after.views.at(-1)?.state).toBe("disabled");
+    expect(await (await after.agent()).call("buy_forecast", { entry, maxPrice: "1" })).toEqual(
+      refuse("wallet_disabled"),
+    );
+    await after.press({ kind: "reconnect" });
+    await settle();
+    expect(after.views.at(-1)).toMatchObject({ state: "choosing_address" });
+    await after.press({ kind: "choose_address", address: buyer });
+    await settle();
+    // As far as it goes without a proof of the isolation.
+    expect(after.views.at(-1)).toMatchObject({
+      state: "blocked",
+      problem: "isolation_unverified",
+    });
+  });
+
+  it("is preceded by the payments that it does not cancel", async () => {
+    const folder = newFolder();
+    const parts = partsIn(true, folder);
+    const journal = open(join(folder, "journal.sqlite"));
+    await advanceTo(journal, "submitted");
+    journal.close();
+    const host = await startHost({ credential_state: stored }, { ...parts, ...provider() });
+    expect(host.views[0]?.unresolved).toEqual([
+      { entry: formatReference(paidEntry), state: "pending_verification", price: "1000000" },
+    ]);
+  });
+
+  it("says when the payments cannot be read", async () => {
+    const folder = newFolder();
+    const parts = partsIn(true, folder);
+    rmSync(join(folder, "journal.sqlite"));
+    const host = await startHost({ credential_state: stored }, { ...parts, ...provider() });
+    expect(host.views.at(-1)).toMatchObject({
+      state: "blocked",
+      problem: "storage_unavailable",
+      unresolved: null,
+    });
+  });
+});
+
+it("tells the window when a payment is sent and when it is settled", async () => {
+  const file = open(join(newFolder(), "journal.sqlite"));
+  onTestFinished(file.close);
+  const changed = vi.fn();
+  const journal = watchJournal(file, changed);
+  await advanceTo(journal, "awaiting_consent");
+  expect(changed).not.toHaveBeenCalled();
+  const { operationId } = (await reserve(journal)).operation;
+  await journal.advance(operationId, "awaiting_consent", "submitted");
+  expect(changed).toHaveBeenCalledTimes(1);
+  await journal.settle(operationId, paid);
+  expect(changed).toHaveBeenCalledTimes(2);
 });
 
 it("does not use keys that are being deleted", async () => {
@@ -437,7 +585,7 @@ it("does not call an address verified that the project does not have", async () 
   );
   expect(host.views.at(-1)).toMatchObject({
     problem: "not_found",
-    checks: { address: false, policy: true },
+    checks: { address: false, policy: false },
   });
 });
 
@@ -446,22 +594,21 @@ it("purchases resume before the first agent and close at the end", async () => {
   const host = await startHost(
     {},
     {
-      purchases: (context) => ({
-        ...absentParts.purchases(context),
+      wallet: (context) => ({
+        ...partsIn(false).wallet(context),
         resume: async () => void steps.push("resume"),
         disconnected: () => void steps.push("disconnected"),
-        invalidated: () => void steps.push("invalidated"),
         close: () => void steps.push("close"),
       }),
     },
   );
-  expect(steps).toEqual(["invalidated", "resume"]);
+  expect(steps).toEqual(["resume"]);
   (await host.connect()).agentEnd.close();
   await settle();
   await host.ask("invalidate", { profileId: "buyer", reason: "locked" });
   await host.ask("stop", {});
   await settle();
-  expect(steps).toEqual(["invalidated", "resume", "disconnected", "invalidated", "close"]);
+  expect(steps).toEqual(["resume", "disconnected", "close"]);
   expect(host.onEnd).toHaveBeenCalledOnce();
 });
 
@@ -478,10 +625,7 @@ it("an unexpected error says nothing", async () => {
       throw new Error(marker.keySecret);
     },
   });
-  const host = await startHost({}, failing);
-  host.table.credential_state = stored;
-  await host.ask("invalidate", { profileId: "buyer", reason: "locked" });
-  await settle();
+  const host = await startHost({ credential_state: stored }, failing);
   expect(host.views.at(-1)).toMatchObject({ state: "blocked", problem: "internal" });
   expect(JSON.stringify(host.asked)).not.toContain("MARKER");
 });
