@@ -31,4 +31,4 @@ Product code goes into `src/features/<slice>/`, with the same layers inside as i
 8. No silent failures: throw, or report a problem. An error text from the node goes through `withoutCallData`, because
    viem puts the whole request into it.
 
-Run `pnpm validate` before finishing, and `pnpm test:chain` after a change to the queue or its chain adapter.
+Run `pnpm validate` before finishing, and `pnpm test:chain` after a change to the queue, the event reader or a chain adapter.
