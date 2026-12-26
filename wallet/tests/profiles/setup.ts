@@ -2,14 +2,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
-import { mayHaveCharged, ok, refuse, type Result } from "#/contracts/public";
+import { ok, refuse, type Result } from "#/contracts/public";
 import {
   type ApprovalRequest,
   type BoundCaller,
   type ChainReader,
   type CredentialState,
   latestValidBefore,
-  type Operation,
   type PaymentEvidence,
   type PaymentReport,
   type PolicyScope,
@@ -97,8 +96,6 @@ export function setup() {
   const clock = fakes.fakeClock(fakes.snapshot.head.time);
   const vault = fakeVault();
   const agreed = new Map<string, string>();
-  /** The journal has no list yet, see the notes in the specification. */
-  const operationIds = new Set<string>();
   let orders = 0;
   let roundStart = fakes.snapshot.round.start;
 
@@ -214,12 +211,6 @@ export function setup() {
         return world.policies.ok ? ok({ ...fakes.policyScope, profile, address }) : world.policies;
       },
     };
-    const listUnresolved = async (): Promise<Result<readonly Operation[]>> => {
-      const found: Operation[] = [];
-      for (const id of operationIds)
-        found.push(unwrap(await journal.read(id, { installationId, profileId, generation: 0 })));
-      return ok(found.filter(({ state }) => mayHaveCharged(state) && state !== "verified"));
-    };
 
     // The lifecycle stops the coordinator and the purchases, and both ask the lifecycle.
     const parts: {
@@ -265,7 +256,7 @@ export function setup() {
       endSessions: () => {
         world.events.push("end sessions");
       },
-      listUnresolved,
+      listUnresolved: journal.listUnresolved,
       reviewSpending: async (_, span) => {
         world.spans.push(span);
         return world.spending;
@@ -294,14 +285,7 @@ export function setup() {
       },
       chain,
       signer: signing,
-      journal: {
-        ...journal,
-        reserve: async (request) => {
-          const reserved = await journal.reserve(request);
-          if (reserved.ok) operationIds.add(reserved.value.operation.operationId);
-          return reserved;
-        },
-      },
+      journal,
       host,
       currentProfile,
       clock,
