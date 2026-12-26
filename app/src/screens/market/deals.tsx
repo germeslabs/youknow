@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Button } from "@/components/ui/button";
+import { ColumnChart } from "@/components/ui/column-chart";
+import { useIsPhone } from "@/lib/use-is-phone";
 import { cn } from "@/lib/utils";
 import { drawPrice } from "./charts";
 import {
@@ -48,8 +50,10 @@ import {
 } from "./parts";
 import { usePrices } from "./use-market";
 
-/** So many forecasts are listed before "Show all", and so many finished rounds are compared. */
-const [LISTED, COMPARED] = [5, 10];
+/** So many forecasts are listed before "Show all". */
+const LISTED = 5;
+/** So many finished rounds are compared, and so many of them fit on a phone. */
+const [COMPARED, COMPARED_ON_PHONE] = [10, 6];
 
 export function Deals() {
 	const { market, now } = usePage();
@@ -245,6 +249,7 @@ function Finished() {
 	const { market, now, navigation } = usePage();
 	const clockOf = useClock();
 	const accountOf = useAccounts();
+	const isPhone = useIsPhone();
 	const [chosen, setChosen] = useState<string>();
 	const rounds = market.rounds
 		.filter(
@@ -254,10 +259,9 @@ function Finished() {
 				round.deals.length > 0,
 		)
 		.sort((one, other) => one.end - other.end)
-		.slice(-COMPARED);
+		.slice(isPhone ? -COMPARED_ON_PHONE : -COMPARED);
 	const open = rounds.find(({ key }) => key === chosen) ?? rounds.at(-1);
 	if (!open) return null;
-	const highest = Math.max(0.001, ...rounds.map(extraOf));
 	const extra = open.deals.filter(paidExtra).length;
 	const generous = open.entries
 		.filter(({ deals, score }) => deals.length > 0 && isGain(-(score ?? 0)))
@@ -269,29 +273,19 @@ function Finished() {
 			title="Extra paid to buyers, by round"
 			note={`${plural(market.deals.length, "deal")} in ${market.isCut ? "the last " : ""}${plural(traded, "round")}`}
 		>
-			<div className={styles.columns}>
-				{rounds.map((round, i) => (
-					<button
-						key={round.key}
-						type="button"
-						aria-pressed={round === open}
-						aria-label={`Round that ended at ${clockOf(round.end)}: ${amount(extraOf(round))} USDC extra`}
-						onClick={() => setChosen(round.key)}
-						className={cn(i < rounds.length - 6 && wide)}
-					>
-						<b>{signed(extraOf(round))}</b>
-						<span
-							style={{
-								height: Math.max(4, (extraOf(round) / highest) * 170),
-								// Together the bars make one gradient from the first to the last.
-								backgroundSize: `${rounds.length * 100}% 100%`,
-								backgroundPositionX: `${(i / Math.max(1, rounds.length - 1)) * 100}%`,
-							}}
-						/>
-						<small>{clockOf(round.end)}</small>
-					</button>
-				))}
-			</div>
+			<ColumnChart
+				label="Extra paid to buyers, by round"
+				items={rounds.map((round) => ({
+					id: round.key,
+					// Rounding is not a payment, so its bar is as low as that of a zero.
+					value: isGain(extraOf(round)) ? extraOf(round) : 0,
+					valueText: signed(extraOf(round)),
+					label: clockOf(round.end),
+					name: `Round that ended at ${clockOf(round.end)}: ${amount(extraOf(round))} USDC extra`,
+				}))}
+				value={open.key}
+				onValueChange={setChosen}
+			/>
 			<p>
 				<b>Round that ended at {clockOf(open.end)}.</b> {extra} of{" "}
 				{plural(open.deals.length, "forecast")} paid extra.
