@@ -1,7 +1,11 @@
 import type { SqliteDatabase } from "@youknow/shared/db";
+import { withLockTimeout } from "./lock-timeout";
 
 /** A lease that was not renewed for this long is free to take. */
 export const LEASE_MS = 30_000;
+
+/** For writes that are repeated soon anyway. */
+const SHORT_LOCK_TIMEOUT_MS = 250;
 
 /** Takes the lease if it is free. Returns whether `holder` has it now. */
 export function takeLease(db: SqliteDatabase, holder: string, now: number): boolean {
@@ -17,9 +21,11 @@ export function takeLease(db: SqliteDatabase, holder: string, now: number): bool
 
 /** Returns false when another worker has taken the lease. */
 export function renewLease(db: SqliteDatabase, holder: string, now: number): boolean {
-  const result = db
-    .prepare("UPDATE worker_status SET updated_at = ? WHERE name = 'lease' AND holder = ?")
-    .run(now, holder);
+  const result = withLockTimeout(db, SHORT_LOCK_TIMEOUT_MS, () =>
+    db
+      .prepare("UPDATE worker_status SET updated_at = ? WHERE name = 'lease' AND holder = ?")
+      .run(now, holder),
+  );
   return result.changes === 1;
 }
 
@@ -37,8 +43,12 @@ export function releaseLease(db: SqliteDatabase, holder: string): void {
 
 /** Records that a loop has completed a step. */
 export function saveStep(db: SqliteDatabase, loop: string, now: number): void {
-  db.prepare(
-    `INSERT INTO worker_status (name, updated_at) VALUES (?, ?)
-     ON CONFLICT (name) DO UPDATE SET updated_at = excluded.updated_at`,
-  ).run(loop, now);
+  withLockTimeout(db, SHORT_LOCK_TIMEOUT_MS, () =>
+    db
+      .prepare(
+        `INSERT INTO worker_status (name, updated_at) VALUES (?, ?)
+         ON CONFLICT (name) DO UPDATE SET updated_at = excluded.updated_at`,
+      )
+      .run(loop, now),
+  );
 }
