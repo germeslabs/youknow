@@ -2,6 +2,7 @@
 # Usage: snapshot.sh <base commit> <head commit> [patch]
 # Builds a repository with two commits in the current empty folder: `main` is the base, `change` is what to review.
 # Nothing else is there: no later history, no remote and no review comments that would give the answer away.
+# Submodules stay empty, so contracts do not compile here. That is not a fault of the change under review.
 set -euo pipefail
 
 evals=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

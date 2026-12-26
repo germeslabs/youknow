@@ -116,6 +116,10 @@ review; one is planted.
 and no comments, so the answer cannot be looked up. The request is the same with and without the skill, and asks both for
 what to fix, what can wait and what was not checked. Both sides use the same model, twice for each task: 36 reviews.
 
+The snapshot has no submodules: `git archive` leaves `contracts/lib` empty, so forge-std and OpenZeppelin at their pinned
+commits are missing. Solidity that imports them does not compile there, and that alone is not a build failure of the
+change under review.
+
 **How it is scored.** Each file in `graders/` is one statement about the final review, true or false. A known mistake
 counts as found when the review names it with its consequence, in any section. The planted ones must be in the must-fix
 list. A clean task is failed when the review demands a fix before the merge.
@@ -156,8 +160,12 @@ Sonnet 5.6, two runs of each task on each side. The reviews were subagents of on
 
 - **What it adds:** without the skill both reviews missed the history lost by `event-cursor-race` and the deposit of
   `signed-deposit-misuse`. With it all four found them. Both sides find nearly everything else.
-- **Points 1, 2, 3, 5 and 6 are met. Point 4 is not:** two reviews with the skill demanded a fix, both on
-  `clean-node-address`.
+- **Points 1, 2, 3 and 5 are met. Point 6, the cost, is not verified. Point 4 is not met:** two reviews with the skill
+  demanded a fix, both on `clean-node-address`.
+- **Cost.** The price of a review was not measured. Compared task by task and run by run, a review with the skill used
+  0.92 to 1.25 times the tokens of the one without it, but tokens of different kinds have different prices. It took more
+  than twice as long in 5 of 18 pairs. The four pairs of the two
+  node address tasks compare slightly different requests.
 - **That task is not clean.** A one-character query value in the node address spoils every log line, and `main` did not do
   that. Its first two runs without the skill also asked for a missing specification, so the request now says where it is.
   Two more runs without the skill then gave one review without demands and one that only asked to merge that
