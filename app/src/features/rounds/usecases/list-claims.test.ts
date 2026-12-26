@@ -26,13 +26,18 @@ function setup() {
 	);
 	let block = 0;
 	/** What the contract says. Entry 9 has no result yet. */
-	const chain = { isPaid: false };
+	const chain = {
+		isPaid: false,
+		knowsPurchase: true,
+		entry: { seller: alice as string, roundId: 1n },
+	};
 	const multicall = vi.fn(async ({ contracts }) =>
 		contracts.map(
 			({ functionName, args }: { functionName: string; args: bigint[] }) => {
-				if (functionName === "purchaseOf") return chain.isPaid ? 2 : 1;
+				if (functionName === "purchaseOf")
+					return chain.knowsPurchase ? (chain.isPaid ? 2 : 1) : 0;
 				if (functionName === "getEntry")
-					return { payoutClaimed: chain.isPaid, sold: 1n };
+					return { ...chain.entry, payoutClaimed: chain.isPaid };
 				return args[0] === 9n || chain.isPaid
 					? [false, 0n]
 					: [true, 25_040_000n];
@@ -163,6 +168,24 @@ it("never shows paid money as waiting while the event of the payout is on its wa
 		[false, true, "8", "0x4"],
 		[false, true, "7", "0x3"],
 	]);
+});
+
+it("asks to repeat when the node contradicts the stored events", async () => {
+	const behind = { kind: "unavailable", code: "chain.behind" };
+	const buyer = setup();
+	buyer.add("ForecastBought", 2, alice);
+	buyer.chain.knowsPurchase = false;
+	await expect(listClaims(buyer.deps, alice)).rejects.toMatchObject(behind);
+
+	const { deps, add, chain } = setup();
+	add("ForecastCommitted", 1, alice);
+	for (const entry of [
+		{ seller: bob, roundId: 1n },
+		{ seller: alice, roundId: 2n },
+	]) {
+		chain.entry = entry;
+		await expect(listClaims(deps, alice)).rejects.toMatchObject(behind);
+	}
 });
 
 it("goes on with the next page, and asks the node nothing without unpaid claims", async () => {
