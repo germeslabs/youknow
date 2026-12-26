@@ -8,6 +8,7 @@ import {
 } from "#/features/envelopes/usecases/submit-envelope";
 import type { ChainClient } from "#/platform/chain/client";
 import { createNodeCheck } from "#/platform/chain/node-check";
+import { createRateLimit } from "#/platform/http/rate-limit";
 import type { SqliteDatabase } from "#/platform/sqlite/client";
 
 export type ApplicationDeps = {
@@ -31,6 +32,8 @@ export function createApplication(deps: ApplicationDeps) {
 		clock,
 	};
 	return {
+		/** Call it first in every route and MCP tool, except the health check. */
+		checkRate: createRateLimit(clock),
 		submitEnvelope: (input: SubmitEnvelopeInput) =>
 			submitEnvelope(envelopes, input),
 	};

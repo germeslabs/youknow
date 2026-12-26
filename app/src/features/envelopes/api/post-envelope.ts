@@ -6,6 +6,7 @@ import {
 	idSchema,
 	parseBody,
 } from "#/platform/http/parse";
+import type { CheckRate } from "#/platform/http/rate-limit";
 import type { StoredEnvelope } from "../domain/envelope";
 import type { SubmitEnvelopeInput } from "../usecases/submit-envelope";
 
@@ -22,11 +23,16 @@ const bodySchema = z.object({
 });
 
 export async function postEnvelope(
-	submit: (input: SubmitEnvelopeInput) => Promise<StoredEnvelope>,
+	deps: {
+		checkRate: CheckRate;
+		submitEnvelope: (input: SubmitEnvelopeInput) => Promise<StoredEnvelope>;
+	},
 	request: Request,
 ): Promise<Response> {
 	try {
-		const { commitHash } = await submit(await parseBody(request, bodySchema));
+		deps.checkRate(request.headers, "write");
+		const input = await parseBody(request, bodySchema);
+		const { commitHash } = await deps.submitEnvelope(input);
 		return Response.json({ commitHash });
 	} catch (error) {
 		return toErrorResponse(error);

@@ -14,7 +14,11 @@ export function toErrorResponse(error: unknown): Response {
 	if (isAppError(error)) {
 		return Response.json(
 			{ error: { code: error.code, message: error.message } },
-			{ status: statusByKind[error.kind] },
+			{
+				status: statusByKind[error.kind],
+				headers:
+					error.code === "requests.too_many" ? { "Retry-After": "60" } : {},
+			},
 		);
 	}
 	console.error("Unhandled API error", error);
