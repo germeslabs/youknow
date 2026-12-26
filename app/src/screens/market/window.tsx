@@ -103,7 +103,7 @@ export function CardWindow({ mcpAddress }: { mcpAddress: string }) {
 								wrong.
 							</p>
 						)}
-						<ConnectButton card={view.card} className="w-full" isMain={false} />
+						<ConnectButton card={view.card} className="w-full" />
 					</>
 				)}
 			</DialogContent>
