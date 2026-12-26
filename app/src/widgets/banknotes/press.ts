@@ -8,9 +8,10 @@ function missingContext(): never {
 	throw new Error("Canvas unavailable");
 }
 const TAU = Math.PI * 2;
+/* The market gives addresses in lower case and wallets in mixed case: both must print the same drawing. */
 export function hash(text: string) {
 	let h = 2166136261;
-	for (const ch of text) {
+	for (const ch of text.toLowerCase()) {
 		h ^= ch.charCodeAt(0);
 		h = Math.imul(h, 16777619);
 	}
@@ -60,7 +61,20 @@ export function plateFor(o: Mark) {
 					}
 				: { r, a: bend, s: round };
 	});
-	return { n, cell: t.cell, edges, cuts: Array.from({ length: 12 }, next) };
+	const cuts = Array.from({ length: 12 }, next);
+	return { n, cell: t.cell, edges, cuts, small: smallEdges(next) };
+}
+/* On a phone the fine bands would merge, so there is one. The address picks its hole, the depth and the shape of its
+   petals in steps that are wide enough to see. */
+function smallEdges(next: () => number) {
+	const pick = (steps: readonly number[]) =>
+		steps[Math.floor(next() * steps.length)] ?? 0;
+	const hole = pick([0.18, 0.32, 0.46]),
+		depth = pick([0.03, 0.06, 0.09]);
+	return [
+		{ r: hole, a: 0, s: 0 },
+		{ r: 0.985 - depth, a: depth, s: pick([0, 0.8]) },
+	];
 }
 /* A closed lattice between two edges: m sine curves, evenly spaced, that touch both edges. */
 export function lattice(c: Ctx, lo: Radius, hi: Radius, w: number, m: number) {
@@ -111,12 +125,7 @@ export function printRosette(
 	g.addColorStop(0.88, inks[1]);
 	c.strokeStyle = c.fillStyle = g;
 	c.lineJoin = "round";
-	const edges = small
-		? [
-				{ r: 0.3, a: 0, s: 0 },
-				{ r: 0.93, a: 0.055, s: 0.4 },
-			]
-		: p.edges;
+	const edges = small ? p.small : p.edges;
 	const at =
 		(i: number, d = 0) =>
 		(th: number) => {

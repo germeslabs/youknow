@@ -34,9 +34,15 @@ it("keeps calls out of sealed notes and supports two readable calls without canv
 	expect(sealed().textContent).toContain("Sealed");
 	expect(sealed().innerHTML).not.toMatch(/ETH|SOL|71%|62%/);
 	expect(screen.queryByRole("slider")).toBeNull();
+	expect(sealed().textContent).toContain("+7.52");
 	click("Open forecast");
+	const slider = screen.getByRole("slider", { name: "ETH confidence" });
+	expect([slider.getAttribute("min"), slider.getAttribute("max")]).toEqual([
+		"50",
+		"80",
+	]);
 	const eth = within(screen.getByRole("figure", { name: "ETH will rise" }));
-	fireEvent.change(screen.getByRole("slider", { name: "ETH confidence" }), {
+	fireEvent.change(slider, {
 		target: { value: 65 },
 	});
 	expect(eth.getByText("65%")).toBeTruthy();
