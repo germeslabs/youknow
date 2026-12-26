@@ -6,8 +6,32 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[lib]
+name = "youknow_wallet_desktop"
+
+[[bin]]
+name = "youknow-wallet"
+path = "src/main.rs"
+
+[features]
+# Shows a state of `desktop/fixtures/views.json` instead of the real one. Never in a build for users.
+simulation = []
+
 [lints]
 workspace = true
 
+[build-dependencies]
+tauri-build = "2.8"
+
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tauri = "2.13"
+tauri-plugin-single-instance = "2.5"
+tempfile.workspace = true
+thiserror.workspace = true
+tokio-util = "0.7"
 youknow-wallet-ipc = { path = "../crates/ipc" }
+
+[dev-dependencies]
+tauri = { version = "2.13", features = ["test"] }
