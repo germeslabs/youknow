@@ -78,6 +78,7 @@ The court market is a separate contract with its own [command-line script](contr
 | --- | --- |
 | `app/` | Next.js app |
 | `worker/` | Background worker, a separate Node.js application |
+| [`wallet/`](wallet/) | Package layout for local wallet setup and MCP access |
 | `contracts/` | Smart contracts (Foundry) |
 | `shared/` | Code and data used by the other parts: ABIs, addresses, database tables, common functions |
 | `deploy/` | Docker image of the site, Compose file and server setup |

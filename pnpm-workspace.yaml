@@ -1,6 +1,7 @@
 packages:
   - app
   - shared
+  - wallet
   - worker
 
 onlyBuiltDependencies:
