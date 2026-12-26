@@ -86,7 +86,9 @@ The codes `payments.sold_out`, `payments.too_late` and `payments.no_forecast` ar
 backend. Its specification names only the reasons.
 
 "Nothing was charged" is shown only when the payment was refused or is `failed`. While it is `queued` or `sent`, the page
-says that it is still on its way.
+says that it is still on its way. The site subtracts the payments it knows in this browser from the balance it shows and
+checks, and offers no second purchase of the same forecast. The backend checks only the balance on chain, so of two
+payments above it one ends as `failed`.
 
 **Opening.** From the start of the round the buyer signs the text of `POST /api/entries/{entry}/open` (`b9`). The answer
 is kept only in the memory of the page: not in the address, in storage or in a log. After a reload the person signs again.
@@ -153,8 +155,9 @@ landing.
 5. The steps are the same as in buying: check, sign, wait. The check says that the forecast can't be changed or
    cancelled. What was signed is what goes on sale: while it is `queued` or `sent`, `/make` shows that forecast and offers
    no second one, also after the window is closed. This needs the `paymentId` in this browser; elsewhere item 9 applies.
-   A wallet sells one forecast a round.
-6. Forecasts close 60 seconds before the start. A wallet that already has an entry in this round goes to its page.
+   Disconnecting the wallet does not stop it: the same wallet finds it again. A wallet sells one forecast a round.
+6. Forecasts close 60 seconds before the start. A wallet that already has an entry in this round goes to its page. Check
+   it again after the wallet is connected on the last step and before asking for a signature.
 7. While the round is on sale the seller sees copies sold, not who bought.
 8. The server never returns an envelope to a seller. The browser keeps it in local storage under its `commitHash`, and the
    page of the forecast shows the answers from there (`s4`). In another browser it says that the answers are in the
