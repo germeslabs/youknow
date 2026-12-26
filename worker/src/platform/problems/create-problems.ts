@@ -1,11 +1,14 @@
 import type { SqliteDatabase } from "@youknow/shared/db";
 import type { Logger } from "#/platform/logging/logger";
+import { withLockTimeout } from "#/platform/sqlite/lock-timeout";
 
 /**
  * A problem that nobody has reported for this long is over. Its cause may be gone without anyone noticing: a person has
  * settled the round, or the worker was restarted. Longer than any pause between two attempts of the same thing.
  */
 const FORGOTTEN_AFTER_MS = 15 * 60_000;
+/** The whole worker stands still while it waits for a locked database, the log has the problem anyway. */
+const LOCK_TIMEOUT_MS = 250;
 
 /**
  * What the worker cannot solve alone. Every open problem is a row in `worker_problems`, from which the site tells the
@@ -43,8 +46,9 @@ export function createProblems(deps: { db: SqliteDatabase; logger: Logger; now: 
     else reportedAt.delete(key);
     try {
       if ((isStored.get(code, subject) !== undefined) === isOpen) return;
-      if (isOpen) open.run(code, subject, now());
-      else resolve.run(now(), code, subject);
+      withLockTimeout(db, LOCK_TIMEOUT_MS, () =>
+        isOpen ? open.run(code, subject, now()) : resolve.run(now(), code, subject),
+      );
     } catch (error) {
       // The work itself must go on. The log below still has the problem, and the next report tries again.
       logger.error({ err: error, problem: code, subject }, "could not store a problem");

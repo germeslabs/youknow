@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
@@ -87,4 +90,28 @@ it("still logs a problem that cannot be stored, and does not throw", () => {
   problems.report("gas_empty", "0xaa");
   expect(lines[0]).toContain("could not store a problem");
   expect(lines[1]).toContain('"problem"');
+});
+
+it("does not hold up the worker while another process keeps the database locked", () => {
+  const folder = mkdtempSync(join(tmpdir(), "youknow-problems-"));
+  const path = join(folder, "app.sqlite");
+  db.close();
+  db = openDatabase(path);
+  const other = openDatabase(path);
+  try {
+    const problems = start();
+    other.exec("BEGIN IMMEDIATE");
+    const from = performance.now();
+    problems.set("rpc_behind", "0xaa", true);
+    // The usual wait is 5 seconds.
+    expect(performance.now() - from).toBeLessThan(2_000);
+    other.exec("ROLLBACK");
+    expect(openCodes()).toEqual([]);
+    problems.set("rpc_behind", "0xaa", true);
+    expect(openCodes()).toEqual(["rpc_behind"]);
+  } finally {
+    other.close();
+    db.close();
+    rmSync(folder, { recursive: true });
+  }
 });

@@ -2,7 +2,7 @@ import type { Deployment } from "@youknow/shared";
 import { beforeEach, expect, it } from "vitest";
 import type { Round } from "#/platform/chain/read-rounds";
 import type { PriceEvidence } from "../ports/price-evidence";
-import { createVoidCheck } from "./create-void-check";
+import { createVoidCheck, type VoidCheck } from "./create-void-check";
 
 const deployment = { market: `0x${"a".repeat(40)}` } as Deployment;
 const round = {
@@ -48,17 +48,70 @@ const create = () =>
   });
 const isHopeless = () => create().isHopeless(deployment, round, { number: 1n, time: 30_000n });
 
-it("is sure when a price does not exist or came too late", async () => {
-  evidence.end = { kind: "none" };
-  expect(await isHopeless()).toBe(true);
+/** Checks once a minute, like the worker, and returns the minutes at which it was sure. */
+async function sureAt(check: VoidCheck, minutes: number[]): Promise<number[]> {
+  const sure: number[] = [];
+  for (const minute of minutes) {
+    const block = { number: 1n, time: 30_000n + BigInt(minute * 60) };
+    if (await check.isHopeless(deployment, round, block)) sure.push(minute);
+  }
+  return sure;
+}
+const minutes = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => from + index);
+
+it("is sure when a price came too late", async () => {
   evidence.end = { kind: "late" };
   expect(await isHopeless()).toBe(true);
+});
+
+it("is sure that a price does not exist only after half an hour without it", async () => {
+  evidence.end = { kind: "none" };
+  expect(await sureAt(create(), minutes(0, 31))).toEqual([30, 31]);
+});
+
+it.each<PriceEvidence>([{ kind: "unknown" }, { kind: "unclear" }, found])(
+  "starts the half hour again after the answer $kind",
+  async (answer) => {
+    const check = create();
+    evidence.end = { kind: "none" };
+    expect(await sureAt(check, minutes(0, 29))).toEqual([]);
+    evidence.end = answer;
+    expect(await sureAt(check, [30])).toEqual([]);
+    evidence.end = { kind: "none" };
+    expect(await sureAt(check, minutes(31, 61))).toEqual([61]);
+  },
+);
+
+it("does not count a long pause of the worker as half an hour without the price", async () => {
+  evidence.end = { kind: "none" };
+  expect(await sureAt(create(), [0, ...minutes(29, 60)])).toEqual([59, 60]);
+  // Rare checks because of many overdue rounds do count, but not too few of them.
+  const every = (step: number) => minutes(0, 12).map((index) => index * step);
+  expect((await sureAt(create(), every(10)))[0]).toBe(90);
+  expect(await sureAt(create(), every(11))).toEqual([]);
+});
+
+it("forgets the missing price of a round that was closed", async () => {
+  const check = create();
+  evidence.end = { kind: "none" };
+  await sureAt(check, minutes(0, 29));
+  check.forget(deployment, round);
+  expect(await sureAt(check, minutes(30, 60))).toEqual([60]);
+});
+
+it("starts again when a reorganization has moved the round", async () => {
+  const check = create();
+  evidence.end = { kind: "none" };
+  await sureAt(check, minutes(0, 40));
+  const moved = { ...round, end: 2_001n };
+  expect(await check.isHopeless(deployment, moved, { number: 1n, time: 32_460n })).toBe(false);
 });
 
 it("does not believe that a price is missing when it was stored before", async () => {
   evidence.start = { kind: "none" };
   stored.add("start");
-  expect(await isHopeless()).toBe(false);
+  expect(await sureAt(create(), minutes(0, 40))).toEqual([]);
 });
 
 it("tries the stored prices when the server says now that one of them came too late", async () => {
@@ -93,7 +146,7 @@ it("reports doubts and does not void because of an outage", async () => {
   expect(problems.size).toBe(0);
 });
 
-it.each(["BadOraclePrice", "ExpoMismatch", "PriceFeedNotFoundWithinRange"])(
+it.each(["BadOraclePrice", "ExpoMismatch"])(
   "is sure when the contract refuses the right prices with %s",
   async (name) => {
     error = name;
@@ -101,14 +154,18 @@ it.each(["BadOraclePrice", "ExpoMismatch", "PriceFeedNotFoundWithinRange"])(
   },
 );
 
-it.each(["BadOracleData", "InsufficientFee", "WrongFee", "RoundNotOpen", "0x12345678"])(
-  "leaves %s to a person",
-  async (name) => {
-    error = name;
-    expect(await isHopeless()).toBe(false);
-    expect(saved).toEqual([]);
-  },
-);
+it.each([
+  "PriceFeedNotFoundWithinRange",
+  "BadOracleData",
+  "InsufficientFee",
+  "WrongFee",
+  "RoundNotOpen",
+  "0x12345678",
+])("leaves %s to a person", async (name) => {
+  error = name;
+  expect(await isHopeless()).toBe(false);
+  expect(saved).toEqual([]);
+});
 
 it("stores new prices that the contract accepts, so that the round is settled", async () => {
   expect(await isHopeless()).toBe(false);
