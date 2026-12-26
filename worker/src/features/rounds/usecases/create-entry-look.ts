@@ -14,8 +14,9 @@ export type EntryLook = {
    * Every unfinished entry whose round is settled or voided at this block. Empty during a pause. Reads once for the same
    * `block` object, which lives for one step. A block with the same number in a later step can be another one, because a
    * chain reorganization may have replaced it and opened a settled round again.
+   * The watch uses onRead to distinguish a confirmed absence from a failed read in this step.
    */
-  look: (block: Block) => Promise<ClosedEntry[]>;
+  look: (block: Block, onRead?: (deployment: Deployment) => void) => Promise<ClosedEntry[]>;
   /**
    * This entry needs nothing more. Say so after every look: when it has been true for 5 minutes, the entry is not read
    * again until a restart. A chain reorganization can undo a new payout.
@@ -31,12 +32,10 @@ export function createEntryLook(deps: {
   deployments: Deployment[];
   /** Called when one market fails and the work goes on with the others. */
   onError: (error: unknown, subject: string) => void;
-  /** Called for each market that was read, but not for one that failed: what is missing in its entries is really gone. */
-  onRead?: (deployment: Deployment) => void;
   /** Milliseconds since 1970. Only for the pause. */
   now: () => number;
 }): EntryLook {
-  const { reader, deployments, onError, onRead, now } = deps;
+  const { reader, deployments, onError, now } = deps;
   /** What does not change any more, not even in a chain reorganization. */
   const closed = new Map<Deployment, { rounds: Map<bigint, Round>; finished: Set<bigint> }>();
   /** What `finish` was called for since the last look. */
@@ -71,7 +70,6 @@ export function createEntryLook(deps: {
         known.rounds.set(round.id, round);
       }
     }
-    onRead?.(deployment);
     return entries.flatMap((entry) => {
       const round = closedNow.get(entry.roundId);
       if (round) return [{ deployment, entry, round }];
@@ -82,7 +80,7 @@ export function createEntryLook(deps: {
   }
 
   return {
-    look: async (block) => {
+    look: async (block, onRead) => {
       if (last?.block === block) return last.found;
       if (last && isIdle && now() - last.at < PAUSE_MS) return [];
 
@@ -96,20 +94,24 @@ export function createEntryLook(deps: {
       }
       finishing.clear();
 
+      // Discovery can add markets while these requests are pending. Only count the ones we actually asked.
+      const markets = [...deployments];
       const results = await Promise.allSettled(
-        deployments.map((deployment) => lookAt(deployment, block)),
+        markets.map((deployment) => lookAt(deployment, block)),
       );
       const found: ClosedEntry[] = [];
       const errors: unknown[] = [];
       for (const [index, result] of results.entries()) {
+        const deployment = markets[index];
         if (result.status === "fulfilled") {
+          if (deployment) onRead?.(deployment);
           found.push(...result.value);
           continue;
         }
         errors.push(result.reason);
-        onError(result.reason, deployments[index]?.market ?? "");
+        onError(result.reason, deployment?.market ?? "");
       }
-      if (errors.length > 0 && errors.length === deployments.length) {
+      if (errors.length > 0 && errors.length === markets.length) {
         throw new AggregateError(errors, "The entries of no market could be read");
       }
       last = { found, block, at: now() };
