@@ -30,8 +30,7 @@ import type {
   PurchaseSnapshot,
   UncheckedForecast,
 } from "#/contracts/service";
-
-type Hex = `0x${string}`;
+import { type Hex, isSameHex, toLower } from "./hex";
 
 /** The first release signs only here, whatever a list of deployments may hold later. */
 const BASE_SEPOLIA = 84_532;
@@ -55,8 +54,6 @@ export type OpeningRefusal = { code: ErrorCode; field: string };
 type Inspected<Value> = { value: Value } | { refusal: OpeningRefusal };
 
 const no = (code: ErrorCode, field: string) => ({ refusal: { code, field } });
-const toLower = (text: string) => text.toLowerCase() as Hex;
-const isSameHex = (one: string, other: string) => toLower(one) === toLower(other);
 const toResult = <Value>(outcome: Inspected<Value>): Result<Value> =>
   "value" in outcome ? ok(outcome.value) : refuse(outcome.refusal.code);
 

@@ -167,3 +167,16 @@ it("stops when the caller has cancelled", async () => {
   });
   expect(market.fetch).not.toHaveBeenCalled();
 });
+
+it("gives up on a market that never answers", async () => {
+  const fetch = vi.fn(
+    (_: string | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      }),
+  );
+  const market = createForecastCalls({ fetch, timeoutMs: 20, sleep: async () => {} });
+  expect(await market.challengeForecast(ask, signal)).toMatchObject({
+    error: { code: "market_unavailable" },
+  });
+});

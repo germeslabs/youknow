@@ -47,10 +47,12 @@ function readRefusal(content: unknown, codes: Codes) {
  */
 export async function callMarket(
   tool: { name: string; args: Record<string, unknown>; codes: Codes },
-  signal: AbortSignal,
+  cancelled: AbortSignal,
   { fetch: send = globalThis.fetch, timeoutMs: timeout = CALL_TIMEOUT_MS }: MarketOptions,
 ): Promise<Result<unknown>> {
-  if (signal.aborted) return refuse("cancelled");
+  if (cancelled.aborted) return refuse("cancelled");
+  // One limit for connecting and calling together.
+  const signal = AbortSignal.any([cancelled, AbortSignal.timeout(timeout)]);
   const { fetch, failure } = restrictFetch(send, signal);
   const client = new Client(
     { name: "youknow-wallet", version: "0.0.0" },
@@ -67,7 +69,7 @@ export async function callMarket(
     );
     return answer.isError ? readRefusal(answer.content, tool.codes) : ok(answer.structuredContent);
   } catch {
-    if (signal.aborted) return refuse("cancelled");
+    if (cancelled.aborted) return refuse("cancelled");
     return { ok: false, error: failure() ?? refuse("market_unavailable").error };
   } finally {
     await client.close().catch(() => {});
