@@ -901,6 +901,12 @@ fn asks_the_program_for_its_version() {
     program(&home.path("programs/codex"), "exit 1");
     assert_eq!(find(Client::Codex, &locations).unwrap().version, None);
 
+    // One that says nothing and leaves a process behind, which keeps the pipe open.
+    program(&home.path("programs/codex"), "/bin/sleep 20 &");
+    let start = std::time::Instant::now();
+    assert_eq!(find(Client::Codex, &locations).unwrap().version, None);
+    assert!(start.elapsed() < Duration::from_secs(10));
+
     // A fresh Codex has no folder yet.
     fs::remove_dir(home.path(".codex")).unwrap();
     home.register(Client::Codex, &launch, &[]).unwrap();

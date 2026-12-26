@@ -4,6 +4,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -231,12 +232,19 @@ fn read_version(program: &Path, locations: &Locations) -> Option<Version> {
         let _ = child.wait();
         return None;
     }
-    let mut output = Vec::new();
-    // Not to the end: a process that the client left behind can hold the pipe open.
-    let mut buffer = [0; 256];
-    let read = child.stdout.take()?.read(&mut buffer).ok()?;
-    output.extend_from_slice(&buffer[..read]);
-    Version::parse(&String::from_utf8_lossy(&output))
+    // A process that the client left behind can hold the pipe open. So this does not read to the end, and if there is nothing
+    // to read, only the thread waits for that process.
+    let mut stdout = child.stdout.take()?;
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let mut buffer = [0; 256];
+        let read = stdout.read(&mut buffer).unwrap_or(0);
+        let _ = sender.send(String::from_utf8_lossy(&buffer[..read]).into_owned());
+    });
+    let output = receiver
+        .recv_timeout(LIMIT.saturating_sub(start.elapsed()))
+        .ok()?;
+    Version::parse(&output)
 }
 
 #[cfg(test)]
