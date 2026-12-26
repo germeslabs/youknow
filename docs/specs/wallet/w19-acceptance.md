@@ -98,6 +98,25 @@ The site is away for some seconds after a merge into `main`, and a session that 
 The test repeats such a session once and counts it in `marketUnavailable`. It was added after a run on 27 December in which two
 reads failed and all later ones passed, 2.5 minutes after the checks of a merge.
 
+### Windows 11 desktop check with a local stand-in, 27 December 2026
+
+On Windows 11 x64 (build 26300), the SHA-256 of `youknow-wallet-0.0.9-win32-x64.exe` from
+[run 52008845221](https://github.com/germeslabs/youknow/actions/runs/52008845221) matched its manifest
+(`f051c5355e09d046476becf9a3ebac947f7abc37448768842cef5bd5351a05c7`). The programs ran from the unpacked
+installer in temporary profiles. The manifest lists Node 26.15.1 and Coinbase CLI 2.0.182.
+
+Codex 0.180.0 (`codex exec`, default permissions) and Claude Code 2.1.358 (`claude -p`, YouKnow tools allowed)
+used the local model stand-in and the live market. Each client passed both checks.
+
+- Without a profile, the launcher offered only the three public reads. Both clients read the rules, listed closed
+  rounds and retrieved the same round they selected from that list (round 66).
+- With a profile, each client also saw `setup_wallet`. In one session it returned `unconfigured`, the app stopped,
+  a read still returned 50 closed rounds and setup returned `service_unavailable`. After restarting the app, setup
+  returned `unconfigured` again in that session. The test registrations were removed.
+
+This run did not cover installation or uninstallation, window focus, a human conversation with a real model, or
+the combined build. The manual Windows checks below remain open.
+
 ### A slow start hides the tools
 
 Neither client waits long for a local server. Codex 0.180.0 asks its model about one second after it has started the server:
