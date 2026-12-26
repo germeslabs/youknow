@@ -58,8 +58,9 @@ shorter ones of its own, such as `/app` and `/connect`.
 **The landing.** Its only action is a button "Connect your agent". It opens a window with the agents to choose from and the
 text that connects each of them: a command, a setting or the address of [the MCP server](mcp.md). The window has no other
 steps and asks for nothing. The header repeats the button only while no other one is on the screen. The page shows one
-invented forecast, and its amounts are counted with the function that scores like the contract. It links to no page that
-does not exist yet.
+invented forecast, and its amounts are counted with the function that scores like the contract. A slider sets how sure its
+seller is, from 51 to 80%, and shows what the seller earns when all three calls are right and pays when all three are wrong.
+It links to no page that does not exist yet.
 
 **Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
 `/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The
@@ -243,9 +244,9 @@ To make this cheap later, read the coins from the round from the start and never
 
 The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
 
-The landing is loud: a very large note, a fan of notes, big type. Inside the app the same note is quieter: one note on a
-page, thin guilloche borders, white cards, and no coloured pages. Every page is 1200 pixels wide at most, with the same left
-edge, so nothing jumps between pages.
+The landing is loud: a very large note, a rosette that grows with the seller's risk, big type. Inside the app the same
+note is quieter: one note on a page, thin guilloche borders, white cards, and no coloured pages. Every page is 1200 pixels
+wide at most, with the same left edge, so nothing jumps between pages.
 
 | Name | Value | Use |
 | --- | --- | --- |

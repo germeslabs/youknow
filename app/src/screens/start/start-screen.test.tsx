@@ -51,14 +51,25 @@ it("says in text who pays and how much, as the contract counts it", () => {
 	screen.getByText("If all three calls are wrong, the buyer gets 12.52 USDC", {
 		exact: false,
 	});
-	const refunds = document.querySelector("#refunds ol");
-	expect(
-		[...(refunds?.children ?? [])].map((slip) => slip.textContent),
-	).toEqual([
-		"60% confidence:7.48 USDC",
-		"70% confidence:9.82 USDC",
-		"80% confidence:12.52 USDC",
-	]);
+});
+
+it("shows what a seller earns and pays at every confidence, as the contract counts it", () => {
+	render(<StartScreen mcpAddress={mcp} />);
+	const slider = screen.getByRole("slider", { name: "How sure the seller is" });
+	const section = document.querySelector("#refunds");
+	const shown = () => [
+		slider.getAttribute("aria-valuetext"),
+		...[...(section?.querySelectorAll("dd") ?? [])].map((dd) => dd.textContent),
+	];
+	const size = () =>
+		Number(section?.innerHTML.match(/width: ([\d.]+)%/)?.[1] ?? Number.NaN);
+	expect(shown()).toEqual(["80% sure", "4.28 USDC", "7.52 USDC"]);
+	expect(size()).toBe(100);
+	fireEvent.change(slider, { target: { value: "9" } });
+	expect(shown()).toEqual(["60% sure", "2.12 USDC", "2.48 USDC"]);
+	expect(size()).toBeCloseTo(100 * Math.sqrt(2.48 / 7.52), 3);
+	fireEvent.change(slider, { target: { value: "0" } });
+	expect(shown()).toEqual(["51% sure", "0.68 USDC", "0.68 USDC"]);
 });
 
 it("leads only to its own sections and to connecting an agent", () => {

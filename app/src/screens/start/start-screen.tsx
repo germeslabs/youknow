@@ -6,10 +6,10 @@ import { Code } from "@/components/ui/code";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
-import { example, refunds } from "./example";
+import { example, stakes } from "./example";
 import { Figure, Ribbon } from "./figures";
 import { HeroNote } from "./hero-note";
-import { RefundFan } from "./refund-fan";
+import { StakeSlider } from "./stake-slider";
 import { StartHeader } from "./start-header";
 
 const width =
@@ -142,10 +142,7 @@ export function StartScreen({
 			</section>
 
 			<section id="refunds" className={cn(width, section)}>
-				<SectionTitle title="The more confident the seller, the more they pay">
-					The buyer paid {example.price} USDC. All three calls were wrong.
-				</SectionTitle>
-				<RefundFan refunds={refunds} />
+				<StakeSlider price={example.price} stakes={stakes} />
 			</section>
 
 			<section
