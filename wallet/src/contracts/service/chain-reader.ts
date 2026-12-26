@@ -36,6 +36,40 @@ export type ChainReader = {
   usdcBalance: (address: Hex) => Promise<Result<bigint>>;
   /** Whether USDC has already used this authorization. */
   isNonceUsed: (owner: Hex, nonce: Hex) => Promise<Result<boolean>>;
+  /**
+   * What became of one payment. `latest` confirms a purchase quickly. Only `safe`, which can be some minutes behind, may
+   * free a reservation or prove a conflict. A failed read is `chain_unavailable`, never "not used".
+   */
+  paymentEvidence: (
+    question: PaymentQuestion,
+    at: "latest" | "safe",
+  ) => Promise<Result<PaymentEvidence>>;
+};
+
+export type PaymentQuestion = { entry: Reference; buyer: Hex; nonce: Hex };
+
+/** Facts only. The journal knows the price and the deadlines and draws the conclusion. */
+export type PaymentEvidence = PaymentQuestion & {
+  usdc: Hex;
+  head: ChainHead;
+  /** The block is not above the safe one, so a reorganization is not expected to remove it. */
+  isSafe: boolean;
+  authorization:
+    | { state: "unused" }
+    /** USDC says used, but the event was not found. This is not a proof of a payment. */
+    | { state: "used_without_event" }
+    | { state: "transferred"; txHash: Hex; to: Hex; amount: bigint }
+    | { state: "cancelled"; txHash: Hex };
+  /** What the entry with this id says in the same block. After a reorganization it can be another forecast. */
+  recorded: { seller: Hex; commitHash: Hex } | undefined;
+  /** Whether the market has taken this payment into its books. */
+  isAccounted: boolean;
+  purchase:
+    | { state: "not_bought" }
+    | { state: "bought_without_event" }
+    | { state: "bought"; txHash: Hex };
+  /** The transaction that returned a payment made outside the market. */
+  returnedIn: Hex | undefined;
 };
 
 export type PurchaseQuestion = { entry: Reference; buyer: Hex; nonce?: Hex };

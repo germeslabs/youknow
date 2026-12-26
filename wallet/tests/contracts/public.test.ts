@@ -6,6 +6,7 @@ import {
   formatReference,
   holdsReservation,
   mayHaveCharged,
+  ok,
   parseReference,
   publicTools,
   purchaseMoves,
@@ -15,13 +16,7 @@ import {
   toolContracts,
   walletTools,
 } from "#/contracts/public";
-import {
-  fakeApprovalService,
-  fakeSecretStore,
-  marker,
-  policyScope,
-  profileKey,
-} from "../support/fakes";
+import { buyer, connectionId, fakeNativeHost, policyScope, profileKey } from "../support/fakes";
 import type { ApprovalRequest, CheckedOpening } from "#/contracts/service";
 
 describe("tools", () => {
@@ -85,55 +80,55 @@ it("tells the model only texts from our own list", () => {
   });
 });
 
-describe("the stand-ins keep the promises of the interfaces", () => {
-  it("a read never gets the Wallet Secret, and a locked store gives nothing", async () => {
-    const store = fakeSecretStore();
-    await store.stage(profileKey, marker);
-    expect(await store.withSecrets(profileKey, "read_account", async () => 1)).toEqual(
-      refuse("wallet_not_configured"),
-    );
-    await store.commit(profileKey);
-    expect(
-      await store.withSecrets(profileKey, "read_account", async (lent) => Object.keys(lent)),
-    ).toEqual({
-      ok: true,
-      value: ["keyId", "keySecret"],
-    });
-    store.lock(true);
-    expect(await store.withSecrets(profileKey, "sign", async () => 1)).toEqual(
-      refuse("wallet_locked"),
-    );
+describe("the stand-in for the native host keeps the promises of the interface", () => {
+  const caller = { connectionId, client: "codex", profile: profileKey } as const;
+  const request: ApprovalRequest<"open"> = {
+    requestId: "request-1",
+    caller,
+    policyRevision: policyScope.revision,
+    deadline: 100n,
+    action: { kind: "open", opening: { message: "youknow open" } as unknown as CheckedOpening },
+  };
+  const sign = { kind: "sign", request } as const;
+  const { signal } = new AbortController();
+
+  it("one approval opens one signing connection", async () => {
+    const host = fakeNativeHost();
+    expect(await host.requestApproval(request, signal)).toEqual(ok({ expiresAt: 100n }));
+    expect((await host.openCdp(sign)).ok).toBe(true);
+    expect(await host.openCdp(sign)).toEqual(refuse("cancelled"));
+    expect(host.opened).toEqual(["sign"]);
   });
 
-  it("an approval works once, and not for another generation, policy or time", async () => {
-    const caller = { connectionId: "connection-1", client: "codex", profile: profileKey } as const;
-    const opening = { message: "youknow open" } as unknown as CheckedOpening;
-    const request: ApprovalRequest<"open"> = {
-      requestId: "request-1",
-      caller,
-      policyRevision: policyScope.revision,
-      deadline: 100n,
-      action: { kind: "open", opening },
-    };
-    const now = { time: 100n, caller, policyRevision: policyScope.revision };
-    const attempts = [
-      { now, codes: [undefined, "cancelled"] },
-      { now: { ...now, time: 101n }, codes: ["consent_expired", "cancelled"] },
-      { now: { ...now, policyRevision: "policy-2" }, codes: ["cancelled"] },
-      {
-        now: { ...now, caller: { ...caller, profile: { ...profileKey, generation: 2 } } },
-        codes: ["cancelled"],
-      },
-    ];
-    for (const attempt of attempts) {
-      const service = fakeApprovalService();
-      const approval = await service.ask(request, new AbortController().signal);
-      if (!approval.ok) throw new Error(approval.error.code);
-      const codes = attempt.codes.map(() => {
-        const used = service.consume(approval.value, attempt.now);
-        return used.ok ? undefined : used.error.code;
-      });
-      expect(codes).toEqual(attempt.codes);
-    }
+  it("another request than the approved one signs nothing, and the approval is gone", async () => {
+    const host = fakeNativeHost();
+    await host.requestApproval(request, signal);
+    const changed = { ...request, policyRevision: "policy-2" };
+    expect(await host.openCdp({ kind: "sign", request: changed })).toEqual(refuse("cancelled"));
+    expect(await host.openCdp(sign)).toEqual(refuse("cancelled"));
+  });
+
+  it("a lock between the approval and the signature stops it, also after the unlock", async () => {
+    const host = fakeNativeHost();
+    expect(await host.requestApproval(request, signal)).toEqual(ok({ expiresAt: 100n }));
+    host.lock(true);
+    expect(await host.openCdp(sign)).toEqual(refuse("wallet_locked"));
+    host.lock(false);
+    expect(await host.openCdp(sign)).toEqual(refuse("cancelled"));
+    expect(host.opened).toEqual([]);
+  });
+
+  it("a staged set becomes active only with its own generation", async () => {
+    const host = fakeNativeHost();
+    const staged = await host.importCredentials("buyer");
+    if (!staged.ok) throw new Error(staged.error.code);
+    expect(await host.commitCredentials({ ...staged.value, generation: 9 }, buyer)).toEqual(
+      refuse("unbound"),
+    );
+    await host.commitCredentials(staged.value, buyer);
+    expect(await host.credentialState("buyer")).toEqual({
+      ok: true,
+      value: { active: { profile: staged.value, address: buyer }, staged: undefined },
+    });
   });
 });

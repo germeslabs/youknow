@@ -7,34 +7,33 @@ import {
   parseReference,
   type PurchaseState,
   refuse,
-  type Result,
   type ToolOutput,
 } from "#/contracts/public";
 import type {
-  Approval,
   ApprovalRequest,
-  ApprovalService,
   BoundCaller,
-  BuyerSecrets,
+  CdpConnection,
   ChainReader,
   CheckedOrder,
   Clock,
+  Listing,
   MarketService,
+  NativeHost,
   Operation,
   OperationStore,
   OrderValidator,
-  PlatformGuard,
+  PaymentEvidence,
   PolicyScope,
   PolicyVerifier,
   Profile,
   ProfileKey,
   PurchaseSnapshot,
   Quote,
-  SecretStore,
+  Settlement,
   WalletProvider,
   WalletService,
 } from "#/contracts/service";
-import { latestValidBefore, submitBefore } from "#/contracts/service";
+import { canSubmit, latestValidBefore, submitBefore } from "#/contracts/service";
 
 /** Deterministic stand-ins for every interface of the service. They know no key, no network and no real signature. */
 
@@ -45,13 +44,14 @@ export const seller = `0x${"5e".repeat(20)}` as const;
 export const entry = `84532/${market}/7`;
 export const round = `84532/${market}/3`;
 
-/** Text that must never be seen outside the fake store. */
+/** Text that no TypeScript program of ours may ever see. */
 export const marker = {
   keyId: "MARKER-KEY-ID",
   keySecret: "MARKER-KEY-SECRET",
   walletSecret: "MARKER-WALLET-SECRET",
 };
 
+export const connectionId = "c0".repeat(16);
 export const profileKey: ProfileKey = {
   installationId: "install-1",
   profileId: "buyer",
@@ -75,69 +75,103 @@ export function fakeClock(start: bigint): Clock & { advance: (seconds: bigint) =
   };
 }
 
-/** Accepts one process, one installation and one profile. */
-export function fakeGuard({
-  processId = 100,
-  isIsolated = true,
-  isOwnerPresent = true,
-} = {}): PlatformGuard {
-  return {
-    verifyPeer: async (peer, { installationId, profileId }) =>
-      peer.processId === processId &&
-      installationId === profileKey.installationId &&
-      profileId === profileKey.profileId
-        ? ok<BoundCaller>({ connectionId: "connection-1", client: "codex", profile: profileKey })
-        : refuse("unbound"),
-    readiness: async () =>
-      isIsolated ? { mode: "wallet" } : { mode: "reads_only", reason: "unproven_isolation" },
-    verifyOwner: async (requestId) =>
-      isOwnerPresent ? ok({ requestId, expiresAt: 4_000_000_000n }) : refuse("consent_declined"),
-  };
-}
+/** Accepts one installation and one profile, and only from a process that the host has verified. */
+export const fakeBind =
+  (isKnownProcess = true) =>
+  async (wanted: { installationId: string; profileId: string }) =>
+    isKnownProcess &&
+    wanted.installationId === profileKey.installationId &&
+    wanted.profileId === profileKey.profileId
+      ? ok<BoundCaller>({ connectionId, client: "codex", profile: profileKey })
+      : refuse("unbound");
 
-export function fakeSecretStore(): SecretStore & { lock: (isLocked: boolean) => void } {
-  const staged = new Map<string, BuyerSecrets>();
-  const active = new Map<string, BuyerSecrets>();
+/**
+ * The native host without a window, a store or a CLI. It keeps the rule that matters most: an approval opens one signing
+ * connection, and only for the same request. `answer` plays the CLI.
+ */
+export function fakeNativeHost({
+  owner = "approve",
+  isIsolated = true,
+  answer = () => undefined,
+}: {
+  owner?: "approve" | "decline";
+  isIsolated?: boolean;
+  answer?: (message: Record<string, unknown>) => Record<string, unknown> | undefined;
+} = {}): NativeHost & { lock: (isLocked: boolean) => void; opened: string[] } {
+  const approvals = new Map<string, string>();
+  const asText = (request: ApprovalRequest) =>
+    JSON.stringify(request, (_, value: unknown) =>
+      typeof value === "bigint" ? String(value) : value,
+    );
+  const opened: string[] = [];
+  let active: { profile: ProfileKey; address: `0x${string}` } | undefined;
+  let staged: ProfileKey | undefined;
   let isLocked = false;
-  const id = ({ installationId, profileId, generation }: ProfileKey) =>
-    `${installationId}/${profileId}/${generation}`;
-  const whenOpen = <Value>(use: () => Result<Value>) =>
-    isLocked ? refuse("wallet_locked") : use();
+  let count = 0;
+
+  function connect(): CdpConnection {
+    let isOpen = true;
+    return {
+      exchange: async (message) => (isOpen ? ok(answer(message)) : refuse("provider_unavailable")),
+      close: () => {
+        isOpen = false;
+      },
+    };
+  }
+
   return {
+    opened,
     lock: (value) => {
       isLocked = value;
+      approvals.clear();
     },
-    stage: async (key, secrets) =>
-      whenOpen(() => {
-        staged.set(id(key), { ...secrets });
-        return ok(undefined);
-      }),
-    verify: async (key) =>
-      whenOpen(() => (staged.has(id(key)) ? ok(undefined) : refuse("storage_unavailable"))),
-    commit: async (key) =>
-      whenOpen(() => {
-        const secrets = staged.get(id(key));
-        if (!secrets) return refuse("storage_unavailable");
-        active.set(id(key), secrets);
-        staged.delete(id(key));
-        return ok(undefined);
-      }),
-    reopen: async (key) =>
-      whenOpen(() => (active.has(id(key)) ? ok(undefined) : refuse("wallet_not_configured"))),
-    withSecrets: async (key, purpose, use) => {
+    publishView: async () => ok(undefined),
+    showWindow: async () => ok(undefined),
+    readiness: async () =>
+      ok(isIsolated ? { mode: "wallet" } : { mode: "reads_only", reason: "unproven_isolation" }),
+    credentialState: async () => (isLocked ? refuse("wallet_locked") : ok({ active, staged })),
+    importCredentials: async (profileId) => {
       if (isLocked) return refuse("wallet_locked");
-      const secrets = active.get(id(key));
-      if (!secrets) return refuse("wallet_not_configured");
-      const { keyId, keySecret, walletSecret } = secrets;
-      const lent = purpose === "sign" ? { keyId, keySecret, walletSecret } : { keyId, keySecret };
-      return ok(await use(lent as Parameters<typeof use>[0]));
+      count += 1;
+      staged = { installationId: profileKey.installationId, profileId, generation: count };
+      return ok(staged);
     },
-    erase: async (key) =>
-      whenOpen(() => {
-        staged.delete(id(key));
-        active.delete(id(key));
-        return ok(undefined);
-      }),
+    commitCredentials: async (key, address) => {
+      if (isLocked) return refuse("wallet_locked");
+      if (staged?.profileId !== key.profileId || staged.generation !== key.generation)
+        return refuse("unbound");
+      active = { profile: key, address };
+      staged = undefined;
+      return ok(undefined);
+    },
+    eraseCredentials: async () => {
+      if (isLocked) return refuse("delete_pending");
+      active = undefined;
+      staged = undefined;
+      return ok(undefined);
+    },
+    requestApproval: async (request, signal) => {
+      if (signal.aborted) return refuse("cancelled");
+      if (isLocked) return refuse("wallet_locked");
+      if (owner === "decline") return refuse("consent_declined");
+      approvals.set(request.requestId, asText(request));
+      return ok({ expiresAt: request.deadline });
+    },
+    withdrawApprovals: async (scope) => {
+      if (scope.scope === "request") approvals.delete(scope.requestId);
+      else approvals.clear();
+      return ok(undefined);
+    },
+    openCdp: async (purpose) => {
+      if (isLocked) return refuse("wallet_locked");
+      if (purpose.kind === "sign") {
+        const approved = approvals.get(purpose.request.requestId);
+        approvals.delete(purpose.request.requestId);
+        if (approved !== asText(purpose.request)) return refuse("cancelled");
+      }
+      opened.push(purpose.kind);
+      return ok(connect());
+    },
   };
 }
 
@@ -201,6 +235,19 @@ export const fakeChainReader = (chain: PurchaseSnapshot = snapshot): ChainReader
   hasCode: async () => ok(chain.buyerHasCode),
   usdcBalance: async () => ok(chain.buyerBalance),
   isNonceUsed: async () => ok(chain.isNonceUsed ?? false),
+  /** Nothing was paid. A test about a payment brings its own facts. */
+  paymentEvidence: async (question, at) =>
+    ok({
+      ...question,
+      usdc: chain.usdc,
+      head: chain.head,
+      isSafe: at === "safe",
+      authorization: { state: "unused" },
+      recorded: { seller: chain.entry.seller, commitHash: chain.entry.commitHash },
+      isAccounted: false,
+      purchase: { state: "not_bought" },
+      returnedIn: undefined,
+    }),
 });
 
 const validBefore = latestValidBefore(snapshot.head.time, snapshot.round.start);
@@ -241,11 +288,21 @@ export const quote: Quote = {
   },
 };
 
+/** What `get_round` says about the entry of `snapshot`. */
+export const listing: Listing = {
+  round,
+  entry,
+  seller,
+  commitHash: snapshot.entry.commitHash,
+  envelopeReady: true,
+};
+
 /** Counts payments, so that a test can show that nothing was sent twice. */
 export function fakeMarketService(): MarketService & { payments: string[] } {
   const payments: string[] = [];
   return {
     payments,
+    readListing: async () => ok(listing),
     prepareBuy: async () => ok({ state: "sign", quote }),
     submitBuy: async ({ orderId }) => {
       payments.push(orderId);
@@ -297,45 +354,14 @@ export function fakeWalletProvider(): WalletProvider & { signatures: string[] } 
       address === buyer ? ok({ address, name: "buyer" }) : refuse("not_found"),
     usdcBalance: async () => ok(1_000_000n),
     readPolicies: async () => ok({ policies: [] }),
-    signPayment: async (_, { requestId }) => sign(requestId),
-    signOpening: async (_, { requestId }) => sign(requestId),
+    signPayment: async ({ requestId }) => sign(requestId),
+    signOpening: async ({ requestId }) => sign(requestId),
   };
 }
 
-/** The owner's answer is given in advance. An approval works once and only for its own request. */
-export function fakeApprovalService(answer: "approve" | "decline" = "approve"): ApprovalService {
-  const open = new Map<string, Approval>();
-  return {
-    ask: async <Kind extends "pay" | "open">(
-      request: ApprovalRequest<Kind>,
-      signal: AbortSignal,
-    ) => {
-      if (signal.aborted) return refuse("cancelled");
-      if (answer === "decline") return refuse("consent_declined");
-      const approval = Object.freeze({ ...request }) as unknown as Approval<Kind>;
-      open.set(request.requestId, approval as unknown as Approval);
-      return ok(approval);
-    },
-    consume: (approval, now) => {
-      if (open.get(approval.requestId) !== approval) return refuse("cancelled");
-      open.delete(approval.requestId);
-      const { generation, profileId } = approval.caller.profile;
-      const isSame =
-        generation === now.caller.profile.generation &&
-        profileId === now.caller.profile.profileId &&
-        approval.caller.connectionId === now.caller.connectionId &&
-        approval.policyRevision === now.policyRevision;
-      if (!isSame) return refuse("cancelled");
-      return now.time <= approval.deadline ? ok(undefined) : refuse("consent_expired");
-    },
-    invalidate: (profileId) => {
-      for (const [id, { caller }] of open)
-        if (caller.profile.profileId === profileId) open.delete(id);
-    },
-  };
-}
-
-export function fakeOperationStore(): OperationStore & { breakStorage: () => void } {
+export function fakeOperationStore(
+  clock: Clock = fakeClock(snapshot.head.time),
+): OperationStore & { breakStorage: () => void } {
   const operations = new Map<string, Operation>();
   let isBroken = false;
   const save = (operation: Operation) => {
@@ -370,6 +396,7 @@ export function fakeOperationStore(): OperationStore & { breakStorage: () => voi
         payment: undefined,
         txHash: undefined,
         opensAt: undefined,
+        reason: undefined,
       };
       save(operation);
       return ok({ operation, isNew: true });
@@ -389,8 +416,24 @@ export function fakeOperationStore(): OperationStore & { breakStorage: () => voi
     advance: async (operationId, from, to, facts = {}) => {
       const operation = operations.get(operationId);
       if (isBroken) return refuse("storage_unavailable");
-      if (operation?.state !== from || !canMovePurchase(from, to)) return refuse("internal");
+      if (operation?.state !== from || !canMovePurchase(from, to) || settled.has(to))
+        return refuse("internal");
+      if (to === "submitted") {
+        if (!operation.payment) return refuse("internal");
+        if (!canSubmit(clock.now(), operation.payment.deadlines)) return refuse("order_expired");
+      }
       return save({ ...operation, ...facts, state: to });
+    },
+    settle: async (operationId, evidence) => {
+      const operation = operations.get(operationId);
+      if (isBroken) return refuse("storage_unavailable");
+      if (!operation?.payment || !mayHaveCharged(operation.state) || settled.has(operation.state))
+        return refuse("internal");
+      const settlement = settle(operation.payment, evidence);
+      if (settlement.state === "pending_verification") return ok({ operation, settlement });
+      const { state, txHash } = settlement;
+      save({ ...operation, state, txHash });
+      return ok({ operation: { ...operation, state, txHash }, settlement });
     },
     read: async (operationId, owner) => {
       const operation = operations.get(operationId);
@@ -412,6 +455,29 @@ export function fakeOperationStore(): OperationStore & { breakStorage: () => voi
       return ok(unfinished.map(({ operationId }) => operations.get(operationId) as Operation));
     },
   };
+}
+
+const settled = new Set<PurchaseState>(["verified", "not_charged", "conflict"]);
+
+/** Only the plain cases. The real journal of W13 decides all of them. */
+function settle(
+  payment: NonNullable<Operation["payment"]>,
+  { authorization, isAccounted, isSafe, head, purchase, recorded }: PaymentEvidence,
+): Settlement {
+  if (authorization.state === "transferred") {
+    const { txHash } = authorization;
+    const isSame =
+      recorded?.seller === payment.seller && recorded.commitHash === payment.commitHash;
+    if (isAccounted && purchase.state === "bought" && isSame) return { state: "verified", txHash };
+    return isSafe
+      ? { state: "conflict", txHash, reason: isSame ? "no_matching_purchase" : "another_forecast" }
+      : { state: "pending_verification", reason: "awaiting_safe_block" };
+  }
+  if (head.time < payment.deadlines.validBefore)
+    return { state: "pending_verification", reason: "authorization_still_valid" };
+  return isSafe && authorization.state === "unused"
+    ? { state: "not_charged", txHash: undefined, reason: "authorization_expired" }
+    : { state: "pending_verification", reason: "awaiting_safe_block" };
 }
 
 const isFinal = (state: PurchaseState) => state === "verified" || state === "conflict";
