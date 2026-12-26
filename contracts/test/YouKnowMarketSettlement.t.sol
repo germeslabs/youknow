@@ -491,6 +491,43 @@ contract YouKnowMarketSettlementTest is Test, IYouKnowMarketTypes {
         market.settleRound(roundId, new bytes[](0), new bytes[](0));
     }
 
+    /// A feed that was silent for the whole round would give one price for both moments, and every
+    /// forecast "higher" would lose whatever the price did. Such a round is not settled.
+    function test_Settle_RejectsAStartPriceFromTheEndOrLater() public {
+        uint256 roundId = _open(2, USD);
+        vm.warp(end + 10);
+        bytes[] memory none = new bytes[](0);
+
+        IPriceSource.Price[] memory startPrices = _prices(_values(2, P0), start);
+        startPrices[1].publishTime = end;
+        source.setPrices(start, startPrices);
+        source.setPrices(end, _prices(_values(2, P0 + 1), end));
+        vm.expectRevert(abi.encodeWithSelector(BadOraclePrice.selector, 1));
+        market.settleRound(roundId, none, none);
+
+        // One second before the end is a price of its own.
+        startPrices[1].publishTime = end - 1;
+        source.setPrices(start, startPrices);
+        market.settleRound(roundId, none, none);
+        assertEq(market.getRound(roundId).outcomes, 3);
+    }
+
+    /// The same for the benchmark, the last feed, when one late price answers for both moments.
+    function test_Settle_RejectsOneLatePriceForTheBenchmark() public {
+        uint256 roundId = _open(1, BTC);
+        vm.warp(end + 20);
+        IPriceSource.Price[] memory startPrices = _prices(_values(2, P0), start);
+        IPriceSource.Price[] memory endPrices = _prices(_values(2, P0 + 1), end);
+        startPrices[1] = IPriceSource.Price({price: P0, expo: -8, publishTime: end + 10});
+        endPrices[1] = startPrices[1];
+        source.setPrices(start, startPrices);
+        source.setPrices(end, endPrices);
+
+        vm.expectRevert(abi.encodeWithSelector(BadOraclePrice.selector, 1));
+        market.settleRound(roundId, new bytes[](0), new bytes[](0));
+        assertEq(uint8(market.getRound(roundId).status), uint8(RoundStatus.Open));
+    }
+
     function test_Settle_RejectsBadPrices() public {
         uint256 roundId = _open(2, USD);
         vm.warp(end);

@@ -10,12 +10,7 @@ import { mergeAbis } from "./merge-abis.mjs";
 
 const NEWEST = 1;
 /** In the interface, but not in the contract yet. Remove a name when the contract gets it. */
-const NOT_BUILT_YET = [
-	"accounted",
-	"buyForecastWithAuthorization",
-	"commitForecastWithAuthorization",
-	"returnIntercepted",
-];
+const NOT_BUILT_YET = [];
 
 const DEPLOYMENTS = "shared/src/deployments.json";
 const repository = new URL("../../", import.meta.url);
