@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ok, refuse } from "#/contracts/public";
 import type { WalletService } from "#/contracts/service";
 import {
@@ -10,7 +10,14 @@ import {
   parseResponse,
 } from "#/ipc";
 import { connectionPair } from "../support/connection";
-import { entry, fakeBind, fakeWalletService, marker, profileKey } from "../support/fakes";
+import {
+  changingResult,
+  entry,
+  fakeBind,
+  fakeWalletService,
+  marker,
+  profileKey,
+} from "../support/fakes";
 import { serveAgent } from "#/wallet/service/serve-agent";
 
 const { installationId, profileId } = profileKey;
@@ -158,6 +165,39 @@ describe("the service refuses", () => {
     expect(other.isClosed()).toBe(true);
   });
 
+  it.each(["replay", "unsupported_version", "malformed"])(
+    "stops dispatch immediately after %s even if the transport stays open",
+    async (reason) => {
+      const [agent, service] = connectionPair();
+      const close = vi.fn();
+      const buy = vi.fn(fakeWalletService().buy_forecast);
+      serveAgent(
+        { ...service, close },
+        { bind: fakeBind(), service: fakeWalletService({ buy_forecast: buy }) },
+      );
+      const peer = speak(agent);
+      const session = await greet(peer);
+      const terminal =
+        reason === "replay" ? hello : reason === "malformed" ? {} : { ...hello, v: 2, id: id("2") };
+      const purchase = {
+        v: 1,
+        id: id("3"),
+        session,
+        op: "buy_forecast",
+        payload: { entry, maxPrice: "50000" },
+      };
+      agent.send(Buffer.concat([encodeFrame(terminal), encodeFrame(purchase)]));
+      await peer.send({ ...purchase, id: id("4") });
+      expect(buy).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledOnce();
+      expect(peer.answers.slice(1)).toEqual(
+        reason === "unsupported_version"
+          ? [{ v: 1, id: id("2"), op: "hello", ...refuse("unsupported_version") }]
+          : [],
+      );
+    },
+  );
+
   it("an unknown operation and an extra field", async () => {
     const other = speak(serve());
     const session = await greet(other);
@@ -177,7 +217,74 @@ describe("the service refuses", () => {
   });
 });
 
+describe("one binding per connection", () => {
+  function pendingHello() {
+    const [agent, service] = connectionPair();
+    const gate = Promise.withResolvers<void>();
+    const bind = vi.fn(async (wanted: typeof hello.payload) => {
+      await gate.promise;
+      return fakeBind()(wanted);
+    });
+    const close = vi.fn();
+    serveAgent({ ...service, close }, { bind, service: fakeWalletService() });
+    const peer = speak(agent);
+    agent.send(encodeFrame(hello));
+    return { close, peer, bind, finish: gate.resolve };
+  }
+
+  it("refuses a second hello during and after verification without replacing the session", async () => {
+    const { peer, bind, finish } = pendingHello();
+    expect(await peer.send({ ...hello, id: id("2") })).toMatchObject(refuse("unbound"));
+    expect(bind).toHaveBeenCalledOnce();
+    finish();
+    await new Promise((resolve) => setImmediate(resolve));
+    const answer = parseResponse("hello", peer.answers.at(-1));
+    if (!answer?.ok) throw new Error("Missing first session");
+    expect(answer.id).toBe(hello.id);
+    expect(await peer.send({ ...hello, id: id("3") })).toMatchObject(refuse("unbound"));
+    expect(
+      await peer.send({
+        v: 1,
+        id: id("4"),
+        op: "get_wallet",
+        session: answer.result.session,
+        payload: {},
+      }),
+    ).toMatchObject({ ok: true });
+    expect(bind).toHaveBeenCalledOnce();
+  });
+
+  it("discards verification that finishes after a terminal frame", async () => {
+    const { close, peer, bind, finish } = pendingHello();
+    await peer.send(hello);
+    expect(close).toHaveBeenCalledOnce();
+    finish();
+    await new Promise((resolve) => setImmediate(resolve));
+    await peer.send({ ...hello, id: id("2") });
+    expect(bind).toHaveBeenCalledOnce();
+    expect(peer.answers).toEqual([]);
+  });
+});
+
 describe("secrets stay in the service", () => {
+  it.each(["toJSON", "getter"] as const)(
+    "sends only the parsed agent result despite a %s",
+    async (trap) => {
+      const result = changingResult(trap);
+      const agent = serve({ setup_wallet: async () => ok(result.value) });
+      const peer = speak(agent);
+      const session = await greet(peer);
+      const bytes: Uint8Array[] = [];
+      agent.onData((chunk) => bytes.push(chunk));
+      await peer.send({ v: 1, id: id("2"), op: "setup_wallet", session, payload: {} });
+      expect(Buffer.concat(bytes).toString()).not.toContain(marker.keySecret);
+      expect(createFrameReader()(Buffer.concat(bytes))).toEqual([
+        { v: 1, id: id("2"), op: "setup_wallet", ok: true, result: { state: "ready" } },
+      ]);
+      expect(result.reads()).toBe(1);
+    },
+  );
+
   it("when a result has one", async () => {
     const connection = serve({
       setup_wallet: async () =>
