@@ -30,8 +30,8 @@ belong to W04, W11 and W12 on real machines.
 | --- | --- | --- | --- |
 | macOS | Claude Code | blocked | Not tested |
 | macOS | Codex | blocked | Not tested |
-| Windows | Claude Code | blocked | A real Credential Manager lets any program of the user read the keys ([W07 test](https://github.com/germeslabs/youknow/blob/47139381c3b29f1232a9074b4cd2424fec4442bc/wallet/desktop/crates/store-windows/src/store.rs#:~:text=any_other_program_of_the_same_user_can_read_a_credential)) |
-| Windows | Codex | blocked | The same: the store does not separate programs of one user |
+| Windows | Claude Code | blocked | A real Credential Manager lets any program of the user read the keys ([W07 test](https://github.com/germeslabs/youknow/blob/47139381c3b29f1232a9074b4cd2424fec4442bc/wallet/desktop/crates/store-windows/src/store.rs#:~:text=any_other_program_of_the_same_user_can_read_a_credential)). The client itself was not run |
+| Windows | Codex | blocked | The same store finding. The client itself was not run |
 | Linux | Claude Code | blocked | Everything is reachable without the sandbox. The sandbox was tested without a client session |
 | Linux | Codex | blocked | The sandbox was tested without an agent session, and no fresh check of the owner exists |
 
@@ -98,18 +98,21 @@ The guards of W06 to W08 should make the same check when the service starts and 
 
 W07 tested the store it would use, the Windows Credential Manager, on `windows-2025` in the `crates` job. One test,
 [`any_other_program_of_the_same_user_can_read_a_credential`](https://github.com/germeslabs/youknow/blob/47139381c3b29f1232a9074b4cd2424fec4442bc/wallet/desktop/crates/store-windows/src/store.rs#:~:text=any_other_program_of_the_same_user_can_read_a_credential),
-copies the test binary to an unrelated path, runs it and reads back a credential that the first program wrote. It succeeds.
-So the store gives no separation between programs of one Windows user, and an agent with a terminal is one of them. This is the
-same picture the Linux probe drew, now proven on Windows with the real system call, not with our marker stand.
+copies the test binary to an unrelated path, runs it and reads back a credential that the first program wrote. It succeeds. It
+runs an arbitrary program on the runner, not Claude Code or Codex, so the finding is about the store, and the two client rows are
+blocked by inference from it, not by a run with the clients. The store gives no separation between programs of one Windows user,
+and an agent with a terminal is one of them. This is the same picture the Linux probe drew, now proven on Windows with the real
+system call, not with our marker stand.
 
 So the store alone cannot make Windows safe. What might, and what each leaves open. None is tested on Windows yet.
 
-- **A key to the data behind Windows Hello.** W07 already asks Windows Hello (`UserConsentVerifier`) for each request and binds
-  the answer to one request, generation and deadline. To help the store, the secret itself has to be wrapped by a key that is
-  released only after that check, so that a plain `CredReadW` returns nothing usable. Protects against another program reading the
-  key at rest, because it has no live consent. Does not protect while the service holds the key in memory for a signature, nor on a
-  machine without Hello, where W07 already refuses with `isolation_unverified`. To check by hand: that the wrapped blob is useless
-  without a fresh Hello, that a second program cannot trigger the unwrap, and the behaviour with PIN only and on a remote desktop.
+- **A key to the data behind Windows Hello.** W07's `UserConsentVerifier` only answers yes or no; it hands back no key, so it
+  cannot wrap the secret, and code of the same user can simply never call it. A real protection needs a different mechanism that
+  releases a key only after the check, probably `KeyCredentialManager`, which wraps the secret so that a plain `CredReadW` returns
+  nothing usable. That is not in W07 and is not a tweak of it; its fitness is unchecked. If it works, it protects the key at rest,
+  not the moment the service holds it in memory for a signature, and not a machine without Hello, where W07 already refuses with
+  `isolation_unverified`. To check by hand: that the wrapped blob is useless without a fresh Hello, that a second program cannot
+  trigger the unwrap, and the behaviour with PIN only and on a remote desktop.
 - **A packaged app with its own identity.** An MSIX package runs under a package identity and can keep its credentials in an
   isolated store that other programs of the user do not see. Protects against an arbitrary program reading them, if the isolation
   holds. Does not protect against code running inside the package identity, so the agent must not run there, and it needs the W18
