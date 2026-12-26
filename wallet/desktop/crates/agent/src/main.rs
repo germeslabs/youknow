@@ -91,9 +91,10 @@ fn run(mut command: Command) -> io::Result<ExitCode> {
     limits.limit_kill_on_job_close();
     let job = win32job::Job::create_with_limit_info(&limits).map_err(io::Error::other)?;
     job.assign_current_process().map_err(io::Error::other)?;
-    let status = command.status()?;
-    // Closing the job would end this process before it can answer with a code. Windows closes it a moment later.
+    // Closing the job ends this process at once, before it can show an error or pass on a code. So Windows closes it at the
+    // end of the process.
     std::mem::forget(job);
+    let status = command.status()?;
     Ok(ExitCode::from(
         status
             .code()
