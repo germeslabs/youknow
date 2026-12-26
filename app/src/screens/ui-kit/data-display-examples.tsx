@@ -24,6 +24,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { ChartLegend, StackedBar } from "@/components/ui/stacked-bar";
 import { Stat, StatGroup } from "@/components/ui/stat";
 import { Text } from "@/components/ui/text";
+import { AgentMarkExamples } from "./agent-mark-examples";
 import { Example } from "./example";
 
 const sellers = [
@@ -286,6 +287,9 @@ function DataDisplayExamples() {
 						<Text>The more wrong the seller is, the more comes back.</Text>
 					</AccordionItem>
 				</Accordion>
+			</Example>
+			<Example number="09" title="AgentMark">
+				<AgentMarkExamples />
 			</Example>
 		</>
 	);
