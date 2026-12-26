@@ -11,8 +11,9 @@ type Block = { number: bigint; timestampMs: number };
 
 export type EntryLook = {
   /**
-   * Every unfinished entry whose round is settled or voided at this block. Empty during a pause, and never what an
-   * earlier block showed: a chain reorganization can open a settled round again.
+   * Every unfinished entry whose round is settled or voided at this block. Empty during a pause. Reads once for the same
+   * `block` object, which lives for one step. A block with the same number in a later step can be another one, because a
+   * chain reorganization may have replaced it and opened a settled round again.
    */
   look: (block: Block) => Promise<ClosedEntry[]>;
   /**
@@ -30,10 +31,12 @@ export function createEntryLook(deps: {
   deployments: Deployment[];
   /** Called when one market fails and the work goes on with the others. */
   onError: (error: unknown, subject: string) => void;
+  /** Called for each market that was read, but not for one that failed: what is missing in its entries is really gone. */
+  onRead?: (deployment: Deployment) => void;
   /** Milliseconds since 1970. Only for the pause. */
   now: () => number;
 }): EntryLook {
-  const { reader, deployments, onError, now } = deps;
+  const { reader, deployments, onError, onRead, now } = deps;
   /** What does not change any more, not even in a chain reorganization. */
   const closed = new Map<Deployment, { rounds: Map<bigint, Round>; finished: Set<bigint> }>();
   /** What `finish` was called for since the last look. */
@@ -68,6 +71,7 @@ export function createEntryLook(deps: {
         known.rounds.set(round.id, round);
       }
     }
+    onRead?.(deployment);
     return entries.flatMap((entry) => {
       const round = closedNow.get(entry.roundId);
       if (round) return [{ deployment, entry, round }];
@@ -79,7 +83,7 @@ export function createEntryLook(deps: {
 
   return {
     look: async (block) => {
-      if (last?.block.number === block.number) return last.found;
+      if (last?.block === block) return last.found;
       if (last && isIdle && now() - last.at < PAUSE_MS) return [];
 
       if (last) {
