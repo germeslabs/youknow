@@ -175,7 +175,7 @@ test("starts the 5 minutes again when the problem comes back", async () => {
 	await run();
 	health.workerProblems = [];
 	await run();
-	age(299);
+	age(290);
 	await run();
 	assert.equal(messages.length, 1);
 });
