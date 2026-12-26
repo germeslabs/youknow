@@ -78,7 +78,7 @@ function actions(
       entryCount: async () => 0n,
       entries: async () => [],
     },
-    loadPrices: (_, id, boundary) =>
+    loadPrices: (_, { id }, boundary) =>
       withoutPrices.has(id) ? undefined : [boundary === "start" ? "0x01" : "0x02"],
     settlementFee: async ({ market }) => {
       if (withoutFee.has(market)) throw new Error("reverted");
@@ -126,8 +126,29 @@ it("opens nothing when the series is off or another market cannot be read", asyn
   expect(await actions({})()).toBeUndefined();
 
   broken.add(old);
-  expect(await actions()()).toBeUndefined();
+  const choose = actions();
+  expect(await choose()).toBeUndefined();
   expect(errors).toEqual([old.market]);
+  expect([...problems]).toEqual([]);
+  time += 180;
+  await choose();
+  expect([...problems]).toEqual([`market_unreadable ${old.market}`]);
+
+  broken.clear();
+  expect((await choose())?.key).toBe(openKey(TEN + HOUR));
+  expect([...problems]).toEqual([]);
+});
+
+it("settles a round again when a reorganization has undone the settlement", async () => {
+  const choose = actions({});
+  time = TEN + HOUR;
+  rounds.set(current, [round(1n, TEN, 2)]);
+  expect(await choose()).toBeUndefined();
+  rounds.set(current, [round(1n, TEN)]);
+  expect((await choose())?.key).toBe(settleKey(current, 1));
+  time += 600;
+  await choose();
+  expect([...problems]).toEqual([`settlement_late ${current.market} round 1`]);
 });
 
 it("settles before it opens, the oldest round first, on every market", async () => {
@@ -191,10 +212,13 @@ it("reports a round that is not settled 10 minutes after its end, until it is", 
   expect(problems.size).toBe(0);
 });
 
-it("does not read finished rounds again, but remembers their starts", async () => {
+it("stops reading finished rounds after 5 minutes, but remembers their starts", async () => {
   rounds.set(current, [round(1n, TEN + HOUR, 3)]);
   const choose = actions();
   expect(await choose()).toBeUndefined();
+  // Still read for 5 minutes: a reorganization can open them again.
+  time += 300;
+  await choose();
   reads = [];
   expect(await choose()).toBeUndefined();
   expect(reads).toEqual([[], []]);

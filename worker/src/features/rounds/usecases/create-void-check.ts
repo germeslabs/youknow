@@ -1,6 +1,5 @@
 import type { Deployment } from "@youknow/shared";
-import { zeroHash } from "viem";
-import type { Round } from "#/platform/chain/read-rounds";
+import { feedsOf, type Round } from "#/platform/chain/read-rounds";
 import type { FindEvidenceFn, SettlementTrial } from "../ports/price-evidence";
 import type { LoadPricesFn, SettlementFeeFn } from "../ports/prices";
 
@@ -24,9 +23,8 @@ export function createVoidCheck(deps: {
   /** The new prices are good after all: the next step settles with them. */
   savePrices: (
     deployment: Deployment,
-    roundId: bigint,
+    round: Round,
     boundary: "start" | "end",
-    second: number,
     data: `0x${string}`[],
   ) => void;
   reportProblem: (code: "price_unclear", subject: string, isOpen: boolean) => void;
@@ -46,8 +44,7 @@ export function createVoidCheck(deps: {
     ): Promise<boolean> => {
       const subject = subjectOf(deployment, round);
       nextAt.set(subject, now() + CHECK_EVERY_MS);
-      const { id, assets, benchmark } = round;
-      const feeds = benchmark === zeroHash ? [...assets] : [...assets, benchmark];
+      const feeds = feedsOf(round);
       const ask = (second: bigint) => findEvidence(feeds, Number(second), Number(block.time));
       const [start, end] = await Promise.all([ask(round.start), ask(round.end)]);
 
@@ -64,17 +61,17 @@ export function createVoidCheck(deps: {
         ({ name, evidence }) =>
           evidence.kind === "late" ||
           // Prices that were stored once do exist, whatever the server says now.
-          (evidence.kind === "none" && !loadPrices(deployment, id, name)),
+          (evidence.kind === "none" && !loadPrices(deployment, round, name)),
       );
       if (isMissing) return true;
       if (start.kind !== "found" || end.kind !== "found") return false;
 
       const prices = { start: start.data, end: end.data };
       const fee = await settlementFee(deployment, prices, block.number);
-      const error = await trial.rejection(deployment, id, { ...prices, fee }, block.number);
+      const error = await trial.rejection(deployment, round.id, { ...prices, fee }, block.number);
       if (error !== undefined) return FINAL_ERRORS.has(error);
-      savePrices(deployment, id, "start", Number(round.start), prices.start);
-      savePrices(deployment, id, "end", Number(round.end), prices.end);
+      savePrices(deployment, round, "start", prices.start);
+      savePrices(deployment, round, "end", prices.end);
       return false;
     },
 

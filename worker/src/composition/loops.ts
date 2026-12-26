@@ -36,13 +36,19 @@ export function createLoops(deps: {
   db: SqliteDatabase;
   client: ChainClient;
   logger: Logger;
+  /** The markets whose contracts were found at the start. */
   deployments: Deployment[];
+  /**
+   * Every market in `shared/`, also one that the node has not shown at the start. The series must not open a round before
+   * all of them have been read: the round may exist there already.
+   */
+  configured: Deployment[];
   pythApiKey: string | undefined;
   /** The hourly series. Not given when it is off. */
   series?: { lastStart: bigint };
   sending?: SenderSettings;
 }): LoopDefinition[] {
-  const { db, client, logger, deployments, pythApiKey, series, sending } = deps;
+  const { db, client, logger, deployments, configured, pythApiKey, series, sending } = deps;
   const readEvents = createEventReader({
     source: createViemEventSource(client, logger),
     store: createSqliteEventStore(db),
@@ -73,6 +79,7 @@ export function createLoops(deps: {
         client,
         logger,
         deployments,
+        configured,
         sending: settings,
         series,
         prices,
