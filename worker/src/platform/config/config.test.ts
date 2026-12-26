@@ -55,6 +55,18 @@ const relayer = "b".repeat(64);
 const loadKeys = (ORGANIZER_PRIVATE_KEY?: string, RELAYER_PRIVATE_KEY?: string) => () =>
   loadConfig({ SQLITE_PATH: "app.sqlite", ORGANIZER_PRIVATE_KEY, RELAYER_PRIVATE_KEY });
 
+it("takes the key of a person for the commands, but not one of the worker's", () => {
+  const load = (HELPER_PRIVATE_KEY: string) =>
+    loadConfig({
+      SQLITE_PATH: "app.sqlite",
+      ORGANIZER_PRIVATE_KEY: organizer,
+      RELAYER_PRIVATE_KEY: relayer,
+      HELPER_PRIVATE_KEY,
+    });
+  expect(load("c".repeat(64)).helperKey).toBe(`0x${"c".repeat(64)}`);
+  expect(() => load(relayer)).toThrow("HELPER_PRIVATE_KEY must not be a key of the worker");
+});
+
 it("takes both wallet keys, with or without 0x, or neither", () => {
   expect(loadKeys(organizer, `0x${relayer}`)().walletKeys).toEqual({
     organizer: `0x${organizer}`,

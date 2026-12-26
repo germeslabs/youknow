@@ -73,6 +73,24 @@ docker compose exec worker node dist/commands.js request-round demo --delay 120
 `demo` lasts 8 minutes, `hour` 55. `--market <address>` chooses another market from `shared/src/deployments.json`. The
 command waits and prints the number of the round, or the reason why it was not opened.
 
+## When the worker does not settle or reveal
+
+First look at its log and restart it: it continues by itself. If a round stays unsettled, or a sold entry unrevealed
+while its window runs out, a person can send the transaction. The contract accepts both from anyone, so use your own
+wallet with a little ETH on Base Sepolia, never a key of the worker. The key is typed, not written into a file or the
+command:
+
+```sh
+read -rs HELPER_PRIVATE_KEY && export HELPER_PRIVATE_KEY
+docker compose run --rm --no-deps -e HELPER_PRIVATE_KEY worker node dist/commands.js settle 12
+docker compose run --rm --no-deps -e HELPER_PRIVATE_KEY worker node dist/commands.js reveal 34
+unset HELPER_PRIVATE_KEY
+```
+
+`settle` takes the number of the round, `reveal` the number of the entry. They work while the worker runs and while it is
+stopped, make the same checks as the worker, print no forecast and can be repeated: the contract accepts each only once.
+`--market <address>` chooses another market.
+
 ## Commands
 
 Run these in `worker/`.

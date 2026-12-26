@@ -3,7 +3,8 @@
 Status: approved as a draft. Built so far: the skeleton in [worker/](../../worker/README.md) with the
 lease, the heartbeat and a clean stop, the event reader, the transaction queue connected to both wallets, the loop
 that collects prices, settling rounds, opening the hourly series and requested rounds, signed payments, revealing
-forecasts, refunds, payouts, marking unrevealed entries, voiding and the table of problems.
+forecasts, refunds, payouts, marking unrevealed entries, voiding, the table of problems, and the commands for an
+emergency.
 
 The worker is the background process that runs the market: it opens and settles rounds, submits signed payments, reveals
 forecasts, sends payouts and copies contract events into the database. This file says what it must do and how it
@@ -583,7 +584,7 @@ Rules:
 Nobody sends transactions from the worker's keys by hand while it runs. Two commands help in an emergency:
 `settle <round>` and `reveal <entry>`. Both take the deployment, `current` by default. They run in the worker's image,
 read the prices and the forecast from the database, or the prices from Hermes, and sign with a different wallet whose
-key the person supplies. They print no forecast. The contract accepts both calls from anyone.
+key the person supplies in `HELPER_PRIVATE_KEY`. A key of the worker is refused. They print no forecast. The contract accepts both calls from anyone.
 
 `reveal` makes the same checks as the worker (section 2, Reveal, rules 2 and 3), in the same order, and has no option to
 skip one: the deployment, `commitHash`, `roundId` and `seller` match, the round is settled, the hash and the length are
@@ -598,6 +599,7 @@ reverts.
 | `BASE_SEPOLIA_RPC_URL` | The node |
 | `PYTH_API_KEY` | The Hermes key |
 | `ORGANIZER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` | The two wallets. Set both, or neither to only read events |
+| `HELPER_PRIVATE_KEY` | The wallet of a person, only for the commands `settle` and `reveal`. Never in the env file |
 | `ROUND_SERIES` | `off` (default) or `hour` |
 | `ROUND_SERIES_LAST_START` | Start of the last round of the series, with a time zone: `2026-12-27T10:00:00+07:00`. Required when the series is on |
 | `MAX_FEE_GWEI` | The highest gas price the worker may offer, 1 by default |

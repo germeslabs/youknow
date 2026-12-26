@@ -1,7 +1,7 @@
-import { belongsToEntry, type Deployment, EntryStatus, RoundStatus } from "@youknow/shared";
+import { type Deployment, EntryStatus, RoundStatus } from "@youknow/shared";
 import type { Entry, Round } from "#/platform/chain/read-rounds";
 import { revealForecast, revealKey, type RoundAction } from "../domain/action";
-import { byUrgency, isAtRisk, isUrgent, revealDeadline } from "../domain/reveal";
+import { byUrgency, isAtRisk, isUrgent, reasonToKeep, revealDeadline } from "../domain/reveal";
 import type { Forecasts } from "../ports/forecasts";
 import type { ClosedEntry, EntryLook } from "./create-entry-look";
 
@@ -67,10 +67,7 @@ export function createReveals(deps: {
     const subject = subjectOf(deployment, entry);
     try {
       const forecast = forecasts.find(deployment, entry.commitHash);
-      let reason: string | undefined;
-      // The contract accepts a copied hash. Looking at the hash alone would publish somebody else's forecast.
-      if (!forecast || !belongsToEntry(forecast, entry)) reason = "no matching forecast";
-      else if (forecast.probs.length !== round.assets.length) reason = "a wrong number of assets";
+      const reason = reasonToKeep(forecast, entry, round);
       const isSold = entry.sold > 0n;
       reportProblem("forecast_missing", subject, isSold && reason !== undefined);
       if (!reason) return forecast;
