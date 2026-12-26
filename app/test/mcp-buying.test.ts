@@ -26,6 +26,22 @@ async function startWithForecast() {
 	return market;
 }
 
+it("tells the buyer how to refuse a payment that is not a purchase", async () => {
+	const { call } = await startWithForecast();
+	const order = await call("prepare_buy", { entry, buyer });
+	const { nonce, to, from, value } = order.typedData.message;
+	// Only what an agent reads: the tag comes from the text of the answer.
+	const tag = order.check.join(" ").match(/start with (0x[0-9a-f]{16}):/)?.[1];
+
+	expect(tag).toBe("0xcd71e99d1542f232");
+	expect(nonce.startsWith(tag)).toBe(false);
+	expect(to.toLowerCase()).toBe(entry.split("/")[1]?.toLowerCase());
+	expect(from.toLowerCase()).toBe(buyer.toLowerCase());
+	expect(value).toBe(order.price);
+	const rules = await call("get_rules", {});
+	expect(rules.trust.join(" ")).toContain(tag);
+});
+
 it("buys a forecast, waits for the start and opens it", async () => {
 	const { call, chain, payments, finish } = await startWithForecast();
 

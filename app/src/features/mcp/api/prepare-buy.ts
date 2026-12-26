@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { COMMIT_NONCE_TAG } from "@youknow/shared";
 import { z } from "zod";
 import { formatReference, type McpMarket } from "../domain/market";
 import { formatTime, formatUsdc, largestRefunds } from "../domain/money";
@@ -20,6 +21,10 @@ const output = z.object({
 		.string()
 		.optional()
 		.describe("The most you can pay, in USDC base units (6 decimals)"),
+	check: z
+		.array(z.string())
+		.optional()
+		.describe("What to compare yourself before signing. Refuse if it differs"),
 	largestRefundAfterMiss: z.string().optional(),
 	refundIfNotRevealed: z.string().optional(),
 	opensAt: z
@@ -28,12 +33,20 @@ const output = z.object({
 		.describe("Unix time when the round starts and the forecast can be opened"),
 });
 
+/** The nonce is our choice, and the check protects the buyer from us: see contract.md, section 9. */
+const check = [
+	`typedData.message.nonce must not start with ${COMMIT_NONCE_TAG}: such a payment is for selling a forecast, not for buying one.`,
+	"typedData.message.to must be the market, the second part of entry, and typedData.message.from your wallet.",
+	"typedData.message.value must be the price of the entry.",
+	"If anything differs, do not sign.",
+];
+
 export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 	registerTool(server, market.checkRate, {
 		name: "prepare_buy",
 		title: "Buy a forecast",
 		description:
-			"Buys one copy of a sealed forecast, in two calls. First send entry and buyer: you get the price, the risk and typedData. Sign typedData with the buyer's wallet. Then send orderId and signature: this spends the USDC. Repeating the second call is safe and shows the result.",
+			"Buys one copy of a sealed forecast, in two calls. First send entry and buyer: you get the price, the risk and typedData. Compare typedData with check, then sign it with the buyer's wallet. Then send orderId and signature: this spends the USDC. Repeating the second call is safe and shows the result.",
 		input: z.strictObject({
 			entry: referenceField("entry").optional(),
 			buyer: addressField.optional().describe("The wallet that signs and pays"),
@@ -70,11 +83,12 @@ export function registerPrepareBuy(server: McpServer, market: McpMarket): void {
 			const refunds = largestRefunds(order.price);
 			return {
 				state: "sign" as const,
-				summary: `You pay ${formatUsdc(order.price)} now and get back the part the forecast does not earn. After a confident miss you get back up to ${formatUsdc(refunds.afterMiss)}, and ${formatUsdc(refunds.ifNotRevealed)} if it is not revealed in time. The round starts at ${formatTime(start)}. Sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
+				summary: `You pay ${formatUsdc(order.price)} now and get back the part the forecast does not earn. After a confident miss you get back up to ${formatUsdc(refunds.afterMiss)}, and ${formatUsdc(refunds.ifNotRevealed)} if it is not revealed in time. The round starts at ${formatTime(start)}. Do what check says, then sign before ${formatTime(order.expiresAt)}. ${walletLimit}`,
 				entry: formatReference(entry),
 				orderId: order.orderId,
 				expiresAt: Number(order.expiresAt),
 				typedData: order.typedData,
+				check,
 				price: String(order.price),
 				largestRefundAfterMiss: String(refunds.afterMiss),
 				refundIfNotRevealed: String(refunds.ifNotRevealed),
