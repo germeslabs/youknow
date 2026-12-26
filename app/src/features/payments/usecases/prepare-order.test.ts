@@ -68,6 +68,7 @@ function setup() {
 			isSignedBy,
 			loadWallet: async () => ({ balance: chain.balance, isNonceUsed: false }),
 		},
+		checkNodeKnows: async () => {},
 		hasEnvelope: async ({ seller }: { seller?: string }) =>
 			seller === wallet || seller === address("2"),
 		canSendPayments: () => chain.canSend,
