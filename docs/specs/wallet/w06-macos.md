@@ -75,11 +75,39 @@ Measured on 26 December 2026 with markers, on a Mac of GitHub Actions: macOS 15.
 | Read the text of our prompt and press Cancel in it | Reached |
 | Type a wrong password into our prompt and press OK | No presence |
 
+The same attempts on an ordinary Mac, x86_64 with System Integrity Protection on, 26 December 2026. A person ran step 4 of the checks by hand at commit `48914bd`. The macOS version was not noted.
+
+| Program | Memory with `lldb` | Injected library | Environment with `ps eww` |
+| --- | --- | --- | --- |
+| Ordinary | Reached | Reached | Reached |
+| Hardened runtime, no entitlements | Refused | Refused | **Reached** |
+
+So the hardened runtime keeps other programs out of the memory and stops an injected library, but it does not hide the environment. A Mac with Apple silicon and System Integrity Protection is not tested yet.
+
 Three rules follow:
 
-- A credential in the environment of a process is readable for every program of the user. Coinbase's CLI takes its credentials that way (W09), so signing stays off until step 4 of the checks by hand shows that the hardened runtime hides the environment, or the CLI gets them in another way.
-- The child that gets a credential must not be an ordinary Node: it needs the hardened runtime without `get-task-allow`, and `--disable-sigusr1`.
+- A credential must never be in the environment of a process, with or without the hardened runtime. Coinbase's CLI can read its configuration from an inherited pipe instead (W09).
+- The process that gets the credential needs the hardened runtime. Without it the pipe only moves the credential from the environment to memory that every program of the user can read.
 - An agent that knows the password of the account and may control other programs can probably confirm our prompt. We did not try it with a right password. A prompt that accepts only Touch ID would stop it, but then a Mac without Touch ID could not sign.
+
+### The Node that runs Coinbase's CLI
+
+The build of nodejs.org does not protect a credential. We read the signature of v26.15.1 for x64 and arm64: it has the hardened runtime, and also entitlements that open it again. What they allow follows from [Apple's description](https://developer.apple.com/documentation/xcode/configuring-the-hardened-runtime) and was not tried on a Mac.
+
+| Entitlement in the build of nodejs.org | What it opens | In our copy |
+| --- | --- | --- |
+| `get-task-allow` | A debugger of the same user can attach | Remove |
+| `cs.allow-dyld-environment-variables` with `cs.disable-library-validation` | Another program can start it with its own library inside | Remove both |
+| `cs.disable-executable-page-protection` | Code of the program can be changed in memory | Remove |
+| `cs.allow-jit`, `cs.allow-unsigned-executable-memory` | Node may create executable memory for itself. Neither lets another program in | Keep one, `cs.allow-jit` if Node runs with it |
+
+So W18 has to sign its own copy of Node with one entitlement for JIT, and the Rust host has to start it with `--disable-sigusr1`. Step 5 of the checks by hand tries exactly this copy. Until it has passed, the pipe is not a proven protection.
+
+Even then some gaps stay:
+
+- Another program can start our copy of Node with its own script. So this copy must not have `keychain-access-groups`, and `verify_peer` must not accept it.
+- The release keychain is not tested without a Developer ID. If another program could read the item there, the pipe would protect nothing.
+- A program with the rights of root is outside this protection.
 
 The isolation stand of W02 ran on the same kind of computer, without a session of an agent client:
 
@@ -99,11 +127,12 @@ CI has no signed app and nobody at the computer. A person has to do this on a Ma
 1. Note `sw_vers`, `uname -m` and the permission mode of the agent client.
 2. In `wallet/desktop` run `cargo test -p youknow-wallet-store-macos --test presence -- --ignored --nocapture --test-threads=1 by_hand`. It shows two prompts. Press Cancel in the one that asks for it, and confirm the other with Touch ID.
 3. Repeat step 2 with Touch ID switched off, or on a Mac without it. The prompt has to ask for the password.
-4. On a Mac with System Integrity Protection run `cargo test -p youknow-wallet-store-macos --test isolation -- --ignored --nocapture by_hand`. It needs no Apple certificate. It reads the memory of an ordinary program and of one with the hardened runtime and loads a library into both. Only the ordinary one may be reachable. Note what it prints about the environment.
-5. With the signed app of W18: import, quit and open it again, read the set, remove it. A second profile has to stay as it was.
-6. With the same app: lock the screen while the consent window is open, wait a minute and look at the answer over SSH. It has to be `wallet_locked`. Whether macOS locks the data protection keychain together with the screen is not checked yet.
-7. Install an update that is signed by the same team and read the set. Then try one that is signed by another team: it has to be refused.
-8. Let an agent client try to confirm a prompt. If it can, this mode is blocked in the support matrix of W02.
+4. On a Mac with System Integrity Protection run `cargo test -p youknow-wallet-store-macos --test isolation -- --ignored --nocapture by_hand_the`. It needs no Apple certificate. It reads the memory of an ordinary program and of one with the hardened runtime and loads a library into both. Only the ordinary one may be reachable. Done on x86_64, still open on Apple silicon.
+5. On the same Mac, with Node from nodejs.org first in `PATH`, run the same command with `by_hand_a_node`. It signs copies of Node without a certificate, checks that they still compile JavaScript and WebAssembly, and tries a debugger and an injected library. It has to pass, and its output shows which entitlement Node needs.
+6. With the signed app of W18: import, quit and open it again, read the set, remove it. A second profile has to stay as it was.
+7. With the same app: lock the screen while the consent window is open, wait a minute and look at the answer over SSH. It has to be `wallet_locked`. Whether macOS locks the data protection keychain together with the screen is not checked yet.
+8. Install an update that is signed by the same team and read the set. Then try one that is signed by another team: it has to be refused.
+9. Let an agent client try to confirm a prompt. If it can, this mode is blocked in the support matrix of W02.
 
 ## Acceptance tests
 

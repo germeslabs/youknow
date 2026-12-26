@@ -10,8 +10,12 @@ pub fn run(program: &str, arguments: &[&str]) {
 
 /// A copy of this test program with a new signature that no certificate backs.
 pub fn signed_copy(folder: &Path, identifier: &str, more: &[&str]) -> PathBuf {
+    signed_copy_of(&std::env::current_exe().unwrap(), folder, identifier, more)
+}
+
+pub fn signed_copy_of(source: &Path, folder: &Path, identifier: &str, more: &[&str]) -> PathBuf {
     let copy = folder.join(identifier);
-    std::fs::copy(std::env::current_exe().unwrap(), &copy).unwrap();
+    std::fs::copy(source, &copy).unwrap();
     let path = copy.to_str().unwrap();
     let sign = ["--force", "--sign", "-", "--identifier", identifier];
     run("codesign", &[&sign, more, &[path]].concat());
