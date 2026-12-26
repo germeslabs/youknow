@@ -42,7 +42,7 @@ export function createSqlitePaymentStore(deps: {
           `SELECT ${columns} FROM payments
            WHERE (state IN ('queued', 'sent') AND valid_before <= ?)
               OR (state = 'failed' AND COALESCE(reason, '') NOT IN ('returned', 'cancelled'))
-           ORDER BY state = 'failed', COALESCE(reason, '') = 'intercepted', valid_before`,
+           ORDER BY id`,
         )
         .all(time)
         .map(toPayment),

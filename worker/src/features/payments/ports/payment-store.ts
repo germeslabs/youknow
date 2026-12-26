@@ -14,8 +14,8 @@ export type PaymentStore = {
   /** The one that expires first comes first. */
   queued: () => QueuedPayment[];
   /**
-   * Payments whose end may have to be decided: open ones that expire before `time` (seconds since 1970), then failed
-   * ones, because their authorization can still be used by others.
+   * Payments whose end may have to be decided: open ones that expire before `time` (seconds since 1970), and failed ones,
+   * because their authorization can still be used by others. Ordered by id, which never changes.
    */
   toCheck: (time: number) => Payment[];
   /** Tells the site that payments can be sent now. Without this for a minute it accepts no new ones. */
