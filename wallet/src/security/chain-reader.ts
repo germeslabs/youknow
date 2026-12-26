@@ -49,14 +49,14 @@ export const createChainClient = (url: string = RPC_URL) =>
   });
 type ChainClient = PublicClient<Transport, typeof baseSepolia>;
 
-/** Our own reading of Base Sepolia. The market takes no part in it. */
+/** Our own reading of Base Sepolia. The market takes no part in it. `paymentEvidence` comes in the next pull request. */
 export function createChainReader({
   client = createChainClient(),
   clock,
 }: {
   client?: ChainClient;
   clock: Clock;
-}): ChainReader {
+}): Omit<ChainReader, "paymentEvidence"> {
   /**
    * Every value is read at one block. A node can be behind, on another chain, or drop the block in a reorganization
    * while we read, so the block is checked before and after. The texts of errors hold the request and stay here.
