@@ -39,6 +39,7 @@ const DialogClose = DialogPrimitive.Close;
 function DialogContent({
 	title,
 	description,
+	mark,
 	hideTitle = false,
 	closeLabel = "Close",
 	placement = "center",
@@ -52,6 +53,8 @@ function DialogContent({
 	/** Every window has a name, also when the design does not show it. */
 	title: React.ReactNode;
 	description?: React.ReactNode;
+	/** A picture of whom the window is about, before the title. */
+	mark?: React.ReactNode;
 	hideTitle?: boolean;
 	closeLabel?: string;
 	size?: "default" | "wide";
@@ -79,6 +82,7 @@ function DialogContent({
 				{...returnFocus}
 			>
 				<div className="flex items-start justify-between gap-3">
+					{mark ? <div className="shrink-0 self-center">{mark}</div> : null}
 					<div className={cn("grid min-w-0 gap-1", hideTitle && "sr-only")}>
 						<DialogPrimitive.Title asChild>
 							<Heading className="text-2xl leading-[1.2]">{title}</Heading>
