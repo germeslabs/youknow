@@ -671,6 +671,68 @@
 	border-color: transparent;
 	background: #ddf3ea;
 }
+.payout {
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	align-content: center;
+	gap: 3px;
+	min-height: 111px;
+	padding: 20px 22px;
+	overflow: hidden;
+	border-radius: 12px;
+	background: #ddf3ea;
+	color: #36475b;
+	font-size: 15px;
+	font-weight: 500;
+}
+.payout svg {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	z-index: -1;
+	width: 48%;
+	height: 100%;
+	opacity: 0.52;
+	mask-image: linear-gradient(90deg, transparent, black 67%);
+}
+.payoutLine {
+	color: #4f5370;
+	font-weight: 400;
+}
+.payoutLine strong {
+	margin-right: 4px;
+	color: #17174a;
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 32px;
+	font-weight: 500;
+	line-height: 1.24;
+	letter-spacing: -0.035em;
+}
+.payoutLine span {
+	margin-right: 2px;
+	color: #17174a;
+	font-size: 16px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+}
+@media (max-width: 440px) {
+	.payout {
+		min-height: 104px;
+		padding: 16px;
+	}
+	.payout svg {
+		width: 38%;
+		opacity: 0.4;
+	}
+	.payoutLine,
+	.payoutLine span {
+		font-size: 14px;
+	}
+	.payoutLine strong {
+		font-size: 28px;
+	}
+}
 .calls {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
