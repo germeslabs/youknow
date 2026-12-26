@@ -10,7 +10,7 @@ use youknow_wallet_ipc::{Listener, MAX_AGENT_FRAME, Name, Peer, read_frame};
 
 const MAX_AGENTS: usize = 32;
 
-/// Accepts agents also while the service starts. They are closed then, and the agent tries again with its next call.
+/// Accepts agents also while the service starts.
 pub async fn listen(listener: Listener, service: &Arc<Service>) {
     let places = Arc::new(Semaphore::new(MAX_AGENTS));
     loop {
@@ -28,7 +28,7 @@ pub async fn listen(listener: Listener, service: &Arc<Service>) {
 
 /// Passes frames on in both directions. What they say is the business of the service.
 async fn serve(peer: Peer, service: &Service) {
-    let Some(channel) = service.channel() else {
+    let Some(channel) = service.channel_soon().await else {
         return;
     };
     let Ok(client) = service.native.platform.identify(&peer) else {
