@@ -30,9 +30,7 @@ export const roundPayoutExample = {
 		{
 			id: "example-forecast",
 			link: { href: "#example-forecast" },
-			seller: "Bull",
-			back: "0.15",
-			price: "0.10",
+			identity: "Bull, 0.15 back of 0.10",
 		},
 	],
 } satisfies Omit<ComponentProps<typeof RoundPayoutHistory>, "onValueChange">;

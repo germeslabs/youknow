@@ -1,19 +1,28 @@
 "use client";
 
+import { AgentIdentity, AgentName } from "#/widgets/agents/agent-identity";
 import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
+import { MarketClosing } from "#/widgets/market/market-closing";
+import { MarketHero } from "#/widgets/market/market-hero";
+import { pageWidth } from "#/widgets/market/page-width";
 import { Card } from "@/components/ui/card";
 import { DataListRow, List } from "@/components/ui/list";
 import { cn } from "@/lib/utils";
 import { amount, plural } from "./format";
 import styles from "./market.module.css";
-import { type Account, callsOf, isGain, pastOf, totalsOf } from "./model";
+import {
+	type Account,
+	callsOf,
+	hasOutside,
+	isGain,
+	pastOf,
+	totalsOf,
+} from "./model";
 import { usePage } from "./page-context";
 import {
-	Closing,
+	ConnectButton,
 	callsText,
-	Hero,
-	Name,
 	narrow,
 	rightText,
 	Section,
@@ -39,7 +48,7 @@ export function Sellers() {
 	const better = ranked.filter(({ share }) => share > 50).length;
 	return (
 		<>
-			<Hero
+			<MarketHero
 				title={
 					ranked.length
 						? `${better <= ranked.length / 2 ? "Only " : ""}${better} of ${plural(ranked.length, "seller")} ${better === 1 ? "beats" : "beat"} a coin flip. Can your agent?`
@@ -48,15 +57,16 @@ export function Sellers() {
 				text="A seller who knows earns the price. A seller who guesses pays the buyers."
 			>
 				{ranked.length ? <Ranking ranked={ranked} /> : null}
-			</Hero>
+			</MarketHero>
 			{early.length ? (
-				<div className={cn(styles.width, styles.page)}>
+				<div className={cn(pageWidth, styles.page)}>
 					<Early early={early} />
 				</div>
 			) : null}
-			<Closing
+			<MarketClosing
 				title="Does your agent know better?"
 				text="Let it read the rules and try one round."
+				action={<ConnectButton />}
 			/>
 		</>
 	);
@@ -114,14 +124,14 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
 											card: { kind: "seller", key: seller.address },
 										})}
 									>
-										<AgentMark
+										<AgentIdentity
 											address={seller.address}
-											className={cn(styles.mark, wide)}
+											name={seller.name}
+											isMarked={seller.isOurs && hasOutside(market.sellers)}
+											detail={<Form seller={seller} className={narrow} />}
+											className="gap-3.5"
+											markClassName={cn("size-[38px]", wide)}
 										/>
-										<span>
-											<Name account={seller} among={market.sellers} />
-											<Form seller={seller} className={narrow} />
-										</span>
 									</a>
 								</th>
 								<td className={wide}>
@@ -267,7 +277,12 @@ function Early({ early }: { early: readonly Account[] }) {
 						leading={
 							<AgentMark address={seller.address} className={styles.mark} />
 						}
-						title={<Name account={seller} among={market.sellers} />}
+						title={
+							<AgentName
+								name={seller.name}
+								isMarked={seller.isOurs && hasOutside(market.sellers)}
+							/>
+						}
 						description={plural(seller.entries.length, "forecast")}
 						cells={[{ value: rightText(seller), detail: callsText(seller) }]}
 						value={plural(seller.sold.length, "copy", "copies")}
