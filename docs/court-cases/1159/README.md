@@ -2,7 +2,7 @@
 
 The first deal of `CourtMarket` on Gnosis mainnet, with real money, on 2026-12-26. It shows that a seller who lies about the outcome is judged by a court that we do not control. It ran on the first version of the contract, so the rules are in the [specification of that time](https://github.com/germeslabs/youknow/blob/4b462d2/docs/specs/court-market.md).
 
-**Result:** the jurors ruled No, three votes to none. The seller lost the whole collateral, and the buyer got back the price and the court fee and received the collateral.
+**Result:** the jurors of the Kleros court 21, xDai Agentic Court (Fast), ruled No, three votes to none. The seller lost the whole collateral, and the buyer got back the price and the court fee and received the collateral.
 
 **This is a test.** Both the seller and the buyer are ours, and the seller gave a false answer on purpose. The question file tells the jurors that it is a test and that both sides are one team. It does not say that the false answer was deliberate. The jurors are not ours: we have no stake in this court and do not vote.
 
@@ -54,8 +54,8 @@ The contract held 2.6 USDC and 2.25 xDAI until the payout. It pays by section 5 
 ## Result
 
 - **Votes:** three seats, all for No. One juror, `0x606D2DD4Ca178349b327Ed7ACacf68058bd748Bc`, was drawn for two of them, and `0xc1EB631Fe58aa94399bf99A7987325a23eCe91df` for the third.
-- **Time:** 3 hours 10 minutes from the dispute to the ruling. Nobody appealed: the contract has no function for it.
-- **Court steps:** a Kleros service made all of them, we did not have to step in.
+- **Time:** 3 hours 10 minutes from the dispute to the ruling. No appeal was possible: Kleros accepts one only from the contract, and the contract has no function for it.
+- **Court steps:** one address that is not ours, `0x4D2f8c3b4052aCA0360a50ae9B47cFC084cd1E28`, apparently the Kleros service, made all of them.
 
 | | Seller | Buyer | Contract |
 | --- | --- | --- | --- |
@@ -66,6 +66,6 @@ The liar paid for everything: the collateral went to the buyer, and the court fe
 
 ## Tests before mainnet
 
-- **Unit and fuzz tests:** 40 for the court contracts, in `contracts/test/court/`. Together with the fork tests below they cover section 10 of the specification.
+- **Unit and fuzz tests:** 40 for this version of the court contracts, in [`contracts/test/court/` of that time](https://github.com/germeslabs/youknow/tree/4b462d2/contracts/test/court). Together with the fork tests below they cover section 10 of that specification.
 - **Fork of Gnosis:** 3 tests with the real court contract, two of them full deals in the real USDC.e. The ruling is given in the court's name. A full case was also run by hand up to `executeRuling` and the payout, with the drawn jurors impersonated.
 - **Rehearsal on Chiado:** the same steps with a test token and a practice court whose ruling we chose. The buyer got 2.6 test USDC and the court fee, and the contract ended empty. Market: [`0x4D3b6fa5ace47c3560861211D651727aB2A2B8FC`](https://gnosis-chiado.blockscout.com/address/0x4D3b6fa5ace47c3560861211D651727aB2A2B8FC).
