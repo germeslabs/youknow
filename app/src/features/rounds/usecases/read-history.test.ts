@@ -467,19 +467,19 @@ it("counts the newest 200 purchases by asset, and no miss that only our delay ex
 	settle(1);
 	open(2);
 	settle(2);
-	// The oldest purchase was of a wrong forecast, all others of right ones.
+	// The two oldest purchases were of wrong forecasts, all others of right ones.
 	for (let entry = 1; entry <= 201; entry++) {
 		commit(1, entry, seller, 1);
 		buy(1, entry, buyer);
-		const probs = [entry === 1 ? "2000" : "8000"];
+		const probs = [entry <= 2 ? "2000" : "8000"];
 		add("ForecastRevealed", 1, entry, seller, { probs, score: "0" });
 	}
 	const read = async () =>
 		(await readAccount(deps, buyer)).boughtStats[0]?.assets;
-	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 10_000 }]);
+	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 9_950 }]);
 	// A reorganization can leave a purchase in the database twice. It takes one place of the 200.
 	buy(1, 201, buyer);
-	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 10_000 }]);
+	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 9_950 }]);
 	// The deadline has passed, but our data is not complete up to it.
 	commit(2, 202, seller, 1);
 	buy(2, 202, buyer);
