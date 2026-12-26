@@ -130,6 +130,8 @@ impl Cli {
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
+            // Node takes the home folder from here, not from HOME.
+            command.env("USERPROFILE", &nowhere);
             // Without it Windows cannot open a network connection.
             if let Some(root) = std::env::var_os("SystemRoot") {
                 command.env("SystemRoot", root);
