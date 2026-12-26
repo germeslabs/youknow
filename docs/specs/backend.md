@@ -22,7 +22,8 @@ the forecast here first, otherwise nobody can buy the entry through us and the w
 | Probabilities shown to everyone | `ForecastRevealed` only, never `envelopes` |
 
 1. A node error or timeout is answered with 503 `chain.unavailable`. It never becomes "not found" or "no purchase".
-2. A node can be behind. If the contract does not know an id that `events` has, the answer is also 503.
+2. A node can be behind. If the contract does not know a round, entry or purchase that `events` has, the answer is 503
+   `chain.behind`, and the caller may repeat the same request.
 3. Answers with rounds and entries have `asOf`: the time in the chain up to which they are complete, or null when nothing
    was read yet. When the worker stops, it stays behind, so nobody takes old data for new.
 4. Reading a round needs only the time of the latest block from the node, kept for 2 seconds. Many readers then do not use
@@ -151,9 +152,14 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
 - The signature must belong to `wallet` and to exactly the stored values. Then the checks above apply without change.
 - For a purchase, the round, the seller, `commit_hash` and the price are what the buyer was shown. After a chain
   reorganization the same entry id can belong to another forecast: then nothing is taken, and the answer is 409
-  `payments.order_changed`. The same fields go into `payments`, and the worker compares them again before it sends.
+  `payments.order_changed`, and the agent has to look at the entry and prepare a new order. The same fields go into
+  `payments`, and the worker compares them again before it sends.
+- After the broadcast nothing can be compared. The contract gets only the entry id, so a reorganization between the
+  worker's check and the block can still give the buyer another forecast at the same price. Only a contract that takes
+  the forecast hash with a purchase can close this.
 - The nonce is fixed when the order is prepared, so signing the same order twice is still one payment.
-- A repeat of the order id and the signature returns the existing payment, also after `valid_before`. Without one the
+- A repeat of the order id and the signature returns the existing payment, also after `valid_before` and when the entry
+  has changed or the node does not know it. Without one the
   order is refused after `valid_before` and has to be prepared again. An entry then gets a new envelope too.
 - Preparing runs checks 7 to 9, so a paused market refuses before anybody signs.
 - The HTTP path does not need it: there the x402 client chooses the nonce. A payment is for the forecast that the entry
@@ -240,6 +246,9 @@ delivery; the claims function and health. Second step: the claims route, history
 - [ ] Above the rate limit the answer is 429, and a forged `X-Forwarded-For` does not avoid it.
 - [ ] A payment with a wrong payee, amount, signature or time is refused and not stored.
 - [ ] A forecast is refused before the start, without a purchase and with an old signature.
+- [ ] When a node does not know a round or entry that `events` has, the answer is 503, and nothing is stored.
+- [ ] A signed payment that is already stored is returned when its entry has changed or is gone.
+- [ ] A prepared purchase is refused when its entry has another round, seller, forecast or price.
 - [ ] With the node switched off every answer that needs it is 503.
 - [ ] The log and all answers before the reveal contain no probabilities, salts or signatures, except the answer to the
   buyer and the one to the seller who submitted them.
