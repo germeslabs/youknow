@@ -191,7 +191,8 @@ A compact signature or `v` of 0 or 1 is refused. For an address with code, its c
 **A wallet with signing rules** must allow two things, and may refuse the rest:
 
 1. **Paying:** EIP-712 `TransferWithAuthorization` of USDC, with `to` equal to the market of the order and a limit on
-   `value`. New rounds are opened in the current market, so after a new deployment replace the old address.
+   `value`. After a new deployment, allow the new market before trading there. Remove the old one when no more orders for
+   its rounds will be signed: they can still be open.
 2. **Opening:** `personal_sign` of a text that begins with `youknow open`, the chain id and the market of the purchase, as
    in section 5 of [backend.md](backend.md). After a new deployment add the new market and keep the old one while the
    buyer still needs a forecast bought there.
