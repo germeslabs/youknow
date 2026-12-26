@@ -53,6 +53,16 @@ const noWalletCodes: ErrorCode[] = [
   "isolation_unverified",
 ];
 const noWallet = noWalletCodes.map((code) => describeError({ code }));
+const unconfigured: ToolOutput<"get_wallet"> = {
+  state: "unconfigured",
+  chainId: 84_532,
+  address: null,
+  balance: null,
+  canBuy: false,
+  maxPrice: null,
+  markets: [],
+  checks: { address: false, policy: false, signature: false },
+};
 const entry = `84532/${market}/1`;
 const setup: Call = { tool: "setup_wallet" };
 const rounds: Call = { tool: "list_rounds", input: () => ({ phase: "closed" }) };
@@ -212,7 +222,9 @@ describe.each(clients)("$name", (client) => {
     expect(results, output).toHaveLength(5);
     const [wallet, bought, status, opened, withoutApp] = results.map(parse);
     Object.assign(seen?.refusals ?? {}, { wallet, bought, status, opened, withoutApp });
-    for (const refusal of [wallet, bought, opened]) expect(noWallet).toContainEqual(refusal);
+    // Where the credential store works, it is no error to have no wallet yet.
+    expect([...noWallet, unconfigured]).toContainEqual(wallet);
+    for (const refusal of [bought, opened]) expect(noWallet).toContainEqual(refusal);
     expect([...noWallet, describeError({ code: "not_found" })]).toContainEqual(status);
     expect(withoutApp).toEqual(describeError({ code: "service_unavailable" }));
   });
