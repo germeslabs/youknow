@@ -1,0 +1,805 @@
+{
+  "about": "Vectors for opening a purchased forecast. `base` is the question, the message of the market and its answer. Each case replaces the values at the paths in `set`. Ids and times (Unix seconds) of the question are decimal strings. `waiting` and `purchaseRefused` hold for every step. The proof in `base` is the reference example of docs/specs/contract.md, the other hashes were made by a separate implementation. The buyer and the hash of the block are made up.",
+  "base": {
+    "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+    "profile": {
+      "key": {
+        "installationId": "install-1",
+        "profileId": "buyer",
+        "generation": 1
+      },
+      "state": "ready",
+      "chainId": 84532,
+      "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "maxPrice": "1000000"
+    },
+    "policy": {
+      "profile": {
+        "installationId": "install-1",
+        "profileId": "buyer",
+        "generation": 1
+      },
+      "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "chainId": 84532,
+      "revision": "policy-1",
+      "payments": {
+        "markets": [],
+        "maxValue": "0"
+      },
+      "openings": {
+        "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"]
+      }
+    },
+    "chain": {
+      "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "head": {
+        "chainId": 84532,
+        "blockNumber": "80000000",
+        "blockHash": "0x0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+        "time": "1800000000"
+      },
+      "market": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+      "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+      "round": {
+        "roundId": "1",
+        "start": "1799999900",
+        "end": "1800003200",
+        "assets": [
+          "0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace",
+          "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d"
+        ],
+        "isVoided": false
+      },
+      "entry": {
+        "entryId": "7",
+        "roundId": "1",
+        "seller": "0x1111111111111111111111111111111111111111",
+        "commitHash": "0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275",
+        "price": "50000",
+        "copiesLeft": "0"
+      },
+      "hasBought": true,
+      "buyerBalance": "0",
+      "buyerHasCode": false
+    },
+    "challenge": {
+      "message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240",
+      "expiresAt": "1800000240"
+    },
+    "answer": {
+      "roundId": "1",
+      "seller": "0x1111111111111111111111111111111111111111",
+      "probs": [6200, 4500],
+      "salt": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "commitHash": "0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275"
+    }
+  },
+  "waiting": [
+    {
+      "name": "one second before the start",
+      "set": {
+        "chain.round.start": "1800000001"
+      },
+      "opensAt": 1800000001,
+      "retryAfterSeconds": 1
+    },
+    {
+      "name": "a month before the start",
+      "set": {
+        "chain.round.start": "1802592000"
+      },
+      "opensAt": 1802592000,
+      "retryAfterSeconds": 2592000
+    }
+  ],
+  "purchaseRefused": [
+    {
+      "name": "a market that we do not know",
+      "set": {
+        "entry": "84532/0x2222222222222222222222222222222222222222/7"
+      },
+      "code": "not_found",
+      "field": "entry"
+    },
+    {
+      "name": "another chain",
+      "set": {
+        "entry": "8453/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7"
+      },
+      "code": "not_found",
+      "field": "entry"
+    },
+    {
+      "name": "a node of another chain",
+      "set": {
+        "chain.head.chainId": 8453
+      },
+      "code": "chain_unavailable",
+      "field": "chain.head.chainId"
+    },
+    {
+      "name": "a reading of another market",
+      "set": {
+        "chain.market": "0x2222222222222222222222222222222222222222"
+      },
+      "code": "chain_unavailable",
+      "field": "chain.market"
+    },
+    {
+      "name": "a reading of another entry",
+      "set": {
+        "chain.entry.entryId": "8"
+      },
+      "code": "chain_unavailable",
+      "field": "chain.entry.entryId"
+    },
+    {
+      "name": "a reading of another round",
+      "set": {
+        "chain.round.roundId": "2"
+      },
+      "code": "chain_unavailable",
+      "field": "chain.round.roundId"
+    },
+    {
+      "name": "a reading for another buyer",
+      "set": {
+        "chain.buyer": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+      },
+      "code": "chain_unavailable",
+      "field": "chain.buyer"
+    },
+    {
+      "name": "a profile of another chain",
+      "set": {
+        "profile.chainId": 8453
+      },
+      "code": "policy_unverified",
+      "field": "profile.chainId"
+    },
+    {
+      "name": "a policy of an older profile",
+      "set": {
+        "policy.profile.generation": 0
+      },
+      "code": "policy_unverified",
+      "field": "policy.profile"
+    },
+    {
+      "name": "a policy of another profile",
+      "set": {
+        "policy.profile.profileId": "other"
+      },
+      "code": "policy_unverified",
+      "field": "policy.profile"
+    },
+    {
+      "name": "a policy of another installation",
+      "set": {
+        "policy.profile.installationId": "other"
+      },
+      "code": "policy_unverified",
+      "field": "policy.profile"
+    },
+    {
+      "name": "a policy of another address",
+      "set": {
+        "policy.address": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+      },
+      "code": "policy_unverified",
+      "field": "policy.address"
+    },
+    {
+      "name": "a policy of another chain",
+      "set": {
+        "policy.chainId": 8453
+      },
+      "code": "policy_unverified",
+      "field": "policy.chainId"
+    },
+    {
+      "name": "a market that the policy does not open",
+      "set": {
+        "policy.openings.markets": ["0x2222222222222222222222222222222222222222"]
+      },
+      "code": "policy_denied",
+      "field": "policy.openings.markets"
+    },
+    {
+      "name": "an entry that was not bought",
+      "set": {
+        "chain.hasBought": false
+      },
+      "code": "not_bought",
+      "field": "chain.hasBought"
+    },
+    {
+      "name": "an entry that was not bought, before the round",
+      "set": {
+        "chain.hasBought": false,
+        "chain.round.start": "1800000009"
+      },
+      "code": "not_bought",
+      "field": "chain.hasBought"
+    }
+  ],
+  "messageAccepted": [
+    {
+      "name": "a message for 240 seconds",
+      "set": {},
+      "message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+    },
+    {
+      "name": "the second when the round starts",
+      "set": {
+        "chain.round.start": "1800000000"
+      },
+      "message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+    },
+    {
+      "name": "the last second of a message",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000001",
+        "challenge.expiresAt": "1800000001"
+      },
+      "message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000001"
+    },
+    {
+      "name": "capital letters in our own addresses",
+      "set": {
+        "profile.address": "0xB1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1",
+        "entry": "84532/0xBC998949CA83DB2B051A9FE3D9332C66830D9093/7"
+      },
+      "message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+    },
+    {
+      "name": "a voided round",
+      "set": {
+        "chain.round.isVoided": true
+      },
+      "message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+    }
+  ],
+  "messageRefused": [
+    {
+      "name": "another first line",
+      "set": {
+        "challenge.message": "youknow pay\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "another chain",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 8453\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "another market",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0x2222222222222222222222222222222222222222\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "another entry",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 8\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "another buyer",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "another time than the one beside it",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000239"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "capital letters in the market",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xBC998949CA83DB2B051A9FE3D9332C66830D9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "capital letters in the buyer",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xB1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a line break at the end",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240\n"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a space at the end",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240 "
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a space at the start",
+      "set": {
+        "challenge.message": " youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "two spaces",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId:  7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "line breaks of Windows",
+      "set": {
+        "challenge.message": "youknow open\r\nchainId: 84532\r\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\r\nentryId: 7\r\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\r\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a seventh line",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240\nnote: 1"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a missing line",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "two lines swapped",
+      "set": {
+        "challenge.message": "youknow open\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nchainId: 84532\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a hexadecimal number",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 0x7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a leading zero",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 07\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "an invisible character",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000240\u200b"
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "nothing",
+      "set": {
+        "challenge.message": ""
+      },
+      "code": "order_mismatch",
+      "field": "challenge.message"
+    },
+    {
+      "name": "a message that ends now",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000000",
+        "challenge.expiresAt": "1800000000"
+      },
+      "code": "market_unavailable",
+      "field": "challenge.expiresAt"
+    },
+    {
+      "name": "a message for 241 seconds",
+      "set": {
+        "challenge.message": "youknow open\nchainId: 84532\nmarket: 0xbc998949ca83db2b051a9fe3d9332c66830d9093\nentryId: 7\nbuyer: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\nexpiresAt: 1800000241",
+        "challenge.expiresAt": "1800000241"
+      },
+      "code": "market_unavailable",
+      "field": "challenge.expiresAt"
+    }
+  ],
+  "forecastAccepted": [
+    {
+      "name": "the reference example",
+      "set": {},
+      "forecast": [
+        {
+          "asset": "ETH",
+          "probability": 6200,
+          "isUnsure": false
+        },
+        {
+          "asset": "SOL",
+          "probability": 4500,
+          "isUnsure": true
+        }
+      ]
+    },
+    {
+      "name": "values that the contract clips",
+      "set": {
+        "answer.probs": [9500, 300],
+        "answer.commitHash": "0x48221b0dca8539d2be4251fcd5b2eba1215baaae921d5fd6cfb10c887e7a6b1d",
+        "chain.entry.commitHash": "0x48221b0dca8539d2be4251fcd5b2eba1215baaae921d5fd6cfb10c887e7a6b1d"
+      },
+      "forecast": [
+        {
+          "asset": "ETH",
+          "probability": 8000,
+          "isUnsure": false
+        },
+        {
+          "asset": "SOL",
+          "probability": 2000,
+          "isUnsure": false
+        }
+      ]
+    },
+    {
+      "name": "the largest and the smallest value",
+      "set": {
+        "answer.probs": [65535, 0],
+        "answer.commitHash": "0x3b8c72fe41d289a95d2cd2124c2cadb0d9e785af37d436e55e8aa6b7d7c7cced",
+        "chain.entry.commitHash": "0x3b8c72fe41d289a95d2cd2124c2cadb0d9e785af37d436e55e8aa6b7d7c7cced"
+      },
+      "forecast": [
+        {
+          "asset": "ETH",
+          "probability": 8000,
+          "isUnsure": false
+        },
+        {
+          "asset": "SOL",
+          "probability": 2000,
+          "isUnsure": false
+        }
+      ]
+    },
+    {
+      "name": "both sides of the upper limit of no opinion",
+      "set": {
+        "answer.probs": [5500, 5501],
+        "answer.commitHash": "0xd26682a8183fe5694a475a67da8c66240bf6af1eafc9c4bac2ec69ef6a32d350",
+        "chain.entry.commitHash": "0xd26682a8183fe5694a475a67da8c66240bf6af1eafc9c4bac2ec69ef6a32d350"
+      },
+      "forecast": [
+        {
+          "asset": "ETH",
+          "probability": 5500,
+          "isUnsure": true
+        },
+        {
+          "asset": "SOL",
+          "probability": 5501,
+          "isUnsure": false
+        }
+      ]
+    },
+    {
+      "name": "both sides of the lower limit of no opinion",
+      "set": {
+        "answer.probs": [4499, 4500],
+        "answer.commitHash": "0x4f7c18610d7d22fbf1341c9e31ed89567401f889d629e8cabfa96a0cba4f6ef3",
+        "chain.entry.commitHash": "0x4f7c18610d7d22fbf1341c9e31ed89567401f889d629e8cabfa96a0cba4f6ef3"
+      },
+      "forecast": [
+        {
+          "asset": "ETH",
+          "probability": 4499,
+          "isUnsure": false
+        },
+        {
+          "asset": "SOL",
+          "probability": 4500,
+          "isUnsure": true
+        }
+      ]
+    },
+    {
+      "name": "assets in another order",
+      "set": {
+        "answer.probs": [6200, 4500],
+        "answer.commitHash": "0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275",
+        "chain.entry.commitHash": "0x2a3512e2b565fc42c04225799733794346dcedacbb1d45627d774a884df0c275",
+        "chain.round.assets": [
+          "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
+          "0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace"
+        ]
+      },
+      "forecast": [
+        {
+          "asset": "SOL",
+          "probability": 6200,
+          "isUnsure": false
+        },
+        {
+          "asset": "ETH",
+          "probability": 4500,
+          "isUnsure": true
+        }
+      ]
+    },
+    {
+      "name": "a feed without a name",
+      "set": {
+        "answer.probs": [7000],
+        "answer.commitHash": "0x7bdaf54c7c9160fcb7bed3accea7cae1207b0ba4d5c5cd9be479e4e50e7c9bfa",
+        "chain.entry.commitHash": "0x7bdaf54c7c9160fcb7bed3accea7cae1207b0ba4d5c5cd9be479e4e50e7c9bfa",
+        "chain.round.assets": ["0xE1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1E1"]
+      },
+      "forecast": [
+        {
+          "asset": "0xe1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+          "probability": 7000,
+          "isUnsure": false
+        }
+      ]
+    },
+    {
+      "name": "capital letters in the proof",
+      "set": {
+        "answer.salt": "0x000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
+        "answer.commitHash": "0x2A3512E2B565FC42C04225799733794346DCEDACBB1D45627D774A884DF0C275"
+      },
+      "forecast": [
+        {
+          "asset": "ETH",
+          "probability": 6200,
+          "isUnsure": false
+        },
+        {
+          "asset": "SOL",
+          "probability": 4500,
+          "isUnsure": true
+        }
+      ]
+    }
+  ],
+  "forecastRefused": [
+    {
+      "name": "another round",
+      "set": {
+        "answer.roundId": "2"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.roundId"
+    },
+    {
+      "name": "a round with a leading zero",
+      "set": {
+        "answer.roundId": "01"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.roundId"
+    },
+    {
+      "name": "another seller",
+      "set": {
+        "answer.seller": "0x2222222222222222222222222222222222222222"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.seller"
+    },
+    {
+      "name": "a seller that is no address",
+      "set": {
+        "answer.seller": "seller"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.seller"
+    },
+    {
+      "name": "another hash",
+      "set": {
+        "answer.commitHash": "0x3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.commitHash"
+    },
+    {
+      "name": "a forecast that fits its own hash, but not the chain",
+      "set": {
+        "answer.probs": [7000, 3000],
+        "answer.commitHash": "0x4a28897145ecc8b6cf475f5eea4c2fa5f9196a7afd7a6cdbaea76fa6fb183975"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.commitHash"
+    },
+    {
+      "name": "one changed value",
+      "set": {
+        "answer.probs": [6201, 4500]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.proof"
+    },
+    {
+      "name": "a clipped value instead of the raw one",
+      "set": {
+        "answer.probs": [8000, 2000],
+        "answer.commitHash": "0x48221b0dca8539d2be4251fcd5b2eba1215baaae921d5fd6cfb10c887e7a6b1d",
+        "chain.entry.commitHash": "0x48221b0dca8539d2be4251fcd5b2eba1215baaae921d5fd6cfb10c887e7a6b1d"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.proof"
+    },
+    {
+      "name": "swapped values",
+      "set": {
+        "answer.probs": [4500, 6200]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.proof"
+    },
+    {
+      "name": "another salt",
+      "set": {
+        "answer.salt": "0xabababababababababababababababababababababababababababababababab"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.proof"
+    },
+    {
+      "name": "a short salt",
+      "set": {
+        "answer.salt": "0xababababababababababababababababababababababababababababababab"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.salt"
+    },
+    {
+      "name": "a missing value",
+      "set": {
+        "answer.probs": [6200]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs"
+    },
+    {
+      "name": "an extra value",
+      "set": {
+        "answer.probs": [6200, 4500, 5000]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs"
+    },
+    {
+      "name": "no values",
+      "set": {
+        "answer.probs": []
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs"
+    },
+    {
+      "name": "17 values",
+      "set": {
+        "answer.probs": [
+          5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000,
+          5000, 5000
+        ]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs"
+    },
+    {
+      "name": "fewer values than assets, with a good hash",
+      "set": {
+        "answer.probs": [6200],
+        "answer.commitHash": "0xb1052214cb1a1edfa8535e054f30a2fa2cdb8937c372f488ddc995ba5bc8f3ca",
+        "chain.entry.commitHash": "0xb1052214cb1a1edfa8535e054f30a2fa2cdb8937c372f488ddc995ba5bc8f3ca"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs"
+    },
+    {
+      "name": "a negative value",
+      "set": {
+        "answer.probs": [-1, 4500]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs.0"
+    },
+    {
+      "name": "a value above uint16",
+      "set": {
+        "answer.probs": [6200, 65536]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs.1"
+    },
+    {
+      "name": "a fraction",
+      "set": {
+        "answer.probs": [6200.5, 4500]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs.0"
+    },
+    {
+      "name": "a value as text",
+      "set": {
+        "answer.probs": ["6200", 4500]
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.probs.0"
+    },
+    {
+      "name": "an extra field",
+      "set": {
+        "answer.note": "MARKER-NOTE"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer"
+    },
+    {
+      "name": "another seller on the chain",
+      "set": {
+        "chain.entry.seller": "0x2222222222222222222222222222222222222222"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.seller"
+    },
+    {
+      "name": "a hash that another seller copied",
+      "set": {
+        "chain.entry.seller": "0x2222222222222222222222222222222222222222",
+        "answer.seller": "0x2222222222222222222222222222222222222222"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.proof"
+    },
+    {
+      "name": "a hash of another round",
+      "set": {
+        "chain.entry.roundId": "2",
+        "chain.round.roundId": "2",
+        "answer.roundId": "2"
+      },
+      "code": "forecast_mismatch",
+      "field": "answer.proof"
+    }
+  ]
+}

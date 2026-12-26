@@ -1,11 +1,11 @@
 import { refuse } from "#/contracts/public";
-import type { ServiceParts } from "./service";
+import type { Surroundings } from "./parts";
 
 /**
  * Stand-ins for what this branch does not have yet. They refuse, so nothing looks as if it worked. `main.ts` takes the
- * real parts as they are merged: Coinbase from W09, the policies from W10, purchases and openings from W14 and W16.
+ * real parts as they are merged: Coinbase from W09 and the opening from W15.
  */
-export const absentParts: ServiceParts = {
+export const absentParts: Pick<Surroundings, "provider" | "openForecast"> = {
   provider: () => ({
     listAccounts: async () => refuse("provider_unavailable"),
     getAccount: async () => refuse("provider_unavailable"),
@@ -14,15 +14,10 @@ export const absentParts: ServiceParts = {
     signPayment: async () => refuse("provider_unavailable"),
     signOpening: async () => refuse("provider_unavailable"),
   }),
-  policies: () => ({ resolve: async () => refuse("policy_unverified") }),
-  purchases: ({ profile }) => ({
-    resume: async () => {},
-    disconnected: () => {},
-    invalidated: () => {},
-    close: () => {},
-    buy_forecast: async () => refuse(profile.whyNoMoney()),
-    // No purchase can have been made.
-    get_purchase_status: async () => refuse("not_found"),
-    open_forecast: async () => refuse(profile.whyNoMoney()),
-  }),
+  openForecast:
+    ({ currentProfile }) =>
+    async ({ profile }) => {
+      const wallet = currentProfile(profile);
+      return wallet.ok ? refuse("internal") : wallet;
+    },
 };
