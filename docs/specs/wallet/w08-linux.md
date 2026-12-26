@@ -1,6 +1,7 @@
 # W08 · Protect the buyer profile on Linux
 
-Draft implementation specification. No feature or release evidence is included in this document.
+The store and the owner check exist, and the app does not use them yet. The results are from a container and a CI machine, not
+from a real desktop.
 
 **Ready for acceptance after** W02, W05
 
@@ -50,7 +51,11 @@ A separate system user does, see [below](#a-separate-system-user). The wallet is
 | The keyring is locked, also after an automatic login or right before a signature | `wallet_locked` |
 | No session bus, no service, a service that hangs or stops, another service | `storage_unavailable` |
 | No default keyring, or one without a password | `storage_unavailable` |
+| The credentials lie in another keyring, because the owner has changed the default one | `storage_unavailable`, also for `delete` |
 | Two items with one name | `storage_unavailable`, `delete` removes both |
+
+The app looks for its items in every keyring, also in a locked one, so it never calls a wallet missing or deleted while its
+credentials are in an old keyring. The owner makes that keyring the default again or deletes the items in "Passwords and Keys".
 
 The app never asks to unlock the keyring. The owner does it in "Passwords and Keys" or by logging in with the password. When
 the owner removes the password of the keyring, GNOME Keyring saves it as plain text. The wallet then refuses to use it, also to
@@ -70,8 +75,8 @@ erase, so the owner has to set a password again or delete the items in "Password
   be in front and unlocked. A different session cannot finish the prompt even if it is unlocked.
 
 The prompt cannot show a price or a seller, because polkit accepts such details only from the administrator. The window has to
-show them, and W12 has to bind the exact request. The package has to install `polkit/markets.youknow.wallet.policy` into
-`/usr/share/polkit-1/actions/` (W18). Without it every request is refused.
+show them, and W12 has to bind the exact request. The Linux package installs `polkit/markets.youknow.wallet.policy` into
+`/usr/share/polkit-1/actions/`. Without it every request is refused.
 
 The TypeScript Wallet Service is a child process of the app and talks through its pipe (W01). Whether its files are the packaged
 ones is a matter of W18.
@@ -153,8 +158,8 @@ For a person with Ubuntu 24.04 and a separate test account that has no real pass
    window asks to unlock it.
 7. Start step 4 over SSH while nobody is logged in to the desktop. Expected: both fail.
 8. Build the isolation stand and run it as its README says, in the same Wayland session. Expected: `0 unexpected results`.
-9. Remove the policy file. Write the versions of Ubuntu, GNOME and polkit and the results into the table above. Delete the two
-   items with `desktop-check` in "Passwords and Keys": they are manifests without credentials.
+9. Remove the policy file. Write the versions of Ubuntu, GNOME and polkit and the results into the table above. Delete the four
+   items with `desktop-check` in "Passwords and Keys": they are manifests and their copies, without credentials.
 
 ## Acceptance tests
 

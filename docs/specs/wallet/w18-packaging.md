@@ -85,8 +85,7 @@ The signed builds need their own workflow that never runs for a pull request. Th
 
 ### Open
 
-- The owner check of W08 needs its polkit file in the Linux package. `tests/config/packaging.test.ts` fails until it is added
-  together with that crate. The same test compares the version of the Coinbase CLI with W09.
+- `tests/config/packaging.test.ts` compares the version of the Coinbase CLI with W09 as soon as that crate is merged.
 - An update with an open payment and a disabled profile is tested only with a stand-in file. It has to be repeated with the
   journal of W13 and the profile states of W16.
 - `windows-2025` and the macOS runners are not the systems of an owner. `wallet/tests/window/` reads and presses the real window
