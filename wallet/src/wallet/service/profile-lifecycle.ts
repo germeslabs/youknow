@@ -16,6 +16,7 @@ import {
   type ProfileKey,
   type WalletProvider,
 } from "#/contracts/service";
+import type { WalletChainReader } from "#/wallet/blockchain/chain-reader";
 import type { ProfileStore, SavedProfile } from "#/wallet/storage/profiles";
 
 type Hex = `0x${string}`;
@@ -101,14 +102,8 @@ export function createProfileLifecycle({
   endSessions: () => void;
   /** All operations in the journal, also of other profiles, that may have been charged and are not finished. */
   listUnresolved: () => Promise<Result<readonly Operation[]>>;
-  /**
-   * Payments of the address in this span of block time that no purchase explains. Read from the chain alone, because the
-   * journal can be lost. `pending_verification` until a safe block covers `until`.
-   */
-  reviewSpending: (
-    address: Hex,
-    span: { from: bigint; until: bigint },
-  ) => Promise<Result<"clear" | "unexplained">>;
+  /** From the chain alone, because the journal can be lost. */
+  reviewSpending: WalletChainReader["reviewSpending"];
 }): ProfileLifecycle {
   let saved: SavedProfile = {
     installationId,

@@ -73,7 +73,6 @@ approvals and sessions of before, and the reconnect repeats every check.
 
 **Open points**
 
-- The reading of the chain behind `reviewSpending` does not exist yet (W11). Without it, payments after an import stay off.
 - The native host does not remove the entry from Codex and Claude Code yet (W17). The call is `removeBindings`.
 - The settings page has no actions and explanations for disconnect, deletion and revocation at Coinbase (W04).
 - `main.ts` does not create the lifecycle yet.
