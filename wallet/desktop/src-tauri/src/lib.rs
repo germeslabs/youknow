@@ -1,23 +1,26 @@
-//! The desktop app: one window for the owner and the trusted service for the agents, in one process.
+//! The desktop app: one window for the owner, and the native host of the wallet service.
 //!
-//! The page in the window is not trusted. It gets a `View` and may press four buttons, see `capabilities/main.json`.
+//! The rules of the wallet are in the service, `wallet/src/wallet/service/`. The page in the window is not trusted. It
+//! gets a `View` and may press a few buttons, see `capabilities/main.json`.
 
-mod service;
+mod screen;
 mod settings;
 mod view;
 
-pub use service::{
-    AnyProgramOfThisUser, Caller, NoPrompts, Platform, ProfileGuard, Prompts, Service, Window,
-};
+pub use screen::{Screen, Window};
 pub use settings::Settings;
-pub use view::{Asker, CHAIN_ID, Client, Outcome, PendingRequest, View};
+pub use view::{Account, Asker, Outcome, PendingRequest, View};
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 use tauri::{
     AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent, webview::NewWindowResponse,
 };
-use youknow_wallet_ipc::{BindError, Endpoint, RequestId};
+use youknow_wallet_host::{
+    Launch, Native, NoApprovals, NoCdp, NoCredentials, NoRegistration, Service, ServiceRequest,
+    Unproven, WindowAction, WindowView,
+};
+use youknow_wallet_ipc::{BindError, Endpoint, ErrorCode, RequestId};
 
 const WINDOW: &str = "main";
 const VIEW_EVENT: &str = "view";
@@ -30,25 +33,70 @@ pub enum StartError {
     Settings(#[from] std::io::Error),
     #[error(transparent)]
     Window(#[from] tauri::Error),
-    #[error("cannot read the simulated state: {0}")]
-    Simulation(String),
+}
+
+/// What the commands of the page work on.
+pub struct Desk {
+    pub settings: Settings,
+    pub screen: Arc<Screen>,
+    pub service: Arc<Service>,
+}
+impl Desk {
+    pub fn new(settings: Settings, window: Box<dyn Window>) -> Self {
+        let screen = Arc::new(Screen::new(window));
+        // Real parts take the place of these: W05, W09, W12, W17 and the checks of each system, W06, W07 and W08.
+        let native = Native {
+            window: Box::new(Arc::clone(&screen)),
+            platform: Box::new(Unproven),
+            credentials: Box::new(NoCredentials),
+            registration: Box::new(NoRegistration),
+            approvals: Box::new(NoApprovals),
+            cdp: Box::new(NoCdp),
+        };
+        let service = Arc::new(Service::new(settings.installation_id.clone(), native));
+        Self {
+            settings,
+            screen,
+            service,
+        }
+    }
 }
 
 #[tauri::command]
-fn get_view(service: State<'_, Arc<Service>>) -> View {
-    service.view()
+fn get_view(desk: State<'_, Desk>) -> Option<View> {
+    desk.screen.view()
 }
+/// A button for which the service has something to do. It checks whether the page showed something current.
 #[tauri::command]
-fn request_import(service: State<'_, Arc<Service>>, generation: u32) -> Outcome {
-    service.request_import(generation)
-}
-#[tauri::command]
-fn request_review(
-    service: State<'_, Arc<Service>>,
+async fn act(
+    desk: State<'_, Desk>,
     generation: u32,
-    request_id: RequestId,
-) -> Outcome {
-    service.request_review(generation, &request_id)
+    action: WindowAction,
+) -> Result<Outcome, ErrorCode> {
+    let action = ServiceRequest::WindowAction {
+        profile_id: desk.settings.profile_id.clone(),
+        generation,
+        action,
+    };
+    match desk.service.ask(action).await {
+        Ok(_) => Ok(Outcome::Started),
+        Err(error) if error.code == ErrorCode::Unbound => Ok(Outcome::Stale),
+        Err(error) if error.code == ErrorCode::Internal => Err(error.code),
+        Err(_) => Ok(Outcome::Unavailable),
+    }
+}
+/// The page asks to open the prompt for a waiting request. This is not a consent.
+#[tauri::command]
+fn request_review(desk: State<'_, Desk>, generation: u32, request_id: RequestId) -> Outcome {
+    let is_shown = desk.screen.view().is_some_and(|view| {
+        view.generation == generation && view.request.is_some_and(|one| *one.id() == request_id)
+    });
+    // W12 opens its window here.
+    if is_shown {
+        Outcome::Unavailable
+    } else {
+        Outcome::Stale
+    }
 }
 #[tauri::command]
 fn quit<R: Runtime>(app: AppHandle<R>) {
@@ -59,7 +107,7 @@ fn quit<R: Runtime>(app: AppHandle<R>) {
 pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         get_view,
-        request_import,
+        act,
         request_review,
         quit
     ])
@@ -79,7 +127,7 @@ impl<R: Runtime> Window for TauriWindow<R> {
             let _ = window.set_focus();
         }
     }
-    fn update(&self, view: &View) {
+    fn update(&self, view: Option<&View>) {
         let _ = self.0.emit_to(WINDOW, VIEW_EVENT, view);
     }
 }
@@ -87,22 +135,13 @@ impl<R: Runtime> Window for TauriWindow<R> {
 pub fn run() -> Result<(), StartError> {
     let home = std::env::home_dir().ok_or(StartError::NoHome)?;
     let settings = Settings::load(&home)?;
-    let view = first_view(&settings)?;
     let endpoint = Endpoint::new(&home, &settings.installation_id);
 
     let builder = tauri::Builder::default()
         // Has to be the first plugin. A second start only brings the window to the front.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            app.state::<Arc<Service>>().show();
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .setup(move |app| {
             let handle = app.handle();
-            let service = Arc::new(Service::new(
-                view,
-                Box::new(TauriWindow(handle.clone())),
-                Box::new(NoPrompts),
-            ));
-            app.manage(Arc::clone(&service));
             let bound = tauri::async_runtime::block_on(async { endpoint.bind() });
             let listener = match bound {
                 Ok(listener) => listener,
@@ -113,22 +152,25 @@ pub fn run() -> Result<(), StartError> {
                 }
                 Err(error) => return Err(error.into()),
             };
+            let desk = Desk::new(settings, Box::new(TauriWindow(handle.clone())));
+            let service = Arc::clone(&desk.service);
+            #[cfg(feature = "simulation")]
+            let is_simulated = simulate(&desk.screen)?;
+            app.manage(desk);
             open_window(handle)?;
-            let guard = ProfileGuard {
-                settings,
-                platform: Box::new(AnyProgramOfThisUser),
-                service: Arc::clone(&service),
-            };
-            tauri::async_runtime::spawn(youknow_wallet_ipc::run(
-                listener,
-                Arc::new(guard),
-                service,
-            ));
+            #[cfg(feature = "simulation")]
+            if is_simulated {
+                return Ok(());
+            }
+            let launch = launch(&app.path().resource_dir()?, home);
+            tauri::async_runtime::spawn(youknow_wallet_host::run(launch, listener, service));
             Ok(())
         })
         .on_window_event(|window, event| {
             // The service goes on for the agents. "Quit" in the settings ends it.
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == WINDOW
+            {
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -138,10 +180,27 @@ pub fn run() -> Result<(), StartError> {
         .run(|_app, _event| {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
-                _app.state::<Arc<Service>>().show();
+                show(_app);
             }
         });
     Ok(())
+}
+
+fn show<R: Runtime>(app: &AppHandle<R>) {
+    // Not there yet while the first one is starting.
+    if let Some(desk) = app.try_state::<Desk>() {
+        youknow_wallet_host::Window::show(&*desk.screen, WindowView::Setup);
+    }
+}
+
+/// `tooling/copy-runtime.ts` fills this folder, and Tauri puts it into the app.
+fn launch(resources: &Path, home: std::path::PathBuf) -> Launch {
+    let runtime = resources.join("runtime");
+    Launch {
+        node: runtime.join(if cfg!(windows) { "node.exe" } else { "node" }),
+        script: runtime.join("service.js"),
+        home,
+    }
 }
 
 fn open_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
@@ -168,24 +227,21 @@ fn is_own_page(url: &tauri::Url) -> bool {
     }
 }
 
-#[cfg(not(feature = "simulation"))]
-fn first_view(settings: &Settings) -> Result<View, StartError> {
-    Ok(View::unconfigured(settings.generation))
-}
-
-/// `YOUKNOW_WALLET_VIEW` names a state of `desktop/fixtures/views.json`.
+/// `YOUKNOW_WALLET_VIEW` names a state of `desktop/fixtures/views.json`. It is shown without a service.
 #[cfg(feature = "simulation")]
-fn first_view(settings: &Settings) -> Result<View, StartError> {
+fn simulate(screen: &Screen) -> Result<bool, Box<dyn std::error::Error>> {
     let Ok(name) = std::env::var("YOUKNOW_WALLET_VIEW") else {
-        return Ok(View::unconfigured(settings.generation));
+        return Ok(false);
     };
-    let views: std::collections::BTreeMap<String, View> =
-        serde_json::from_str(include_str!("../../fixtures/views.json"))
-            .map_err(|error| StartError::Simulation(error.to_string()))?;
-    views
-        .get(&name)
-        .cloned()
-        .ok_or(StartError::Simulation(format!("no view {name}")))
+    let mut views: serde_json::Value =
+        serde_json::from_str(include_str!("../../fixtures/views.json"))?;
+    let serde_json::Value::Object(view) = views[&name].take() else {
+        return Err(format!("there is no view {name}").into());
+    };
+    let request = serde_json::from_value(view["request"].clone())?;
+    youknow_wallet_host::Window::publish(screen, view).map_err(|_| "the view is not valid")?;
+    screen.announce(request);
+    Ok(true)
 }
 
 #[cfg(test)]

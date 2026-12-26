@@ -60,7 +60,9 @@ export type Migrated = "ready" | "missing" | "foreign" | "newer";
  * leaves the schema before it.
  */
 export function migrate(db: DatabaseSync, mayCreate: boolean): Migrated {
-  db.exec("BEGIN EXCLUSIVE");
+  // The exclusive mode keeps the lock after the commit. Set before the lock is ours, it would also keep the shared lock of
+  // a failed attempt, and two services that start together would block each other until their timeout.
+  db.exec("BEGIN EXCLUSIVE; PRAGMA locking_mode = EXCLUSIVE");
   try {
     const found = check(db, mayCreate);
     if (found.result === "ready" && found.version < migrations.length) {

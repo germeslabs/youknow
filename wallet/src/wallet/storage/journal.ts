@@ -62,8 +62,8 @@ export function openJournal(options: JournalOptions): Result<Journal> {
     else if (!existsSync(path)) return refuse("storage_unavailable");
     db = new DatabaseSync(path, { timeout: lockTimeoutMs, readBigInts: true });
     // A commit must survive a power failure. EXTRA also syncs the folder, and macOS flushes the disk itself only with
-    // fullfsync. The exclusive mode holds the lock between transactions, and the system drops it when the process ends.
-    db.exec("PRAGMA synchronous = EXTRA; PRAGMA fullfsync = ON; PRAGMA locking_mode = EXCLUSIVE");
+    // fullfsync. `migrate` takes the lock, and the system drops it when the process ends.
+    db.exec("PRAGMA synchronous = EXTRA; PRAGMA fullfsync = ON");
     if (migrate(db, mayCreate) === "ready") return ok(createJournal(db, clock));
   } catch {
     // The reason stays here: the text of an error may hold a path of the user.

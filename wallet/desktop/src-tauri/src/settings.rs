@@ -6,14 +6,13 @@ use std::{
 use youknow_wallet_ipc::Name;
 
 /// What has to survive a restart so that an agent finds its profile. Nothing in it is secret, and none of it gives a
-/// right: the service verifies the process as well.
+/// right: the process is verified as well.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
     version: Version,
     pub installation_id: Name,
     pub profile_id: Name,
-    pub generation: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,7 +47,6 @@ impl Settings {
                     version: Version,
                     installation_id: Name::random(),
                     profile_id: Name::try_from("buyer".to_owned()).map_err(io::Error::other)?,
-                    generation: 0,
                 };
                 private_folder(&folder)?;
                 settings.save(&folder, &path)?;
@@ -110,9 +108,9 @@ mod tests {
         let path = home.path().join(".youknow/wallet.json");
         for text in [
             "{",
-            r#"{"version":2,"installationId":"a","profileId":"buyer","generation":0}"#,
-            r#"{"version":1,"installationId":"../a","profileId":"buyer","generation":0}"#,
-            r#"{"version":1,"installationId":"a","profileId":"buyer","generation":0,"apiKey":"x"}"#,
+            r#"{"version":2,"installationId":"a","profileId":"buyer"}"#,
+            r#"{"version":1,"installationId":"../a","profileId":"buyer"}"#,
+            r#"{"version":1,"installationId":"a","profileId":"buyer","apiKey":"x"}"#,
         ] {
             std::fs::write(&path, text).unwrap();
             assert!(Settings::load(home.path()).is_err(), "{text}");
