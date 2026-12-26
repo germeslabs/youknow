@@ -97,7 +97,7 @@ impl Keychain {
     pub fn file(path: &std::path::Path) -> Result<Self, StoreError> {
         use security_framework::os::macos::keychain::SecKeychain;
 
-        // macOS opens a missing file without an error and then writes somewhere else.
+        // macOS opens a missing file without an error, and a write to it can report success.
         if !path.is_file() {
             return Err(StoreError::Unavailable);
         }
