@@ -17,6 +17,8 @@ type ChartColumn = {
 	label: string;
 	/** What a screen reader says: the label and the value in a full sentence. */
 	name: string;
+	/** For a column that only some screens have room for. */
+	className?: string;
 };
 
 /** Columns on one baseline, one of them chosen. The caller shows the details of the chosen one next to the chart. */
@@ -54,7 +56,10 @@ function ColumnChart({
 					aria-pressed={item.id === value}
 					aria-label={item.name}
 					onClick={() => onValueChange(item.id)}
-					className="group relative flex h-[220px] min-w-0 cursor-pointer flex-col justify-end rounded-[6px] text-center text-ink-soft outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-blue aria-pressed:text-ink"
+					className={cn(
+						"group relative flex h-[220px] min-w-0 cursor-pointer flex-col justify-end rounded-[6px] text-center text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-blue aria-pressed:text-ink",
+						item.className,
+					)}
 				>
 					<span className="mb-1.5 whitespace-nowrap text-[13px] font-medium group-hover:underline group-hover:underline-offset-3 group-aria-pressed:font-semibold md:text-[15px]">
 						{item.valueText}
