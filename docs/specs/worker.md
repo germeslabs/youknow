@@ -81,7 +81,7 @@ prepares a list of transactions in advance, because the state changes after each
 5. Before opening a round of the series, the worker checks every deployment for a round with the same start and
    duration. If there is one, it opens nothing. A requested round (below) is checked the same way on its own deployment,
    and an existing round completes the request.
-6. The series runs only on the deployment marked `current` in `shared/deployments.json`. All other steps run on every
+6. The series runs only on the deployment marked `current` in `shared/src/deployments.json`. All other steps run on every
    deployment in that list until its rounds are finished.
 7. The series is off by default and is switched on with `ROUND_SERIES=hour` in the worker's env file. A new deployment
    must not start opening rounds before a trial round has passed.
@@ -352,7 +352,7 @@ and keeps trying if the node does not answer:
 
 - the node reports chain 84532;
 - on the current deployment `organizer()` and `relayer()` equal the addresses of its two keys, the two differ, and
-  `usdc()` and `priceSource()` match `shared/deployments.json`;
+  `usdc()` and `priceSource()` match `shared/src/deployments.json`;
 - if `ROUND_SERIES=hour`, `ROUND_SERIES_LAST_START` is a valid time with a time zone;
 - the database can be written.
 

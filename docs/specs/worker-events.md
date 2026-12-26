@@ -1,6 +1,6 @@
 # Worker: reading events
 
-Status: draft, waiting for approval. Nothing here is built yet.
+Status: approved by Alex. The code comes in separate pull requests.
 
 The event reader is one of the four loops of the worker. It copies the events of the market contract into the database,
 where the site, the API and the MCP server read lists and history. The worker itself needs it for one thing: the list of
@@ -14,11 +14,12 @@ Out of scope: queries of the site, transactions, prices, the table `worker_probl
 
 ## 1. What is read
 
-1. All ten events of `YouKnowMarket`, from every deployment in `shared/deployments.json`, starting at its `deployBlock`.
+1. All ten events of `YouKnowMarket`, from every deployment in `shared/src/deployments.json`, starting at its `deployBlock`.
 2. While that list is empty, the worker runs, contacts no node and stores nothing.
-3. An event that is not in the ABI is skipped and logged as an error. It means that the ABI does not match the contract.
+3. An event that is not in the ABI is skipped, and every step that meets it logs an error. It means that the ABI does not
+   match the contract.
 
-`shared/deployments.json` holds the address of the current market and a list. The contract deployment adds a row:
+`shared/src/deployments.json` holds the address of the current market and a list. The contract deployment adds a row:
 
 ```json
 {
@@ -41,8 +42,9 @@ For each deployment:
    The end of a request is always a number: the node then answers with an error if it has not seen that block.
 4. Save each part in one database transaction, only after all its requests succeeded: delete the stored events of these
    blocks, insert the ones just read, move the cursor. The cursor never moves back.
-5. Stop taking new parts 12 seconds after the start of the step. The next step continues from the cursor. With several
-   deployments each gets an equal share of this time.
+5. Start no new part later than 12 seconds after the start of the step. The next step continues from the cursor.
+
+Deployments are read at the same time, so a slow one does not use up the time of the others.
 
 Reading the end again corrects a reorganized chain: events that are gone disappear, and events that moved get their new
 block. On 26 December the `safe` block was 27 to 129 seconds behind the latest one, so 5 minutes leave a margin.
@@ -120,7 +122,7 @@ An address with a key inside must not be set before the change that keeps every 
 
 ## 7. Tests
 
-- With a fake node, in `pnpm validate`: every rule of sections 2 and 4.
+- With a fake node, in `pnpm validate`: the rules of sections 2 and 4.
 - On Anvil, a local node from Foundry, with the real `YouKnowMarket` and a test token. Used only in tests, with their own
   command and CI job, because they need Foundry. The transaction queue uses the same setup.
 - On Base Sepolia, by hand, after the contract is deployed.
