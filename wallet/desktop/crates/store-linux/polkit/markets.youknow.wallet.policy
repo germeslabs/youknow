@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The package installs it into /usr/share/polkit-1/actions/, where only an administrator can change it.
+     `auth_self` asks for the owner's own password every time. `auth_self_keep` would remember the answer: never use it. -->
+<policyconfig>
+  <vendor>YouKnow</vendor>
+  <vendor_url>https://youknow.markets</vendor_url>
+  <action id="markets.youknow.wallet.verify-owner">
+    <description>Confirm a request of the YouKnow wallet</description>
+    <message>Confirm that you are the owner. The YouKnow window shows what you are approving.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

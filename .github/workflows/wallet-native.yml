@@ -41,6 +41,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: wallet/desktop
+      - name: Install the keyring that the Linux store is tested with
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y dbus gnome-keyring libsecret-tools
       # Fails when Cargo.lock does not fit the manifests. Fix it with `cargo check` in wallet/desktop.
       - run: cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/metadata.json"
         shell: bash
