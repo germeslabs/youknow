@@ -1,4 +1,5 @@
 import { hashForecast } from "@youknow/shared";
+import { concat, encodeAbiParameters, keccak256, slice } from "viem";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
 	agent,
@@ -65,6 +66,38 @@ it("sells a forecast: one collateral, however often the agent repeats", async ()
 	expect(log.join("\n")).not.toContain(salt.slice(2));
 	expect(log.join("\n")).not.toContain("6200");
 	expect(log.join("\n")).not.toContain(signature.slice(2, 40));
+});
+
+it("gives everything to check the nonce by the text of the answer alone", async () => {
+	const { call } = await startMarket();
+	const { envelope, price, collateral, typedData, check } = await call(
+		"prepare_commit",
+		forecast,
+	);
+	const [chainId, market, roundId] = envelope.round.split("/");
+	// Not with the function of the server: this is what an agent does with the text.
+	const tag = check.join(" ").match(/nonce = (0x[0-9a-f]{16}) /)?.[1];
+	const order = keccak256(
+		encodeAbiParameters(
+			["uint256", "address", "uint256", "bytes32", "uint256", "uint256"].map(
+				(type) => ({ type }),
+			),
+			[
+				BigInt(chainId),
+				market,
+				BigInt(roundId),
+				envelope.commitHash,
+				BigInt(price),
+				BigInt(collateral),
+			],
+		),
+	);
+
+	expect(typedData.message).toMatchObject({
+		nonce: concat([tag, slice(order, 0, 24)]),
+		to: market,
+		value: collateral,
+	});
 });
 
 it("does not tell whether the same forecast was prepared before", async () => {
