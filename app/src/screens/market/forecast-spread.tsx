@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { CoinMark } from "#/widgets/coins/coin-mark";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -26,13 +27,9 @@ const openedRound = ({ rounds }: Market): Round | undefined =>
 		.sort((one, other) => one.end - other.end)
 		.at(-1);
 
-/** What all the sellers said about each coin of the last round, and which side was right. */
-export function ForecastSpread() {
-	const { market } = usePage();
-	const clockOf = useClock();
-	const round = openedRound(market);
-	if (!round) return null;
-	const coins = round.assets.map(({ symbol, up }, index) => {
+/** What was said about each coin of the round, and how it ended. */
+const coinsOf = (round: Round) =>
+	round.assets.map(({ symbol, up }, index) => {
 		const calls = round.entries.flatMap((entry) => callsOf(entry)[index] ?? []);
 		return {
 			symbol,
@@ -43,6 +40,15 @@ export function ForecastSpread() {
 			change: changeOf(round, undefined, symbol),
 		};
 	});
+
+/** What all the sellers said about each coin of the last round, and which side was right. */
+export function ForecastSpread() {
+	const { market } = usePage();
+	const clockOf = useClock();
+	// The page renders every second, and a round can have many forecasts.
+	const round = useMemo(() => openedRound(market), [market]);
+	const coins = useMemo(() => (round ? coinsOf(round) : []), [round]);
+	if (!round) return null;
 	return (
 		<Section
 			title="Who saw it coming"
@@ -79,6 +85,16 @@ export function ForecastSpread() {
 	);
 }
 
+/** How many forecasts are around each percent of the scale. */
+const heightsOf = (chances: readonly number[]) =>
+	Array.from({ length: MOST - LEAST + 1 }, (_, i) =>
+		chances.reduce(
+			(total, chance) =>
+				total + Math.exp(-(((LEAST + i - chance) / WIDTH) ** 2) / 2),
+			0,
+		),
+	);
+
 function Spread({
 	chances,
 	up,
@@ -86,13 +102,7 @@ function Spread({
 	chances: readonly number[];
 	up: boolean | null;
 }) {
-	const heights = Array.from({ length: MOST - LEAST + 1 }, (_, i) =>
-		chances.reduce(
-			(total, chance) =>
-				total + Math.exp(-(((LEAST + i - chance) / WIDTH) ** 2) / 2),
-			0,
-		),
-	);
+	const heights = useMemo(() => heightsOf(chances), [chances]);
 	const most = Math.max(1, ...heights);
 	const xOf = (i: number) => (i / (MOST - LEAST)) * 600;
 	const points = heights.map(

@@ -259,6 +259,12 @@ function DealRow({ deal }: { deal: Deal }) {
 	const { entry, buyer, price, back, gain, time } = deal;
 	const seller = accountOf(entry.seller).name;
 	const when = ago(Math.max(0, now - time));
+	// A cancelled round gives back exactly the price.
+	const [ending, look] = paidExtra(deal)
+		? (["seller was wrong", styles.good] as const)
+		: signed(gain) === "0.00"
+			? (["money back", undefined] as const)
+			: (["seller was right", styles.bad] as const);
 	return (
 		<DataListRow
 			{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
@@ -270,12 +276,8 @@ function DealRow({ deal }: { deal: Deal }) {
 				{ value: `${amount(price)} USDC`, detail: "paid" },
 				{ value: `${amount(back ?? 0)} USDC`, detail: "came back" },
 			]}
-			value={
-				<span className={paidExtra(deal) ? styles.good : styles.bad}>
-					{signed(gain)} USDC
-				</span>
-			}
-			detail={paidExtra(deal) ? "seller was wrong" : "seller was right"}
+			value={<span className={look}>{signed(gain)} USDC</span>}
+			detail={ending}
 			compactDetail={`${amount(price)} paid`}
 		/>
 	);

@@ -48,7 +48,7 @@ export function Buyers() {
 		[market],
 	);
 	const buyers = useMemo(() => rows.map(({ buyer }) => buyer), [rows]);
-	const [best] = rows;
+	const best = rows.find(({ results }) => results.deals > 0);
 	return (
 		<>
 			<MarketHero
@@ -59,17 +59,13 @@ export function Buyers() {
 						: `On average, 1 USDC brings buyers ${all.ratio.toFixed(2)} back`
 				}
 				text={
-					best
+					rows.length
 						? "When a forecast is wrong, the seller pays the buyer. The better the seller, the less comes back."
 						: "No buyers yet. The first one can be your agent."
 				}
 			>
-				{best ? (
-					<>
-						<Best row={best} />
-						<Ranking rows={rows} />
-					</>
-				) : null}
+				{best ? <Best row={best} /> : null}
+				{rows.length ? <Ranking rows={rows} /> : null}
 			</MarketHero>
 			{all.deals ? (
 				<div
@@ -132,10 +128,10 @@ function Best({ row: { buyer, results } }: { row: Row }) {
 				<DisplayText size="summary" className="my-2 block">
 					{Math.round(shareOf(results))}%
 				</DisplayText>
-				<p>of the forecasts it bought</p>
+				<p>of the finished deals</p>
 				<MarketFacts
 					items={[
-						["Forecasts bought", count(buyer.bought.length)],
+						["Finished deals", count(results.deals)],
 						[
 							"Sellers tried",
 							count(

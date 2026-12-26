@@ -112,3 +112,11 @@ it("lists the buyer with the best result first", () => {
 		.filter((href) => href?.includes("/buyer-"));
 	expect(links).toEqual([`/buyers/buyer-${other}`, `/buyers/buyer-${buyer}`]);
 });
+
+it("names no best buyer before a purchase is finished", () => {
+	show(marketOf([{ from: buyer, back: null }]));
+	expect(screen.queryByText("Best result")).toBeNull();
+	expect(within(screen.getByRole("table")).getAllByRole("link")).toHaveLength(
+		1,
+	);
+});

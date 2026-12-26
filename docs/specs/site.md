@@ -161,8 +161,8 @@ equal, the lower `entryId` comes first. Finished deals: the last bought first. B
 is in the table. Over a few rounds a result is mostly luck, so the last line of the page says that past results do not
 promise the next ones.
 
-**On a phone** the pages have the same content in another order: the number and the chart below the header, then the list, then
-the five numbers one under another. Tables become rows with the name, the result and the details below. The menu with the
+**On a phone** the pages have the same content in the same order. Tables keep the name and the main numbers, lists put the
+details below the name, and the names of a chart stand under it. The menu with the
 three pages is at the bottom, and the window that connects an agent comes from the bottom. An address that has never
 traded shows the list of its page.
 

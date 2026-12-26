@@ -123,6 +123,13 @@ it("lists the finished deals and what the buyer got", () => {
 	expect(rows[1]?.textContent).toContain("−0.60 USDC");
 });
 
+it("does not call a seller right when a round was cancelled", () => {
+	show([roundOf(1, 1, { isVoided: true }), roundOf(2, 1.5)]);
+	const [row] = within(part("How the last deals ended")).getAllByRole("link");
+	expect(row?.textContent).toContain("money back");
+	expect(row?.textContent).not.toContain("seller was right");
+});
+
 const coin = (symbol: string, up: boolean, endPrice: number) => ({
 	symbol,
 	startPrice: 100,
