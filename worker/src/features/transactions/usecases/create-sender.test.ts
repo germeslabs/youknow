@@ -20,6 +20,7 @@ let leaseHeld: boolean;
 let reported: Set<string>;
 /** Every time a problem appeared or went away, as in the log. */
 let changes: string[];
+let reverts: { actionKey: string; nonce: number }[];
 
 beforeEach(() => {
   db = openDatabase();
@@ -29,6 +30,7 @@ beforeEach(() => {
   leaseHeld = true;
   reported = new Set();
   changes = [];
+  reverts = [];
 });
 afterEach(() => db.close());
 
@@ -126,6 +128,7 @@ function createStep(hooks: TransactionHooks = {}, timing: { stepMs?: number } = 
     now: () => time,
     sleep: async (ms) => void (time += ms),
     onEvent: () => {},
+    onReverted: (transaction) => void reverts.push(transaction),
   });
 }
 
@@ -622,6 +625,20 @@ it("changes other tables together with the transaction, or not at all", async ()
   await expect(failing()).rejects.toThrow("no such payment");
   expect(rows()).toHaveLength(1);
   expect(node.broadcasts).toHaveLength(1);
+});
+
+it("says that a transaction was mined and failed, also when an earlier process has sent it", async () => {
+  node.mines = false;
+  // The fee is raised in between: these attempts are one transaction.
+  await run(createStep(), 90_000);
+  expect(reverts).toEqual([]);
+  node.mine(node.broadcasts.at(-1) ?? "0x", false);
+  const restarted = createStep();
+  await restarted();
+  expect(rows().at(-1)).toBe("a 0 reverted");
+  expect(reverts).toEqual([{ actionKey: "a", nonce: 0 }]);
+  await restarted();
+  expect(reverts).toHaveLength(1);
 });
 
 it("tells an action that a contract refused it, but not that the node could not run it", async () => {

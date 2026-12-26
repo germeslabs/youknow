@@ -102,25 +102,21 @@ contract CourtDeal is Script {
         _requireKnownCourt();
         CourtMarket market = _market();
         (uint256 key, address seller) = _wallet("SELLER");
-        uint256 probability = vm.envUint("PROBABILITY");
-        require(probability <= 10_000, "CourtDeal: the probability is above 10000");
-        bytes32 hash = market.commitHashOf(seller, uint16(probability), vm.envBytes32("SALT"));
-        uint256 collateral = price * 16 / 10;
-        uint256 reserve = market.courtFee();
-        require(market.usdc().balanceOf(seller) >= collateral, "CourtDeal: the seller needs more USDC");
-        require(seller.balance > reserve, "CourtDeal: the seller needs more xDAI");
+        bytes32 hash = _offerHash(market, seller);
         console.log("question: %s", questionURI);
-        console.log("probability of Yes, basis points: %s", probability);
-        console.log("price, USDC units: %s", price);
         console.log("sales close, UTC: %s", _utc(block.timestamp + closeIn));
         console.log("answer from, UTC: %s (not earlier than the moment in the file)", _utc(block.timestamp + answerIn));
-        console.log("collateral, USDC units: %s", collateral);
-        console.log("court reserve, wei:     %s", reserve);
+        uint256 reserve = _checkOfferFunds(market, seller, price);
 
         vm.startBroadcast(key);
-        market.usdc().approve(address(market), collateral);
+        market.usdc().approve(address(market), _collateral(price));
         market.offer{value: reserve}(
-            questionURI, hash, price, uint64(block.timestamp) + closeIn, uint64(block.timestamp) + answerIn
+            vm.envAddress("BUYER_ADDRESS"),
+            questionURI,
+            hash,
+            price,
+            uint64(block.timestamp) + closeIn,
+            uint64(block.timestamp) + answerIn
         );
         vm.stopBroadcast();
     }
@@ -131,6 +127,7 @@ contract CourtDeal is Script {
         uint256 id = _dealId(market);
         CourtMarket.Deal memory d = market.getDeal(id);
         (uint256 key, address buyer) = _wallet("BUYER");
+        require(d.buyer == buyer, "CourtDeal: the offer names another buyer");
         require(market.usdc().balanceOf(buyer) >= d.price, "CourtDeal: the buyer needs more USDC");
         require(buyer.balance > market.courtFee(), "CourtDeal: the buyer needs more xDAI for a later dispute");
         console.log("deal %s, price in USDC units: %s", id, d.price);
@@ -165,32 +162,39 @@ contract CourtDeal is Script {
         CourtMarket market = _market();
         uint256 id = _dealId(market);
         (uint256 key,) = _wallet("SELLER");
-        console.log("cancel deal %s and return the deposits to the seller", id);
-        vm.startBroadcast(key);
+        console.log("cancel deal %s. The claim step then returns the deposits to the seller", id);
+        vm.broadcast(key);
         market.cancel(id);
-        market.claimSeller(id);
-        vm.stopBroadcast();
     }
 
-    /// @notice Pays every side that still has something to receive, or only the chosen one.
-    /// @param side `both`, `seller` or `buyer`. One side alone helps when the other cannot receive its payout.
-    function claim(string calldata side) external supportedChain {
+    /// @notice Pays everything that is still due, or only the chosen side or coin.
+    /// @param side `both`, `seller` or `buyer`.
+    /// @param coin `both`, `usdc` or `xdai`. One coin alone helps when a side cannot receive the other.
+    function claim(string calldata side, string calldata coin) external supportedChain {
         _warnIfCourtChanged();
         CourtMarket market = _market();
         uint256 id = _dealId(market);
         CourtMarket.Deal memory d = market.getDeal(id);
         (bool ready, uint256 su, uint256 bu, uint256 sn, uint256 bn) = market.payouts(id);
         require(ready, "CourtDeal: the deal is not final yet");
-        bool toSeller = !_same(side, "buyer") && !d.sellerClaimed && su + sn != 0;
-        bool toBuyer = !_same(side, "seller") && !d.buyerClaimed && bu + bn != 0;
-        require(toSeller || toBuyer, "CourtDeal: nothing is left to pay");
+        bool usdc = !_same(coin, "xdai");
+        bool native = !_same(coin, "usdc");
+        if (_same(side, "buyer")) (su, sn) = (0, 0);
+        if (_same(side, "seller")) (bu, bn) = (0, 0);
+        if (!usdc || d.sellerUsdcClaimed) su = 0;
+        if (!usdc || d.buyerUsdcClaimed) bu = 0;
+        if (!native || d.sellerNativeClaimed) sn = 0;
+        if (!native || d.buyerNativeClaimed) bn = 0;
+        require(su + bu + sn + bn != 0, "CourtDeal: nothing is left to pay");
         (uint256 key,) = _wallet("BUYER");
         vm.startBroadcast(key);
-        if (toSeller) market.claimSeller(id);
-        if (toBuyer) market.claimBuyer(id);
+        if (su != 0) market.claimSellerUsdc(id);
+        if (bu != 0) market.claimBuyerUsdc(id);
+        if (sn != 0) market.claimSellerNative(id);
+        if (bn != 0) market.claimBuyerNative(id);
         vm.stopBroadcast();
-        if (toSeller) console.log("seller gets: %s USDC units and %s wei", su, sn);
-        if (toBuyer) console.log("buyer gets:  %s USDC units and %s wei", bu, bn);
+        console.log("seller gets now: %s USDC units and %s wei", su, sn);
+        console.log("buyer gets now:  %s USDC units and %s wei", bu, bn);
     }
 
     // --------------------------------------------------------------- Court
@@ -317,8 +321,11 @@ contract CourtDeal is Script {
         }
         (bool ready, uint256 su, uint256 bu, uint256 sn, uint256 bn) = market.payouts(id);
         if (ready) {
-            console.log("final. seller: %s USDC units, %s wei, paid: %s", su, sn, d.sellerClaimed);
-            console.log("       buyer:  %s USDC units, %s wei, paid: %s", bu, bn, d.buyerClaimed);
+            console.log("final. A zero amount is never paid.");
+            console.log("  seller: %s USDC units, paid: %s", su, d.sellerUsdcClaimed);
+            console.log("  seller: %s wei, paid: %s", sn, d.sellerNativeClaimed);
+            console.log("  buyer:  %s USDC units, paid: %s", bu, d.buyerUsdcClaimed);
+            console.log("  buyer:  %s wei, paid: %s", bn, d.buyerNativeClaimed);
         }
     }
 
@@ -356,10 +363,27 @@ contract CourtDeal is Script {
     function _market() private view returns (CourtMarket market) {
         market = CourtMarket(vm.envAddress("MARKET"));
         require(address(market).code.length != 0, "CourtDeal: no market at the address");
+        require(
+            _hasFunction(address(market), CourtMarket.claimBuyerNative.selector),
+            "CourtDeal: the market is an earlier version, use the script from commit dffc409"
+        );
         if (block.chainid == GNOSIS) {
             require(address(market.usdc()) == GNOSIS_USDC, "CourtDeal: the market has another token");
             require(address(market.court()) == GNOSIS_COURT, "CourtDeal: the market has another court");
         }
+    }
+
+    /// @dev Looks for the selector in the code: a contract compares the call with each selector it has.
+    function _hasFunction(address target, bytes4 selector) private view returns (bool) {
+        bytes memory code = target.code;
+        for (uint256 i = 0x20; i + 4 <= code.length + 0x20; ++i) {
+            bytes32 word;
+            assembly ("memory-safe") {
+                word := mload(add(code, i))
+            }
+            if (bytes4(word) == selector) return true;
+        }
+        return false;
     }
 
     /// @dev The key never leaves this process; it is only checked against the address it must belong to.
@@ -390,6 +414,33 @@ contract CourtDeal is Script {
             if (d.seller == seller && d.commitHash == hash) return id;
         }
         return 0;
+    }
+
+    function _offerHash(CourtMarket market, address seller) private view returns (bytes32) {
+        uint256 probability = vm.envUint("PROBABILITY");
+        require(probability <= 10_000, "CourtDeal: the probability is above 10000");
+        console.log("probability of Yes, basis points: %s", probability);
+        return market.commitHashOf(seller, uint16(probability), vm.envBytes32("SALT"));
+    }
+
+    /// @return reserve The court reserve to send with the offer.
+    function _checkOfferFunds(CourtMarket market, address seller, uint256 price)
+        private
+        view
+        returns (uint256 reserve)
+    {
+        uint256 collateral = _collateral(price);
+        reserve = market.courtFee();
+        require(market.usdc().balanceOf(seller) >= collateral, "CourtDeal: the seller needs more USDC");
+        require(seller.balance > reserve, "CourtDeal: the seller needs more xDAI");
+        console.log("buyer: %s", vm.envAddress("BUYER_ADDRESS"));
+        console.log("price, USDC units: %s", price);
+        console.log("collateral, USDC units: %s", collateral);
+        console.log("court reserve, wei:     %s", reserve);
+    }
+
+    function _collateral(uint256 price) private pure returns (uint256) {
+        return price * 16 / 10;
     }
 
     function _openCase(CourtMarket market) private view returns (uint256 id) {

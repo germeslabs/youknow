@@ -71,7 +71,7 @@ it("sends through the connected queue only under the lease, and logs the result"
   db.close();
 });
 
-it("sends nothing from the real loops yet", async () => {
+it("sends nothing from the real loops when the series is off and there are no rounds", async () => {
   const db = openDatabase();
   const client = createChainClient(local.url);
   const sending = { accounts: { organizer, relayer }, market, maxFeePerGas: 100n * 10n ** 9n };
@@ -81,6 +81,7 @@ it("sends nothing from the real loops yet", async () => {
     client,
     logger,
     deployments: [market],
+    configured: [market],
     pythApiKey: undefined,
     sending,
   })) {

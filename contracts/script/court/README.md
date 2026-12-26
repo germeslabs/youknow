@@ -35,7 +35,7 @@ Five minutes after the offer, and within the next 15:
 
 The same steps with real money, without `practice` and `ruling`: the jurors decide. Every step shows what it does and asks before sending. `court-step` moves the case forward when the Kleros service does not.
 
-After `deploy`, publish the source code so that buyers and jurors can read it, and record the address in `shared/court-deployments.json`, never in `shared/deployments.json`:
+After `deploy`, publish the source code so that buyers and jurors can read it, and record the address in `shared/court-deployments.json`, never in `shared/src/deployments.json`:
 
 ```bash
 ./deal.sh gnosis verify
@@ -44,5 +44,13 @@ After `deploy`, publish the source code so that buyers and jurors can read it, a
 Prepare the evidence files before the windows open: write them like `evidence.example.json`, upload each with `upload` and keep the links. A file is checked before the upload and again by its link.
 
 The court is upgradeable. `deploy`, `offer` and `buy` stop if its code is not the reviewed one. `answer`, `dispute` and `claim` only warn, because they have deadlines or return money.
+
+`offer` names the wallet at `BUYER_ADDRESS` as the buyer, and only it can buy.
+
+`claim` pays everything that is due. `claim buyer`, `claim seller usdc` or `claim both xdai` pay only a part, for a side that cannot receive one of the coins.
+
+`cancel` only withdraws the offer. Run `claim` after it to return the deposits to the seller. Do it before the next offer, or reach the old deal with `DEAL=<id>`.
+
+The script works only with the current `CourtMarket`. It stops at a market of the earlier version, where the offer did not name the buyer; for that one use the script from commit `dffc409`.
 
 If a step fails or is not confirmed, run `status` first. A step that did not happen can be repeated.
