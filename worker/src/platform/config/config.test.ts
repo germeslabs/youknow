@@ -6,6 +6,7 @@ it("fills in defaults, also for variables that are set but empty", () => {
   expect(loadConfig({ SQLITE_PATH: "app.sqlite", LOG_LEVEL: "" })).toEqual({
     sqlitePath: "app.sqlite",
     logLevel: "info",
+    rpcUrl: "https://sepolia.base.org",
   });
 });
 
