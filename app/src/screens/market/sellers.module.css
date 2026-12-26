@@ -218,9 +218,12 @@
 
 @media (max-width: 1100px) {
 	.plate {
-		width: 200px;
-		height: 200px;
+		width: 176px;
+		height: 176px;
 		margin-right: 0;
+	}
+	.best dl {
+		gap: 28px;
 	}
 }
 @media (max-width: 767px) {

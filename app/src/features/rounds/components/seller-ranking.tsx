@@ -109,7 +109,7 @@ export function SellerRanking({
 function Row({ row, symbols }: { row: SellerRow; symbols: string[] }) {
 	const { identity, link, rounds, coins, sure, isTooSure, result, isBetter } =
 		row;
-	const cell = cn(column, "py-1 md:py-[5px]");
+	const cell = cn(column, "py-1 max-md:pl-2.5 md:py-[5px]");
 	return (
 		<tr className="border-ink/13 border-b hover:bg-ink/5">
 			<th scope="row" className="relative font-normal">
