@@ -27,8 +27,8 @@ export function hashForecast({ roundId, seller, probs, salt }: Omit<Envelope, "c
 }
 
 /**
- * Whether a forecast is the one behind an entry. The caller makes sure that both are of the same chain and market. The contract accepts a copied hash, so matching by
- * hash alone would open a stranger's forecast before its round starts.
+ * Whether a forecast is the one behind an entry. The caller makes sure that both are of the same chain and market. The
+ * contract accepts a copied hash, so matching by hash alone would open a stranger's forecast before its round starts.
  */
 export function belongsToEntry(
 	envelope: Omit<Envelope, "chainId" | "market">,
