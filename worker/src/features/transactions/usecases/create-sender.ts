@@ -66,6 +66,8 @@ export function createSender(deps: {
   let gap: string | undefined;
   /** The nonce that somebody else took. The problem is over once this wallet has sent something again. */
   let takenNonce: string | undefined;
+  /** The last action that the wallet could not pay for, and its balance then. */
+  let unaffordable: { actionKey: string; balance: bigint } | undefined;
   /** Rejects when the step is out of time. */
   let timeout: Promise<never>;
   let stepEndsAt = 0;
@@ -141,10 +143,14 @@ export function createSender(deps: {
       return undefined;
     }
     nothingIsDropped();
+
+    const pending = await ask(chain.transactionCount("pending"));
+    // Mined transactions count as pending too, so a lower number comes from a node that is behind.
+    if (pending < nonce) return nodeIsBehind();
     nodeIsCurrent();
 
     // More transactions are waiting than this worker knows of: somebody else uses the key, or the database is old.
-    if ((await ask(chain.transactionCount("pending"))) > nonce) {
+    if (pending > nonce) {
       if (hasLasted("foreign pending", timing.foreignMs)) {
         problems.report("foreign_transaction", wallet, { nonce });
       }
@@ -196,8 +202,7 @@ export function createSender(deps: {
     const { key, call, urgent } = action;
     const simulation = await ask(chain.simulate(call, block.number));
     if ("unfunded" in simulation) {
-      problems.report("gas_empty", wallet);
-      return fail(key, urgent);
+      return cannotPay(key, urgent, await ask(chain.balance(block.number)));
     }
     if ("rejectedWith" in simulation) {
       const reason = simulation.rejectedWith;
@@ -225,9 +230,9 @@ export function createSender(deps: {
       ask(chain.dataFee(transaction)),
     ]);
     if (balance < call.value + gas * fees.maxFeePerGas + dataFee) {
-      return problems.report("gas_empty", wallet);
+      return cannotPay(key, urgent, balance);
     }
-    problems.clear("gas_empty", wallet);
+    canPay(key, balance);
 
     const signed = await ask(chain.sign(transaction));
     const attempt: Attempt = { ...signed, nonce, actionKey: key };
@@ -369,6 +374,22 @@ export function createSender(deps: {
     takenNonce = undefined;
     onEvent(outcome, { action, nonce, ...(hash ? { hash } : {}) });
     return true;
+  }
+
+  /** Only this action waits: a cheaper one may still be affordable. */
+  function cannotPay(actionKey: string, urgent: boolean, balance: bigint): void {
+    unaffordable = { actionKey, balance };
+    problems.report("gas_empty", wallet);
+    fail(actionKey, urgent);
+  }
+
+  /** A cheaper action does not end the problem. It ends with a top-up, or when the same action is affordable again. */
+  function canPay(actionKey: string, balance: bigint): void {
+    if (unaffordable && unaffordable.actionKey !== actionKey && balance <= unaffordable.balance) {
+      return;
+    }
+    unaffordable = undefined;
+    problems.clear("gas_empty", wallet);
   }
 
   function isDelayed(actionKey: string): boolean {
