@@ -1,0 +1,1162 @@
+{
+  "about": "Vectors for the check of a purchase before it is signed. `base` is the question. Each case replaces the values at the paths in `set`, and then the outcome must be the one it names. Amounts, ids and times (Unix seconds) are decimal strings outside `typedData`, which is exactly what the market sends. The addresses, the hashes and the nonces are made up, except the market and USDC on Base Sepolia. `recheck` compares the changed question with the order of `base`: `same`, `different`, or the code of the refusal.",
+  "base": {
+    "request": {
+      "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+      "maxPrice": "50000"
+    },
+    "profile": {
+      "key": {
+        "installationId": "install-1",
+        "profileId": "buyer",
+        "generation": 1
+      },
+      "state": "ready",
+      "chainId": 84532,
+      "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "maxPrice": "1000000"
+    },
+    "listing": {
+      "round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/3",
+      "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+      "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+      "envelopeReady": true
+    },
+    "quote": {
+      "orderId": "order-1",
+      "expiresAt": "1800000070",
+      "price": "50000",
+      "entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+      "typedData": {
+        "domain": {
+          "name": "USDC",
+          "version": "2",
+          "chainId": 84532,
+          "verifyingContract": "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+        },
+        "types": {
+          "EIP712Domain": [
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "version",
+              "type": "string"
+            },
+            {
+              "name": "chainId",
+              "type": "uint256"
+            },
+            {
+              "name": "verifyingContract",
+              "type": "address"
+            }
+          ],
+          "TransferWithAuthorization": [
+            {
+              "name": "from",
+              "type": "address"
+            },
+            {
+              "name": "to",
+              "type": "address"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "validAfter",
+              "type": "uint256"
+            },
+            {
+              "name": "validBefore",
+              "type": "uint256"
+            },
+            {
+              "name": "nonce",
+              "type": "bytes32"
+            }
+          ]
+        },
+        "primaryType": "TransferWithAuthorization",
+        "message": {
+          "from": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+          "to": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+          "value": "50000",
+          "validAfter": "0",
+          "validBefore": "1800000095",
+          "nonce": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      }
+    },
+    "policy": {
+      "profile": {
+        "installationId": "install-1",
+        "profileId": "buyer",
+        "generation": 1
+      },
+      "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "chainId": 84532,
+      "revision": "policy-1",
+      "payments": {
+        "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"],
+        "maxValue": "1000000"
+      },
+      "openings": {
+        "markets": ["0xbc998949ca83db2b051a9fe3d9332c66830d9093"]
+      }
+    },
+    "chain": {
+      "head": {
+        "chainId": 84532,
+        "blockNumber": "80000000",
+        "blockHash": "0x0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+        "time": "1800000000"
+      },
+      "market": "0xbc998949ca83db2b051a9fe3d9332c66830d9093",
+      "usdc": "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+      "round": {
+        "roundId": "3",
+        "start": "1800000100",
+        "end": "1800003400",
+        "assets": ["0xe1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"],
+        "isVoided": false
+      },
+      "entry": {
+        "entryId": "7",
+        "roundId": "3",
+        "seller": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "commitHash": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+        "price": "50000",
+        "copiesLeft": "3"
+      },
+      "buyer": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "nonce": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "hasBought": false,
+      "buyerBalance": "50000",
+      "buyerHasCode": false,
+      "isNonceUsed": false
+    }
+  },
+  "accepted": [
+    {
+      "name": "a round in 100 seconds: 70 to submit, 95 to be charged",
+      "set": {},
+      "submitBefore": "1800000070",
+      "validBefore": "1800000095",
+      "digest": "0xe94a1001e1e854b74c336abba616ddb07f024be7e1b60304b75c4e247f3318a7"
+    },
+    {
+      "name": "the last second of the first submission",
+      "set": {
+        "chain.head.time": "1800000070"
+      },
+      "submitBefore": "1800000070",
+      "validBefore": "1800000095",
+      "digest": "0xe94a1001e1e854b74c336abba616ddb07f024be7e1b60304b75c4e247f3318a7"
+    },
+    {
+      "name": "a round in an hour: the longest life of 300 seconds",
+      "set": {
+        "chain.round.start": "1800003600",
+        "quote.typedData.message.validBefore": "1800000300",
+        "quote.expiresAt": "1800000300"
+      },
+      "submitBefore": "1800000300",
+      "validBefore": "1800000300",
+      "digest": "0xdd476a9fec9af007d4c3811490e1e712ddbe596ac8798b4de434245b757dfecf"
+    },
+    {
+      "name": "the last second before a short authorization ends",
+      "set": {
+        "chain.round.start": "1800003600",
+        "quote.typedData.message.validBefore": "1800000001",
+        "quote.expiresAt": "1800000001"
+      },
+      "submitBefore": "1800000001",
+      "validBefore": "1800000001",
+      "digest": "0xce72602bc0a96fb69db331ecfdd1396af0d26d342f29e8cd6d7fc704db88c295"
+    },
+    {
+      "name": "another spelling of the same addresses and nonce",
+      "set": {
+        "quote.typedData.message.from": "0xB1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1",
+        "quote.typedData.message.to": "0xBC998949CA83DB2B051A9FE3D9332C66830D9093",
+        "quote.typedData.message.nonce": "0xA1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
+        "policy.address": "0xB1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1B1"
+      },
+      "submitBefore": "1800000070",
+      "validBefore": "1800000095",
+      "digest": "0xe94a1001e1e854b74c336abba616ddb07f024be7e1b60304b75c4e247f3318a7"
+    }
+  ],
+  "refused": [
+    {
+      "name": "a market that is not in the list",
+      "set": {
+        "request.entry": "84532/0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/7",
+        "quote.entry": "84532/0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/7"
+      },
+      "code": "not_found",
+      "field": "request.entry"
+    },
+    {
+      "name": "another chain in the request",
+      "set": {
+        "request.entry": "8453/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7",
+        "quote.entry": "8453/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7"
+      },
+      "code": "not_found",
+      "field": "request.entry"
+    },
+    {
+      "name": "the node is on another chain",
+      "set": {
+        "chain.head.chainId": 8453
+      },
+      "code": "chain_unavailable",
+      "field": "chain.head.chainId"
+    },
+    {
+      "name": "a snapshot of another market",
+      "set": {
+        "chain.market": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "chain.market"
+    },
+    {
+      "name": "the market uses another token",
+      "set": {
+        "chain.usdc": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "chain.usdc"
+    },
+    {
+      "name": "a snapshot of another entry",
+      "set": {
+        "chain.entry.entryId": "8"
+      },
+      "code": "order_mismatch",
+      "field": "chain.entry.entryId"
+    },
+    {
+      "name": "the round of another entry",
+      "set": {
+        "chain.round.roundId": "4"
+      },
+      "code": "order_mismatch",
+      "field": "chain.round.roundId"
+    },
+    {
+      "name": "nobody asked the chain about the nonce",
+      "set": {
+        "chain.isNonceUsed": null
+      },
+      "code": "chain_unavailable",
+      "field": "chain.isNonceUsed"
+    },
+    {
+      "name": "a snapshot of another wallet",
+      "set": {
+        "chain.buyer": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "chain.buyer"
+    },
+    {
+      "name": "a snapshot of another nonce",
+      "set": {
+        "chain.nonce": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+      },
+      "code": "order_mismatch",
+      "field": "chain.nonce"
+    },
+    {
+      "name": "a profile for another chain",
+      "set": {
+        "profile.chainId": 8453
+      },
+      "code": "order_mismatch",
+      "field": "profile.chainId"
+    },
+    {
+      "name": "a policy of another profile",
+      "set": {
+        "policy.profile.profileId": "other"
+      },
+      "code": "policy_unverified",
+      "field": "policy.profile"
+    },
+    {
+      "name": "a policy of an older generation",
+      "set": {
+        "policy.profile.generation": 0
+      },
+      "code": "policy_unverified",
+      "field": "policy.profile"
+    },
+    {
+      "name": "a policy of another installation",
+      "set": {
+        "policy.profile.installationId": "install-2"
+      },
+      "code": "policy_unverified",
+      "field": "policy.profile"
+    },
+    {
+      "name": "a policy of another address",
+      "set": {
+        "policy.address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "policy_unverified",
+      "field": "policy.address"
+    },
+    {
+      "name": "a policy of another chain",
+      "set": {
+        "policy.chainId": 8453
+      },
+      "code": "policy_unverified",
+      "field": "policy.chainId"
+    },
+    {
+      "name": "a market that the policy does not allow",
+      "set": {
+        "policy.payments.markets": ["0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"]
+      },
+      "code": "policy_denied",
+      "field": "policy.payments.markets"
+    },
+    {
+      "name": "a listing of another entry",
+      "set": {
+        "listing.entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/8"
+      },
+      "code": "order_mismatch",
+      "field": "listing.entry"
+    },
+    {
+      "name": "a listing of another round",
+      "set": {
+        "listing.round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/4"
+      },
+      "code": "order_mismatch",
+      "field": "listing.round"
+    },
+    {
+      "name": "a listing of another market",
+      "set": {
+        "listing.round": "84532/0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/3"
+      },
+      "code": "order_mismatch",
+      "field": "listing.round"
+    },
+    {
+      "name": "a listing of another seller",
+      "set": {
+        "listing.seller": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "listing.seller"
+    },
+    {
+      "name": "a listing of another forecast",
+      "set": {
+        "listing.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+      },
+      "code": "order_mismatch",
+      "field": "listing.commitHash"
+    },
+    {
+      "name": "a forecast that the market does not have yet",
+      "set": {
+        "listing.envelopeReady": false
+      },
+      "code": "not_for_sale",
+      "field": "listing.envelopeReady"
+    },
+    {
+      "name": "an owner without a limit",
+      "set": {
+        "profile.maxPrice": "0"
+      },
+      "code": "price_too_high",
+      "field": "profile.maxPrice"
+    },
+    {
+      "name": "no order id",
+      "set": {
+        "quote.orderId": ""
+      },
+      "code": "order_mismatch",
+      "field": "quote.orderId"
+    },
+    {
+      "name": "a quote for another entry",
+      "set": {
+        "quote.entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/8"
+      },
+      "code": "order_mismatch",
+      "field": "quote.entry"
+    },
+    {
+      "name": "a quote for another market",
+      "set": {
+        "quote.entry": "84532/0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/7"
+      },
+      "code": "order_mismatch",
+      "field": "quote.entry"
+    },
+    {
+      "name": "a quote for another chain",
+      "set": {
+        "quote.entry": "8453/0xbc998949ca83db2b051a9fe3d9332c66830d9093/7"
+      },
+      "code": "order_mismatch",
+      "field": "quote.entry"
+    },
+    {
+      "name": "a quote with only an id",
+      "set": {
+        "quote.entry": "7"
+      },
+      "code": "order_mismatch",
+      "field": "quote.entry"
+    },
+    {
+      "name": "an id with a leading zero",
+      "set": {
+        "quote.entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/07"
+      },
+      "code": "order_mismatch",
+      "field": "quote.entry"
+    },
+    {
+      "name": "a quoted price above the contract",
+      "set": {
+        "quote.price": "50001"
+      },
+      "code": "order_mismatch",
+      "field": "quote.price"
+    },
+    {
+      "name": "a quoted price below the contract",
+      "set": {
+        "quote.price": "49999"
+      },
+      "code": "order_mismatch",
+      "field": "quote.price"
+    },
+    {
+      "name": "another price in the contract",
+      "set": {
+        "chain.entry.price": "50005"
+      },
+      "code": "order_mismatch",
+      "field": "quote.price"
+    },
+    {
+      "name": "a free forecast",
+      "set": {
+        "chain.entry.price": "0",
+        "quote.price": "0",
+        "quote.typedData.message.value": "0"
+      },
+      "code": "order_mismatch",
+      "field": "chain.entry.price"
+    },
+    {
+      "name": "no typed data",
+      "set": {
+        "quote.typedData": null
+      },
+      "code": "order_mismatch",
+      "field": "typedData"
+    },
+    {
+      "name": "an unknown part of the typed data",
+      "set": {
+        "quote.typedData.extra": "x"
+      },
+      "code": "order_mismatch",
+      "field": "typedData"
+    },
+    {
+      "name": "another token name",
+      "set": {
+        "quote.typedData.domain.name": "USD Coin"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.domain.name"
+    },
+    {
+      "name": "another token version",
+      "set": {
+        "quote.typedData.domain.version": "1"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.domain.version"
+    },
+    {
+      "name": "a version as a number",
+      "set": {
+        "quote.typedData.domain.version": 2
+      },
+      "code": "order_mismatch",
+      "field": "typedData.domain.version"
+    },
+    {
+      "name": "another chain in the domain",
+      "set": {
+        "quote.typedData.domain.chainId": 8453
+      },
+      "code": "order_mismatch",
+      "field": "typedData.domain.chainId"
+    },
+    {
+      "name": "a chain as a string",
+      "set": {
+        "quote.typedData.domain.chainId": "84532"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.domain.chainId"
+    },
+    {
+      "name": "another token",
+      "set": {
+        "quote.typedData.domain.verifyingContract": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.domain.verifyingContract"
+    },
+    {
+      "name": "a salt in the domain",
+      "set": {
+        "quote.typedData.domain.salt": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.domain"
+    },
+    {
+      "name": "another action",
+      "set": {
+        "quote.typedData.primaryType": "ReceiveWithAuthorization"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.primaryType"
+    },
+    {
+      "name": "a permit instead of a payment",
+      "set": {
+        "quote.typedData.primaryType": "Permit"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.primaryType"
+    },
+    {
+      "name": "another order of the signed fields",
+      "set": {
+        "quote.typedData.types.TransferWithAuthorization": [
+          {
+            "name": "to",
+            "type": "address"
+          },
+          {
+            "name": "from",
+            "type": "address"
+          },
+          {
+            "name": "value",
+            "type": "uint256"
+          },
+          {
+            "name": "validAfter",
+            "type": "uint256"
+          },
+          {
+            "name": "validBefore",
+            "type": "uint256"
+          },
+          {
+            "name": "nonce",
+            "type": "bytes32"
+          }
+        ]
+      },
+      "code": "order_mismatch",
+      "field": "typedData.types.TransferWithAuthorization"
+    },
+    {
+      "name": "a missing signed field",
+      "set": {
+        "quote.typedData.types.TransferWithAuthorization": [
+          {
+            "name": "from",
+            "type": "address"
+          },
+          {
+            "name": "to",
+            "type": "address"
+          },
+          {
+            "name": "value",
+            "type": "uint256"
+          },
+          {
+            "name": "validAfter",
+            "type": "uint256"
+          },
+          {
+            "name": "validBefore",
+            "type": "uint256"
+          }
+        ]
+      },
+      "code": "order_mismatch",
+      "field": "typedData.types.TransferWithAuthorization"
+    },
+    {
+      "name": "an added signed field",
+      "set": {
+        "quote.typedData.types.TransferWithAuthorization": [
+          {
+            "name": "from",
+            "type": "address"
+          },
+          {
+            "name": "to",
+            "type": "address"
+          },
+          {
+            "name": "value",
+            "type": "uint256"
+          },
+          {
+            "name": "validAfter",
+            "type": "uint256"
+          },
+          {
+            "name": "validBefore",
+            "type": "uint256"
+          },
+          {
+            "name": "nonce",
+            "type": "bytes32"
+          },
+          {
+            "name": "memo",
+            "type": "string"
+          }
+        ]
+      },
+      "code": "order_mismatch",
+      "field": "typedData.types.TransferWithAuthorization"
+    },
+    {
+      "name": "another type of a signed field",
+      "set": {
+        "quote.typedData.types.TransferWithAuthorization.2.type": "uint128"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.types.TransferWithAuthorization"
+    },
+    {
+      "name": "another name of a signed field",
+      "set": {
+        "quote.typedData.types.TransferWithAuthorization.1.name": "payee"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.types.TransferWithAuthorization"
+    },
+    {
+      "name": "another order of the domain fields",
+      "set": {
+        "quote.typedData.types.EIP712Domain": [
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          }
+        ]
+      },
+      "code": "order_mismatch",
+      "field": "typedData.types.EIP712Domain"
+    },
+    {
+      "name": "an unknown type",
+      "set": {
+        "quote.typedData.types.Permit": [
+          {
+            "name": "owner",
+            "type": "address"
+          }
+        ]
+      },
+      "code": "order_mismatch",
+      "field": "typedData.types"
+    },
+    {
+      "name": "another payer",
+      "set": {
+        "quote.typedData.message.from": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.from"
+    },
+    {
+      "name": "a payer that is not an address",
+      "set": {
+        "quote.typedData.message.from": "0xb1"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.from"
+    },
+    {
+      "name": "another payee",
+      "set": {
+        "quote.typedData.message.to": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.to"
+    },
+    {
+      "name": "the token as the payee",
+      "set": {
+        "quote.typedData.message.to": "0x036cbd53842c5426634e7929541ec2318f3dcf7e"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.to"
+    },
+    {
+      "name": "a payment above the price",
+      "set": {
+        "quote.typedData.message.value": "50001"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment below the price",
+      "set": {
+        "quote.typedData.message.value": "49999"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment of nothing",
+      "set": {
+        "quote.typedData.message.value": "0"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a negative payment",
+      "set": {
+        "quote.typedData.message.value": "-50000"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment with a fraction",
+      "set": {
+        "quote.typedData.message.value": "50000.0"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment with an exponent",
+      "set": {
+        "quote.typedData.message.value": "5e4"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment with a leading zero",
+      "set": {
+        "quote.typedData.message.value": "050000"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment in hexadecimal",
+      "set": {
+        "quote.typedData.message.value": "0xc350"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment with a space",
+      "set": {
+        "quote.typedData.message.value": " 50000"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "a payment as a number",
+      "set": {
+        "quote.typedData.message.value": 50000
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.value"
+    },
+    {
+      "name": "an authorization that starts later",
+      "set": {
+        "quote.typedData.message.validAfter": "1"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.validAfter"
+    },
+    {
+      "name": "a start time as a number",
+      "set": {
+        "quote.typedData.message.validAfter": 0
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.validAfter"
+    },
+    {
+      "name": "an unknown part of the message",
+      "set": {
+        "quote.typedData.message.memo": "x"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message"
+    },
+    {
+      "name": "a nonce of 31 bytes",
+      "set": {
+        "quote.typedData.message.nonce": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.nonce"
+    },
+    {
+      "name": "a nonce of 33 bytes",
+      "set": {
+        "quote.typedData.message.nonce": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.nonce"
+    },
+    {
+      "name": "a nonce that is not hexadecimal",
+      "set": {
+        "quote.typedData.message.nonce": "0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.nonce"
+    },
+    {
+      "name": "a nonce of a seller",
+      "set": {
+        "quote.typedData.message.nonce": "0xcd71e99d1542f232a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.nonce"
+    },
+    {
+      "name": "a nonce of a seller in capital letters",
+      "set": {
+        "quote.typedData.message.nonce": "0xCD71E99D1542F232A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.nonce"
+    },
+    {
+      "name": "a nonce that USDC has already used",
+      "set": {
+        "chain.isNonceUsed": true
+      },
+      "code": "order_mismatch",
+      "field": "chain.isNonceUsed"
+    },
+    {
+      "name": "an authorization that ends 4 seconds before the start",
+      "set": {
+        "quote.typedData.message.validBefore": "1800000096"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.validBefore"
+    },
+    {
+      "name": "an authorization that ends after the start",
+      "set": {
+        "quote.typedData.message.validBefore": "1800000101"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.validBefore"
+    },
+    {
+      "name": "an authorization of 301 seconds",
+      "set": {
+        "chain.round.start": "1800003600",
+        "quote.typedData.message.validBefore": "1800000301",
+        "quote.expiresAt": "1800000301"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.validBefore"
+    },
+    {
+      "name": "an authorization without an end",
+      "set": {
+        "quote.typedData.message.validBefore": "115792089237316195423570985008687907853269984665640564039457584007913129639935"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.validBefore"
+    },
+    {
+      "name": "an order that expires a second later than it should",
+      "set": {
+        "quote.expiresAt": "1800000071"
+      },
+      "code": "order_mismatch",
+      "field": "quote.expiresAt"
+    },
+    {
+      "name": "an order that expires a second earlier than it should",
+      "set": {
+        "quote.expiresAt": "1800000069"
+      },
+      "code": "order_mismatch",
+      "field": "quote.expiresAt"
+    },
+    {
+      "name": "the second after the last submission",
+      "set": {
+        "chain.head.time": "1800000071"
+      },
+      "code": "order_expired",
+      "field": "chain.head.time"
+    },
+    {
+      "name": "second 80: too late to submit, while the authorization is still valid",
+      "set": {
+        "chain.head.time": "1800000080"
+      },
+      "code": "order_expired",
+      "field": "chain.head.time"
+    },
+    {
+      "name": "the second in which the authorization ends",
+      "set": {
+        "chain.head.time": "1800000095"
+      },
+      "code": "order_expired",
+      "field": "chain.head.time"
+    },
+    {
+      "name": "the first second of the round",
+      "set": {
+        "chain.head.time": "1800000100"
+      },
+      "code": "order_expired",
+      "field": "chain.round.start"
+    },
+    {
+      "name": "a short authorization that has just ended",
+      "set": {
+        "chain.round.start": "1800003600",
+        "quote.typedData.message.validBefore": "1800000000",
+        "quote.expiresAt": "1800000000"
+      },
+      "code": "order_expired",
+      "field": "chain.head.time"
+    },
+    {
+      "name": "a round that starts earlier than the quote says",
+      "set": {
+        "chain.round.start": "1800000099"
+      },
+      "code": "order_mismatch",
+      "field": "typedData.message.validBefore"
+    },
+    {
+      "name": "a price above the limit of the request",
+      "set": {
+        "request.maxPrice": "49999"
+      },
+      "code": "price_too_high",
+      "field": "request.maxPrice"
+    },
+    {
+      "name": "a price above the limit of the owner",
+      "set": {
+        "profile.maxPrice": "49999"
+      },
+      "code": "price_too_high",
+      "field": "profile.maxPrice"
+    },
+    {
+      "name": "a price above the limit of Coinbase",
+      "set": {
+        "policy.payments.maxValue": "49999"
+      },
+      "code": "price_too_high",
+      "field": "policy.payments.maxValue"
+    },
+    {
+      "name": "a voided round",
+      "set": {
+        "chain.round.isVoided": true
+      },
+      "code": "not_for_sale",
+      "field": "chain.round.isVoided"
+    },
+    {
+      "name": "a forecast that this wallet has",
+      "set": {
+        "chain.hasBought": true
+      },
+      "code": "already_bought",
+      "field": "chain.hasBought"
+    },
+    {
+      "name": "no copies left",
+      "set": {
+        "chain.entry.copiesLeft": "0"
+      },
+      "code": "not_for_sale",
+      "field": "chain.entry.copiesLeft"
+    },
+    {
+      "name": "a wallet with code",
+      "set": {
+        "chain.buyerHasCode": true
+      },
+      "code": "order_mismatch",
+      "field": "chain.buyerHasCode"
+    },
+    {
+      "name": "a balance one unit short",
+      "set": {
+        "chain.buyerBalance": "49999"
+      },
+      "code": "insufficient_balance",
+      "field": "chain.buyerBalance"
+    }
+  ],
+  "recheck": [
+    {
+      "name": "time has passed",
+      "set": {
+        "chain.head.time": "1800000060",
+        "chain.head.blockNumber": "80000030"
+      },
+      "result": "same"
+    },
+    {
+      "name": "another copy was sold",
+      "set": {
+        "chain.entry.copiesLeft": "1"
+      },
+      "result": "same"
+    },
+    {
+      "name": "the quote expired while the owner was thinking",
+      "set": {
+        "chain.head.time": "1800000071"
+      },
+      "result": "order_expired"
+    },
+    {
+      "name": "the copies sold out",
+      "set": {
+        "chain.entry.copiesLeft": "0"
+      },
+      "result": "not_for_sale"
+    },
+    {
+      "name": "the wallet has bought it from another client",
+      "set": {
+        "chain.hasBought": true
+      },
+      "result": "already_bought"
+    },
+    {
+      "name": "the owner lowered the limit",
+      "set": {
+        "profile.maxPrice": "1"
+      },
+      "result": "price_too_high"
+    },
+    {
+      "name": "a reorganization put another forecast behind the id",
+      "set": {
+        "chain.entry.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+        "listing.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+      },
+      "result": "different"
+    },
+    {
+      "name": "a reorganization put another seller behind the id",
+      "set": {
+        "chain.entry.seller": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "listing.seller": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      "result": "different"
+    },
+    {
+      "name": "a reorganization moved the entry to another round",
+      "set": {
+        "chain.entry.roundId": "4",
+        "chain.round.roundId": "4",
+        "listing.round": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/4"
+      },
+      "result": "different"
+    },
+    {
+      "name": "a reorganization that the market has not noticed",
+      "set": {
+        "chain.entry.commitHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+      },
+      "result": "order_mismatch"
+    },
+    {
+      "name": "a new quote with another order id",
+      "set": {
+        "quote.orderId": "order-2"
+      },
+      "result": "different"
+    },
+    {
+      "name": "a new quote with another nonce",
+      "set": {
+        "quote.typedData.message.nonce": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "chain.nonce": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+      },
+      "result": "different"
+    },
+    {
+      "name": "a new quote that ends earlier",
+      "set": {
+        "quote.typedData.message.validBefore": "1800000094"
+      },
+      "result": "different"
+    }
+  ]
+}

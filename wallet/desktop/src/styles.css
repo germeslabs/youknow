@@ -109,6 +109,21 @@ code {
   overflow-wrap: anywhere;
 }
 
+pre {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font:
+    13px/1.5 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 button {
   padding: 10px 18px;
   border: 1px solid var(--ink);
@@ -119,19 +134,26 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
-button:hover {
+button:hover:enabled {
   background: var(--mint);
 }
-nav button:hover {
+nav button:hover:enabled {
   background: none;
   color: var(--ink);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 button.primary {
   width: 100%;
   background: var(--ink);
   color: #fff;
 }
-button.primary:hover {
+button.second {
+  margin-top: 12px;
+}
+button.primary:hover:enabled {
   background: var(--blue);
 }
 :focus-visible {
@@ -240,6 +262,16 @@ dd {
 .problem {
   padding-left: 12px;
   border-left: 3px solid currentColor;
+}
+.problem ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+div.problem {
+  margin-bottom: 20px;
+}
+div.problem p {
+  margin-bottom: 8px;
 }
 .accounts {
   padding: 0;
