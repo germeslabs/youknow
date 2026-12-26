@@ -7,6 +7,9 @@ use serde_json::{Value, json};
 pub const SIGN_TYPED_DATA: &str = "cdp_evm_accounts_sign_typed_data";
 pub const SIGN_MESSAGE: &str = "cdp_evm_accounts_sign_message";
 
+/// The limit of the market, in UTF-16 units, as TypeScript counts.
+const MAX_ORDER_ID: usize = 100;
+
 /// The only network of the first release and its USDC. The window says "USDC", so another token must not get there.
 pub(crate) const CHAIN_ID: u64 = 84_532;
 pub(crate) const NETWORK: &str = "Base Sepolia (test network)";
@@ -111,7 +114,8 @@ impl Request {
         match &self.action {
             Action::Pay(payment) => {
                 let authorization = &payment.authorization;
-                payment.entry.chain_id == CHAIN_ID
+                (1..=MAX_ORDER_ID).contains(&payment.order_id.encode_utf16().count())
+                    && payment.entry.chain_id == CHAIN_ID
                     && payment.usdc.as_str() == USDC
                     && authorization.to == payment.entry.market
                     && authorization.value.0 > 0
