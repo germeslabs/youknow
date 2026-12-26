@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { errorTexts } from "../../src/contracts/public";
 import { firstPage, roundAnswer, roundReference, rules, secondPage } from "./fake-market";
 
-/** These tests start the built server, `dist/agent.js`, the way an agent client does. */
-const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
-const args = ["--import", path("./fake-network.ts"), path("../../dist/agent.js")];
+// Node resolves --import as a URL, so a Windows drive letter would look like a protocol.
+const network = new URL("./fake-network.ts", import.meta.url).href;
+const args = ["--import", network, fileURLToPath(new URL("../../dist/agent.js", import.meta.url))];
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
