@@ -2,8 +2,7 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { LatestDeal } from "./latest-deal";
-import { latestDealExample, roundCountdownExample } from "./live-round.example";
+import { roundCountdownExample } from "./live-round.example";
 import { RoundCountdown, type RoundPhase } from "./round-countdown";
 
 afterEach(cleanup);
@@ -24,11 +23,4 @@ it.each<[RoundPhase, number, string, string]>([
 	);
 	expect(screen.getByRole("timer").textContent).toBe(value);
 	expect(screen.getByText(text)).toBeTruthy();
-});
-
-it("names both sides of the latest purchase", () => {
-	const { container } = render(<LatestDeal {...latestDealExample} />);
-	expect(container.textContent).toBe(
-		"Test buyer 2 bought a forecast from Bull for 0.08 USDC, 12 sec ago",
-	);
 });

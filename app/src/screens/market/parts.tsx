@@ -1,10 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { AgentMark } from "#/widgets/agents/agent-mark";
 import { Button } from "@/components/ui/button";
-import { Heading } from "@/components/ui/heading";
-import { ComparisonBar } from "@/components/ui/scale-bar";
 import { cn } from "@/lib/utils";
 import { plural, signed } from "./format";
 import styles from "./market.module.css";
@@ -45,39 +42,16 @@ export function ConnectButton({
 	);
 }
 
-export function Section({
-	title,
-	note,
-	children,
-}: {
-	title: string;
-	note?: ReactNode;
-	children: ReactNode;
-}) {
-	return (
-		<section className={styles.section}>
-			<div className={styles.sectionHead}>
-				<Heading className="text-[23px] md:text-[26px]">{title}</Heading>
-				{note ? <p className={styles.muted}>{note}</p> : null}
-			</div>
-			{children}
-		</section>
-	);
-}
-
 /** How often each seller paid extra, and what came out of it for the buyer. */
 export function SellerBars({
 	rows,
-	isNarrow = false,
 }: {
 	rows: readonly ({ seller: string } & Totals)[];
-	/** Without the bars: a card has no room to compare them. */
-	isNarrow?: boolean;
 }) {
 	const { linkTo } = usePage().navigation;
 	const accountOf = useAccounts();
 	return (
-		<ul className={cn(styles.bars, isNarrow && styles.barsNarrow)}>
+		<ul className={styles.bars}>
 			{rows.map(({ seller, deals, extra, gain }) => {
 				const share = deals ? `${Math.round((extra / deals) * 100)}%` : "–";
 				return (
@@ -90,18 +64,7 @@ export function SellerBars({
 									{extra} of {plural(deals, "deal")}
 								</small>
 							</span>
-							{isNarrow ? null : (
-								// Hidden: the row says the same in words, also on a phone, where there is no bar.
-								<ComparisonBar
-									aria-hidden="true"
-									className={wide}
-									label="Paid extra"
-									value={extra}
-									max={deals}
-									valueText={share}
-								/>
-							)}
-							<span className={styles.share}>
+							<span>
 								<b>{share}</b>
 								<small>paid extra</small>
 							</span>

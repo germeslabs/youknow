@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MarketRound } from "#/features/rounds";
 import { Buyers } from "./buyers";
@@ -106,7 +106,7 @@ it("lists the buyer with the best result first", () => {
 			{ from: other, back: 150_000 },
 		]),
 	);
-	const links = screen
+	const links = within(screen.getByRole("table"))
 		.getAllByRole("link")
 		.map((link) => link.getAttribute("href"))
 		.filter((href) => href?.includes("/buyer-"));

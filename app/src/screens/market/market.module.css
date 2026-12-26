@@ -64,53 +64,6 @@
 	font-size: 14px;
 }
 
-/* On the green top */
-.caption {
-	color: #26304f;
-	max-width: 90ch;
-	margin-top: 20px;
-	font-size: 14px;
-}
-.sheetTop {
-	display: flex;
-	justify-content: space-between;
-	align-items: flex-start;
-	gap: 20px 32px;
-}
-.axis {
-	display: flex;
-	justify-content: space-between;
-	padding: 8px 104px 0 0;
-	color: #26304f;
-	font-size: 14px;
-}
-.axisNarrow {
-	padding-right: 52px;
-}
-
-/* Charts */
-.priceChart {
-	height: 280px;
-	margin-top: 8px;
-}
-.resultChart {
-	height: 280px;
-	margin-top: 14px;
-}
-/* The white part of a page */
-.page {
-	display: grid;
-	gap: 44px;
-	padding-block: 44px 72px;
-}
-.page > *,
-.section > * {
-	min-width: 0;
-}
-.section {
-	display: grid;
-	gap: 18px;
-}
 .sectionHead {
 	display: flex;
 	flex-wrap: wrap;
@@ -132,7 +85,7 @@
 /* How often each seller paid extra */
 .bars a {
 	display: grid;
-	grid-template-columns: 36px minmax(118px, 190px) minmax(0, 1fr) 76px 74px;
+	grid-template-columns: 36px minmax(0, 1fr) 80px 74px;
 	gap: 14px;
 	align-items: center;
 	padding: 9px 0;
@@ -145,12 +98,8 @@
 	width: 36px;
 	height: 36px;
 }
-.bars a > span:nth-child(2),
-.share {
+.bars a > span {
 	display: grid;
-}
-.bars.barsNarrow a {
-	grid-template-columns: 36px minmax(0, 1fr) 80px 74px;
 }
 .bars a > b {
 	text-align: right;
@@ -182,28 +131,6 @@
 	.stale {
 		padding-inline: 20px;
 	}
-	.sheetTop {
-		flex-direction: column;
-		align-items: stretch;
-		gap: 14px;
-	}
-	.priceChart {
-		height: 220px;
-	}
-	.resultChart {
-		height: 230px;
-	}
-	.axis {
-		padding-right: 90px;
-		font-size: 13px;
-	}
-	.axisNarrow {
-		padding-right: 52px;
-	}
-	.page {
-		gap: 34px;
-		padding-block: 30px 48px;
-	}
 	.mark {
 		width: 40px;
 		height: 40px;
@@ -211,9 +138,6 @@
 	.bars a {
 		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
 		gap: 8px;
-	}
-	.bars.barsNarrow a {
-		grid-template-columns: 32px minmax(0, 1fr) 66px 50px;
 	}
 	.bars .mark {
 		width: 32px;

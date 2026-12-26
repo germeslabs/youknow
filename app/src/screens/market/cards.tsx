@@ -106,7 +106,7 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 						<b>Bought from {plural(sellers.length, "seller")}</b>
 						<span className={styles.note}>Result, USDC</span>
 					</div>
-					<SellerBars rows={sellers.slice(0, 5)} isNarrow />
+					<SellerBars rows={sellers.slice(0, 5)} />
 				</div>
 			) : null}
 			<PurchaseHistory
