@@ -10,6 +10,7 @@ Everything in this repository is in English: code, comments, documentation, comm
 
 - `app/`: the Next.js app.
 - `worker/`: the background worker, a separate Node.js application.
+- `wallet-bridge/`: package layout for local wallet setup and MCP access.
 - `contracts/`: smart contracts, their tests and deployment scripts.
 - `shared/`: only what the contracts, the app and the worker must agree on, such as ABIs, deployed addresses, database tables and common functions.
 - `deploy/`: server setup and deployment files.
@@ -20,7 +21,7 @@ Remove a folder's `.gitkeep` when you add its first real file.
 
 ## Working on the code
 
-- `app/`, `worker/` and `shared/` are one pnpm workspace. Install and run scripts from the repository root.
+- `app/`, `worker/`, `shared/` and `wallet-bridge/` are one pnpm workspace. Install and run scripts from the repository root.
 - Read `app/AGENTS.md` before changing `app/`: it has the layers and import rules, which a test enforces. Read `worker/AGENTS.md` before changing `worker/`. The two never import each other.
 - `shared/` is the package `@youknow/shared`. `app/src/shared/` is something else: UI primitives.
 - Run `pnpm validate` before opening a pull request.
