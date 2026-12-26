@@ -30,9 +30,14 @@ const range = `Basis points from ${MIN_PROBABILITY} to ${MAX_PROBABILITY}: 62% i
 const priceField = z
 	.string()
 	.regex(/^[1-9]\d{0,14}$/, "USDC base units as a string: 1 USDC is 1000000")
-	.refine(
-		(price) => BigInt(price) % PRICE_STEP === 0n,
-		`A multiple of ${PRICE_STEP} base units: 1 USDC is 1000000`,
+	// In a pipe, because a refinement also runs after a failed pattern and BigInt("1.5") throws.
+	.pipe(
+		z
+			.string()
+			.refine(
+				(price) => BigInt(price) % PRICE_STEP === 0n,
+				`A multiple of ${PRICE_STEP} base units: 1 USDC is 1000000`,
+			),
 	)
 	.describe(
 		`The most one buyer pays, in USDC base units (6 decimals). Default ${DEFAULT_PRICE}, which is 1 USDC`,
@@ -114,7 +119,7 @@ export function registerPrepareCommit(
 			if (picked.step === 2) {
 				const { orderId, signature } = picked.fields;
 				return describePayment(
-					await market.submitOrder(orderId, toHex(signature)),
+					await market.submitOrder("commit", orderId, toHex(signature)),
 				);
 			}
 

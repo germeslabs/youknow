@@ -1,4 +1,4 @@
-import { isAppError } from "#/core/errors/app-error";
+import { isAppError, validation } from "#/core/errors/app-error";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
 import type { Application } from "./create-application";
 
@@ -49,7 +49,8 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				market: round.market,
 				roundId: round.id,
 			};
-			// First the envelope: an order for a forecast that we do not have is refused.
+			await application.checkSale({ ...place, price, collateral }, seller);
+			// Then the envelope: an order for a forecast that we do not have is refused.
 			const { salt, commitHash } = await application.submitEnvelope({
 				...place,
 				seller,
@@ -61,11 +62,18 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 			);
 			return { ...toOrderToSign(prepared), salt, commitHash };
 		},
-		submitOrder: async (orderId, signature) => {
+		submitOrder: async (kind, orderId, signature) => {
 			const application = getApplication();
+			const prepared = await application.getPreparedOrder(orderId);
+			if (prepared && prepared.order.kind !== kind)
+				throw validation(
+					prepared.order.kind === "buy"
+						? "This order buys a forecast. Finish it with prepare_buy"
+						: "This order sells a forecast. Finish it with prepare_commit",
+					"request.wrong_order",
+				);
 			const accepted = await application.submitOrder(orderId, signature);
 			const payment = await application.waitForPayment(accepted);
-			const prepared = await application.getPreparedOrder(orderId);
 			if (!prepared) throw new Error("The order of a payment is gone");
 			const { order, authorization } = prepared;
 			const { chainId, market } = order;
@@ -84,7 +92,7 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 							throw error;
 						})
 				: null;
-			const { kind, state, entryId, txHash, reason } = payment;
+			const { state, entryId, txHash, reason } = payment;
 			return {
 				kind,
 				state,

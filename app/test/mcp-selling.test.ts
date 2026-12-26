@@ -2,8 +2,10 @@ import { hashForecast } from "@youknow/shared";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
 	agent,
+	entry,
 	round,
 	START,
+	sold,
 	startMarket,
 	stranger,
 } from "./support/mcp-market";
@@ -87,6 +89,8 @@ it.each([
 	["a share of one", { probabilities: { ETH: 0.62, SOL: 4500 } }, "62% is"],
 	["a missing asset", { probabilities: { ETH: 6200 } }, "ETH, SOL"],
 	["1 instead of 1 USDC", { price: "1" }, "1 USDC is 1000000"],
+	["a price in dollars", { price: "1.5" }, "1 USDC is 1000000"],
+	["a price that is no number", { price: "abc" }, "1 USDC is 1000000"],
 	["no copies", { copies: 0 }, "copies"],
 	["half a step", { seller: undefined }, "optional: price, copies"],
 	["both steps", { orderId: "order_1" }, "orderId"],
@@ -121,13 +125,41 @@ it("refuses the signature of another wallet and charges nothing", async () => {
 	expect(payments()).toEqual([]);
 });
 
-it("says that the wallet has too little before it signs", async () => {
-	const { call, chain } = await startMarket();
+it("does not finish an order that buys a forecast", async () => {
+	const { call, application, payments } = await startMarket();
+	await application.submitEnvelope(sold);
+	const { orderId, typedData } = await call("prepare_buy", {
+		entry,
+		buyer: seller,
+	});
+
+	const { error } = await call("prepare_commit", {
+		orderId,
+		signature: await agent.signTypedData(typedData),
+	});
+	expect(error.code).toBe("request.wrong_order");
+	expect(error.message).toContain("prepare_buy");
+	expect(payments()).toEqual([]);
+});
+
+it("keeps nothing while payments are paused", async () => {
+	const { call, envelopes, pausePayments } = await startMarket();
+	pausePayments();
+
+	expect(await call("prepare_commit", forecast)).toMatchObject({
+		error: { code: "payments.paused" },
+	});
+	expect(envelopes()).toEqual([]);
+});
+
+it("says that the wallet has too little before it keeps the forecast", async () => {
+	const { call, chain, envelopes } = await startMarket();
 	chain.balance = 4_799_999n;
 
 	expect(await call("prepare_commit", forecast)).toMatchObject({
 		error: { code: "payments.too_little_usdc" },
 	});
+	expect(envelopes()).toEqual([]);
 });
 
 it("refuses a round that has started", async () => {
@@ -135,7 +167,7 @@ it("refuses a round that has started", async () => {
 	chain.now = START;
 
 	expect(await call("prepare_commit", forecast)).toMatchObject({
-		error: { code: "envelopes.round_started" },
+		error: { code: "payments.too_late" },
 	});
 	expect(envelopes()).toEqual([]);
 });

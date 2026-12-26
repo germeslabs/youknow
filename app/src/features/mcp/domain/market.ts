@@ -83,8 +83,12 @@ export type McpMarket = {
 		price: bigint;
 		collateral: bigint;
 	}) => Promise<OrderToSign & { salt: Hex; commitHash: Hex }>;
-	/** Waits up to 20 seconds. A repeat is safe and returns the same payment. */
-	submitOrder: (orderId: string, signature: Hex) => Promise<PaymentResult>;
+	/** Refuses an order of the other kind. Waits up to 20 seconds. A repeat is safe and returns the same payment. */
+	submitOrder: (
+		kind: "commit" | "buy",
+		orderId: string,
+		signature: Hex,
+	) => Promise<PaymentResult>;
 	openForecast: (request: {
 		entry: Reference;
 		buyer: Hex;
