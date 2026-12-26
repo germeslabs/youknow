@@ -7,213 +7,139 @@ import {
 	type ScoredCall,
 	type SellerEnding,
 } from "#/features/forecast";
-import type { ResultBanner } from "#/widgets/banknotes";
 
+export const pillStyles = {
+	win: "bg-good text-white",
+	earn: "bg-good text-white",
+	half: "bg-[#9cd9c3]",
+	paid: "bg-[#d5cbf5]",
+	lose: "bg-[#d5cbf5]",
+	never: "bg-[#f2ae96]",
+	cancelled: "bg-line",
+	waiting: "bg-[#f8d9ae]",
+};
 export type ResultText = {
-	status: Parameters<typeof ResultBanner>[0]["status"];
-	/** The words of the badge: the colour is never the only sign. */
+	status: keyof typeof pillStyles;
 	label: string;
 	title: string;
 	description: string;
 };
 
-type Times = { revealDeadline: string; voidAfter: string };
+type TextInput = {
+	side: "buyer" | "visitor" | "seller";
+	seller: string;
+	round?: number;
+	paid: bigint;
+	change: bigint;
+	calls: readonly ScoredCall[] | null;
+	question: string;
+	revealDeadline: string;
+	voidAfter: string;
+	mostBack: bigint;
+};
 
-function plural(count: number, one: string, many: string) {
-	return `${count} ${count === 1 ? one : many}`;
+function verdict(who: string, calls: readonly ScoredCall[]) {
+	const { right, total } = countRight(calls);
+	if (!total) return `${who} had no opinion`;
+	if (right !== 0 && right !== total)
+		return total === 2
+			? `${who} was right about one of two`
+			: `${who} got ${right} of ${total} right`;
+	const scope =
+		total === 2 ? " about both" : total > 2 ? ` about all ${total}` : "";
+	return `${who} was ${right ? "right" : "wrong"}${scope}`;
 }
 
-/** The page of somebody who did not buy says the same about "each buyer". */
-export function buyerText(
-	ending: BuyerEnding,
-	{
-		price,
-		back,
-		calls,
+export function resultText(
+	ending: BuyerEnding | SellerEnding,
+	input: TextInput,
+): ResultText {
+	const {
+		side,
+		round,
 		seller,
-		isVisitor,
+		change,
+		question,
+		calls,
 		revealDeadline,
 		voidAfter,
 		mostBack,
-	}: Times & {
-		price: bigint;
-		back: bigint;
-		/** What comes back if the forecast is never opened. */
-		mostBack: bigint;
-		calls: readonly ScoredCall[] | null;
-		seller: string;
-		isVisitor: boolean;
-	},
-): ResultText {
-	const You = isVisitor ? "Each buyer" : "You";
-	const paid = formatExactUsdc(price);
-	const got = formatUsdc(back);
-	const change = back - price;
-	const result = isUnderCent(change)
-		? `${You} lost nothing`
-		: `${You} ${change > 0n ? "made" : "paid"} ${formatUsdc(change)} USDC`;
-	const { right, total } = countRight(calls ?? []);
+	} = input;
+	const visitor = side === "visitor",
+		own = side === "seller";
+	const paid = formatExactUsdc(input.paid);
+	const amount = formatUsdc(change);
+	const counting = visitor ? "Counting the result" : "Counting your result";
 	switch (ending) {
-		case "wrong":
+		case "counting":
 			return {
-				status: "win",
-				label: `${seller} was wrong`,
-				title: result,
-				description: `Paid ${paid}, got ${got} back. The extra money came from the seller’s deposit.`,
-			};
-		case "mixed":
-			return {
-				status: "half",
-				label: `${seller} got ${right} of ${total} right`,
-				title: result,
-				description: `Paid ${paid}, got ${got} back. Right and wrong calls partly cancel out.`,
-			};
-		case "right":
-			return {
-				status: "paid",
-				label: `${seller} was right`,
-				title: isUnderCent(change) ? result : `${result} for a good forecast`,
-				description: `${total === 1 ? "The call" : "Every call"} came true, so the seller earned ${formatUsdc(change)}. The other ${got} came back.`,
-			};
-		case "noOpinion":
-			return {
-				status: "half",
-				label: "The seller had no opinion",
-				title: result,
-				description: `A forecast of exactly 50% has no side and costs nothing. All ${got} came back.`,
-			};
-		case "neverOpened":
-			return {
-				status: "never",
-				label: `${seller} never opened the forecast`,
-				title: result,
-				description: `A hidden forecast counts as the worst one. ${You} got everything back and the most a seller can pay.`,
-			};
-		case "cancelled":
-			return {
-				status: "cancelled",
-				label: "This round was cancelled",
-				title: `${You} got all ${paid} USDC back`,
+				status: "waiting",
+				label: "The round is over",
+				title: counting,
 				description:
-					"There was no price for the end of the round, so nobody could be right or wrong. Nobody won and nobody lost.",
+					"It takes about two minutes. You can close this page. The money comes by itself.",
+			};
+		case "noPrice":
+			return {
+				status: "waiting",
+				label: "No end price yet",
+				title: visitor ? "Waiting for the price" : `Your ${paid} USDC is safe`,
+				description: `We wait for the price until ${voidAfter}. If there is none, the round is cancelled and everyone gets their money back.`,
 			};
 		case "waitingForSeller":
 			return {
 				status: "waiting",
-				label: "Waiting for the seller",
-				title: isVisitor ? "Counting the result" : "Counting your result",
-				description: `The forecast can be opened until ${revealDeadline}. If it stays hidden, ${isVisitor ? "each buyer gets" : "you get"} ${formatUsdc(mostBack)} USDC.`,
+				label: own ? "Your forecast is still sealed" : "Waiting for the seller",
+				title: counting,
+				description: own
+					? `Open the forecast by ${revealDeadline} or lose the deposit for every sold copy.`
+					: `The forecast can be opened until ${revealDeadline}. If it stays hidden, ${visitor ? "each buyer gets" : "you get"} ${formatUsdc(mostBack)} USDC.`,
 			};
-		case "counting":
-		case "noPrice":
-			return waitingText(ending, voidAfter, {
-				counting: isVisitor ? "Counting the result" : "Counting your result",
-				safe: isVisitor
-					? "The buyers’ money is safe"
-					: `Your ${paid} USDC is safe`,
-			});
 	}
-}
-
-export function sellerText(
-	ending: SellerEnding,
-	{
-		deposit,
-		gain,
-		sold,
-		calls,
-		revealDeadline,
-		voidAfter,
-	}: Times & {
-		deposit: bigint;
-		gain: bigint;
-		sold: number;
-		calls: readonly ScoredCall[] | null;
-	},
-): ResultText {
-	const { right, total } = countRight(calls ?? []);
-	const label = total
-		? `${right} of ${total} right`
-		: "Your forecast had no opinion";
-	const buyers = plural(sold, "buyer", "buyers");
-	switch (ending) {
-		case "earned":
-			return {
-				status: "earn",
-				label,
-				title: `You earned ${formatUsdc(gain)} USDC`,
-				description: `${buyers} paid for it, and the whole deposit came back.`,
-			};
-		case "lost":
-			return {
-				status: "lose",
-				label,
-				title: `You lost ${formatUsdc(gain)} USDC`,
-				description: `${buyers} ${sold === 1 ? "was" : "were"} paid from the deposit. The rest of it came back.`,
-			};
-		case "even":
-			return {
-				status: "half",
-				label,
-				title: "You lost nothing and earned nothing",
-				description: `${buyers} had it, and the whole deposit came back.`,
-			};
-		case "neverOpened":
-			return {
-				status: "never",
-				label: "Your forecast was never opened",
-				title: `You lost ${formatUsdc(gain)} USDC`,
-				description: `A hidden forecast loses 1.6 of the price for each sold copy, and ${plural(sold, "copy was", "copies were")} sold.`,
-			};
-		case "nobodyBought":
-			return {
-				status: "cancelled",
-				label: "Nobody bought it",
-				title: "You got the deposit back",
-				description:
-					"No copies were sold, so there was nothing to win or lose.",
-			};
-		case "cancelled":
-			return {
-				status: "cancelled",
-				label: "This round was cancelled",
-				title: "You got the deposit back",
-				description:
-					"There was no price for the end of the round, so nobody won and nobody lost.",
-			};
-		case "waitingForSeller":
-			return {
-				status: "waiting",
-				label: "Your forecast is not opened yet",
-				title: "Counting your result",
-				description: `It has to be opened by ${revealDeadline}. After that you lose 1.6 of the price for each sold copy.`,
-			};
-		case "counting":
-		case "noPrice":
-			return waitingText(ending, voidAfter, {
-				counting: "Counting your result",
-				safe: `Your ${formatExactUsdc(deposit)} USDC is safe`,
-			});
-	}
-}
-
-function waitingText(
-	ending: "counting" | "noPrice",
-	voidAfter: string,
-	titles: { counting: string; safe: string },
-): ResultText {
-	if (ending === "counting")
+	const statuses = {
+		wrong: "win",
+		right: "paid",
+		mixed: "half",
+		noOpinion: "half",
+		neverOpened: "never",
+		cancelled: "cancelled",
+		earned: "earn",
+		lost: "lose",
+		even: "half",
+		nobodyBought: "cancelled",
+	} as const;
+	const status = statuses[ending];
+	const label =
+		ending === "cancelled"
+			? "Round cancelled"
+			: ending === "nobodyBought"
+				? "Nobody bought it"
+				: ending === "neverOpened"
+					? own
+						? "Your forecast was never opened"
+						: `${seller} never opened the forecast`
+					: verdict(own ? "Your forecast" : seller, calls ?? []);
+	const description = `The question for this round was “${question}”`;
+	if (visitor)
 		return {
-			status: "waiting",
-			label: "The round is over",
-			title: titles.counting,
-			description:
-				"It takes about two minutes. You can close this page: the money comes by itself.",
+			status,
+			label: round === undefined ? "Finished" : `Finished, round ${round}`,
+			title:
+				ending === "cancelled"
+					? `${round === undefined ? "The round" : `Round ${round}`} was cancelled`
+					: label,
+			description,
 		};
-	return {
-		status: "waiting",
-		label: "No end price yet",
-		title: titles.safe,
-		description: `We wait for the price until ${voidAfter}. If there is none, the round is cancelled and everyone gets their own money back.`,
-	};
+	const title = own
+		? status === "cancelled"
+			? "You got the deposit back"
+			: isUnderCent(change)
+				? "You lost nothing and earned nothing"
+				: `You ${change > 0n ? "earned" : "lost"} ${amount} USDC`
+		: ending === "cancelled"
+			? `You got all ${paid} USDC back`
+			: isUnderCent(change)
+				? "You lost nothing"
+				: `You ${change > 0n ? "made" : "paid"} ${amount} USDC${ending === "right" ? " for a good forecast" : ""}`;
+	return { status, label, title, description };
 }

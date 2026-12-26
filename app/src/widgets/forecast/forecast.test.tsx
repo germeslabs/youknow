@@ -58,6 +58,10 @@ describe("making a forecast", () => {
 		expect(button("Next: price")).toHaveProperty("disabled", true);
 		answer("DOGE", "Won’t rise");
 		setSure("DOGE", 58);
+		const draft = within(screen.getByRole("figure", { name: "Your forecast" }));
+		expect(draft.getByText("58%")).toBeTruthy();
+		expect(draft.getByText("No answer yet")).toBeTruthy();
+		expect(draft.getByText("Won’t rise")).toBeTruthy();
 		click("Next: price");
 		expect(document.activeElement).toBe(
 			screen.getByRole("heading", { name: "Set your price" }),
@@ -65,7 +69,9 @@ describe("making a forecast", () => {
 		expect(screen.getByText("4.80 USDC")).toBeTruthy();
 		click("Next: check");
 		expect(
-			screen.getByRole("figure", { name: "DOGE won’t rise" }),
+			within(screen.getByRole("figure", { name: "Opened forecast" })).getByText(
+				"Won’t rise",
+			),
 		).toBeTruthy();
 		expect(screen.getByText(/You skip ETH.*about half/)).toBeTruthy();
 		click("Seal and put in 4.80 USDC");
@@ -104,7 +110,11 @@ describe("making a forecast", () => {
 		answer("ETH", "Won’t rise");
 		click("Next: price");
 		click("Next: check");
-		expect(screen.getByRole("figure", { name: "ETH won’t rise" })).toBeTruthy();
+		expect(
+			within(screen.getByRole("figure", { name: "Opened forecast" })).getByText(
+				"Won’t rise",
+			),
+		).toBeTruthy();
 		expect(screen.getByText("2 copies, 2.00 USDC each")).toBeTruthy();
 		expect(button("Seal and put in 6.40 USDC")).toBeTruthy();
 	});
@@ -180,12 +190,24 @@ const wrong: ForecastResultProps["facts"] = {
 		{ asset: doge, probability: 2000, endedHigher: true },
 	],
 };
+const correct = {
+	...wrong,
+	calls:
+		wrong.calls?.map((call) => ({ ...call, endedHigher: !call.endedHigher })) ??
+		null,
+};
+const mixed = {
+	...wrong,
+	calls: wrong.calls?.map((call) => ({ ...call, endedHigher: true })) ?? null,
+};
 const hidden = { ...wrong, entry: "sealed", calls: null } as const;
 function renderResult(props: Partial<ForecastResultProps>) {
 	render(
 		<ForecastResult
 			side="buyer"
 			facts={wrong}
+			round={14}
+			assets={[eth, doge]}
 			seller={{ address: "0x1" }}
 			price={usdc(5)}
 			sold={3}
@@ -202,9 +224,40 @@ function renderResult(props: Partial<ForecastResultProps>) {
 
 describe("the result", () => {
 	it.each<[string, string, Partial<ForecastResultProps>]>([
-		["You made 7.52 USDC", "The seller was wrong", {}],
-		["Each buyer made 7.52 USDC", "The seller was wrong", { side: "visitor" }],
-		["You lost 22.56 USDC", "0 of 2 right", { side: "seller" }],
+		["You made 7.52 USDC", "The seller was wrong about both", {}],
+		[
+			"You paid 4.28 USDC for a good forecast",
+			"The seller was right about both",
+			{ facts: correct },
+		],
+		[
+			"You earned 12.84 USDC",
+			"Your forecast was right about both",
+			{ side: "seller", facts: correct },
+		],
+		[
+			"You made 1.62 USDC",
+			"The seller was right about one of two",
+			{ facts: mixed },
+		],
+		[
+			"You lost 24.00 USDC",
+			"Your forecast was never opened",
+			{
+				side: "seller",
+				facts: { ...hidden, phase: "closed", entry: "unrevealed" },
+			},
+		],
+		[
+			"The seller was wrong about both",
+			"Finished, round 14",
+			{ side: "visitor" },
+		],
+		[
+			"You lost 22.56 USDC",
+			"Your forecast was wrong about both",
+			{ side: "seller" },
+		],
 		[
 			"You got the deposit back",
 			"Nobody bought it",
@@ -217,7 +270,7 @@ describe("the result", () => {
 		],
 		[
 			"You got all 5.00 USDC back",
-			"This round was cancelled",
+			"Round cancelled",
 			{ facts: { ...hidden, phase: "voided", entry: "voided" } },
 		],
 		[
@@ -251,10 +304,34 @@ describe("the result", () => {
 
 	it("leads to other sellers after a wrong forecast", () => {
 		renderResult({});
-		click("Find a better seller");
+		click("See what’s on sale");
 		expect(actions.onOtherSellers).toHaveBeenCalledOnce();
 	});
 
+	it("only shows dated steps while waiting for a result", () => {
+		renderResult({
+			facts: { ...hidden, now: end + 1200 },
+			claim: { claimed: true, amount: usdc(5) },
+		});
+		expect(screen.getByText("Waiting for the seller")).toBeTruthy();
+		expect(screen.getByText(/until 15:56.*13.00 USDC/)).toBeTruthy();
+		expect(screen.getAllByRole("listitem")).toHaveLength(3);
+		expect(screen.queryByRole("figure")).toBeNull();
+		expect(screen.queryByText(/in your wallet/)).toBeNull();
+	});
+	it("shows both calls on one note and separates money paid from the deposit", () => {
+		renderResult({});
+		const note = screen.getByRole("figure", { name: "Opened forecast" });
+		expect(note.getAttribute("data-torn")).toBe("true");
+		expect(note.textContent).toContain("+7.52");
+		expect(within(note).getAllByText(/Wrong/)).toHaveLength(2);
+		expect(
+			screen.getByText(/Will ETH and DOGE rise from 14:00 to 14:55/),
+		).toBeTruthy();
+		expect(screen.getAllByRole("listitem")).toHaveLength(3);
+		click("My deals");
+		expect(actions.onDeals).toHaveBeenCalledOnce();
+	});
 	it("shows nothing before the round is over", () => {
 		renderResult({ facts: { ...hidden, phase: "live" } });
 		expect(document.body.textContent).toBe("");

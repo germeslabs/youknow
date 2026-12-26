@@ -1,3 +1,10 @@
+export type { DealNoteProps } from "./deal-note";
+export {
+	type AgentWallet,
+	type DealWallet,
+	VisitorDeals,
+	type WalletProvider,
+} from "./deal-wallets";
 export {
 	type FinishedForecast,
 	type FinishedRound,

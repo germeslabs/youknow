@@ -1,44 +1,49 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { IntegrationLogo } from "#/features/product-display";
 import { ChoiceCard, ChoiceGroup } from "@/components/ui/choice-group";
-
-const names = { claude: "Claude Code", codex: "Codex" };
-type Agent = keyof typeof names;
-
-function AgentOption({ agent, logo }: { agent: Agent; logo?: ReactNode }) {
-	return (
-		<ChoiceCard value={agent} className="min-h-[92px]">
-			<span className="grid justify-items-center gap-2">
-				{logo && <span aria-hidden="true">{logo}</span>}
-				{names[agent]}
-			</span>
-		</ChoiceCard>
-	);
-}
+import { type Agent, agentIds, agents } from "./agents";
 
 function AgentSelector({
 	value,
 	onValueChange,
-	logos,
+	added = [],
 }: {
 	value: Agent;
 	onValueChange: (agent: Agent) => void;
-	logos?: Partial<Record<Agent, ReactNode>>;
+	/** Agents whose wallet is already followed here. */
+	added?: readonly Agent[];
 }) {
 	return (
 		<ChoiceGroup
 			aria-label="Your agent"
-			className="grid-cols-2"
+			className="grid-cols-3 gap-2 md:gap-2.5 lg:grid-cols-6"
 			value={value}
-			onValueChange={(next) => {
-				if (next === "claude" || next === "codex") onValueChange(next);
-			}}
+			onValueChange={(next) => onValueChange(next as Agent)}
 		>
-			<AgentOption agent="claude" logo={logos?.claude} />
-			<AgentOption agent="codex" logo={logos?.codex} />
+			{agentIds.map((id) => (
+				<ChoiceCard
+					key={id}
+					value={id}
+					className="group/agent min-h-[116px] px-1 md:min-h-[138px]"
+					hint={
+						added.includes(id)
+							? "Added"
+							: agents[id].tested
+								? "Tested"
+								: "Not tested yet"
+					}
+				>
+					<span className="grid justify-items-center gap-2.5 pb-0.5 max-md:text-[15px]">
+						<span className="grid size-[42px] place-content-center rounded-full bg-ground group-has-checked/agent:bg-white">
+							<IntegrationLogo name={agents[id].mark} label="" />
+						</span>
+						{agents[id].name}
+					</span>
+				</ChoiceCard>
+			))}
 		</ChoiceGroup>
 	);
 }
 
-export { type Agent, AgentOption, AgentSelector };
+export { type Agent, AgentSelector };

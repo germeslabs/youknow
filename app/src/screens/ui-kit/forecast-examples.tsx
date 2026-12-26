@@ -2,32 +2,37 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import {
-	answerOf,
 	DealSummary,
 	ForecastStatus,
 	type ForecastStatusName,
 	ForecastTimeline,
-	PayoutCalculator,
 	PurchaseCard,
 	type PurchaseCardProps,
 	usdc,
 } from "#/features/forecast";
 import { AppNavigation } from "#/widgets/application-shell";
+import { LargeBanknote } from "#/widgets/banknotes";
 import {
+	ForecastColumns,
 	ForecastMaker,
-	ForecastNotes,
 	type ForecastOffer,
 	ForecastResult,
 	type ForecastResultProps,
+	forecastQuestion,
+	noteFace,
 	SealedForecast,
 } from "#/widgets/forecast";
 import { TransactionStatus } from "#/widgets/wallet-transactions";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Countdown, formatDuration } from "@/components/ui/countdown";
 import { FormField } from "@/components/ui/form-field";
+import { Heading } from "@/components/ui/heading";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Toast } from "@/components/ui/toast";
 import { Example } from "./example";
+import { ForecastDetails, type PastRound } from "./forecast-details";
 import {
 	type EndingName,
 	endings,
@@ -96,27 +101,6 @@ function DemoControls({ children }: { children: ReactNode }) {
 	);
 }
 
-/** A page with the forecast on the left and the next action on the right. On a phone `more` comes last. */
-function Columns({
-	main,
-	side,
-	more,
-}: {
-	main: ReactNode;
-	side: ReactNode;
-	more?: ReactNode;
-}) {
-	return (
-		<div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
-			<div className="grid min-w-0 gap-8">{main}</div>
-			<div className="grid min-w-0 gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-				{side}
-			</div>
-			{more}
-		</div>
-	);
-}
-
 const balances = {
 	"Not connected": null,
 	"20 USDC": usdc(20),
@@ -155,6 +139,7 @@ type OfferName = keyof typeof offers;
 
 const buyerStatus = {
 	sale: "onSale",
+	running: "salesClosed",
 	bought: "bought",
 	ready: "ready",
 	open: "open",
@@ -170,10 +155,19 @@ export function BuyerExample({
 	const payment = useDemoPayment();
 	const [offerName, setOffer] = useState<OfferName>("On sale");
 	const [stage, setStage] = useState<keyof typeof buyerStatus>("sale");
+	const [past, setPast] = useState<PastRound | null>(null);
 	const { price, assets, ...sealed } = sealedForecast;
 	const offer: Partial<PurchaseCardProps> = offers[offerName];
 	const isPaying = payment.step === "sending";
 	const calls = stage === "open" ? openForecastStub() : null;
+	const running = stage === "running";
+	const coupon = running
+		? { label: "Public at", value: times.ends, unit: "for everybody" }
+		: stage === "ready"
+			? { label: "Your copy is", value: "Ready" }
+			: stage === "bought"
+				? { label: "Opens in", value: formatDuration(START_IN - elapsed) }
+				: { label: "Opens at", value: times.starts, unit: "for buyers" };
 	const status =
 		stage !== "sale" || offerName === "On sale" || offerName === "Old data"
 			? buyerStatus[stage]
@@ -184,11 +178,22 @@ export function BuyerExample({
 		<Example
 			number="01"
 			title="Buy a forecast"
-			controls={<ForecastStatus status={status} />}
+			controls={<ForecastStatus status={past ? "finished" : status} />}
 		>
 			<DemoControls>
-				{stage === "sale" ? (
+				{past ? (
+					<Button size="sm" onClick={() => setPast(null)}>
+						Back to the forecast
+					</Button>
+				) : stage === "sale" ? (
 					<>
+						<Button
+							size="sm"
+							variant="secondary"
+							onClick={() => setStage("running")}
+						>
+							Demo: running without a purchase
+						</Button>
 						<Choice
 							label="Offer"
 							options={keys(offers)}
@@ -224,112 +229,171 @@ export function BuyerExample({
 					</>
 				)}
 			</DemoControls>
-			{stage === "over" ? (
+			{past ? (
+				<ForecastResult
+					{...resultActions(onNotice)}
+					{...times}
+					round={past.round}
+					starts={`${past.round}:00`}
+					ends={`${past.round}:55`}
+					price={price}
+					side="visitor"
+					facts={past.facts}
+					assets={assets}
+					seller={seller}
+					copies={5}
+					sold={3}
+					onFinishedRounds={() => setPast(null)}
+					onSameSeller={() => setPast(null)}
+				/>
+			) : stage === "over" ? (
 				<Result name="Both wrong" side="buyer" onNotice={onNotice} />
 			) : (
-				<Columns
-					main={
-						calls ? (
-							<ForecastNotes
-								title="The forecast is open"
-								address={seller.address}
-								calls={calls}
-							/>
-						) : (
-							<SealedForecast
-								{...sealed}
-								price={price}
-								opens={
-									stage === "ready"
-										? "Ready to open"
-										: `Opens at ${times.starts}`
-								}
-							/>
-						)
-					}
-					more={
-						stage === "sale" ? (
-							<PayoutCalculator price={price} coins={assets.length} />
-						) : null
-					}
-					side={
-						<>
-							{payment.isRejected ? (
-								<TransactionStatus
-									state="error"
-									title="You closed the wallet. Nothing was charged."
+				<>
+					<header className="grid justify-items-start gap-2">
+						<Button
+							variant="link"
+							size="sm"
+							className="px-0"
+							onClick={() => onNotice(market)}
+						>
+							← Market
+						</Button>
+						<Heading level={3} size="lg">
+							{stage === "sale" || running
+								? forecastQuestion(assets, times.starts, times.ends)
+								: stage === "bought"
+									? "You bought it"
+									: stage === "ready"
+										? "Your forecast is ready"
+										: "The forecast is open"}
+						</Heading>
+						<p className="text-ink-soft">
+							{running
+								? seller.name +
+									"’s answers become public at " +
+									times.ends +
+									". Until then only buyers see them."
+								: stage === "sale"
+									? seller.name +
+										" has sealed an answer for each coin. Buy a copy and read it at " +
+										times.starts +
+										"."
+									: seller.name +
+										"’s forecast for ETH and SOL, " +
+										times.starts +
+										" to " +
+										times.ends}
+						</p>
+					</header>
+					<ForecastColumns
+						main={
+							calls ? (
+								<LargeBanknote
+									state="opened"
+									address={seller.address}
+									faces={calls.map(noteFace)}
+									coupons={[{ label: "Round ends at", value: times.ends }]}
 								/>
-							) : null}
-							{stage === "sale" ? (
-								<PurchaseCard
+							) : (
+								<SealedForecast
+									{...sealed}
+									assets={assets}
 									price={price}
-									{...times}
-									copiesLeft={7}
-									salesCloseIn={START_IN - 30 - elapsed}
-									balance={payment.balance}
-									blocked={isPaying ? "paying" : undefined}
-									alternative={{
-										seller: "Slowhand",
-										price: usdc(2),
-										onOpen: () => onNotice("This link leads to Slowhand."),
-									}}
-									onBuy={() =>
-										payment.setStep(
-											payment.balance === null ? "wallet" : "check",
-										)
-									}
-									onGetUsdc={() => payment.setStep("funds")}
-									onMarket={() => onNotice(market)}
-									{...offer}
+									opens={times.starts}
+									coupon={coupon}
 								/>
-							) : null}
-							{stage === "bought" ? (
-								<DealSummary
-									stage="bought"
-									price={price}
-									{...times}
-									secondsLeft={START_IN - elapsed}
-									onRemind={() =>
-										onNotice("The site makes a calendar file here.")
-									}
-									onMarket={() => onNotice(market)}
-								/>
-							) : null}
-							{stage === "ready" ? (
-								<DealSummary
-									stage="ready"
-									price={price}
-									{...times}
-									secondsLeft={END_IN - elapsed}
-									onOpen={() => setStage("open")}
-								/>
-							) : null}
-							{calls ? (
-								<DealSummary
-									stage="open"
-									price={price}
-									{...times}
-									secondsLeft={END_IN - elapsed}
-									calls={calls.map(({ probability, change }) => ({
-										probability,
-										endedHigher: Number(change) > 0,
-									}))}
-								/>
-							) : null}
-							<section className="grid gap-4">
-								<SectionHeader level={3} title="What happens when" />
-								<ForecastTimeline
-									phase={
-										stage === "sale" || stage === "bought" ? "open" : "live"
-									}
-									entry="sealed"
-									side="buyer"
-									{...times}
-								/>
-							</section>
-						</>
-					}
-				/>
+							)
+						}
+						more={<ForecastDetails stage={stage} onOpen={setPast} />}
+						side={
+							<>
+								{payment.isRejected ? (
+									<TransactionStatus
+										state="error"
+										title="You closed the wallet. Nothing was charged."
+									/>
+								) : null}
+								{stage === "sale" ? (
+									<PurchaseCard
+										price={price}
+										{...times}
+										copiesLeft={7}
+										salesCloseIn={START_IN - 30 - elapsed}
+										balance={payment.balance}
+										blocked={isPaying ? "paying" : undefined}
+										alternative={{
+											seller: "Slowhand",
+											price: usdc(2),
+											onOpen: () => onNotice("This link leads to Slowhand."),
+										}}
+										onBuy={() =>
+											payment.setStep(
+												payment.balance === null ? "wallet" : "check",
+											)
+										}
+										onGetUsdc={() => payment.setStep("funds")}
+										onMarket={() => onNotice(market)}
+										{...offer}
+									/>
+								) : null}
+								{stage === "bought" ? (
+									<DealSummary
+										stage="bought"
+										price={price}
+										{...times}
+										secondsLeft={START_IN - elapsed}
+										onRemind={() =>
+											onNotice("The site makes a calendar file here.")
+										}
+										onMarket={() => onNotice(market)}
+									/>
+								) : null}
+								{stage === "ready" ? (
+									<DealSummary
+										stage="ready"
+										price={price}
+										{...times}
+										secondsLeft={END_IN - elapsed}
+										onOpen={() => setStage("open")}
+									/>
+								) : null}
+								{calls ? (
+									<DealSummary
+										stage="open"
+										price={price}
+										{...times}
+										secondsLeft={END_IN - elapsed}
+										calls={calls.map(({ probability, change }) => ({
+											probability,
+											endedHigher: Number(change) > 0,
+										}))}
+									/>
+								) : null}
+								{running && (
+									<Card>
+										<p>Public in</p>
+										<Countdown
+											className="font-heading text-4xl"
+											seconds={END_IN - elapsed}
+										/>
+										<p className="text-ink-soft">
+											Sales closed at {times.starts}. You can still buy the
+											forecast for the next hour.
+										</p>
+										<Button
+											onClick={() =>
+												onNotice("This link leads to the next forecast.")
+											}
+										>
+											Next forecast from {seller.name}
+										</Button>
+									</Card>
+								)}
+							</>
+						}
+					/>
+				</>
 			)}
 			<PaymentWindow
 				kind="purchase"
@@ -373,13 +437,11 @@ export function SellerExample({
 	const isSending = payment.step === "sending";
 	const sold = offer ? Math.ceil(offer.copies * 0.6) : 0;
 	const calls =
-		offer?.probabilities
-			.map((probability, index) => ({
-				asset: assets[index] ?? { symbol: "?" },
-				probability,
-				endedHigher: null,
-			}))
-			.filter(({ probability }) => answerOf(probability)) ?? [];
+		offer?.probabilities.map((probability, index) => ({
+			asset: assets[index] ?? { symbol: "?" },
+			probability,
+			endedHigher: null,
+		})) ?? [];
 	function restart() {
 		setOffer(null);
 		setStage("making");
@@ -468,67 +530,62 @@ export function SellerExample({
 					onMarket={() => onNotice(market)}
 				/>
 			) : stage === "selling" || stage === "live" ? (
-				<Columns
-					main={
-						<>
-							<SectionHeader
-								title={
-									stage === "selling"
-										? "Your forecast is on sale"
-										: "Buyers are reading your forecast"
-								}
-								description={`${times.starts} to ${times.ends}`}
-							/>
-							<SealedForecast
+				<>
+					<SectionHeader
+						title={
+							stage === "selling"
+								? "Your forecast is on sale"
+								: "Buyers are reading your forecast"
+						}
+						description={`${times.starts} to ${times.ends}`}
+					/>
+					<ForecastColumns
+						main={
+							<LargeBanknote
 								address={wallet}
-								label="Round 14"
-								price={offer.price}
-								opens={
-									stage === "selling"
-										? `Opens at ${times.starts}`
-										: `Round ends at ${times.ends}`
-								}
-								copies={{ sold, total: offer.copies }}
+								state="opened"
+								faces={calls.map((call) => ({
+									...noteFace(call),
+									detail:
+										stage === "selling" ? "Only you see it now" : undefined,
+								}))}
+								coupons={[
+									{ label: "Copies sold", value: `${sold} of ${offer.copies}` },
+								]}
 							/>
-							<ForecastNotes
-								title="Your answers"
-								address={wallet}
-								calls={calls}
-								hint={
-									stage === "selling" ? "Only you see them now." : undefined
-								}
-							/>
-						</>
-					}
-					side={
-						<>
-							<DealSummary
-								{...(stage === "selling"
-									? { stage, secondsLeft: START_IN - elapsed }
-									: {
-											stage: "sold",
-											secondsLeft: END_IN - elapsed,
-											calls: null,
-										})}
-								price={offer.price}
-								{...times}
-								sold={sold}
-								copies={offer.copies}
-							/>
-							<ForecastTimeline
-								phase={stage === "selling" ? "open" : "live"}
-								entry="sealed"
-								side="seller"
-								{...times}
-							/>
-						</>
-					}
-				/>
+						}
+						side={
+							<>
+								<DealSummary
+									{...(stage === "selling"
+										? { stage, secondsLeft: START_IN - elapsed }
+										: {
+												stage: "sold",
+												secondsLeft: END_IN - elapsed,
+												calls: null,
+											})}
+									price={offer.price}
+									{...times}
+									sold={sold}
+									copies={offer.copies}
+								/>
+								<ForecastTimeline
+									phase={stage === "selling" ? "open" : "live"}
+									entry="sealed"
+									side="seller"
+									{...times}
+								/>
+							</>
+						}
+					/>
+				</>
 			) : (
 				<ForecastResult
 					{...resultActions(onNotice)}
 					{...times}
 					side="seller"
+					assets={assets}
+					round={14}
 					seller={{ address: wallet }}
 					price={offer.price}
 					copies={offer.copies}
@@ -574,6 +631,7 @@ export function SellerExample({
 function resultActions(onNotice: (text: string) => void) {
 	return {
 		onOtherSellers: () => onNotice(market),
+		onFinishedRounds: () => onNotice("This link leads to finished rounds."),
 		onSameSeller: () => onNotice("This link leads to the same seller."),
 		onMakeForecast: () => onNotice("This link leads to a new forecast."),
 		onDeals: () => onNotice("This link leads to your deals."),
@@ -598,6 +656,8 @@ function Result({
 			{...resultActions(onNotice)}
 			{...times}
 			side={side}
+			assets={sealedForecast.assets}
+			round={14}
 			facts={ending.facts}
 			seller={side === "seller" ? { address: wallet } : seller}
 			price={side === "seller" ? usdc(2) : sealedForecast.price}
@@ -629,20 +689,32 @@ export function EndingsExample({
 					label="Ending"
 					options={keys(endings)}
 					value={name}
-					onChange={setName}
+					onChange={(next) => {
+						setName(next);
+						if (next === "Nobody bought it") setSide("The seller");
+					}}
 				/>
 				<Choice
 					label="Who looks at it"
 					options={keys(sides)}
 					value={sideName}
-					onChange={setSide}
+					onChange={(next) => {
+						setSide(next);
+						if (next !== "The seller" && name === "Nobody bought it")
+							setName("Both right");
+					}}
 				/>
-				<Choice
-					label="Money"
-					options={["Paid", "On its way"]}
-					value={claim}
-					onChange={setClaim}
-				/>
+				{sides[sideName] !== "visitor" &&
+					!["Counting", "Waiting for the seller", "No end price"].includes(
+						name,
+					) && (
+						<Choice
+							label="Money"
+							options={["Paid", "On its way"]}
+							value={claim}
+							onChange={setClaim}
+						/>
+					)}
 			</DemoControls>
 			<Result
 				name={name}

@@ -42,7 +42,7 @@ function LayoutSurfacesExamples() {
 					<aside aria-label="Buy">
 						<SectionHeader
 							title="Side panel"
-							description="340 px on a computer. On a phone it follows the main part."
+							description="380 px on a computer. On a phone it follows the main part."
 						/>
 						<Card tone="quiet" size="sm">
 							<Text size="sm" tone="muted">

@@ -8,6 +8,7 @@ import {
 	TransactionProgress,
 	TransactionStatus,
 	TransactionSummary,
+	UntouchedBalance,
 	WalletOption,
 	WalletSelector,
 } from "#/widgets/wallet-transactions";
@@ -40,7 +41,7 @@ function mark(id: Wallet) {
 	);
 }
 const titles = {
-	choose: "Connect a wallet",
+	choose: "Log in with your wallet",
 	help: "Get a wallet first",
 	network: "Switch to Base Sepolia",
 	low: "You need 5 USDC",
@@ -286,8 +287,17 @@ export function PaymentDemo() {
 									<TimelineItem title="Create a wallet. Write down its secret phrase and never share it, not even with us." />
 									<TimelineItem title="Come back here. We keep your place." />
 								</Timeline>
-								<Button onClick={() => setStep("choose")}>
-									I have a wallet
+								<Button asChild>
+									<a
+										href="https://metamask.io/download/"
+										target="_blank"
+										rel="noreferrer"
+									>
+										{mark("metamask")} Get MetaMask
+									</a>
+								</Button>
+								<Button variant="secondary" onClick={() => setStep("choose")}>
+									Back
 								</Button>
 							</>
 						)}
@@ -406,10 +416,16 @@ export function PaymentDemo() {
 						{(step === "failed" || step === "paused") && (
 							<>
 								<p className="text-ink-soft">
-									Nothing was charged.{" "}
-									{step === "paused" && "Try again in a few minutes."}
+									{step === "paused"
+										? "We can’t send payments right now, so we did not take yours. Nothing was charged. It is usually back in a few minutes."
+										: "Nothing was charged."}
 								</p>
-								<strong>20.00 test USDC still in your wallet</strong>
+								<UntouchedBalance amount="20.00" />
+								{step === "failed" && (
+									<p className="text-sm text-ink-soft">
+										Sales close at 13:59:30, so there is time.
+									</p>
+								)}
 								<Button
 									onClick={() => {
 										locked.current = false;
@@ -427,8 +443,11 @@ export function PaymentDemo() {
 									Nothing was charged. For the same hour you can buy from
 									Slowhand.
 								</p>
-								<Button variant="secondary" onClick={() => setStep("other")}>
-									Slowhand · 2 USDC
+								<KeyValueList
+									items={[{ label: "Slowhand", value: "2.00 USDC, 3 left" }]}
+								/>
+								<Button onClick={() => setStep("other")}>
+									See Slowhand’s forecast
 								</Button>
 							</>
 						)}
@@ -439,12 +458,14 @@ export function PaymentDemo() {
 								after="14:55"
 							/>
 						)}
-						{step !== "sign" && (
+						{step !== "sign" && step !== "help" && (
 							<DialogClose asChild>
 								<Button variant="secondary">
 									{step === "review" || step === "choose"
 										? "Not now"
-										: "Close window"}
+										: step === "sold"
+											? "Back to the market"
+											: "Close window"}
 								</Button>
 							</DialogClose>
 						)}
@@ -468,62 +489,48 @@ export function PaymentDemo() {
 }
 
 export function DepositPreview() {
-	const [sign, setSign] = useState(false);
+	const [sent, setSent] = useState(false);
 	return (
 		<>
-			<p className="text-ink-soft">Review and signature layouts only.</p>
-			<Dialog onOpenChange={() => setSign(false)}>
+			<p className="text-ink-soft">Signature and progress layouts only.</p>
+			<Dialog onOpenChange={() => setSent(false)}>
 				<DialogTrigger asChild>
 					<Button variant="secondary">Preview deposit</Button>
 				</DialogTrigger>
 				<DialogContent
-					title={sign ? "Put in 16.00 USDC" : "Seal this forecast?"}
+					title={sent ? "Sealing your forecast" : "Put in 4.80 USDC"}
 				>
-					<StepIndicator
-						className="order-first"
-						current={sign ? 2 : 1}
-						total={3}
-						hideLabel
-					/>
-					{sign ? (
-						<fieldset
-							className="grid min-w-0 gap-4 outline-none"
-							ref={focusPanel}
-							tabIndex={-1}
-							aria-label="Deposit signature preview"
-						>
-							<SignatureRequest wallet="MetaMask" icon={mark("metamask")}>
-								<p>The contract holds your deposit until the round ends.</p>
-								<KeyValueList
-									items={[
-										{ label: "Copies", value: 5 },
-										{ label: "Network fee", value: "0.00" },
-									]}
-								/>
-							</SignatureRequest>
-						</fieldset>
-					) : (
-						<>
-							<KeyValueList
-								items={[
-									{ label: "ETH will rise", value: "64% sure" },
-									{ label: "SOL won’t rise", value: "58% sure" },
-									{ label: "Price", value: "5 copies, 2.00 USDC each" },
-									{ label: "Deposit", value: "16.00 USDC" },
-								]}
-							/>
-							<p>
-								<strong>You can’t change or cancel it.</strong> You can sell one
-								forecast an hour.
-							</p>
-							<Button onClick={() => setSign(true)}>Put in 16.00 USDC</Button>
-						</>
-					)}
-					<DialogClose asChild>
-						<Button variant="secondary">
-							{sign ? "Close preview" : "Go back and edit"}
-						</Button>
-					</DialogClose>
+					<fieldset
+						key={sent ? "sent" : "sign"}
+						className="grid min-w-0 gap-4 outline-none"
+						ref={focusPanel}
+						tabIndex={-1}
+						aria-label={sent ? "Deposit on its way" : "Deposit signature"}
+					>
+						{sent ? (
+							<TransactionProgress phase="sent" completion="It is on sale" />
+						) : (
+							<>
+								<p className="text-ink-soft">
+									The contract holds your deposit until the round ends.
+								</p>
+								<SignatureRequest wallet="MetaMask" icon={mark("metamask")}>
+									<KeyValueList
+										items={[
+											{ label: "You sell", value: "3 copies, 1.00 USDC each" },
+											{ label: "Network fee", value: "0.00" },
+										]}
+									/>
+								</SignatureRequest>
+								<Button onClick={() => setSent(true)}>
+									Simulate a signature
+								</Button>
+							</>
+						)}
+						<DialogClose asChild>
+							<Button variant="secondary">Close preview</Button>
+						</DialogClose>
+					</fieldset>
 				</DialogContent>
 			</Dialog>
 		</>

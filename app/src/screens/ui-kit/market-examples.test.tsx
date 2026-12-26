@@ -120,14 +120,26 @@ it("loads more rows and goes on from the first new one", () => {
 it("names every coin of the chosen round and stops at the latest one", () => {
 	render(<MarketExamples />);
 	openTab("Finished");
-	const later = market().getByRole("button", { name: "Later round" });
-	expect(later.getAttribute("aria-disabled")).toBe("true");
-	press("Earlier round");
+	const strip = within(market().getByRole("group", { name: "Finished hours" }));
+	const hours = strip.getAllByRole("button");
+	expect(hours).toHaveLength(12);
+	const latest = strip.getByRole("button", { name: /Latest/, pressed: true });
+	fireEvent.keyDown(latest, { key: "ArrowRight" });
+	expect(latest.getAttribute("aria-pressed")).toBe("true");
+	fireEvent.keyDown(latest, { key: "ArrowLeft" });
+	expect(document.activeElement).toBe(hours[10]);
+	expect(hours[10]?.getAttribute("aria-pressed")).toBe("true");
 	for (const row of rows("Results of the round"))
 		expect(row.textContent).toContain("BTC and ETH");
-	fireEvent.change(market().getByRole("combobox", { name: "Round" }), {
-		target: { value: "9" },
+	fireEvent.keyDown(strip.getByRole("button", { pressed: true }), {
+		key: "Home",
 	});
+	expect(document.activeElement).toBe(hours[0]);
+	fireEvent.keyDown(strip.getByRole("button", { pressed: true }), {
+		key: "End",
+	});
+	expect(document.activeElement).toBe(latest);
+	press(/^Round 9 /);
 	expect(
 		market().getByText("Cancelled, no price for ETH and SOL"),
 	).toBeTruthy();
@@ -156,7 +168,9 @@ it("stops selling at the moment when sales close", () => {
 	expect(
 		market().queryAllByRole("link", { name: /^See the forecast for/ }),
 	).toHaveLength(0);
-	expect(screen.getByText(/Sales are closed[.]/)).toBeTruthy();
+	expect(
+		screen.getByText(/14:00 to 14:55[.] Sales are closed[.]/),
+	).toBeTruthy();
 });
 
 it("tells apart no round, no sellers, loading and no answer", () => {
@@ -196,7 +210,7 @@ it("shows a seller without a past as complete", () => {
 	render(<MarketExamples />);
 	fireEvent.click(screen.getByRole("radio", { name: "Not counted" }));
 	expect(screen.queryByText("Calls right")).toBeNull();
-	expect(screen.queryByRole("heading", { name: "All results" })).toBeNull();
+	expect(screen.queryByRole("heading", { name: "Every hour" })).toBeNull();
 	expect(
 		screen.getByRole("link", { name: /^See the forecast, \d+[.]00 USDC$/ }),
 	).toBeTruthy();
@@ -217,4 +231,68 @@ it("filters finished deals and keeps the active ones", () => {
 			"listitem",
 		),
 	).toHaveLength(2);
+});
+
+it("keeps deal history, active funds and actions with the selected wallet", () => {
+	render(<MarketExamples />);
+	const summary = () => within(screen.getByRole("region", { name: "Summary" }));
+	const selectWallet = (name: RegExp) =>
+		fireEvent.click(screen.getByRole("button", { name }));
+	expect(summary().getByText("7.00")).toBeTruthy();
+	selectWallet(/^My forecasts/);
+	selectWallet(/^Claude Code/);
+	expect(
+		screen.getByRole("button", { name: /^Claude Code/, pressed: true }),
+	).toBeTruthy();
+	expect(summary().getByText("5.80")).toBeTruthy();
+	expect(summary().getByRole("link", { name: "What to ask it" })).toBeTruthy();
+	expect(
+		screen.getByRole("button", { name: "All 3", pressed: true }),
+	).toBeTruthy();
+	expect(screen.getByText("2 of 3 copies sold")).toBeTruthy();
+	selectWallet(/^Codex/);
+	expect(screen.getByText(/Codex has nothing running/)).toBeTruthy();
+	expect(screen.getByText(/^Finished deals will be here/)).toBeTruthy();
+	selectWallet(/^stop showing it/);
+	expect(screen.queryByRole("button", { name: /^Codex/ })).toBeNull();
+	expect(
+		screen.getByRole("button", { name: /^You/, pressed: true }),
+	).toBeTruthy();
+});
+
+it("shows a visitor three wallets and a way to add an agent without logging in", () => {
+	render(<MarketExamples />);
+	fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+	expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+	const wallets = within(screen.getByRole("group", { name: "Wallets" }));
+	expect(wallets.getAllByRole("button")).toHaveLength(3);
+	expect(screen.getByRole("link", { name: /have a wallet/ })).toBeTruthy();
+	expect(screen.getByRole("link", { name: "Connect an agent" })).toBeTruthy();
+	fireEvent.click(wallets.getByRole("button", { name: "Coinbase Wallet" }));
+	expect(screen.getByRole("region", { name: "Summary" })).toBeTruthy();
+});
+
+it("shows per-coin answers and keeps cancelled hours out of the buyer chart", () => {
+	render(<MarketExamples />);
+	expect(
+		screen.getByRole("heading", { name: "How good is Meridian?" }),
+	).toBeTruthy();
+	expect(
+		screen.getByRole("heading", { name: "Is Meridian right when it is sure?" }),
+	).toBeTruthy();
+	for (const label of ["Up to 64% sure", "65 to 74% sure", "75% and more"])
+		expect(screen.getByText(label)).toBeTruthy();
+	const chart = screen.getByRole("img", { name: /01:00: .*USDC/ });
+	expect(chart.getAttribute("aria-label")).not.toContain("09:00");
+	const hours = within(
+		screen.getByRole("list", { name: "Results of the seller" }),
+	);
+	expect(hours.getAllByRole("listitem")).toHaveLength(12);
+	expect(hours.getByText("Cancelled, no price")).toBeTruthy();
+	expect(
+		hours.getByRole("link", { name: /Round 11.*BTC [↑↓] .*ETH [↑↓]/ }),
+	).toBeTruthy();
+	expect(
+		screen.getByRole("heading", { name: "Others for 14:00 to 14:55" }),
+	).toBeTruthy();
 });

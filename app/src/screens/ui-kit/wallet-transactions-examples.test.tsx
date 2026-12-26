@@ -9,7 +9,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { PaymentDemo } from "./wallet-transactions-examples";
+import { DepositPreview, PaymentDemo } from "./wallet-transactions-examples";
 
 afterEach(() => {
 	cleanup();
@@ -166,7 +166,8 @@ it("returns from setup and connects without a login signature", () => {
 	click("Buy forecast");
 	click("I don’t have a wallet");
 	expect(screen.getAllByRole("listitem")).toHaveLength(3);
-	click("I have a wallet");
+	expect(screen.getByRole("link", { name: "Get MetaMask" })).toBeTruthy();
+	click("Back");
 	click(/WalletConnect/);
 	expect(
 		screen.getByRole("dialog", { name: "Buy Meridian’s forecast?" }),
@@ -185,4 +186,26 @@ it("requires another review after a pause", () => {
 	expect(
 		screen.getByRole("dialog", { name: "The copy is yours" }),
 	).toBeTruthy();
+});
+it.each([
+	["Payment failed", /so there is time/],
+	["Payments paused", /did not take yours/],
+])("says where the money is: %s", (mode, text) => {
+	start(mode);
+	click("Pay 5.00 USDC");
+	click("Confirm payment");
+	expect(screen.getByText(text)).toBeTruthy();
+	expect(screen.getByText("20.00 test USDC")).toBeTruthy();
+	expect(screen.getByText("still in your wallet")).toBeTruthy();
+});
+it("asks for the deposit in one signature and then waits", () => {
+	render(<DepositPreview />);
+	click("Preview deposit");
+	expect(screen.getByRole("dialog", { name: "Put in 4.80 USDC" })).toBeTruthy();
+	expect(screen.getByText("3 copies, 1.00 USDC each")).toBeTruthy();
+	click("Simulate a signature");
+	expect(
+		screen.getByRole("dialog", { name: "Sealing your forecast" }),
+	).toBeTruthy();
+	expect(screen.getByText("It is on sale")).toBeTruthy();
 });

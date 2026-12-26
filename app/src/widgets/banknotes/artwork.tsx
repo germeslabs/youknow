@@ -25,10 +25,10 @@ type Print = {
 	address: string;
 	cut?: boolean;
 };
-type Draw = (c: Ctx, w: number, h: number) => void;
+export type Draw = (c: Ctx, w: number, h: number) => void;
 
 /** Prints again whenever `draw` changes, so callers keep it in `useCallback`. */
-function Engraving({ draw }: { draw: Draw }) {
+export function Engraving({ draw }: { draw: Draw }) {
 	const ref = useRef<HTMLCanvasElement>(null);
 	useEffect(() => {
 		const node = ref.current;

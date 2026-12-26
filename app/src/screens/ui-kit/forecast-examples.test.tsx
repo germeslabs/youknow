@@ -33,7 +33,11 @@ it("leads a buyer from the sealed note to the result", () => {
 	click("Demo: the round starts");
 	expect(document.body.innerHTML).not.toMatch(/ETH (will|won’t) rise/);
 	click("Open the forecast");
-	expect(screen.getByRole("figure", { name: "ETH won’t rise" })).toBeTruthy();
+	expect(
+		within(screen.getByRole("figure", { name: "Opened forecast" })).getByText(
+			"Won’t rise",
+		),
+	).toBeTruthy();
 	click("Demo: the round ends");
 	expect(
 		screen.getByRole("heading", { name: "You made 7.52 USDC" }),
@@ -57,5 +61,35 @@ it("leads a seller without a wallet from one answer to the money", () => {
 	expect(screen.getByText("Your forecast is on sale")).toBeTruthy();
 	click("Demo: start the round");
 	click("Demo: end with right answers");
-	expect(screen.getByRole("region", { name: "1 of 1 right" })).toBeTruthy();
+	expect(
+		screen.getByRole("region", { name: "Your forecast was right" }),
+	).toBeTruthy();
+});
+
+it("compares all nine returns and keeps the running forecast sealed for visitors", () => {
+	render(<BuyerExample onNotice={vi.fn()} />);
+	const title = "Will ETH and SOL rise from 14:00 to 14:55?";
+	expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+	const table = within(screen.getByRole("table", { name: /What comes back/ }));
+	expect(table.getAllByRole("cell")).toHaveLength(9);
+	expect(table.getByText("12.52")).toBeTruthy();
+	expect(table.getByText("0.72")).toBeTruthy();
+	click("Demo: running without a purchase");
+	expect(screen.getByText("Public at")).toBeTruthy();
+	expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+	expect(
+		screen.getByRole("figure", { name: "Sealed forecast" }).textContent,
+	).not.toMatch(/%|will rise/i);
+	expect(screen.queryByText("Buy for 5.00 USDC")).toBeNull();
+	fireEvent.click(screen.getByText("Round 13"));
+	expect(
+		screen.getByRole("heading", { name: "Meridian was right about both" }),
+	).toBeTruthy();
+	expect(
+		screen.getByRole("region", { name: "Finished, round 13" }),
+	).toBeTruthy();
+	expect(screen.getByRole("heading", { name: "One copy" })).toBeTruthy();
+	expect(screen.queryByText(/your wallet/)).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Finished rounds" }));
+	expect(screen.getByText("Public at")).toBeTruthy();
 });

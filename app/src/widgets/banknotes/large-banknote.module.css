@@ -1,0 +1,257 @@
+.frame {
+	container-type: inline-size;
+	min-width: 0;
+}
+.note {
+	--left: radial-gradient(circle at 0 50%, transparent 3px, black 3.6px);
+	--right: radial-gradient(circle at 100% 50%, transparent 3px, black 3.6px);
+	--top: radial-gradient(circle at 50% 0, transparent 3px, black 3.6px);
+	--bottom: radial-gradient(circle at 50% 100%, transparent 3px, black 3.6px);
+	display: flex;
+	min-height: 232px;
+	filter: drop-shadow(0 0 0.6px rgb(10 14 50 / 0.45))
+		drop-shadow(0 8px 14px rgb(10 14 50 / 0.1));
+	font-size: clamp(13px, 2.1cqw, 15px);
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+	color: #17174a;
+}
+.note[data-dark="true"] {
+	color: #e4e8ff;
+}
+.body,
+.coupon {
+	position: relative;
+	min-width: 0;
+	overflow: hidden;
+}
+.body {
+	display: grid;
+	flex: 1;
+	grid-template-columns: 32% 36% 32%;
+	border-radius: 6px 0 0 6px;
+	mask: var(--right) 0 0 / 100% 11.6px round;
+}
+.body:only-child {
+	mask: none;
+	border-radius: 6px;
+}
+.plate {
+	position: relative;
+	grid-area: 1 / 2;
+	margin-block: 30px;
+}
+.note[data-coins="1"] .body {
+	grid-template-columns: 46% 54%;
+}
+.note[data-coins="0"] .body {
+	grid-template-columns: 0 100%;
+}
+.note[data-coins="3"] .body {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.face {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 34px 0 30px clamp(10px, 3cqw, 24px);
+}
+.face[data-right="true"] {
+	align-items: flex-end;
+	text-align: right;
+	padding-inline: 0 clamp(10px, 3cqw, 24px);
+}
+.note[data-coins="3"] .face {
+	padding-inline: 6px;
+}
+.denom {
+	position: relative;
+	width: 100%;
+	flex: 1;
+	display: flex;
+	align-items: flex-end;
+	min-height: 44px;
+	margin: 4px 0 6px;
+	overflow: hidden;
+	font:
+		600 clamp(24px, 6cqw, 50px) / 1.1 var(--besley),
+		Georgia,
+		serif;
+	letter-spacing: -0.04em;
+}
+.face[data-right="true"] .denom {
+	justify-content: flex-end;
+}
+.top,
+.bottom {
+	position: absolute;
+	inset-inline: 0;
+	height: 30px;
+	pointer-events: none;
+}
+.top {
+	top: 0;
+}
+.bottom {
+	bottom: 0;
+}
+.coupon {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	flex: none;
+	width: clamp(92px, 18cqw, 138px);
+	text-align: center;
+	padding: 34px 0 30px;
+	font-size: 14px;
+	line-height: 1.25;
+	mask:
+		var(--left) 0 0 / 51% 11.6px no-repeat round,
+		var(--right) 100% 0 / 51% 11.6px no-repeat round;
+}
+.coupon:last-child {
+	border-radius: 0 6px 6px 0;
+	mask: var(--left) 0 0 / 100% 11.6px round;
+}
+
+.note[data-coupons="1"] .coupon {
+	width: clamp(110px, 20cqw, 150px);
+}
+.note[data-torn="true"] {
+	padding-right: 12px;
+}
+.note[data-torn="true"] .coupon:last-child {
+	transform: translate(8px, 2px) rotate(1.4deg);
+	transform-origin: 0 100%;
+}
+.band {
+	position: relative;
+	flex: 1;
+	min-height: 52px;
+	margin-block: 6px;
+}
+.coupon span,
+.coupon b {
+	padding-inline: 5px;
+}
+.coupon b {
+	font:
+		500 clamp(22px, 4.4cqw, 34px) / 1.1 var(--besley),
+		Georgia,
+		serif;
+	letter-spacing: -0.04em;
+}
+.coupon small {
+	display: block;
+	font:
+		400 13px / 1.3 var(--font-sans),
+		sans-serif;
+	letter-spacing: 0;
+	margin-top: 7px;
+}
+.stamp {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%) rotate(-7deg);
+	padding: 10px 14px;
+	border-radius: 8px;
+	border: 3px solid;
+	background: white;
+	font:
+		600 clamp(18px, 4cqw, 26px) / 1 var(--besley),
+		Georgia,
+		serif;
+}
+@container (max-width: 619px) {
+	.note {
+		flex-direction: column;
+		font-size: 14px;
+	}
+	.note[data-torn="true"] {
+		padding: 0 0 9px;
+	}
+
+	.note[data-coins] .body {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		border-radius: 6px 6px 0 0;
+		mask: var(--bottom) 0 0 / 11.6px 100% round;
+	}
+	.note[data-coins="1"] .body {
+		grid-template-columns: 1fr;
+	}
+	.note[data-coins="3"] .body {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.note[data-coins] .body:only-child {
+		border-radius: 6px;
+		mask: none;
+		padding-bottom: 24px;
+	}
+	.plate {
+		grid-area: 2 / 1 / 3 / -1;
+		height: 92px;
+		margin: 0;
+	}
+	.note[data-coins="0"] .plate {
+		margin-top: 24px;
+		height: 150px;
+	}
+	.face,
+	.face[data-right="true"] {
+		padding: 26px 4px 10px 12px;
+		min-height: 146px;
+	}
+	.face[data-right="true"] {
+		padding-inline: 4px 12px;
+	}
+	.denom {
+		font-size: clamp(22px, 11cqw, 42px);
+	}
+	.top,
+	.bottom {
+		height: 24px;
+	}
+	.body:not(:only-child) .bottom,
+	.coupon .top,
+	.coupon:not(:last-child) .bottom {
+		display: none;
+	}
+	.note .coupon,
+	.note[data-coupons="1"] .coupon {
+		width: 100%;
+		flex-direction: row;
+		align-items: center;
+		padding: 0 12px;
+		min-height: 46px;
+		text-align: left;
+		mask:
+			var(--top) 0 0 / 11.6px 51% round no-repeat,
+			var(--bottom) 0 100% / 11.6px 51% round no-repeat;
+	}
+	.note[data-coupons] .coupon:last-child {
+		border-radius: 0 0 6px 6px;
+		padding-bottom: 24px;
+		min-height: 70px;
+		mask: var(--top) 0 0 / 11.6px 100% round;
+	}
+	.note[data-torn="true"] .coupon:last-child {
+		transform: translateY(5px) rotate(1deg);
+		transform-origin: center;
+	}
+	.band {
+		height: 46px;
+		min-height: 0;
+		margin: 0;
+	}
+	.coupon b {
+		font-size: 21px;
+		text-align: right;
+		flex-shrink: 0;
+		max-width: 60%;
+	}
+	.coupon small {
+		display: inline;
+		margin-left: 6px;
+	}
+}

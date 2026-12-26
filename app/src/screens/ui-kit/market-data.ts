@@ -5,16 +5,23 @@ import {
 	SCORE_SCALE,
 	UNREVEALED_SCORE,
 } from "@youknow/shared";
-import type { SellerRecord } from "#/features/market";
+import {
+	exactAmount,
+	resultAmounts,
+	type SellerRecord,
+} from "#/features/market";
 import type { Asset } from "#/features/product-display";
 import type {
+	AgentWallet,
 	Deal,
+	DealNoteProps,
 	FinishedForecast,
 	FinishedRound,
 	ListedSeller,
 	MarketForecast,
 	MarketRound,
 	SellerResult,
+	WalletProvider,
 } from "#/widgets/market";
 
 /* Invented rounds and sellers. Amounts and records are computed from the invented forecasts, so they agree. */
@@ -76,7 +83,7 @@ function resultOf(seller: number, round: PastRoundData) {
 		const right = pick("right", seller, round.id, symbol) < 0.68 - seller / 60;
 		const sure = 5600 + Math.floor(pick("sure", seller, round.id) * 24) * 100;
 		const score = assetScore(right === up ? sure : 10_000 - sure, up);
-		return { symbol, right, score };
+		return { symbol, right, score, up: right === up, confidence: sure / 100 };
 	});
 	const price = priceOf(seller);
 	const isCancelled = round.changes === null;
@@ -245,6 +252,11 @@ export function sellerExample(
 				const { id, back, outcome, href } = forecastOf(seller, round);
 				return {
 					id,
+					round: round.id,
+					answers:
+						typeof outcome === "string"
+							? undefined
+							: resultOf(seller, round).calls,
 					assets: round.assets,
 					time: round.time,
 					price,
@@ -255,7 +267,21 @@ export function sellerExample(
 			});
 	return {
 		address: sellers[seller] ?? "",
+		name: kind === "experienced" ? "Meridian" : undefined,
+		description: kind === "experienced" ? "Hourly momentum model." : undefined,
+		sellersHref: "#market-sellers",
 		offer: { round: saleRound(now), price, copiesLeft: copies - sold, href },
+		others: [1, 2, 4].map((index, i) => {
+			const other = listing(index, "14", { withRecords: kind !== "unknown" });
+			return {
+				name: ["Slowhand", "Plumb", "Lantern"][i],
+				address: other.seller,
+				price: other.price,
+				copiesLeft: other.copies - other.sold,
+				record: other.record,
+				href: other.href,
+			};
+		}),
 		// Before the backend counts results there is neither a record nor a list.
 		record: kind === "unknown" ? undefined : recordOf(seller),
 		results: kind === "unknown" ? undefined : results,
@@ -264,11 +290,13 @@ export function sellerExample(
 
 const myWallet = "0x4f1b81ce91e90c7c67f7987254b634e1fe03a2c8";
 
+const copyPrice = priceOf(2);
+const offeredCopies = 3n;
+const deposit = (copyPrice * COLLATERAL_NUM * offeredCopies) / COLLATERAL_DEN;
+
 /** Three copies of an own forecast. All of the deposit was locked, and the result comes from every copy. */
 function ownForecast(round: PastRoundData): Deal {
-	const [price, copies] = [1_000_000n, 3n];
 	const { score } = resultOf(2, round);
-	const deposit = (price * COLLATERAL_NUM * copies) / COLLATERAL_DEN;
 	return {
 		id: `own-${round.id}`,
 		kind: "sold",
@@ -279,7 +307,7 @@ function ownForecast(round: PastRoundData): Deal {
 			kind: "finished",
 			outcome: forecastOf(2, round).outcome,
 			paid: deposit,
-			back: deposit + copies * shareOf(price, score),
+			back: deposit + offeredCopies * shareOf(copyPrice, score),
 		},
 		href: "/prototype.html?s=s6",
 	};
@@ -290,6 +318,8 @@ export function myDeals(now: number): Deal[] {
 	const active: Deal[] = [
 		{
 			id: "14-1",
+			name: "Slowhand",
+			held: priceOf(1),
 			kind: "bought",
 			seller: sellers[1] ?? "",
 			assets: sale.assets,
@@ -299,6 +329,9 @@ export function myDeals(now: number): Deal[] {
 		},
 		{
 			id: "13-0",
+			name: "Meridian",
+			held: priceOf(0),
+			confidence: 70,
 			kind: "bought",
 			seller: sellers[0] ?? "",
 			assets: running.assets,
@@ -323,4 +356,94 @@ export function myDeals(now: number): Deal[] {
 		};
 	});
 	return [...active, ...finished.slice(1, 2).map(ownForecast), ...bought];
+}
+
+const claude = "0x9b21e7add841be71fd3649c6e866a2b9e4c777e0";
+export function sampleWallets(now: number, icon: WalletProvider) {
+	const running = runningRound(now);
+	const history = myDeals(now).filter(
+		(deal) => deal.kind === "bought" && deal.state.kind === "finished",
+	);
+	const agents: AgentWallet[] = [
+		{
+			name: "Claude Code",
+			address: claude,
+			icon: "code",
+			balance: 14_960_000n,
+			taskHref: "/prototype.html?s=a6",
+			deals: [
+				{
+					kind: "sold",
+					id: "13-agent",
+					seller: claude,
+					copiesSold: "2 of 3 copies sold",
+					held: deposit,
+					assets: running.assets,
+					time: running.time,
+					state: { kind: "running", endsAt: running.endAt },
+					href: "/prototype.html?s=s5",
+				},
+				{
+					kind: "bought",
+					id: "13-2",
+					name: "Plumb",
+					seller: sellers[2] ?? "",
+					held: priceOf(2),
+					assets: running.assets,
+					time: running.time,
+					state: { kind: "running", endsAt: running.endAt },
+					href: "/prototype.html?s=b6",
+				},
+				...history.slice(0, 3),
+			],
+		},
+		{
+			name: "Codex",
+			address: "0x5c07af8492fa91291c68aa852c27b2ccfe2677e0",
+			icon: "codex",
+			balance: 19_220_000n,
+			taskHref: "/prototype.html?s=a6",
+			deals: [],
+		},
+	];
+	return { owner: { address: myWallet, icon, balance: 26_800_000n }, agents };
+}
+
+export function visitorNotes(now: number): DealNoteProps[] {
+	const history = myDeals(now);
+	const bought = history.find(
+		(deal) =>
+			deal.kind === "bought" &&
+			deal.state.kind === "finished" &&
+			deal.state.back > deal.state.paid,
+	);
+	const sold = history.find((deal) => deal.kind === "sold");
+	if (bought?.state.kind !== "finished" || sold?.state.kind !== "finished")
+		return [];
+	return [
+		{
+			paper: "navy",
+			address: sellers[0] ?? "",
+			title: "Meridian",
+			detail: `Bought for ${exactAmount(priceOf(0))}`,
+			value: "12:40",
+			caption: "until it opens",
+		},
+		{
+			paper: 80,
+			address: bought.seller,
+			title: "A buyer’s forecast",
+			detail: `Bought for ${exactAmount(bought.state.paid)}`,
+			value: resultAmounts(bought.state.paid, bought.state.back).back,
+			caption: "came back",
+		},
+		{
+			paper: 60,
+			address: myWallet,
+			title: "Your own forecast",
+			detail: "3 of 3 copies sold",
+			value: resultAmounts(sold.state.paid, sold.state.back).result,
+			caption: "your result",
+		},
+	];
 }

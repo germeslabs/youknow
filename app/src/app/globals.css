@@ -81,5 +81,14 @@
   }
   html {
     @apply font-sans;
+    scrollbar-gutter: stable;
+  }
+  /* The gutter already keeps the place of the scrollbar, so an open dialog must not add a margin for it. */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+  /* A page moves the focus to its title from a script. A title is not a control, so it shows no ring. */
+  :is(h1, h2):focus-visible {
+    outline: none;
   }
 }

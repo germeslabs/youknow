@@ -9,15 +9,15 @@ import {
 	type MarketView,
 	PerformanceLegend,
 	RoundCountdown,
-	RoundSelector,
 	type SellerRecord,
 } from "#/features/market";
-import { type Asset, AssetPair, PriceChange } from "#/features/product-display";
+import { type Asset, AssetPair } from "#/features/product-display";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { sellerCells, symbolsOf } from "./cells";
+import { FinishedHours } from "./finished-hours";
 import { type FilterState, MarketList } from "./market-list";
 import { useReached } from "./use-reached";
 
@@ -335,23 +335,11 @@ function FinishedView({
 			noun="forecasts"
 			label="Results of the round"
 			lead={
-				<RoundSelector
-					rounds={rounds.map((option) => ({
-						id: option.id,
-						label: `${option.time}, ${namesOf(option.assets)}`,
-					}))}
-					value={round.id}
-					onValueChange={onRoundChange}
-				>
-					{round.changes === null
-						? `Cancelled, no price for ${namesOf(round.assets)}`
-						: round.assets.map((asset, index) => (
-								<span key={asset.symbol}>
-									<AssetPair assets={[asset]} />{" "}
-									<PriceChange percent={round.changes?.[index] ?? "0"} />
-								</span>
-							))}
-				</RoundSelector>
+				<FinishedHours
+					rounds={rounds}
+					selected={round.id}
+					onSelect={onRoundChange}
+				/>
 			}
 			empty={
 				<EmptyState title="Nobody sold in this round" level={3}>

@@ -5,7 +5,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * A short note that leaves by itself, such as "Copied". Keep it mounted and pass the text when there is
+ * A short note at the bottom of the screen, above the phone menu, that leaves by itself, such as "Copied". Keep it mounted and pass the text when there is
  * something to say: a screen reader only hears changes inside a region that is already on the page.
  * Errors and anything to act on belong in an `Alert`.
  */
@@ -40,7 +40,7 @@ function Toast({
 			data-slot="toast"
 			role="status"
 			className={cn(
-				"fixed top-[72px] left-1/2 z-20 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-ink px-5 py-3 font-medium text-white wrap-break-word empty:pointer-events-none empty:bg-transparent empty:p-0 md:top-[84px]",
+				"fixed bottom-[calc(88px+env(safe-area-inset-bottom))] left-1/2 z-20 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-ink px-5 py-3 font-medium text-white wrap-break-word empty:pointer-events-none empty:bg-transparent empty:p-0 md:bottom-8",
 				className,
 			)}
 			onPointerEnter={() => setHeld(true)}

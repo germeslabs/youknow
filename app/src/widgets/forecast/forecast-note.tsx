@@ -1,6 +1,6 @@
 import { answerOf, isRight } from "#/features/forecast";
 import { type Asset, PriceChange } from "#/features/product-display";
-import { ConfidenceNote } from "#/widgets/banknotes";
+import { ConfidenceNote, type NoteFace } from "#/widgets/banknotes";
 import { SectionHeader } from "@/components/ui/section-header";
 
 /** One opened call. Never build it from a sealed forecast. */
@@ -13,6 +13,30 @@ export type OpenedCall = {
 	/** The change of the price in percent, now or at the end. */
 	change?: string;
 };
+
+export function noteFace({
+	asset,
+	probability,
+	endedHigher,
+	change,
+}: OpenedCall): NoteFace {
+	const answer = answerOf(probability);
+	const percent =
+		change === undefined
+			? undefined
+			: `${(Number(change) > 0 && !change.startsWith("+") ? "+" : "") + change.replace("-", "−")}%`;
+	return {
+		asset,
+		answer,
+		outcome:
+			!answer || endedHigher === null
+				? undefined
+				: isRight({ probability, endedHigher })
+					? "Right"
+					: "Wrong",
+		detail: percent && endedHigher === null ? `Now ${percent}` : percent,
+	};
+}
 
 export function ForecastNote({
 	address,

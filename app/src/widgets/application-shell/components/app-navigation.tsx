@@ -5,7 +5,7 @@ import { NavItem } from "@/components/ui/nav-item";
 const sections = [
 	["market", "Market"],
 	["sellers", "Sellers"],
-	["forecast", "Make a forecast"],
+	["forecast", "Sell a forecast"],
 	["agent", "Agent"],
 	["deals", "My deals"],
 ] as const;
@@ -52,7 +52,7 @@ export function AppNavigation({
 				) : undefined
 			}
 		>
-			{mobile && id === "forecast" ? "Forecast" : name}
+			{mobile && id === "forecast" ? "Sell" : name}
 		</NavItem>
 	));
 	return mobile ? (

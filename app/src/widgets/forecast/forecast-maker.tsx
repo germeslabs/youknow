@@ -16,6 +16,7 @@ import {
 	usdc,
 } from "#/features/forecast";
 import type { Asset } from "#/features/product-display";
+import { LargeBanknote } from "#/widgets/banknotes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Heading } from "@/components/ui/heading";
@@ -23,8 +24,6 @@ import { KeyValueList } from "@/components/ui/key-value-list";
 import { SectionHeader } from "@/components/ui/section-header";
 import { StepIndicator } from "@/components/ui/step-indicator";
 import { AnswerCard } from "./answer-card";
-import { ForecastNote } from "./forecast-note";
-import { ForecastPreview } from "./forecast-preview";
 
 /** What goes on sale: `probabilities` in basis points, in the order of the round's coins. */
 export type ForecastOffer = {
@@ -179,10 +178,31 @@ export function ForecastMaker({
 	const [number, name] = steps[step];
 	const [title, description] = titles[step];
 	const share = answered.length / assets.length;
+	const preview = (
+		<LargeBanknote
+			address={address ?? "new seller"}
+			state={step === "answer" ? "draft" : "opened"}
+			faces={assets.map((asset) => ({
+				asset,
+				answer: answers[asset.symbol] ?? null,
+			}))}
+			coupons={
+				step === "answer"
+					? []
+					: [
+							{
+								label: copiesText(copies),
+								value: formatExactUsdc(price),
+								unit: "USDC each",
+							},
+						]
+			}
+		/>
+	);
 	const money = { deposit, balance, onGetUsdc: () => onGetUsdc(deposit) };
 
 	return (
-		<div className="mx-auto grid w-full max-w-[680px] grid-cols-[minmax(0,1fr)] gap-5 [&_button]:scroll-mb-52 [&_input]:scroll-mb-52">
+		<div className="mx-auto grid w-full max-w-[820px] grid-cols-[minmax(0,1fr)] gap-5 [&_button]:scroll-mb-52 [&_input]:scroll-mb-52">
 			<div className="grid gap-3">
 				<div className="flex items-end justify-between gap-4">
 					<StepIndicator
@@ -214,6 +234,7 @@ export function ForecastMaker({
 
 			{step === "answer" ? (
 				<>
+					{preview}
 					<div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] sm:gap-4">
 						{assets.map((asset) => (
 							<AnswerCard
@@ -251,12 +272,7 @@ export function ForecastMaker({
 
 			{step === "price" ? (
 				<>
-					<ForecastPreview
-						address={address}
-						price={price}
-						copies={copies}
-						opens={`Opens at ${starts}`}
-					/>
+					{preview}
 					<Card>
 						<PriceSelector value={wholePrice} onChange={setPrice} />
 						<div className="border-t border-line pt-4">
@@ -297,15 +313,7 @@ export function ForecastMaker({
 								</Button>
 							}
 						/>
-						{answered.map((asset) => (
-							<ForecastNote
-								key={asset.symbol}
-								address={address ?? "new seller"}
-								asset={asset}
-								probability={probabilityOf(answers[asset.symbol] ?? null)}
-								endedHigher={null}
-							/>
-						))}
+						{preview}
 						{skipped.length ? (
 							<p className="text-sm text-ink-soft">
 								You skip {list(skipped.map(({ symbol }) => symbol))}. Buyers

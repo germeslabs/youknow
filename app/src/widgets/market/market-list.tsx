@@ -14,7 +14,6 @@ import {
 } from "#/features/market";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
-import { cn } from "@/lib/utils";
 
 const FIRST_ROWS = 8;
 const MORE_ROWS = 16;
@@ -70,7 +69,7 @@ export function MarketList<Item extends Filterable & { id: string }>({
 
 	if (items.length === 0)
 		return (
-			<div className="grid min-w-0 gap-4">
+			<div className="grid min-h-[660px] min-w-0 content-start gap-4 md:min-h-[640px]">
 				{lead}
 				{empty}
 			</div>
@@ -84,59 +83,59 @@ export function MarketList<Item extends Filterable & { id: string }>({
 	};
 	return (
 		<div className="grid min-w-0 gap-4">
-			<div
-				className={cn(
-					"grid min-w-0 gap-4",
-					!lead &&
-						"md:flex md:flex-row-reverse md:items-center md:justify-between",
-				)}
-			>
-				<SearchToolbar
-					query={filters.query}
-					onQueryChange={(query) => onFiltersChange({ ...filters, query })}
-					lead={lead}
-					filters={<FilterPanel {...shared} />}
-				/>
-				<ActiveFilters {...shared} noun={noun} countRef={count} />
+			{lead}
+			<div className="grid min-h-11 min-w-0 items-center gap-2.5 md:grid-cols-[minmax(0,1fr)_auto]">
+				<div className="min-w-0 md:col-start-2 md:row-start-1 [&_button[aria-expanded]]:w-[138px]">
+					<SearchToolbar
+						query={filters.query}
+						onQueryChange={(query) => onFiltersChange({ ...filters, query })}
+						filters={<FilterPanel {...shared} />}
+					/>
+				</div>
+				<div className="min-w-0 md:col-start-1 md:row-start-1 [&>div]:min-h-8 [&>div]:flex-nowrap [&>div]:overflow-x-auto [&>div]:whitespace-nowrap [&>div]:[scrollbar-width:none] [&>div>*]:shrink-0 [&>div>*]:focus-visible:-outline-offset-2 [&_[data-slot=filter-chip]>span:nth-child(2)]:truncate">
+					<ActiveFilters {...shared} noun={noun} countRef={count} />
+				</div>
 			</div>
-			{rows.length > 0 ? (
-				<ul
-					ref={list}
-					aria-label={label}
-					className="min-w-0 border-t-[1.5px] border-ink"
-				>
-					{rows.map(renderRow)}
-				</ul>
-			) : (
-				<EmptyState
-					title="Nothing found"
-					level={3}
-					action={
-						<Button
-							size="sm"
-							variant="secondary"
-							onClick={() => {
-								onFiltersChange(clearFilters(filters));
-								count.current?.focus();
-							}}
-						>
-							Clear search and filters
-						</Button>
-					}
-				>
-					No {noun} fit what you chose. There are {items.length} in total.
-				</EmptyState>
-			)}
-			{rest > 0 ? (
-				<LoadMoreButton
-					next={Math.min(rest, MORE_ROWS)}
-					onLoadMore={() => {
-						firstNew.current = rows.length;
-						setMore({ search, limit: limit + MORE_ROWS });
-					}}
-				/>
-			) : null}
-			{rows.length > 0 ? footer : null}
+			<div className="grid min-h-[660px] min-w-0 content-start gap-4 md:min-h-[640px]">
+				{rows.length > 0 ? (
+					<ul
+						ref={list}
+						aria-label={label}
+						className="min-w-0 border-t-[1.5px] border-ink"
+					>
+						{rows.map(renderRow)}
+					</ul>
+				) : (
+					<EmptyState
+						title="Nothing found"
+						level={3}
+						action={
+							<Button
+								size="sm"
+								variant="secondary"
+								onClick={() => {
+									onFiltersChange(clearFilters(filters));
+									count.current?.focus();
+								}}
+							>
+								Clear search and filters
+							</Button>
+						}
+					>
+						No {noun} fit what you chose. There are {items.length} in total.
+					</EmptyState>
+				)}
+				{rest > 0 ? (
+					<LoadMoreButton
+						next={Math.min(rest, MORE_ROWS)}
+						onLoadMore={() => {
+							firstNew.current = rows.length;
+							setMore({ search, limit: limit + MORE_ROWS });
+						}}
+					/>
+				) : null}
+				{rows.length > 0 ? footer : null}
+			</div>
 		</div>
 	);
 }

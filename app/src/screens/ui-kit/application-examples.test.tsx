@@ -22,13 +22,13 @@ it("keeps both menus in sync and opens deals from the wallet", () => {
 	const desktop = menus.at(0);
 	const phone = menus.at(1);
 	if (!desktop || !phone) throw new Error("Missing menus");
-	fireEvent.click(within(phone).getByRole("link", { name: "Forecast" }));
+	fireEvent.click(within(phone).getByRole("link", { name: "Sell" }));
 	expect(
 		within(desktop).getByRole("link", { current: "page" }).textContent,
-	).toBe("Make a forecast");
+	).toBe("Sell a forecast");
 	fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 	expect(document.activeElement).toBe(
-		screen.getByRole("heading", { name: "Make a forecast" }),
+		screen.getByRole("heading", { name: "Sell a forecast" }),
 	);
 	expect(screen.getAllByText("test USDC")).toHaveLength(1);
 	fireEvent.click(
@@ -43,7 +43,7 @@ it("keeps both menus in sync and opens deals from the wallet", () => {
 	fireEvent.click(screen.getByRole("button", { name: "Log out" }));
 	expect(screen.getByText(/Log in to see/)).toBeTruthy();
 	expect(screen.queryByText("test USDC")).toBeNull();
-	fireEvent.click(screen.getByRole("link", { name: "Know, home" }));
+	fireEvent.click(screen.getByRole("link", { name: "youknow, home" }));
 	expect(screen.queryByRole("link", { current: "page" })).toBeNull();
 	fireEvent.click(screen.getByRole("button", { name: "Open market" }));
 	expect(screen.getByRole("heading", { name: "Market" })).toBeTruthy();

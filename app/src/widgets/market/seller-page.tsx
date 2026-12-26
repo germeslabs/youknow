@@ -1,81 +1,74 @@
 "use client";
 
-import { useState } from "react";
 import {
-	type DealOutcome,
-	DealRow,
 	exactAmount,
-	LoadMoreButton,
 	RoundCountdown,
-	SellerProfile,
 	type SellerRecord,
+	SellerStats,
 } from "#/features/market";
-import {
-	AddressDisplay,
-	type Asset,
-	AssetPair,
-} from "#/features/product-display";
+import { AddressDisplay } from "#/features/product-display";
 import { SellerAvatar } from "#/widgets/banknotes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeader } from "@/components/ui/section-header";
 import { EmptyState } from "@/components/ui/state";
 import type { MarketRound } from "./market-board";
+import { EveryHour, SellerHistory, type SellerResult } from "./seller-results";
 import { useReached } from "./use-reached";
 
+export type { SellerResult } from "./seller-results";
 export type SellerOffer = {
 	round: MarketRound;
 	price: bigint;
 	copiesLeft: number;
 	href: string;
 };
-
-export type SellerResult = {
-	id: string;
-	assets: readonly Asset[];
-	time: string;
-	price: bigint;
-	back: bigint;
-	outcome: DealOutcome;
-	href: string;
+type OtherOffer = Omit<SellerOffer, "round"> & {
+	address: string;
+	name?: string;
+	record?: SellerRecord;
 };
-
-const ROWS = 6;
 
 function OfferCard({ offer, isOld }: { offer: SellerOffer; isOld: boolean }) {
 	const { round, price, copiesLeft, href } = offer;
 	const isClosed = useReached(round.salesCloseAt);
 	const canBuy = !isClosed && copiesLeft > 0 && !isOld;
+	const coins = new Intl.ListFormat("en-GB").format(
+		round.assets.map((asset) => asset.symbol),
+	);
 	return (
 		<Card asChild>
 			<section>
-				<SectionHeader
-					level={3}
-					title={
-						isClosed
-							? "Sales are closed"
-							: copiesLeft === 0
-								? "All copies are sold"
-								: "On sale now"
-					}
-					description={
+				<div>
+					<p className="text-sm text-ink-soft">Next forecast, {round.time}</p>
+					<p>
+						<strong className="font-heading text-[46px] leading-tight font-medium tracking-tight wrap-anywhere">
+							{exactAmount(price)}
+						</strong>{" "}
+						USDC
+					</p>
+				</div>
+				<p className="text-ink-soft">
+					{isClosed ? (
+						"Sales are closed."
+					) : copiesLeft === 0 ? (
+						"All copies are sold."
+					) : (
 						<>
-							<AssetPair assets={round.assets} />, {round.time}.
-							{isClosed || copiesLeft === 0 ? null : (
-								<>
-									{" "}
-									{copiesLeft} {copiesLeft === 1 ? "copy" : "copies"} left,
-									sales close in <RoundCountdown until={round.salesCloseAt} />.
-								</>
-							)}
+							Will {coins}{" "}
+							{round.benchmark ? `do better than ${round.benchmark}` : "rise"}{" "}
+							in this hour? {copiesLeft} {copiesLeft === 1 ? "copy" : "copies"}{" "}
+							left, sales close in <RoundCountdown until={round.salesCloseAt} />
+							.
 						</>
-					}
-				/>
-				{isOld ? (
+					)}
+				</p>
+				{isOld && (
 					<p className="text-sm">
 						This is old data. You can buy again after an update.
 					</p>
-				) : null}
+				)}
 				<Button
 					asChild
 					variant={canBuy ? "primary" : "secondary"}
@@ -88,90 +81,129 @@ function OfferCard({ offer, isOld }: { offer: SellerOffer; isOld: boolean }) {
 	);
 }
 
-/**
- * Everything about one seller. The record and the results are shown only when they are passed: without them the
- * page is the seller and the offer, and says nothing about a missing past.
- */
+function Others({
+	time,
+	offers,
+}: {
+	time: string;
+	offers: readonly OtherOffer[];
+}) {
+	return (
+		<section className="grid min-w-0 gap-2">
+			<SectionHeader level={3} title={`Others for ${time}`} />
+			<ul className="border-t border-ink">
+				{offers.map(({ address, name, record, price, copiesLeft, href }) => (
+					<li key={address} className="border-b border-line">
+						<a
+							className="flex min-h-[72px] items-center gap-3.5 py-3 hover:bg-ink/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-blue"
+							href={href}
+						>
+							<span className="flex" aria-hidden="true">
+								<SellerAvatar address={address} />
+							</span>
+							<span className="min-w-0 flex-1 wrap-anywhere">
+								<strong className="block font-semibold">
+									{name ?? <AddressDisplay address={address} compact />}
+								</strong>
+								{record && (
+									<small className="text-sm text-ink-soft">
+										Right {record.right} of {record.calls}
+									</small>
+								)}
+							</span>
+							<span className="text-right">
+								<strong className="block font-semibold">
+									{exactAmount(price)} USDC
+								</strong>
+								<small className="text-sm text-ink-soft">
+									{copiesLeft} left
+								</small>
+							</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
+
 export function SellerPage({
 	address,
+	name,
+	description,
 	level,
 	record,
 	offer,
+	others,
 	results,
 	isOld = false,
+	sellersHref,
 }: {
 	address: string;
+	name?: string;
+	description?: string;
 	level?: 1 | 2;
 	record?: SellerRecord;
 	offer?: SellerOffer;
-	/** The latest first. An empty list means a seller without finished rounds. */
+	others?: readonly OtherOffer[];
+	/** Latest first. Omit while the seller's record is unknown. */
 	results?: readonly SellerResult[];
 	isOld?: boolean;
+	sellersHref?: string;
 }) {
-	const [all, setAll] = useState(false);
-	const rows = all ? results : results?.slice(0, ROWS);
+	const title = name ?? `${address.slice(0, 6)}…${address.slice(-4)}`;
+	const unopened = results?.filter(
+		(row) => row.outcome === "never-opened",
+	).length;
 	return (
-		<div className="grid min-w-0 gap-7">
-			<div className="grid min-w-0 gap-7 md:grid-cols-[minmax(0,1fr)_340px] md:items-start md:gap-12">
-				<SellerProfile
-					level={level}
-					avatar={
-						<span aria-hidden="true" className="flex shrink-0">
-							<SellerAvatar address={address} size={72} />
-						</span>
-					}
-					title={`${address.slice(0, 6)}…${address.slice(-4)}`}
-					address={<AddressDisplay address={address} />}
-					record={record}
-				/>
-				{offer ? (
-					<OfferCard offer={offer} isOld={isOld} />
-				) : (
-					<EmptyState title="Nothing on sale now" level={3}>
-						Look for other sellers on the market.
-					</EmptyState>
+		<div className="grid min-w-0 gap-8">
+			<div className="grid min-w-0 justify-items-start gap-5">
+				{sellersHref && (
+					<a
+						href={sellersHref}
+						className="underline underline-offset-4 focus-visible:outline-brand-blue"
+					>
+						← All sellers
+					</a>
 				)}
-			</div>
-			{rows && results ? (
-				<section className="grid min-w-0 gap-2">
-					<SectionHeader
-						level={3}
-						title="All results"
-						action="what a buyer won or paid"
+				<div className="flex min-w-0 items-center gap-5">
+					<span aria-hidden="true" className="flex">
+						<SellerAvatar address={address} size={72} />
+					</span>
+					<PageHeader
+						level={level}
+						title={title}
+						description={
+							<>
+								{description ?? <AddressDisplay address={address} />}
+								{results?.length
+									? ` ${results.length} finished ${results.length === 1 ? "hour" : "hours"}, ${unopened ? `${unopened} never opened` : "every forecast was opened"}.`
+									: null}
+							</>
+						}
 					/>
-					{results.length === 0 ? (
-						<p className="border-t-[1.5px] border-ink pt-4 text-ink-soft">
-							This seller has no finished rounds yet.
-						</p>
+				</div>
+			</div>
+			<div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12">
+				{results ? (
+					<SellerHistory name={title} results={results} />
+				) : record ? (
+					<SellerStats record={record} />
+				) : null}
+				<aside className="grid min-w-0 gap-7 lg:col-start-2">
+					{offer ? (
+						<OfferCard offer={offer} isOld={isOld} />
 					) : (
-						<ul
-							aria-label="Results of the seller"
-							className="border-t-[1.5px] border-ink"
-						>
-							{rows.map((result) => (
-								<DealRow
-									key={result.id}
-									title={result.time}
-									coins={<AssetPair assets={result.assets} />}
-									state={{
-										kind: "finished",
-										outcome: result.outcome,
-										paid: result.price,
-										back: result.back,
-									}}
-									href={result.href}
-								/>
-							))}
-						</ul>
+						<EmptyState title="Nothing on sale now" level={3}>
+							Look for other sellers on the market.
+						</EmptyState>
 					)}
-					{rows.length < results.length ? (
-						<LoadMoreButton
-							next={results.length - rows.length}
-							onLoadMore={() => setAll(true)}
-						/>
+					{offer && others?.length ? (
+						<Others time={offer.round.time} offers={others} />
 					) : null}
-				</section>
-			) : null}
+				</aside>
+			</div>
+			{results?.length ? <EveryHour results={results} name={title} /> : null}
 		</div>
 	);
 }

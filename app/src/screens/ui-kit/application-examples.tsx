@@ -35,7 +35,7 @@ const titles = {
 	home: "When a forecast is wrong, you get paid",
 	market: "Market",
 	sellers: "Sellers",
-	forecast: "Make a forecast",
+	forecast: "Sell a forecast",
 	agent: "Connect your agent",
 	deals: "My deals",
 };
@@ -67,7 +67,7 @@ export function ApplicationExamples() {
 	return (
 		<>
 			<AppHeader
-				className="-mx-4 sm:-mx-6"
+				className="-mx-5 md:-mx-10"
 				{...navigation}
 				homeHref="#home"
 				onHome={() => open("home")}
@@ -96,7 +96,7 @@ export function ApplicationExamples() {
 					<h3
 						ref={heading}
 						tabIndex={-1}
-						className="scroll-my-24 focus-visible:outline-brand-blue font-heading text-3xl"
+						className="scroll-my-24 outline-none font-heading text-3xl"
 					>
 						{titles[current]}
 					</h3>

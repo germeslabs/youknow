@@ -45,7 +45,7 @@ export function AppHeader({
 				className,
 			)}
 		>
-			<div className="mx-auto flex min-h-[60px] max-w-[1128px] items-center gap-3 px-5 md:min-h-[68px] md:px-6 lg:gap-8">
+			<div className="mx-auto flex h-[60px] w-[calc(100%-40px)] max-w-[1200px] items-center gap-3 md:h-[72px] md:w-[calc(100%-80px)] md:gap-5 lg:gap-8">
 				<a
 					href={homeHref}
 					onClick={
@@ -59,8 +59,8 @@ export function AppHeader({
 					className="shrink-0 py-2 focus-visible:outline-brand-blue"
 				>
 					<Logo
-						label="Know, home"
-						className="h-[25px] w-[83px] lg:h-7 lg:w-[93px]"
+						label="youknow, home"
+						className="h-[25px] w-28 lg:h-7 lg:w-32"
 					/>
 				</a>
 				<AppNavigation {...navigation} />
@@ -68,7 +68,7 @@ export function AppHeader({
 					{"balance" in wallet ? (
 						<WalletBalance {...wallet} />
 					) : (
-						<Button size="sm" onClick={wallet.onConnect}>
+						<Button size="sm" variant="outline" onClick={wallet.onConnect}>
 							Log in
 						</Button>
 					)}

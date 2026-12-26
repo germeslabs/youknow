@@ -1,18 +1,26 @@
 "use client";
 import { useId, useState } from "react";
 import {
+	buyerPayout,
+	formatExactUsdc,
+	formatSignedUsdc,
+	formatUsdc,
+	sellerGain,
+} from "#/features/forecast";
+import {
 	Banknote,
 	BanknoteFan,
-	type BanknoteProps,
 	ConfidenceNote,
 	GuillocheRibbon,
 	GuillocheRosette,
-	ResultBanner,
+	LargeBanknote,
 	SellerAvatar,
 } from "#/widgets/banknotes";
+import { noteFace } from "#/widgets/forecast";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Example } from "./example";
+import { endings, sealedForecast } from "./forecast-example-data";
 
 const sellers = [
 	"0x84B2c1F05d3E9a7640bC28Fe51d90A73E64819F3",
@@ -22,129 +30,89 @@ const sellers = [
 const short = (address: string) =>
 	`${address.slice(0, 6)}…${address.slice(-4)}`;
 const deposit = "from the seller’s deposit";
-const results = {
-	paid: [
-		"Both right",
-		"The seller was right",
-		"You paid 2.94 USDC",
-		"Both calls came true. The seller earned 2.94 and the rest came back.",
-	],
-	half: [
-		"One right",
-		"1 of 2 right",
-		"You made 0.21 USDC",
-		"One call was right and one was wrong. You got 2.21 back.",
-	],
-	win: [
-		"Both wrong",
-		"The seller was wrong",
-		"You made 7.52 USDC",
-		"Paid 5.00, got 12.52 back. The extra money came from the seller’s deposit.",
-	],
-	never: [
-		"Never opened",
-		"The forecast stayed sealed",
-		"You made 8.00 USDC",
-		"The seller never opened the forecast. You got everything back plus the full deposit.",
-	],
-	waiting: [
-		"Waiting",
-		"No end price yet",
-		"Your 5.00 USDC is safe",
-		"If no price arrives by 20:55, everyone gets their own money back.",
-	],
-	cancelled: [
-		"Cancelled",
-		"This round was cancelled",
-		"You got all 5.00 USDC back",
-		"There was no end price. Nobody won or lost.",
-	],
-} as const;
-type Status = keyof typeof results;
-function ticket(
-	status: Exclude<Status, "waiting">,
-	address: string,
-): BanknoteProps {
-	const back = { address, label: "Came back", caption: "of 5.00 paid" };
-	switch (status) {
-		case "never":
-			return {
-				address,
-				state: "never",
-				label: "Round 14",
-				caption: "",
-				stub: { amount: "+8.00", caption: deposit },
-			};
-		case "cancelled":
-			return {
-				...back,
-				state: "cancelled",
-				value: "5.00",
-				stub: { amount: "0.00", caption: "won or lost" },
-			};
-		case "paid":
-			return {
-				...back,
-				state: "opened",
-				confidence: 70,
-				outcome: "held",
-				value: "2.06",
-				stub: { amount: "2.94", caption: "the seller earned" },
-			};
-		case "half":
-			return {
-				...back,
-				state: "opened",
-				confidence: 60,
-				caption: "of 2.00 paid",
-				label: "Got back",
-				outcome: "mixed",
-				value: "2.21",
-				stub: { amount: "+0.21", caption: deposit },
-			};
-		case "win":
-			return {
-				address,
-				state: "opened",
-				confidence: 80,
-				outcome: "missed",
-				label: "Your price",
-				caption: "all of it came back",
-				value: "5.00",
-				stub: { amount: "+7.52", caption: deposit },
-			};
-	}
-}
+const states = [
+	"No answer yet",
+	"Sealed",
+	"Sand and lilac",
+	"Mint, coupon torn off",
+	"Never opened",
+	"Cancelled",
+] as const;
+type State = (typeof states)[number];
 function Settlement({ address }: { address: string }) {
-	const [status, setStatus] = useState<Status>("win");
-	const [, label, title, description] = results[status];
+	const [state, setState] = useState<State>("No answer yet");
+	const { price, assets } = sealedForecast;
+	const facts =
+		state === "Never opened"
+			? endings["Never opened"].facts
+			: state === "Cancelled"
+				? endings.Cancelled.facts
+				: state === "Mint, coupon torn off"
+					? endings["Both wrong"].facts
+					: endings["Both right"].facts;
+	const back = buyerPayout(facts, price);
+	const change = -sellerGain(facts, price, 1);
+	const unit = "USDC";
+	const coupons =
+		change > 0n
+			? [
+					{ label: "Price, back", value: formatExactUsdc(price), unit },
+					{ label: "From the deposit", value: formatSignedUsdc(change), unit },
+				]
+			: [
+					{ label: "Came back", value: formatUsdc(back), unit },
+					...(change < 0n
+						? [{ label: "To the seller", value: formatUsdc(change), unit }]
+						: []),
+				];
 	return (
-		<Example number="03" title="Round result">
+		<Example number="03" title="Large forecast note">
 			<div className="flex flex-wrap gap-1">
-				{(Object.keys(results) as Status[]).map((key) => (
+				{states.map((option) => (
 					<Button
-						key={key}
+						key={option}
 						size="sm"
 						variant="ghost"
-						aria-pressed={status === key}
-						onClick={() => setStatus(key)}
+						aria-pressed={option === state}
+						onClick={() => setState(option)}
 					>
-						{results[key][0]}
+						{option}
 					</Button>
 				))}
 			</div>
-			<div aria-live="polite">
-				<ResultBanner {...{ status, label, title, description }}>
-					{status === "waiting" ? (
-						<ol className="grid gap-3 rounded-lg bg-white p-5">
-							<li>Round ended at 14:55</li>
-							<li>Waiting for the end price</li>
-							<li>Payment pending</li>
-						</ol>
-					) : (
-						<Banknote {...ticket(status, address)} />
-					)}
-				</ResultBanner>
+			<div aria-live="polite" className="w-full max-w-[772px] min-w-0">
+				{state === "No answer yet" ? (
+					<LargeBanknote
+						state="draft"
+						address={address}
+						faces={assets.map((asset) => ({ asset, answer: null }))}
+					/>
+				) : state === "Sealed" ? (
+					<LargeBanknote
+						state="sealed"
+						assets={assets}
+						address={address}
+						coupons={[
+							{ label: "Opens at", value: "14:00", unit: "for buyers" },
+						]}
+					/>
+				) : facts.calls ? (
+					<LargeBanknote
+						state="opened"
+						faces={facts.calls.map(noteFace)}
+						address={address}
+						coupons={coupons}
+						torn={change > 0n}
+					/>
+				) : (
+					<LargeBanknote
+						state={state === "Cancelled" ? "cancelled" : "never"}
+						assets={assets}
+						address={address}
+						coupons={coupons}
+						torn={change > 0n}
+					/>
+				)}
 			</div>
 		</Example>
 	);

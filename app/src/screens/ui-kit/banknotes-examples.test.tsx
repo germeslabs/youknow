@@ -55,23 +55,32 @@ it("keeps calls out of sealed notes and supports two readable calls without canv
 	click("Seal again");
 	expect(screen.queryByText("65%")).toBeNull();
 });
-it("distinguishes every result by text alone", () => {
+it("shows each large note state with readable text and independent paper tiers", () => {
 	render(<BanknotesExamples />);
-	for (const [button, heading] of [
-		["Both right", "You paid 2.94 USDC"],
-		["One right", "You made 0.21 USDC"],
-		["Both wrong", "You made 7.52 USDC"],
-		["Never opened", "You made 8.00 USDC"],
-		["Waiting", "Your 5.00 USDC is safe"],
-		["Cancelled", "You got all 5.00 USDC back"],
-	] as const) {
-		click(button);
-		expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
-		if (button === "Never opened" || button === "Cancelled")
-			expect(
-				within(
-					screen.getByRole("figure", { name: /Never opened|Cancelled/ }),
-				).getByText(button),
-			).toBeTruthy();
-	}
+	const example = within(
+		screen
+			.getByRole("heading", { name: /Large forecast note/ })
+			.closest("section") as HTMLElement,
+	);
+	const note = () => example.getByRole("figure");
+	expect(within(note()).getAllByText("No answer yet")).toHaveLength(2);
+	click("Sealed");
+	expect(note().textContent).toContain("Opens at");
+	expect(note().innerHTML).not.toMatch(/will rise|won’t rise|% sure/i);
+	click("Sand and lilac");
+	expect(
+		Array.from(note().querySelectorAll("[data-paper]"), (el) =>
+			el.getAttribute("data-paper"),
+		),
+	).toEqual(["70", "60"]);
+	expect(note().textContent).toContain("To the seller");
+	click("Mint, coupon torn off");
+	expect(note().getAttribute("data-torn")).toBe("true");
+	expect(note().textContent).toContain("+7.52");
+	click("Never opened");
+	expect(note().textContent).toContain("+8.00");
+	expect(note().textContent).not.toContain("%");
+	click("Cancelled");
+	expect(within(note()).getByText("Cancelled")).toBeTruthy();
+	expect(note().textContent).toContain("5.00");
 });

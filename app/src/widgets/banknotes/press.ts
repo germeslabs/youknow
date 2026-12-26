@@ -341,6 +341,10 @@ export function numeral(
 	c.letterSpacing = "0px";
 	return w;
 }
+export function paperFor(confidence: number): Tier {
+	return confidence < 65 ? 60 : confidence < 75 ? 70 : 80;
+}
+
 export const NOTE = {
 	60: { paper: "#FBE7CB", plate: "#F8D9AE", a: "#00705F", b: "#C2401C" },
 	70: { paper: "#E8E2FA", plate: "#D5CBF5", a: "#4A2BB3", b: "#C81F5F" },

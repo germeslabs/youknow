@@ -4,16 +4,16 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const containerVariants = cva(
-	"mx-auto grid w-[calc(100%-40px)] min-w-0 content-start gap-7 *:min-w-0 md:w-[calc(100%-48px)] md:gap-8",
+	"mx-auto grid w-[calc(100%-40px)] min-w-0 content-start gap-7 *:min-w-0 md:w-[calc(100%-80px)] md:gap-8",
 	{
 		variants: {
-			width: { default: "max-w-[1080px]", narrow: "max-w-[600px]" },
+			width: { default: "max-w-[1200px]", narrow: "max-w-[600px]" },
 			layout: {
 				single: "grid-cols-[minmax(0,1fr)]",
 				// The second child is the side panel. On a phone everything follows the order of the markup. The last
 				// row takes the extra height of a tall panel, so that the third part stays right under the first.
 				aside:
-					"grid-cols-[minmax(0,1fr)] items-start md:grid-cols-[minmax(0,1fr)_340px] md:gap-x-12 md:has-[>:nth-child(3)]:grid-rows-[auto_1fr] md:[&:has(>:nth-child(3))>:nth-child(2)]:row-span-2",
+					"grid-cols-[minmax(0,1fr)] items-start md:grid-cols-[minmax(0,1fr)_300px] md:gap-x-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-12 md:has-[>:nth-child(3)]:grid-rows-[auto_1fr] md:[&:has(>:nth-child(3))>:nth-child(2)]:row-span-2",
 			},
 		},
 		defaultVariants: { width: "default", layout: "single" },

@@ -6,7 +6,7 @@ import {
 	GuillocheRibbon,
 	type Paper,
 } from "./artwork";
-import { NOTE, type Tier } from "./press";
+import { NOTE, paperFor } from "./press";
 
 export type { Paper } from "./artwork";
 export {
@@ -16,11 +16,14 @@ export {
 	GuillocheRosette,
 	SellerAvatar,
 } from "./artwork";
-
-/** Confidence in the stated direction, in percentage points. */
-export function paperFor(confidence: number): Tier {
-	return confidence < 65 ? 60 : confidence < 75 ? 70 : 80;
-}
+export {
+	LargeBanknote,
+	type LargeBanknoteProps,
+	type NoteCoupon,
+	type NoteFace,
+} from "./large-banknote";
+export { Rim } from "./large-artwork";
+export { paperFor } from "./press";
 
 type Stub = { label?: string; amount: string; caption: string };
 export type BanknoteProps = {

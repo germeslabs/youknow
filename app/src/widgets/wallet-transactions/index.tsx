@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CurrencyAmount, IntegrationLogo } from "#/features/product-display";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -164,9 +165,12 @@ export function TransactionProgress({
 				<TimelineItem
 					state="current"
 					title={
-						phase === "queued"
-							? "Queued for Base Sepolia"
-							: "Sending it to Base Sepolia"
+						<span className="inline-flex items-center gap-2">
+							<IntegrationLogo name="base" label="" className="size-[18px]" />
+							{phase === "queued"
+								? "Queued for Base Sepolia"
+								: "Sending it to Base Sepolia"}
+						</span>
 					}
 				/>
 				<TimelineItem title={completion} />
@@ -195,6 +199,21 @@ export function TransactionStatus({
 		>
 			{children}
 		</Alert>
+	);
+}
+
+/** After a payment that was not taken: the money is where it was. */
+export function UntouchedBalance({ amount }: { amount: string }) {
+	return (
+		<div className={cn(panel, "flex items-center gap-3.5")}>
+			<IntegrationLogo name="usdc" label="" className="size-7" />
+			<div>
+				<strong>
+					<CurrencyAmount value={amount} currency="test USDC" />
+				</strong>
+				<p className="text-sm text-ink-soft">still in your wallet</p>
+			</div>
+		</div>
 	);
 }
 

@@ -1,5 +1,6 @@
 import { formatUsdc, returnLimits } from "#/features/forecast";
-import { Banknote } from "#/widgets/banknotes";
+import type { Asset } from "#/features/product-display";
+import { Banknote, LargeBanknote, type NoteCoupon } from "#/widgets/banknotes";
 
 /**
  * A forecast before it is opened. It has no props for the answer or the level, so neither can reach the page:
@@ -11,6 +12,8 @@ export function SealedForecast({
 	opens,
 	price,
 	copies,
+	assets,
+	coupon,
 }: {
 	/** The seller. The rosette is drawn from it. */
 	address: string;
@@ -19,9 +22,28 @@ export function SealedForecast({
 	/** What happens next, for example "Opens at 14:00". */
 	opens: string;
 	price: bigint;
+	assets?: readonly Asset[];
+	coupon?: NoteCoupon;
 	/** For the seller's own page: how many copies are sold. */
 	copies?: { sold: number; total: number };
 }) {
+	if (assets)
+		return (
+			<LargeBanknote
+				state="sealed"
+				address={address}
+				assets={assets}
+				coupons={[
+					coupon ??
+						(copies
+							? {
+									label: "Copies sold",
+									value: `${copies.sold} of ${copies.total}`,
+								}
+							: { label, value: opens }),
+				]}
+			/>
+		);
 	const extra = returnLimits(price).afterMiss - price;
 	return (
 		<Banknote

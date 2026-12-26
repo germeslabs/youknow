@@ -12,6 +12,8 @@ import {
 	MyDeals,
 	SellerPage,
 	SellersList,
+	VisitorDeals,
+	type WalletProvider,
 } from "#/widgets/market";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
@@ -26,7 +28,9 @@ import {
 	myDeals,
 	runningRound,
 	saleRound,
+	sampleWallets,
 	sellerExample,
+	visitorNotes,
 } from "./market-data";
 
 const scenarios = {
@@ -141,7 +145,7 @@ function SellersDemo() {
 		sort: "record",
 	});
 	return (
-		<section className={part}>
+		<section className={part} id="market-sellers">
 			<SectionHeader
 				title="Sellers"
 				description="The list comes when results are counted. The best record is first."
@@ -180,10 +184,32 @@ function SellerDemo() {
 
 function DealsDemo() {
 	const [start] = useState(seconds);
+	const [provider, setProvider] = useState<WalletProvider | null>("metamask");
+	const [hidden, setHidden] = useState<string[]>([]);
+	const connectHref = "/prototype.html?s=a1";
+	const { owner, agents } = sampleWallets(start, provider ?? "metamask");
 	return (
 		<section className={part}>
-			<SectionHeader title="My deals" />
-			<MyDeals deals={myDeals(start)} />
+			{provider ? (
+				<MyDeals
+					deals={myDeals(start)}
+					wallets={{
+						owner,
+						agents: agents.filter((agent) => !hidden.includes(agent.address)),
+						connectHref,
+						onLogOut: () => setProvider(null),
+						onHide: (address) =>
+							setHidden((previous) => [...previous, address]),
+					}}
+				/>
+			) : (
+				<VisitorDeals
+					notes={visitorNotes(start)}
+					onLogin={setProvider}
+					connectHref={connectHref}
+					helpHref="/prototype.html?s=x4"
+				/>
+			)}
 		</section>
 	);
 }
