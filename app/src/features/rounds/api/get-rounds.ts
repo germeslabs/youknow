@@ -8,7 +8,9 @@ import {
 	parseInput,
 } from "#/platform/http/parse";
 import type { CheckRate } from "#/platform/http/rate-limit";
+import type { MarketStats, Trade } from "../domain/history";
 import type { Entry, Position, Round } from "../domain/round";
+import type { Account } from "../usecases/read-history";
 
 type Paged = { nextCursor: Position | null; asOf: number | null };
 type Hex = `0x${string}`;
@@ -29,6 +31,12 @@ export type RoundsDeps = {
 		market: Hex;
 		entryId: bigint;
 	}) => Promise<Entry & { asOf: number | null }>;
+	listTrades: (
+		id: { chainId: number; market: Hex; roundId: bigint },
+		cursor?: Position,
+	) => Promise<{ items: Trade[] } & Paged>;
+	readAccount: (address: Hex, cursor?: Position) => Promise<Account & Paged>;
+	readStats: () => Promise<MarketStats>;
 };
 
 const phases = [
@@ -60,10 +68,11 @@ const listQuery = z.object({
 const roundQuery = z.object({ cursor: cursorSchema });
 const market = { chainId: chainIdSchema, market: addressSchema };
 const roundParams = z.object({ ...market, roundId: idSchema });
+const accountParams = z.object({ address: addressSchema });
 const entryParams = z.object({ ...market, entryId: idSchema });
 
 export function getRounds(
-	{ checkRate, listRounds }: RoundsDeps,
+	{ checkRate, listRounds }: Pick<RoundsDeps, "checkRate" | "listRounds">,
 	request: Request,
 ): Promise<Response> {
 	return answer(checkRate, request, async () => {
@@ -79,7 +88,7 @@ export function getRounds(
 }
 
 export function getRound(
-	{ checkRate, readRound }: RoundsDeps,
+	{ checkRate, readRound }: Pick<RoundsDeps, "checkRate" | "readRound">,
 	request: Request,
 	params: Promise<unknown>,
 ): Promise<Response> {
@@ -91,13 +100,44 @@ export function getRound(
 }
 
 export function getEntry(
-	{ checkRate, readEntry }: RoundsDeps,
+	{ checkRate, readEntry }: Pick<RoundsDeps, "checkRate" | "readEntry">,
 	request: Request,
 	params: Promise<unknown>,
 ): Promise<Response> {
 	return answer(checkRate, request, async () =>
 		readEntry(parseInput(entryParams, await params)),
 	);
+}
+
+export function getTrades(
+	{ checkRate, listTrades }: Pick<RoundsDeps, "checkRate" | "listTrades">,
+	request: Request,
+	params: Promise<unknown>,
+): Promise<Response> {
+	return answer(checkRate, request, async () => {
+		const id = parseInput(roundParams, await params);
+		const { cursor } = parseInput(roundQuery, queryOf(request));
+		return withCursor(await listTrades(id, cursor));
+	});
+}
+
+export function getAccount(
+	{ checkRate, readAccount }: Pick<RoundsDeps, "checkRate" | "readAccount">,
+	request: Request,
+	params: Promise<unknown>,
+): Promise<Response> {
+	return answer(checkRate, request, async () => {
+		const { address } = parseInput(accountParams, await params);
+		const { cursor } = parseInput(roundQuery, queryOf(request));
+		return withCursor(await readAccount(address, cursor));
+	});
+}
+
+export function getStats(
+	{ checkRate, readStats }: Pick<RoundsDeps, "checkRate" | "readStats">,
+	request: Request,
+): Promise<Response> {
+	return answer(checkRate, request, readStats);
 }
 
 async function answer(

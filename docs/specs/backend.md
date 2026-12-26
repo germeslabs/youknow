@@ -53,6 +53,9 @@ Pages, API and MCP call the same use cases directly, not over HTTP.
 | `GET /api/rounds` | `phase` (comma-separated), `asset` (symbol), `cursor` | List of Round |
 | `GET /api/rounds/{round}` | `cursor` | Round and its `entries`, 50 at a time, with `nextCursor` |
 | `GET /api/entries/{entry}` | | Entry |
+| `GET /api/rounds/{round}/trades` | `cursor` | List of Trade |
+| `GET /api/accounts/{address}` | `cursor` | Account and its `deals`, 50 at a time, with `nextCursor` |
+| `GET /api/stats` | | Stats |
 | `POST /api/envelopes` | Envelope | `{ "commitHash" }` |
 | `POST /api/x402/rounds/{round}/entries` | `commitHash`, `price`, `collateral`, header `PAYMENT-SIGNATURE` | Payment |
 | `POST /api/x402/entries/{entry}/purchase` | Header `PAYMENT-SIGNATURE` | Payment |
@@ -73,6 +76,28 @@ that got 202 cannot learn the result. The claims are what
 - **Entry:** `chainId`, `market`, `roundId`, `entryId`, `seller`, `commitHash`, `price`, `collateral`,
   `sold`, `maxCopies`, `envelopeReady`, `state`, `probs`, `score`, `committedTx`. `probs` is null until the reveal, then
   clipped to 2000-8000. `sellerStats` and `testWallet` are in [section 7](#7-seller-numbers).
+- **Trade:** `kind`, `entryId`, `account`, `testWallet`, `amount`, `time`, `txHash`. `kind` says what `amount` is: the
+  deposit of the seller in a `sale`, the price in a `purchase`, what was paid out in a `refund` to the buyer or a `payout` to
+  the seller, with the deposit. `asOf` of this list is about the market of the round only, and the whole answer comes
+  from one state of the database.
+- **Account:** `address`, `testWallet`, `totals`, `deals`, and `sellerStats`: a list with one element for each `kind` of
+  rounds that has a history ([section 7](#7-seller-numbers)). An address that never traded has empty lists, not 404.
+  - **Deal:** `side` (`sold` or `bought`), `time`, `txHash`, `result`, `paidTx`, `round` and `entry`. The entry has the `testWallet` of its
+    seller, but no `sellerStats`: they come with `GET /api/entries/{entry}`. `result` is what
+    came back minus what went in. It is null until the money is paid. Only an entry marked as unrevealed has its final
+    `result` before the payout. If the loss on the sold copies takes the whole deposit, nothing is
+    left to pay out and `paidTx` can stay null. A deposit above the smallest one can leave a payout even when all copies
+    were sold: at a price of 1 USDC and a deposit of 2 USDC one copy is for sale, and 0.4 USDC comes back.
+    So `result` says how a deal ended, and `paidTx` whether money was sent.
+  - The totals, deals, `sellerStats` and `asOf` of one answer come from one state of the database.
+  - **`totals.seller`:** `entries`, `copiesSold`, `closedEntries`, `result`.
+  - **`totals.buyer`:** `purchases`, `spent`, `closedPurchases`, `refunded`, `compensation`, `result`. `compensation` is the part
+    of the refunds above the price. Both `result` fields add up only closed deals, but `spent` has all purchases: do not
+    subtract one from the other while deals are open.
+- **Stats:** `asOf`, `rounds`, `settledRounds`, and two groups with the same numbers: `entries`, `sellers`, `purchases`, `buyers`, `volume`
+  (the prices of all purchases, before refunds and with voided rounds) and `compensation`. `all` counts everything,
+  `withoutTestWallets` leaves out entries of our test wallets and purchases where one of them is on either side. A page
+  must not show `all` without saying that it has our own trades. The numbers are counted at most every 10 seconds.
 - **Envelope:** `chainId`, `market`, `roundId`, `seller`, `probs`, `salt`.
 - **Payment:** `paymentId`, `kind` (`commit` or `buy`), `state`, `entryId`, `txHash`, `reason`. Never the signature.
 - **Claim:** `kind` (`refund` or `payout`), `chainId`, `market`, `roundId`, `entryId`, `ready`, `amount`, `claimed`,
@@ -313,12 +338,12 @@ with equal prices "not higher" is right.
   one. A second wallet can buy from the first at no cost, so `soldRounds` is no proof of demand. Leaving out purchases
   from the seller's own address removes only the simplest case.
 
-**Our test wallets** trade random forecasts with each other. Their addresses are in `shared/src/test-wallets.ts`, and each
-of their entries has the name in `testWallet`, which is null for everybody else. Pages must show it.
+**Our test wallets** trade with each other to fill the rounds. A script makes their forecasts, at random or by a simple
+habit such as following the last move. Their addresses are in `shared/src/test-wallets.ts`, and each of their entries has the name in `testWallet`, which is null for everybody else. Pages must show it.
 
 ## 8. Code
 
-- Slices in `app/src/features/`: `envelopes`, `rounds` (rounds, entries, claims) and `payments` (also orders). They do
+- Slices in `app/src/features/`: `envelopes`, `rounds` (rounds, entries, trades, accounts, claims) and `payments` (also orders). They do
   not import each other; `composition/` connects them. Routes stay thin.
 - Functions MCP needs too: list rounds, read a round, submit an envelope, build payment requirements with the data to
   sign, accept a payment, read its status, open a forecast, list claims.

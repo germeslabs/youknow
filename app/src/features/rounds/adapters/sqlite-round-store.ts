@@ -31,14 +31,12 @@ const selectSellerEntries = selectEntries.replace(
 const page = `AND (event.block_number, event.log_index) < (?, ?)
 	ORDER BY event.block_number DESC, event.log_index DESC LIMIT ?`;
 
-export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
-	const listRounds = db.prepare(`${selectRounds} ${page}`);
-	const listRoundsByEnd = db.prepare(`${selectRoundsByEnd} ${page}`);
+type Hex = `0x${string}`;
+
+/** Single records, read at once: the history store needs several of them from one snapshot of the database. */
+export function createRecordReader(db: SqliteDatabase) {
 	const getRound = db.prepare(
 		`${selectRounds} AND event.chain_id = ? AND event.market = ? AND event.round_id = ?`,
-	);
-	const listEntries = db.prepare(
-		`${selectEntries} AND event.chain_id = ? AND event.market = ? AND event.round_id = ? ${page}`,
 	);
 	const getEntry = db.prepare(
 		`${selectEntries} AND event.chain_id = ? AND event.market = ? AND event.entry_id = ?`,
@@ -52,30 +50,53 @@ export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
 		"SELECT caught_up_to FROM cursors WHERE chain_id = ? AND market = ?",
 	);
 	return {
+		getRound: (chainId: number, market: Hex, roundId: string) => {
+			const row = getRound.get(chainId, market, roundId);
+			return row && toRoundRecord(row);
+		},
+		getEntry: (chainId: number, market: Hex, entryId: string) => {
+			const row = getEntry.get(chainId, market, entryId);
+			return row && toEntryRecord(row);
+		},
+		listSellerEntries: (
+			{ chainId, market }: { chainId: number; market: Hex },
+			seller: Hex,
+			limit: number,
+		) =>
+			listSellerEntries.all(chainId, market, seller, limit).map((row) => ({
+				...toEntryRecord(row),
+				soldToOthers: Number(row.sold_to_others),
+			})),
+		getCaughtUpTo: (chainId: number, market: Hex) =>
+			(getCursor.get(chainId, market)?.caught_up_to ?? null) as number | null,
+	};
+}
+
+export function createSqliteRoundStore(db: SqliteDatabase): RoundStore {
+	const reader = createRecordReader(db);
+	const listRounds = db.prepare(`${selectRounds} ${page}`);
+	const listRoundsByEnd = db.prepare(`${selectRoundsByEnd} ${page}`);
+	const listEntries = db.prepare(
+		`${selectEntries} AND event.chain_id = ? AND event.market = ? AND event.round_id = ? ${page}`,
+	);
+	return {
 		listRounds: async (page, endsAfter) =>
 			(endsAfter === undefined
 				? listRounds.all(...pageOf(page))
 				: listRoundsByEnd.all(endsAfter, ...pageOf(page))
 			).map((row) => toRoundRecord(row)),
-		getRound: async (chainId, market, roundId) => {
-			const row = getRound.get(chainId, market, String(roundId));
-			return row && toRoundRecord(row);
-		},
+		getRound: async (chainId, market, roundId) =>
+			reader.getRound(chainId, market, String(roundId)),
 		listEntries: async ({ chainId, market, roundId }, page) =>
 			listEntries
 				.all(chainId, market, roundId, ...pageOf(page))
 				.map((row) => toEntryRecord(row)),
-		listSellerEntries: async ({ chainId, market }, seller, limit) =>
-			listSellerEntries.all(chainId, market, seller, limit).map((row) => ({
-				...toEntryRecord(row),
-				soldToOthers: Number(row.sold_to_others),
-			})),
-		getEntry: async (chainId, market, entryId) => {
-			const row = getEntry.get(chainId, market, String(entryId));
-			return row && toEntryRecord(row);
-		},
+		listSellerEntries: async (market, seller, limit) =>
+			reader.listSellerEntries(market, seller, limit),
+		getEntry: async (chainId, market, entryId) =>
+			reader.getEntry(chainId, market, String(entryId)),
 		getCaughtUpTo: async (chainId, market) =>
-			(getCursor.get(chainId, market)?.caught_up_to ?? null) as number | null,
+			reader.getCaughtUpTo(chainId, market),
 	};
 }
 

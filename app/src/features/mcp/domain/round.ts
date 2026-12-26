@@ -174,7 +174,7 @@ export function describeSellers(
 		short &&
 			` Fewer than ${SHORT_HISTORY} rounds or calls, which proves little: ${short} of them.`,
 		tests &&
-			` From our own test wallets, with random forecasts: ${tests} of them.`,
+			` From our own test wallets, with forecasts made by a script: ${tests} of them.`,
 	]
 		.filter(Boolean)
 		.join("");

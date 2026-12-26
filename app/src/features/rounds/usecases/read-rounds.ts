@@ -7,6 +7,7 @@ import { notFound } from "#/core/errors/app-error";
 import {
 	type Entry,
 	type EntryRecord,
+	earliest,
 	type Position,
 	type Round,
 	type RoundKind,
@@ -14,7 +15,11 @@ import {
 	toEntry,
 	toRound,
 } from "../domain/round";
-import { type SellerStats, toSellerStats } from "../domain/seller-stats";
+import {
+	type SellerStats,
+	toPastEntries,
+	toSellerStats,
+} from "../domain/seller-stats";
 import type { RoundStore } from "../ports/round-store";
 
 type Hex = `0x${string}`;
@@ -46,13 +51,13 @@ export const PAGE_SIZE = 50;
 const MAX_READ = 1000;
 
 /** So many past entries of one seller are read at most, in each market. A page can have 50 sellers. */
-const MAX_HISTORY = 200;
+export const MAX_HISTORY = 200;
 
 /** An entry with what a buyer can know about its seller. */
 export type EntryWithSeller = Entry & {
 	/** Null for a seller without entries that count in rounds of this kind. */
 	sellerStats: SellerStats | null;
-	/** The name of one of our test wallets, whose forecasts are random. */
+	/** The name of one of our test wallets, whose forecasts are made by a script. */
 	testWallet: string | null;
 };
 
@@ -214,15 +219,7 @@ function createStatsReader(
 		const past = await Promise.all(
 			records.map(async (record) => {
 				const round = await loadRound(record);
-				if (!round) return [];
-				const entry = toEntry(record, round.phase, false);
-				// The reveal can be in the chain already and not in our data yet. A seller must not get −160% for our delay.
-				const isUncertain =
-					entry.state === "unrevealed" &&
-					!record.isMarkedUnrevealed &&
-					asOf < (round.revealDeadline ?? 0);
-				if (isUncertain) return [];
-				return [{ round, entry, soldToOthers: record.soldToOthers }];
+				return round ? toPastEntries(record, round, asOf) : [];
 			}),
 		);
 		return past.flat();
@@ -252,7 +249,10 @@ export function isServed(
 	);
 }
 
-function requireServedMarket(markets: readonly Market[], market: Market): void {
+export function requireServedMarket(
+	markets: readonly Market[],
+	market: Market,
+): void {
 	if (!isServed(markets, market))
 		throw notFound("We do not serve this market", "rounds.unknown_market");
 }
@@ -265,7 +265,5 @@ export async function completeUpTo(
 	const times = await Promise.all(
 		markets.map(({ chainId, market }) => store.getCaughtUpTo(chainId, market)),
 	);
-	return times.length === 0 || times.includes(null)
-		? null
-		: Math.min(...times.map(Number));
+	return earliest(times);
 }

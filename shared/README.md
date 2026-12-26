@@ -22,7 +22,7 @@ feeds. The tests check the first two against the reference examples of the speci
 
 `src/round-templates.ts` has the length, the windows and the assets of the rounds that the worker opens.
 
-`src/test-wallets.ts` names our own wallets that trade random forecasts.
+`src/test-wallets.ts` names our own wallets, whose forecasts are made by a script.
 
 Import it as `@youknow/shared`. Next.js and the worker's bundler compile the TypeScript source directly, so there is no build step.
 No keys, pages or database queries here. Do not confuse it with `app/src/shared`, which holds UI primitives.

@@ -112,7 +112,7 @@ still not beat such a benchmark.
 
 `sellerStats` holds `rounds`, `soldRounds`, `unrevealedRounds`, `calls`, `accuracy`, `claimed` and `avgScorePercent`, from past rounds of the same
 kind. The formulas and their limits are in [backend.md, section 7](backend.md#7-seller-numbers). A seller without
-history has null, never 0%. `testWallet` names our own wallets, whose forecasts are random. The summary says how many
+history has null, never 0%. `testWallet` names our own wallets, whose forecasts are made by a script. The summary says how many
 entries have no history, fewer than 30 rounds or calls, or a test wallet. An entry with
 `envelopeReady: false` is shown as not for sale, and so is every entry from 30 seconds before the start, when an order is
 refused as well.

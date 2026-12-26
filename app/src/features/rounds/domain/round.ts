@@ -60,7 +60,8 @@ export type EntryRecord = {
 	isMarkedUnrevealed: boolean;
 };
 
-export type RoundKind = "demo" | "hour" | "day" | "week" | "month";
+export const roundKinds = ["demo", "hour", "day", "week", "month"] as const;
+export type RoundKind = (typeof roundKinds)[number];
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
@@ -172,3 +173,10 @@ export function toEntry(
 }
 
 export type Entry = ReturnType<typeof toEntry>;
+
+/** The time up to which several markets are all complete. Null while one of them was never read completely. */
+export function earliest(times: readonly (number | null)[]): number | null {
+	return times.length === 0 || times.includes(null)
+		? null
+		: Math.min(...times.map(Number));
+}

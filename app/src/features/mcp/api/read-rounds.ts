@@ -108,7 +108,7 @@ const entryOutput = z.object({
 		.string()
 		.nullable()
 		.describe(
-			"Not null: one of our own test wallets. Its forecasts are random numbers, so its history means nothing",
+			"Not null: one of our own test wallets. A script makes its forecasts to fill the rounds, so do not buy them for their quality",
 		),
 	sellerStats: z
 		.object({
