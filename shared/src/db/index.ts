@@ -59,6 +59,39 @@ const schema = `
 		updated_at INTEGER NOT NULL
 	) STRICT;
 
+	-- Events of the market contracts. Only the worker writes them, and it can read them again from the chain.
+	-- round_id and entry_id are decimal strings, so sort by block_number and log_index.
+	-- account is the seller, buyer or authorizer. data holds all arguments as JSON, integers as decimal strings.
+	-- block_time is in seconds since 1970, as in the contract.
+	CREATE TABLE IF NOT EXISTS events (
+		chain_id INTEGER NOT NULL,
+		market TEXT NOT NULL,
+		block_number INTEGER NOT NULL,
+		block_time INTEGER NOT NULL,
+		tx_hash TEXT NOT NULL,
+		log_index INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		round_id TEXT,
+		entry_id TEXT,
+		account TEXT,
+		data TEXT NOT NULL,
+		PRIMARY KEY (chain_id, tx_hash, log_index)
+	) STRICT;
+	CREATE INDEX IF NOT EXISTS events_by_block ON events (chain_id, market, block_number, log_index);
+	CREATE INDEX IF NOT EXISTS events_by_round ON events (chain_id, market, round_id);
+	CREATE INDEX IF NOT EXISTS events_by_entry ON events (chain_id, market, entry_id);
+	CREATE INDEX IF NOT EXISTS events_by_account ON events (chain_id, market, account);
+
+	-- block_number is the last block whose events are stored. caught_up_to is the time of the latest block at the last
+	-- moment when everything was read, in seconds since 1970.
+	CREATE TABLE IF NOT EXISTS cursors (
+		chain_id INTEGER NOT NULL,
+		market TEXT NOT NULL,
+		block_number INTEGER NOT NULL,
+		caught_up_to INTEGER,
+		PRIMARY KEY (chain_id, market)
+	) STRICT;
+
 	-- One row for each signed attempt of the worker's wallets, saved before it is broadcast. Attempts of one transaction
 	-- share the wallet and the nonce. state is open, succeeded, reverted, replaced (another attempt was mined) or
 	-- superseded (a transaction that is not in the table took the nonce). block_number is the block that has the
