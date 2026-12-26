@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# Runs one CourtMarket deal step by step. The owner of both wallets runs it; see README.md in this folder.
+set -euo pipefail
+
+usage() {
+  cat <<'TEXT'
+Usage: deal.sh <chiado|gnosis> <step> [arguments]
+
+  status                                         wallets, the deal, its deadlines and payouts
+  practice                                       Chiado: deploy a test token and a practice court
+  deploy                                         deploy the market
+  offer <question> <probability> <price> <close> <answer>
+                                                 question /ipfs/CID, probability of Yes in basis points,
+                                                 price in USDC, minutes until sales close and until the answer
+  buy
+  answer <yes|no> [evidence /ipfs/CID]
+  dispute [evidence /ipfs/CID]
+  ruling <0|1|2>                                 Chiado: ruling of the practice court (refused, Yes, No)
+  court-step                                     Gnosis: make the next court step if the court is waiting
+  claim [seller|buyer]                           pay both sides, or only one
+  cancel                                         withdraw an unsold offer
+  upload <file>                                  put a file on IPFS for 0.01 USDC on Base, paid by the buyer
+
+DEAL=<id> selects an older deal. NEW_MARKET=1 lets practice and deploy replace the saved market.
+ENV_FILE=<path> is the file with the wallets, STATE_FILE=<path> the file with the addresses and the salt.
+TEXT
+  exit 1
+}
+
+[ $# -ge 2 ] || usage
+network=$1 step=$2
+shift 2
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+contracts=$(cd "$here/../.." && pwd)
+main_checkout=$(cd "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)
+env_file=${ENV_FILE:-$main_checkout/contracts/.env}
+[ -f "$env_file" ] || { echo "No wallet file: $env_file" >&2; exit 1; }
+export PATH="$PATH:$HOME/.foundry/bin"
+
+read_var() { { grep -m1 "^$1=" "$2" || true; } | cut -d= -f2- | tr -d ' \r"'"'"; }
+
+case $network in
+  chiado) rpc=$(read_var CHIADO_RPC_URL "$env_file"); rpc=${rpc:-https://rpc.chiadochain.net}; chain=10200 ;;
+  gnosis) rpc=$(read_var GNOSIS_RPC_URL "$env_file"); rpc=${rpc:-https://rpc.gnosischain.com}; chain=100 ;;
+  *) usage ;;
+esac
+rpc=${RPC_URL:-$rpc}
+actual_chain=$(cast chain-id --rpc-url "$rpc")
+[ "$actual_chain" = "$chain" ] || { echo "The RPC is on chain $actual_chain, expected $chain" >&2; exit 1; }
+
+# The state holds the salt of a hidden forecast. The name matches `.env.*` in .gitignore.
+state=${STATE_FILE:-$(dirname "$env_file")/.env.court-$network}
+umask 077
+touch "$state"
+
+load_state() {
+  local name
+  for name in USDC COURT MARKET SALT PROBABILITY; do
+    unset "$name"
+    local value; value=$(read_var "$name" "$state")
+    if [ -n "$value" ]; then export "$name=$value"; fi
+  done
+}
+set_state() {
+  local rest; rest=$(grep -v "^$1=" "$state" || true)
+  printf '%s\n%s=%s\n' "$rest" "$1" "$2" | sed '/^$/d' > "$state.tmp"
+  mv "$state.tmp" "$state"
+}
+load_state
+
+for wallet in SELLER BUYER; do
+  export "${wallet}_ADDRESS=$(read_var "${wallet}_ADDRESS" "$env_file")"
+done
+load_key() {
+  local key; key=$(read_var "$1_PRIVATE_KEY" "$env_file")
+  [[ "${key#0x}" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "$1_PRIVATE_KEY in the wallet file is not a private key" >&2; exit 1; }
+  export "$1_PRIVATE_KEY=0x${key#0x}"
+}
+
+script() { (cd "$contracts" && forge script script/court/CourtDeal.s.sol:CourtDeal --rpc-url "$rpc" "$@"); }
+# The trace of a failed run contains the salt of a hidden forecast, so only the error itself is shown.
+errors() { grep -A4 -E '^Error' <<<"$1" >&2 || echo "forge failed without an error message" >&2; }
+# Prints the script's own lines, or the error if it failed.
+quiet() {
+  local out
+  if out=$(script "$@" 2>&1); then
+    sed -n '/^== Logs ==/,/^$/p' <<<"$out" | sed '1d;/^$/d;s/^  //'
+  else
+    errors "$out"
+    return 1
+  fi
+}
+
+backup_state() {
+  if [ -s "$state" ]; then cp "$state" "$state.$(date +%Y%m%d-%H%M%S).$$"; fi
+}
+# A repeat while the first transaction still waits could make a second offer or a second market.
+require_no_pending() {
+  local address=$1 latest pending
+  latest=$(cast nonce "$address" --block latest --rpc-url "$rpc")
+  pending=$(cast nonce "$address" --block pending --rpc-url "$rpc")
+  [ "$latest" = "$pending" ] || { echo "$address has a transaction that is not confirmed yet. Wait and check the status." >&2; exit 1; }
+}
+require_link() {
+  [[ $1 =~ ^/ipfs/[A-Za-z0-9]+(/[A-Za-z0-9._/-]*)?$ ]] || { echo "Not an /ipfs/ link: $1" >&2; exit 1; }
+}
+require_evidence() {
+  if [ -z "$1" ]; then echo "Note: no evidence is attached."; return; fi
+  require_link "$1"
+  if [ "$network" = gnosis ]; then
+    # A question, not a refusal: the gateway may be down while the 15-minute window is open.
+    if ! curl -fsS -m 15 -o /dev/null "https://cdn.kleros.link$1"; then
+      local reply=
+      read -r -p "The evidence does not open: $1. Type anyway to use it: " reply || true
+      [ "$reply" = anyway ] || { echo "Not sent."; exit 1; }
+    fi
+  fi
+}
+
+# send <wallet> <signature> [arguments]: simulate, ask on Gnosis, then broadcast.
+send() {
+  local wallet=$1 out line address record code
+  shift
+  load_key "$wallet"
+  address=${wallet}_ADDRESS
+  require_no_pending "${!address}"
+  quiet --sig "$@"
+  if [ "$network" = gnosis ]; then
+    read -r -p "Real money on Gnosis. Type yes to send \"$step\": " reply
+    [ "$reply" = yes ] || { echo "Not sent."; exit 1; }
+  fi
+  local result=0
+  # --start-fresh: without it forge refuses to repeat a step after one failed send.
+  out=$(script --broadcast --slow --start-fresh --sig "$@" 2>&1) || result=$?
+  # The simulation prints the address too, so it is saved only when the contract is there.
+  while read -r line; do
+    code=$(cast code "${line#*=}" --rpc-url "$rpc") || code=
+    if [[ $code =~ ^0x[0-9a-fA-F]+$ ]]; then
+      set_state "${line%%=*}" "${line#*=}"
+    else
+      echo "No contract seen at the new address. If it appears later, set the ${line%%=*} line in $state to: $line" >&2
+    fi
+  done < <(sed -n 's/^ *STATE //p' <<<"$out")
+  if [ $result -ne 0 ]; then
+    errors "$out"
+    echo "Sending failed or was not confirmed. Run \"deal.sh $network status\" before trying again." >&2
+    exit 1
+  fi
+  if [ "$step" = court-step ] && grep -q "no court step is possible" <<<"$out"; then return; fi
+  record="$contracts/broadcast/CourtDeal.s.sol/$chain/${1%%(*}-latest.json"
+  if [ -f "$record" ]; then grep -oE '"hash": *"0x[0-9a-f]{64}"' "$record" | grep -oE '0x[0-9a-f]+' | sed 's/^/transaction /' || true; fi
+  echo "Done: $step"
+  load_state
+}
+
+case $step in
+  status)
+    quiet --sig "status()"
+    ;;
+  practice | deploy)
+    if [ -n "${MARKET:-}" ] && [ "${NEW_MARKET:-}" != 1 ]; then
+      echo "There is a market already: $MARKET. To replace it, finish its deals and set NEW_MARKET=1." >&2
+      exit 1
+    fi
+    backup_state
+    send SELLER "$step()"
+    ;;
+  offer)
+    [ $# -eq 5 ] || usage
+    question=$1 probability=$2 close=$4 answer_in=$5
+    number='^(0|[1-9][0-9]{0,5})$'
+    [[ $probability =~ $number && $close =~ $number && $answer_in =~ $number ]] || usage
+    require_link "$question"
+    [[ $3 =~ ^[0-9]+(\.[0-9]{1,6})?$ ]] || usage
+    price=$(cast parse-units "$3" 6)
+    if [ "$network" = gnosis ]; then node "$here/check-question.mjs" "$question"; fi
+    quiet --sig "requireSaltFree()"
+    load_key SELLER
+    require_no_pending "$SELLER_ADDRESS"
+    if [ -n "${SALT:-}" ]; then
+      echo "The previous deal, if there was one, is now reached with DEAL=<id>:"
+      quiet --sig "status()" | grep '^deal' || true
+    fi
+    backup_state
+    # Saved before the offer: without the salt the forecast cannot be revealed and the collateral is lost.
+    set_state SALT "0x$(openssl rand -hex 32)"
+    set_state PROBABILITY "$probability"
+    load_state
+    send SELLER "offer(string,uint256,uint64,uint64)" "$question" "$price" $((close * 60)) $((answer_in * 60))
+    ;;
+  buy) send BUYER "buy()" ;;
+  answer)
+    case ${1:-} in yes) yes=true ;; no) yes=false ;; *) usage ;; esac
+    require_evidence "${2:-}"
+    send SELLER "answer(bool,string)" "$yes" "${2:-}"
+    ;;
+  dispute)
+    require_evidence "${1:-}"
+    send BUYER "dispute(string)" "${1:-}"
+    ;;
+  ruling)
+    [[ ${1:-} =~ ^[012]$ ]] || usage
+    send BUYER "practiceRuling(uint256)" "$1"
+    ;;
+  court-step) send BUYER "courtStep()" ;;
+  claim)
+    case ${1:-both} in both | seller | buyer) ;; *) usage ;; esac
+    send BUYER "claim(string)" "${1:-both}"
+    ;;
+  cancel) send SELLER "cancel()" ;;
+  upload)
+    [ -f "${1:-}" ] || usage
+    file=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+    load_key BUYER
+    node "$here/upload.mjs" "$file" "$BUYER_ADDRESS" \
+      forge script "$here/CourtDeal.s.sol:CourtDeal" --root "$contracts"
+    ;;
+  *) usage ;;
+esac

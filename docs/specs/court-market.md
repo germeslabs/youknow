@@ -1,6 +1,6 @@
 # Court market contract
 
-Status: draft, waiting for approval.
+Status: approved.
 
 `CourtMarket` sells forecasts on yes-or-no questions that no price oracle can answer. The seller backs the forecast with collateral and states the answer when it is known. If the buyer disagrees, a Kleros court decides, and its ruling decides who gets the money.
 
@@ -191,6 +191,8 @@ Errors of the token, the court and the reentrancy guard pass through unchanged.
 - The court fee does not depend on the price. For a deal of a few USDC it can cost more than the amount in dispute, so a buyer may accept a false answer.
 - The court is new. By 2026-12-26 it had decided one case, and one juror cast all three votes in it. Few jurors have a stake there, so one of them can decide a case alone.
 - The court contract is upgradeable by its governor. An upgrade could change its fee or rules.
+- If the court cannot open a case during the dispute window, the buyer cannot dispute and the seller's answer stands.
+- A ruling counts only after someone executes it in the court. If nobody does before the timeout, the deal is refunded.
 - USDC.e is a bridged token and can be paused, or block an address, by its issuer.
 
 ## 10. Required tests
