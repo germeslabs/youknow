@@ -83,7 +83,7 @@ it("reads the round, the time of the latest block and the committed hash", async
 	expect(await reader.loadRound(deployment, 1n)).toEqual({
 		start: 100n,
 		now: 50n,
-		assetCount: 2,
+		assets: [zeroHash, commitHash],
 	});
 	expect(await reader.loadRound(deployment, 2n)).toBeUndefined();
 	expect(await reader.loadCommitHash(deployment, 1n, address("1"))).toBe(
@@ -100,6 +100,7 @@ it("reads whether somebody has bought an entry", async () => {
 		roundId: 1n,
 		seller: address("1"),
 		commitHash,
+		assets: [zeroHash, commitHash],
 		start: 100n,
 		now: 50n,
 	};

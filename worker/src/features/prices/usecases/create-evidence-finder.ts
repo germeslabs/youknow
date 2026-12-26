@@ -1,4 +1,5 @@
 import { checkPrices, type Hex, MAX_DELAY_S } from "../domain/price-set";
+import { isMissing } from "../domain/retries";
 import type { PriceServer } from "../ports/price-server";
 
 /** An older price does not show that the server has this feed now. */
@@ -17,6 +18,8 @@ export function createEvidenceFinder(server: PriceServer) {
       server.latestTimes(feeds),
     ]);
     if (answer.kind === "not found") {
+      // The price may still come. A round can have a void delay of only a minute.
+      if (!isMissing(answer.kind, time - second)) return { kind: "unknown" };
       const hasAll = feeds.every((feed) => {
         const publishTime = latest?.get(feed.toLowerCase());
         return publishTime !== undefined && time - publishTime <= CURRENT_S;

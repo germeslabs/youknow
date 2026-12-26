@@ -7,7 +7,7 @@ type Hex = `0x${string}`;
  * - `none`: there is no price, and the server does have current prices of all these feeds.
  * - `late`: the first price came too late for the contract.
  * - `unclear`: no price, but the server does not know the current prices either, so this proves nothing.
- * - `unknown`: the server refused the key, did not answer or answered about something else.
+ * - `unknown`: the server refused the key, did not answer, answered about something else, or may not have the price yet.
  */
 export type PriceEvidence =
   | { kind: "found"; data: Hex[] }

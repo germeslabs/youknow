@@ -2,6 +2,7 @@ import {
 	assetScore,
 	COLLATERAL_DEN,
 	COLLATERAL_NUM,
+	COMMIT_NONCE_TAG,
 	MAX_PROBABILITY,
 	MIN_PROBABILITY,
 	SCORE_SCALE,
@@ -79,7 +80,8 @@ export function describeMarketRules(): MarketRules {
 		],
 		trust: [
 			"The server cannot take more than you signed or send it anywhere but the market contract. A buyer's signature does not name the entry yet, so a buyer trusts the server to buy the entry they asked for.",
-			"A seller's signature is bound to the forecast, the price and the collateral through its nonce. This protects you only if you check the nonce before you sign.",
+			`Before you sign a purchase, check that its nonce does not start with ${COMMIT_NONCE_TAG}. Such a payment is for selling a forecast, not for buying one: do not sign it.`,
+			"A seller's signature is bound to the forecast, the price and the collateral through its nonce. This protects you only if you check the nonce before you sign: prepare_commit tells you how.",
 			"The server sees forecasts before the round starts. If it fails to deliver one you bought, there is no compensation for that.",
 			"Sign with an ordinary key or a smart wallet with a permanent owner key. Wallets whose signatures expire, such as session keys, are not supported: a payment that goes wrong might never be returned to them.",
 			"youknow never needs your private key or seed phrase. Sign with your own wallet and never send a key to any tool.",

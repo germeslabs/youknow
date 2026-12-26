@@ -89,7 +89,7 @@ abstract contract CourtMarketBase is Test {
         bytes32 hash = market.commitHashOf(seller, probability, SALT);
         uint256 fee = market.courtFee();
         vm.prank(seller);
-        id = market.offer{value: fee}(QUESTION, hash, price, salesClose, answerTime);
+        id = market.offer{value: fee}(buyer, QUESTION, hash, price, salesClose, answerTime);
     }
 
     function _sold(uint256 price, uint16 probability) internal returns (uint256 id) {
@@ -137,14 +137,39 @@ abstract contract CourtMarketBase is Test {
         assertEq(a + b + c + d, 0);
     }
 
-    /// Claims both sides, checks what each wallet received and that the market ends with nothing.
-    function _claimBoth(uint256 id, uint256 su, uint256 bu, uint256 sn, uint256 bn) internal {
+    /// The four claims, numbered by the columns of the table in section 5 of the specification.
+    function _claim(uint256 id, uint256 which) internal {
+        if (which == 0) market.claimSellerUsdc(id);
+        else if (which == 1) market.claimBuyerUsdc(id);
+        else if (which == 2) market.claimSellerNative(id);
+        else market.claimBuyerNative(id);
+    }
+
+    /// One of the 24 orders of the four claims for each seed from 0 to 23.
+    function _order(uint256 seed) internal pure returns (uint256[4] memory order) {
+        order = [uint256(0), 1, 2, 3];
+        for (uint256 i = 4; i > 1; --i) {
+            uint256 j = seed % i;
+            seed /= i;
+            (order[i - 1], order[j]) = (order[j], order[i - 1]);
+        }
+    }
+
+    function _claimAll(uint256 id, uint256 su, uint256 bu, uint256 sn, uint256 bn) internal {
+        _claimAll(id, 0, su, bu, sn, bn);
+    }
+
+    /// Makes the four claims in the order given by the seed. Checks that a zero amount cannot be claimed,
+    /// what each wallet received, that the market ends with nothing and that no claim works twice.
+    function _claimAll(uint256 id, uint256 seed, uint256 su, uint256 bu, uint256 sn, uint256 bn) internal {
         _assertPayouts(id, su, bu, sn, bn);
+        uint256[4] memory amounts = [su, bu, sn, bn];
         uint256[4] memory before = [usdc.balanceOf(seller), usdc.balanceOf(buyer), seller.balance, buyer.balance];
-        if (su + sn == 0) vm.expectRevert(CourtMarket.NothingToClaim.selector);
-        market.claimSeller(id);
-        if (bu + bn == 0) vm.expectRevert(CourtMarket.NothingToClaim.selector);
-        market.claimBuyer(id);
+        uint256[4] memory order = _order(seed);
+        for (uint256 i; i < 4; ++i) {
+            if (amounts[order[i]] == 0) vm.expectRevert(CourtMarket.NothingToClaim.selector);
+            _claim(id, order[i]);
+        }
         assertEq(usdc.balanceOf(seller) - before[0], su, "seller received USDC");
         assertEq(usdc.balanceOf(buyer) - before[1], bu, "buyer received USDC");
         assertEq(seller.balance - before[2], sn, "seller received native");
@@ -152,6 +177,33 @@ abstract contract CourtMarketBase is Test {
         assertEq(usdc.balanceOf(address(market)), 0, "market USDC");
         assertEq(address(market).balance, 0, "market native");
         _assertPayouts(id, su, bu, sn, bn);
+
+        for (uint256 i; i < 4; ++i) {
+            bool paid = amounts[i] != 0;
+            vm.expectRevert(paid ? CourtMarket.AlreadyClaimed.selector : CourtMarket.NothingToClaim.selector);
+            _claim(id, i);
+        }
+        _assertClaimed(id, su != 0, bu != 0, sn != 0, bn != 0);
+    }
+
+    function _assertClaimed(uint256 id, bool sellerUsdc, bool buyerUsdc, bool sellerNative, bool buyerNative)
+        internal
+        view
+    {
+        CourtMarket.Deal memory d = market.getDeal(id);
+        assertEq(d.sellerUsdcClaimed, sellerUsdc, "seller USDC claimed");
+        assertEq(d.buyerUsdcClaimed, buyerUsdc, "buyer USDC claimed");
+        assertEq(d.sellerNativeClaimed, sellerNative, "seller native claimed");
+        assertEq(d.buyerNativeClaimed, buyerNative, "buyer native claimed");
+    }
+
+    /// A deal where the court gave the other answer and the buyer paid a fee of 0.03, below the reserve.
+    function _overturnedWithLowerFee() internal returns (uint256 id) {
+        id = _answered(P, 8000, true);
+        court.setFeePerJuror(0.01 ether);
+        vm.prank(buyer);
+        market.dispute{value: 0.03 ether}(id, BUYER_EVIDENCE);
+        _rule(id, 2);
     }
 }
 
@@ -223,7 +275,7 @@ contract CourtMarketTest is CourtMarketBase {
         bytes32 hash = market.commitHashOf(seller, 8000, SALT);
         uint256 fee = market.courtFee();
         vm.expectEmit(address(market));
-        emit CourtMarket.Offered(1, seller, QUESTION, hash, P, fee, salesClose, answerTime);
+        emit CourtMarket.Offered(1, seller, buyer, QUESTION, hash, P, fee, salesClose, answerTime);
         assertEq(_offer(P, 8000), 1);
         assertEq(market.dealCount(), 1);
         assertEq(usdc.balanceOf(address(market)), 1.6e6);
@@ -231,7 +283,7 @@ contract CourtMarketTest is CourtMarketBase {
 
         CourtMarket.Deal memory d = market.getDeal(1);
         assertEq(d.seller, seller);
-        assertEq(d.buyer, address(0));
+        assertEq(d.buyer, buyer);
         assertEq(uint8(d.status), uint8(CourtMarket.DealStatus.Offered));
         assertEq(d.salesClose, salesClose);
         assertEq(d.answerTime, answerTime);
@@ -239,6 +291,7 @@ contract CourtMarketTest is CourtMarketBase {
         assertEq(d.courtReserve, fee);
         assertEq(d.commitHash, hash);
         assertEq(d.questionURI, QUESTION);
+        _assertClaimed(1, false, false, false, false);
         _assertNotReady(1);
     }
 
@@ -248,7 +301,7 @@ contract CourtMarketTest is CourtMarketBase {
         uint256 fee = market.courtFee();
         vm.expectRevert(err);
         vm.prank(seller);
-        market.offer{value: fee}(uri, hash, price, close, at);
+        market.offer{value: fee}(buyer, uri, hash, price, close, at);
     }
 
     function test_Offer_RejectsBadArguments() public {
@@ -267,6 +320,20 @@ contract CourtMarketTest is CourtMarketBase {
         _badOffer(schedule, QUESTION, h, P, salesClose, type(uint64).max);
     }
 
+    function test_Offer_RejectsTheZeroAddressAndTheSellerAsBuyer() public {
+        bytes32 hash = market.commitHashOf(seller, 8000, SALT);
+        uint256 fee = market.courtFee();
+        vm.startPrank(seller);
+        vm.expectRevert(CourtMarket.BadBuyer.selector);
+        market.offer{value: fee}(address(0), QUESTION, hash, P, salesClose, answerTime);
+        vm.expectRevert(CourtMarket.BadBuyer.selector);
+        market.offer{value: fee}(seller, QUESTION, hash, P, salesClose, answerTime);
+        vm.stopPrank();
+        assertEq(market.dealCount(), 0);
+        assertEq(usdc.balanceOf(address(market)), 0);
+        assertEq(address(market).balance, 0);
+    }
+
     function test_Offer_AcceptsLimits() public {
         salesClose = uint64(block.timestamp + 1);
         answerTime = salesClose;
@@ -280,9 +347,9 @@ contract CourtMarketTest is CourtMarketBase {
         uint256 fee = market.courtFee();
         vm.startPrank(seller);
         vm.expectRevert(abi.encodeWithSelector(CourtMarket.WrongReserve.selector, fee - 1, fee));
-        market.offer{value: fee - 1}(QUESTION, SALT, P, salesClose, answerTime);
+        market.offer{value: fee - 1}(buyer, QUESTION, SALT, P, salesClose, answerTime);
         vm.expectRevert(abi.encodeWithSelector(CourtMarket.WrongReserve.selector, fee + 1, fee));
-        market.offer{value: fee + 1}(QUESTION, SALT, P, salesClose, answerTime);
+        market.offer{value: fee + 1}(buyer, QUESTION, SALT, P, salesClose, answerTime);
     }
 
     // ------------------------------------------------------ Cancel and buy
@@ -294,14 +361,14 @@ contract CourtMarketTest is CourtMarketBase {
         emit CourtMarket.Cancelled(id);
         vm.prank(seller);
         market.cancel(id);
-        _claimBoth(id, 1.6e6, 0, fee, 0);
+        _claimAll(id, 1.6e6, 0, fee, 0);
 
         id = _offer(P, 8000);
         vm.warp(answerTime + 10 days);
         _assertNotReady(id);
         vm.prank(seller);
         market.cancel(id);
-        _claimBoth(id, 1.6e6, 0, fee, 0);
+        _claimAll(id, 1.6e6, 0, fee, 0);
     }
 
     function test_Cancel_Rejections() public {
@@ -338,6 +405,13 @@ contract CourtMarketTest is CourtMarketBase {
         vm.prank(buyer);
         vm.expectRevert(CourtMarket.SalesClosed.selector);
         market.buy(late);
+        // The order of the checks: the status, then the time, then the caller.
+        vm.expectRevert(CourtMarket.SalesClosed.selector);
+        market.buy(late);
+        vm.prank(seller);
+        market.cancel(late);
+        vm.expectRevert(CourtMarket.NotForSale.selector);
+        market.buy(late);
     }
 
     function test_Buy_Rejections() public {
@@ -345,12 +419,19 @@ contract CourtMarketTest is CourtMarketBase {
         vm.expectRevert(CourtMarket.UnknownDeal.selector);
         market.buy(1);
         uint256 id = _offer(P, 8000);
-        vm.prank(seller);
-        vm.expectRevert(CourtMarket.SellerCannotBuy.selector);
+        address other = makeAddr("other");
+        _fund(other);
+        vm.prank(other);
+        vm.expectRevert(CourtMarket.NotBuyer.selector);
         market.buy(id);
+        vm.prank(seller);
+        vm.expectRevert(CourtMarket.NotBuyer.selector);
+        market.buy(id);
+        assertEq(uint8(market.getDeal(id).status), uint8(CourtMarket.DealStatus.Offered));
+        assertEq(usdc.balanceOf(other), 100e6);
         vm.prank(buyer);
         market.buy(id);
-        address other = makeAddr("other");
+        assertEq(market.getDeal(id).buyer, buyer);
         vm.prank(other);
         vm.expectRevert(CourtMarket.NotForSale.selector);
         market.buy(id);
@@ -429,7 +510,7 @@ contract CourtMarketTest is CourtMarketBase {
         vm.prank(buyer);
         vm.expectRevert(CourtMarket.WindowClosed.selector);
         market.dispute{value: fee}(id, "");
-        _claimBoth(id, 2.456e6, 0.144e6, fee, 0);
+        _claimAll(id, 2.456e6, 0.144e6, fee, 0);
     }
 
     function test_Dispute_Rejections() public {
@@ -482,37 +563,37 @@ contract CourtMarketTest is CourtMarketBase {
     function test_Payout_NoAnswerInTime() public {
         uint256 id = _sold(P, 8000);
         vm.warp(answerTime + WINDOW);
-        _claimBoth(id, 0, 2.6e6, market.courtFee(), 0);
+        _claimAll(id, 0, 2.6e6, market.courtFee(), 0);
     }
 
     function test_Payout_UndisputedWrongForecast() public {
         uint256 id = _answered(P, 8000, false);
         vm.warp(block.timestamp + WINDOW);
-        _claimBoth(id, 0.096e6, 2.504e6, market.courtFee(), 0);
+        _claimAll(id, 0.096e6, 2.504e6, market.courtFee(), 0);
     }
 
     function test_Payout_CourtConfirms() public {
         uint256 id = _disputed(P, 8000, true);
         _rule(id, 1);
-        _claimBoth(id, 2.456e6, 0.144e6, market.courtFee(), 0);
+        _claimAll(id, 2.456e6, 0.144e6, market.courtFee(), 0);
         id = _disputedAgain(false);
         _rule(id, 2);
-        _claimBoth(id, 0.096e6, 2.504e6, market.courtFee(), 0);
+        _claimAll(id, 0.096e6, 2.504e6, market.courtFee(), 0);
     }
 
     function test_Payout_CourtOverturns() public {
         uint256 id = _disputed(P, 8000, true);
         _rule(id, 2);
-        _claimBoth(id, 0, 2.6e6, 0, market.courtFee());
+        _claimAll(id, 0, 2.6e6, 0, market.courtFee());
         id = _disputedAgain(false);
         _rule(id, 1);
-        _claimBoth(id, 0, 2.6e6, 0, market.courtFee());
+        _claimAll(id, 0, 2.6e6, 0, market.courtFee());
     }
 
     function test_Payout_CourtRefuses() public {
         uint256 id = _disputed(P, 8000, true);
         _rule(id, 0);
-        _claimBoth(id, 1.6e6, 1e6, market.courtFee(), 0);
+        _claimAll(id, 1.6e6, 1e6, market.courtFee(), 0);
     }
 
     function _disputedAgain(bool yes) internal returns (uint256) {
@@ -530,14 +611,14 @@ contract CourtMarketTest is CourtMarketBase {
         vm.prank(buyer);
         market.dispute{value: 0.15 ether}(id, "");
         _rule(id, 2);
-        _claimBoth(id, 0, 2.6e6, 0, reserve);
+        _claimAll(id, 0, 2.6e6, 0, reserve);
 
         vm.revertToState(snapshot);
         court.setFeePerJuror(0.01 ether);
         vm.prank(buyer);
         market.dispute{value: 0.03 ether}(id, "");
         _rule(id, 2);
-        _claimBoth(id, 0, 2.6e6, reserve - 0.03 ether, 0.03 ether);
+        _claimAll(id, 0, 2.6e6, reserve - 0.03 ether, 0.03 ether);
     }
 
     function _settleUndisputed(uint128 price, uint16 probability, bool yes, uint256 sellerUsdc) internal {
@@ -546,7 +627,7 @@ contract CourtMarketTest is CourtMarketBase {
         uint256 id = _answered(price, probability, yes);
         assertEq(market.getDeal(id).probability, probability);
         vm.warp(block.timestamp + WINDOW);
-        _claimBoth(id, sellerUsdc, uint256(price) * 26 / 10 - sellerUsdc, market.courtFee(), 0);
+        _claimAll(id, sellerUsdc, uint256(price) * 26 / 10 - sellerUsdc, market.courtFee(), 0);
     }
 
     /// Amounts are 1.6 of the price plus the score of the specification times the price.
@@ -596,7 +677,7 @@ contract CourtMarketTest is CourtMarketBase {
         _assertNotReady(id);
         _rule(id, 2);
         vm.warp(block.timestamp + 10 days);
-        _claimBoth(id, 0, 2.6e6, 0, market.courtFee());
+        _claimAll(id, 0, 2.6e6, 0, market.courtFee());
     }
 
     function test_Timeout_LateRulingChangesNothing() public {
@@ -607,58 +688,199 @@ contract CourtMarketTest is CourtMarketBase {
         uint256 snapshot = vm.snapshotState();
         _rule(id, 2);
         assertEq(market.getCase(id).ruledAt, block.timestamp);
-        _claimBoth(id, 1.6e6, 1e6, fee, 0);
+        _claimAll(id, 1.6e6, 1e6, fee, 0);
 
         vm.revertToState(snapshot);
-        market.claimSeller(id);
+        market.claimSellerUsdc(id);
         _rule(id, 2);
-        market.claimBuyer(id);
+        _assertPayouts(id, 1.6e6, 1e6, fee, 0);
+        market.claimSellerNative(id);
+        market.claimBuyerUsdc(id);
+        vm.expectRevert(CourtMarket.NothingToClaim.selector);
+        market.claimBuyerNative(id);
         assertEq(usdc.balanceOf(seller), 100e6);
         assertEq(usdc.balanceOf(buyer), 100e6);
+        assertEq(seller.balance, 10 ether);
+        assertEq(buyer.balance, 10 ether - fee);
+        assertEq(usdc.balanceOf(address(market)), 0);
+        assertEq(address(market).balance, 0);
     }
 
     // ------------------------------------------------------------- Claims
 
     function test_Claim_Rejections() public {
-        vm.expectRevert(CourtMarket.UnknownDeal.selector);
-        market.claimSeller(1);
-        vm.expectRevert(CourtMarket.UnknownDeal.selector);
-        market.claimBuyer(0);
+        for (uint256 which; which < 4; ++which) {
+            vm.expectRevert(CourtMarket.UnknownDeal.selector);
+            _claim(1, which);
+            vm.expectRevert(CourtMarket.UnknownDeal.selector);
+            _claim(0, which);
+        }
         _assertNotReady(1);
         uint256 id = _disputed(P, 8000, true);
-        vm.expectRevert(CourtMarket.NotFinal.selector);
-        market.claimSeller(id);
-        vm.expectRevert(CourtMarket.NotFinal.selector);
-        market.claimBuyer(id);
+        for (uint256 which; which < 4; ++which) {
+            vm.expectRevert(CourtMarket.NotFinal.selector);
+            _claim(id, which);
+        }
         _rule(id, 0);
         vm.expectEmit(address(market));
-        emit CourtMarket.SellerPaid(id, seller, 1.6e6, market.courtFee());
-        market.claimSeller(id);
+        emit CourtMarket.SellerUsdcPaid(id, seller, 1.6e6);
+        market.claimSellerUsdc(id);
         vm.expectEmit(address(market));
-        emit CourtMarket.BuyerPaid(id, buyer, 1e6, 0);
-        market.claimBuyer(id);
+        emit CourtMarket.SellerNativePaid(id, seller, market.courtFee());
+        market.claimSellerNative(id);
+        vm.expectEmit(address(market));
+        emit CourtMarket.BuyerUsdcPaid(id, buyer, 1e6);
+        market.claimBuyerUsdc(id);
+        vm.expectRevert(CourtMarket.NothingToClaim.selector);
+        market.claimBuyerNative(id);
         vm.expectRevert(CourtMarket.AlreadyClaimed.selector);
-        market.claimSeller(id);
+        market.claimSellerUsdc(id);
         vm.expectRevert(CourtMarket.AlreadyClaimed.selector);
-        market.claimBuyer(id);
+        market.claimSellerNative(id);
+        vm.expectRevert(CourtMarket.AlreadyClaimed.selector);
+        market.claimBuyerUsdc(id);
     }
 
-    function test_Claim_BlockedSideDoesNotStopTheOther() public {
+    /// Each claim has its own flag: a second claim of a coin is rejected while the others are still open.
+    function test_Claim_EachCoinIsPaidOnce() public {
+        uint256 reserve = market.courtFee();
+        uint256 id = _overturnedWithLowerFee();
+
+        vm.expectEmit(address(market));
+        emit CourtMarket.BuyerNativePaid(id, buyer, 0.03 ether);
+        market.claimBuyerNative(id);
+        _assertClaimed(id, false, false, false, true);
+        vm.expectRevert(CourtMarket.AlreadyClaimed.selector);
+        market.claimBuyerNative(id);
+
+        vm.expectEmit(address(market));
+        emit CourtMarket.SellerNativePaid(id, seller, reserve - 0.03 ether);
+        market.claimSellerNative(id);
+        _assertClaimed(id, false, false, true, true);
+        vm.expectRevert(CourtMarket.AlreadyClaimed.selector);
+        market.claimSellerNative(id);
+
+        vm.expectEmit(address(market));
+        emit CourtMarket.BuyerUsdcPaid(id, buyer, 2.6e6);
+        market.claimBuyerUsdc(id);
+        _assertClaimed(id, false, true, true, true);
+        vm.expectRevert(CourtMarket.AlreadyClaimed.selector);
+        market.claimBuyerUsdc(id);
+
+        vm.expectRevert(CourtMarket.NothingToClaim.selector);
+        market.claimSellerUsdc(id);
+        assertEq(usdc.balanceOf(address(market)), 0);
+        assertEq(address(market).balance, 0);
+    }
+
+    function test_Claim_ZeroAmountReverts() public {
+        // The court gave the other answer and the fee equals the reserve: nothing for the seller.
+        uint256 id = _disputed(P, 8000, true);
+        _rule(id, 2);
+        _assertPayouts(id, 0, 2.6e6, 0, market.courtFee());
+        vm.expectRevert(CourtMarket.NothingToClaim.selector);
+        market.claimSellerUsdc(id);
+        vm.expectRevert(CourtMarket.NothingToClaim.selector);
+        market.claimSellerNative(id);
+        _assertClaimed(id, false, false, false, false);
+
+        // A cancelled offer: nothing for the buyer named in it.
+        salesClose = uint64(block.timestamp + 1 hours);
+        answerTime = uint64(block.timestamp + 2 hours);
+        id = _offer(P, 8000);
+        vm.prank(seller);
+        market.cancel(id);
+        vm.expectRevert(CourtMarket.NothingToClaim.selector);
+        market.claimBuyerUsdc(id);
+        vm.expectRevert(CourtMarket.NothingToClaim.selector);
+        market.claimBuyerNative(id);
+        _assertClaimed(id, false, false, false, false);
+    }
+
+    function test_Claim_AnyOrderEmptiesTheMarket() public {
+        uint256 reserve = market.courtFee();
+        uint256 refused = _disputed(P, 8000, true);
+        _rule(refused, 0);
+        for (uint256 seed; seed < 24; ++seed) {
+            uint256 snapshot = vm.snapshotState();
+            _claimAll(refused, seed, 1.6e6, 1e6, reserve, 0);
+            vm.revertToState(snapshot);
+        }
+        _claimAll(refused, 1.6e6, 1e6, reserve, 0);
+
+        salesClose = uint64(block.timestamp + 1 hours);
+        answerTime = uint64(block.timestamp + 2 hours);
+        uint256 overturned = _overturnedWithLowerFee();
+        for (uint256 seed; seed < 24; ++seed) {
+            uint256 snapshot = vm.snapshotState();
+            _claimAll(overturned, seed, 0, 2.6e6, reserve - 0.03 ether, 0.03 ether);
+            vm.revertToState(snapshot);
+        }
+    }
+
+    function test_Order_CoversAllOrders() public pure {
+        uint256 seen;
+        for (uint256 seed; seed < 24; ++seed) {
+            uint256[4] memory order = _order(seed);
+            assertEq((1 << order[0]) | (1 << order[1]) | (1 << order[2]) | (1 << order[3]), 15);
+            seen |= 1 << (order[0] * 64 + order[1] * 16 + order[2] * 4 + order[3]);
+        }
+        uint256 count;
+        for (; seen != 0; seen &= seen - 1) {
+            ++count;
+        }
+        assertEq(count, 24);
+    }
+
+    function test_Claim_BlockedBuyerDoesNotStopTheSeller() public {
         uint256 id = _disputed(P, 8000, true);
         _rule(id, 0);
         usdc.setBlocked(buyer, true);
         vm.expectRevert(abi.encodeWithSelector(MockUSDC.Blocked.selector, buyer));
-        market.claimBuyer(id);
-        market.claimSeller(id);
+        market.claimBuyerUsdc(id);
+        market.claimSellerUsdc(id);
+        market.claimSellerNative(id);
+        assertEq(usdc.balanceOf(seller), 100e6);
+        assertEq(seller.balance, 10 ether);
+        _assertClaimed(id, true, false, true, false);
         usdc.setBlocked(buyer, false);
-        market.claimBuyer(id);
+        market.claimBuyerUsdc(id);
+        assertEq(usdc.balanceOf(buyer), 100e6);
         assertEq(usdc.balanceOf(address(market)), 0);
+        assertEq(address(market).balance, 0);
     }
 
-    function _contractBuyerWins() internal returns (CallbackReceiver receiver, uint256 id) {
+    function test_Claim_BlockedSellerDoesNotStopTheBuyer() public {
+        uint256 reserve = market.courtFee();
+        uint256 id = _overturnedWithLowerFee();
+        usdc.setBlocked(seller, true);
+        market.claimBuyerUsdc(id);
+        market.claimBuyerNative(id);
+        assertEq(usdc.balanceOf(buyer), 101.6e6);
+        assertEq(buyer.balance, 10 ether);
+        // The seller's native coin does not depend on the token either.
+        market.claimSellerNative(id);
+        assertEq(seller.balance, 10 ether - 0.03 ether);
+        assertEq(usdc.balanceOf(address(market)), 0);
+        assertEq(address(market).balance, 0);
+        assertEq(reserve, 0.06 ether);
+    }
+
+    function _contractBuyer() internal returns (CallbackReceiver receiver) {
         receiver = new CallbackReceiver(market);
         buyer = address(receiver);
         usdc.mint(buyer, 100e6);
+    }
+
+    function _contractSeller() internal returns (CallbackReceiver receiver) {
+        receiver = new CallbackReceiver(market);
+        seller = address(receiver);
+        usdc.mint(seller, 100e6);
+        vm.deal(seller, 10 ether);
+    }
+
+    function _contractBuyerWins() internal returns (CallbackReceiver receiver, uint256 id) {
+        receiver = _contractBuyer();
         id = _offer(P, 8000);
         receiver.run(abi.encodeCall(market.buy, (id)));
         vm.warp(answerTime);
@@ -668,12 +890,10 @@ contract CourtMarketTest is CourtMarketBase {
         _rule(id, 2);
     }
 
-    function test_Claim_NativeRejectionStopsOnlyThatPayout() public {
+    function test_Claim_BuyerThatRejectsNativeStillGetsUsdc() public {
         // The reserve is above the fee, so the seller has a payout of their own.
         uint256 reserve = market.courtFee();
-        CallbackReceiver receiver = new CallbackReceiver(market);
-        buyer = address(receiver);
-        usdc.mint(buyer, 100e6);
+        CallbackReceiver receiver = _contractBuyer();
         uint256 id = _offer(P, 8000);
         receiver.run(abi.encodeCall(market.buy, (id)));
         vm.warp(answerTime);
@@ -685,57 +905,149 @@ contract CourtMarketTest is CourtMarketBase {
 
         receiver.setRejects(true);
         vm.expectRevert(CourtMarket.NativeTransferFailed.selector);
-        market.claimBuyer(id);
+        market.claimBuyerNative(id);
         assertEq(usdc.balanceOf(buyer), 99e6);
-        market.claimSeller(id);
-        assertEq(seller.balance, 10 ether - 0.03 ether);
-        receiver.setRejects(false);
-        market.claimBuyer(id);
+        market.claimBuyerUsdc(id);
         assertEq(usdc.balanceOf(buyer), 101.6e6);
+        assertEq(buyer.balance, 0);
+        _assertClaimed(id, false, true, false, false);
+        market.claimSellerNative(id);
+        assertEq(seller.balance, 10 ether - 0.03 ether);
+        vm.expectRevert(CourtMarket.NativeTransferFailed.selector);
+        market.claimBuyerNative(id);
+        receiver.setRejects(false);
+        market.claimBuyerNative(id);
         assertEq(buyer.balance, 0.03 ether);
+        assertEq(usdc.balanceOf(address(market)), 0);
         assertEq(address(market).balance, 0);
         assertEq(reserve, 0.06 ether);
     }
 
-    function test_Claim_CallbackGainsNothing() public {
-        (CallbackReceiver receiver, uint256 id) = _contractBuyerWins();
-        // Another deal's money is in the market while the first is claimed.
-        salesClose = uint64(block.timestamp + 1 hours);
-        answerTime = uint64(block.timestamp + 2 hours);
-        _offer(P, 8000);
+    function test_Claim_BuyerWithBlockedUsdcStillGetsNative() public {
+        uint256 id = _overturnedWithLowerFee();
+        usdc.setBlocked(buyer, true);
+        vm.expectRevert(abi.encodeWithSelector(MockUSDC.Blocked.selector, buyer));
+        market.claimBuyerUsdc(id);
+        market.claimBuyerNative(id);
+        assertEq(buyer.balance, 10 ether);
+        assertEq(usdc.balanceOf(buyer), 99e6);
+        _assertClaimed(id, false, false, false, true);
+        usdc.setBlocked(buyer, false);
+        market.claimBuyerUsdc(id);
+        assertEq(usdc.balanceOf(buyer), 101.6e6);
+        assertEq(usdc.balanceOf(address(market)), 0);
+    }
+
+    function test_Claim_SellerThatRejectsNativeStillGetsUsdc() public {
+        CallbackReceiver receiver = _contractSeller();
         uint256 fee = market.courtFee();
-        receiver.setCallback(abi.encodeCall(market.claimBuyer, (id)));
-        market.claimBuyer(id);
+        uint256 id = _disputed(P, 8000, true);
+        _rule(id, 0);
+
+        receiver.setRejects(true);
+        vm.expectRevert(CourtMarket.NativeTransferFailed.selector);
+        market.claimSellerNative(id);
+        assertEq(usdc.balanceOf(seller), 98.4e6);
+        market.claimSellerUsdc(id);
+        assertEq(usdc.balanceOf(seller), 100e6);
+        assertEq(seller.balance, 10 ether - fee);
+        _assertClaimed(id, true, false, false, false);
+        market.claimBuyerUsdc(id);
+        assertEq(usdc.balanceOf(buyer), 100e6);
+        receiver.setRejects(false);
+        market.claimSellerNative(id);
+        assertEq(seller.balance, 10 ether);
+        assertEq(usdc.balanceOf(address(market)), 0);
+        assertEq(address(market).balance, 0);
+    }
+
+    function test_Claim_SellerWithBlockedUsdcStillGetsNative() public {
+        uint256 fee = market.courtFee();
+        uint256 id = _disputed(P, 8000, true);
+        _rule(id, 0);
+        usdc.setBlocked(seller, true);
+        vm.expectRevert(abi.encodeWithSelector(MockUSDC.Blocked.selector, seller));
+        market.claimSellerUsdc(id);
+        market.claimSellerNative(id);
+        assertEq(seller.balance, 10 ether);
+        assertEq(usdc.balanceOf(seller), 98.4e6);
+        _assertClaimed(id, false, false, true, false);
+        market.claimBuyerUsdc(id);
+        usdc.setBlocked(seller, false);
+        market.claimSellerUsdc(id);
+        assertEq(usdc.balanceOf(seller), 100e6);
+        assertEq(usdc.balanceOf(address(market)), 0);
+        assertEq(address(market).balance, 0);
+        assertEq(fee, 0.06 ether);
+    }
+
+    function _assertStoppedByTheGuard(CallbackReceiver receiver) internal view {
         assertFalse(receiver.callbackSucceeded());
         assertEq(
             receiver.callbackError(),
             abi.encodePacked(ReentrancyGuard.ReentrancyGuardReentrantCall.selector),
             "stopped by the guard"
         );
-        assertEq(usdc.balanceOf(buyer), 100e6 - P + 2.6e6);
-        assertEq(buyer.balance, fee);
-        assertEq(usdc.balanceOf(address(market)), 1.6e6);
-        assertEq(address(market).balance, fee);
+    }
+
+    function _fourClaims(uint256 id) internal view returns (bytes[4] memory) {
+        return [
+            abi.encodeCall(market.claimSellerUsdc, (id)),
+            abi.encodeCall(market.claimBuyerUsdc, (id)),
+            abi.encodeCall(market.claimSellerNative, (id)),
+            abi.encodeCall(market.claimBuyerNative, (id))
+        ];
+    }
+
+    /// A buyer that calls any of the four claims while it receives native coin gets its own payout only.
+    function test_Claim_BuyerCallbackGainsNothing() public {
+        (CallbackReceiver receiver, uint256 id) = _contractBuyerWins();
+        // Another deal's money is in the market while the first is claimed.
+        salesClose = uint64(block.timestamp + 1 hours);
+        answerTime = uint64(block.timestamp + 2 hours);
+        address named = buyer;
+        buyer = makeAddr("other buyer");
+        _offer(P, 8000);
+        buyer = named;
+        uint256 fee = market.courtFee();
+        bytes[4] memory claims = _fourClaims(id);
+        for (uint256 i; i < 4; ++i) {
+            uint256 snapshot = vm.snapshotState();
+            receiver.setCallback(claims[i]);
+            market.claimBuyerNative(id);
+            _assertStoppedByTheGuard(receiver);
+            assertEq(buyer.balance, fee);
+            assertEq(usdc.balanceOf(buyer), 100e6 - P);
+            assertEq(usdc.balanceOf(address(market)), 2.6e6 + 1.6e6);
+            assertEq(address(market).balance, fee);
+            market.claimBuyerUsdc(id);
+            assertEq(usdc.balanceOf(buyer), 100e6 - P + 2.6e6);
+            assertEq(usdc.balanceOf(address(market)), 1.6e6);
+            assertEq(address(market).balance, fee);
+            vm.revertToState(snapshot);
+        }
     }
 
     /// Every function that moves money is closed while a payout is being sent.
     function test_Claim_AllMoneyFunctionsAreGuarded() public {
         (CallbackReceiver receiver, uint256 id) = _contractBuyerWins();
-        bytes[7] memory calls = [
-            abi.encodeCall(market.offer, (QUESTION, SALT, P, uint64(block.timestamp + 1), uint64(block.timestamp + 1))),
+        uint64 soon = uint64(block.timestamp + 1);
+        bytes[9] memory calls = [
+            abi.encodeCall(market.offer, (seller, QUESTION, SALT, P, soon, soon)),
             abi.encodeCall(market.buy, (id)),
             abi.encodeCall(market.cancel, (id)),
             abi.encodeCall(market.answer, (id, 8000, SALT, true, "")),
             abi.encodeCall(market.dispute, (id, "")),
-            abi.encodeCall(market.claimSeller, (id)),
-            abi.encodeCall(market.claimBuyer, (id))
+            abi.encodeCall(market.claimSellerUsdc, (id)),
+            abi.encodeCall(market.claimSellerNative, (id)),
+            abi.encodeCall(market.claimBuyerUsdc, (id)),
+            abi.encodeCall(market.claimBuyerNative, (id))
         ];
         for (uint256 i; i < calls.length; ++i) {
             uint256 snapshot = vm.snapshotState();
             receiver.setCallback(calls[i]);
-            market.claimBuyer(id);
-            assertFalse(receiver.callbackSucceeded());
-            assertEq(receiver.callbackError(), abi.encodePacked(ReentrancyGuard.ReentrancyGuardReentrantCall.selector));
+            market.claimBuyerNative(id);
+            _assertStoppedByTheGuard(receiver);
             vm.revertToState(snapshot);
         }
     }
@@ -746,15 +1058,24 @@ contract CourtMarketTest is CourtMarketBase {
         usdc.mint(address(receiver), 1.6e6);
         _offer(P, 8000);
         uint256 fee = market.courtFee();
-        receiver.run{value: fee}(abi.encodeCall(market.offer, (QUESTION, SALT, P, salesClose, answerTime)));
+        receiver.run{value: fee}(abi.encodeCall(market.offer, (buyer, QUESTION, SALT, P, salesClose, answerTime)));
         receiver.run(abi.encodeCall(market.cancel, (2)));
-        receiver.setCallback(abi.encodeCall(market.claimSeller, (2)));
-        market.claimSeller(2);
-        assertFalse(receiver.callbackSucceeded());
-        assertEq(receiver.callbackError(), abi.encodePacked(ReentrancyGuard.ReentrancyGuardReentrantCall.selector));
-        assertEq(address(receiver).balance, fee);
-        assertEq(usdc.balanceOf(address(receiver)), 1.6e6);
-        assertEq(address(market).balance, fee);
+        bytes[4] memory claims = _fourClaims(2);
+        for (uint256 i; i < 4; ++i) {
+            uint256 snapshot = vm.snapshotState();
+            receiver.setCallback(claims[i]);
+            market.claimSellerNative(2);
+            _assertStoppedByTheGuard(receiver);
+            assertEq(address(receiver).balance, fee);
+            assertEq(usdc.balanceOf(address(receiver)), 0);
+            assertEq(usdc.balanceOf(address(market)), 3.2e6);
+            assertEq(address(market).balance, fee);
+            market.claimSellerUsdc(2);
+            assertEq(usdc.balanceOf(address(receiver)), 1.6e6);
+            assertEq(usdc.balanceOf(address(market)), 1.6e6);
+            assertEq(address(market).balance, fee);
+            vm.revertToState(snapshot);
+        }
     }
 
     // --------------------------------------------------------------- Fuzz
@@ -765,7 +1086,8 @@ contract CourtMarketTest is CourtMarketBase {
         uint16 probability,
         bool yes,
         uint256 path,
-        uint256 newFeePerJuror
+        uint256 newFeePerJuror,
+        uint256 order
     ) public {
         price = bound(price, 1, MAX_PRICE / 5) * 5;
         probability = uint16(bound(probability, 0, 10_000));
@@ -797,7 +1119,7 @@ contract CourtMarketTest is CourtMarketBase {
         assertTrue(ready);
         assertEq(su + bu, price + price * 16 / 10);
         assertEq(sn + bn, reserve);
-        _claimBoth(id, su, bu, sn, bn);
+        _claimAll(id, bound(order, 0, 23), su, bu, sn, bn);
     }
 }
 
@@ -841,7 +1163,7 @@ contract CourtMarketForkTest is CourtMarketBase {
 
         vm.prank(COURT);
         market.rule(c.disputeId, 2);
-        _claimBoth(id, 0, 5.2e6, 0, fee);
+        _claimAll(id, 0, 5.2e6, 0, fee);
     }
 
     function test_Fork_CourtRefuses() public {
@@ -850,6 +1172,6 @@ contract CourtMarketForkTest is CourtMarketBase {
         uint256 disputeId = market.getCase(id).disputeId;
         vm.prank(COURT);
         market.rule(disputeId, 0);
-        _claimBoth(id, 3.2e6, 2e6, fee, 0);
+        _claimAll(id, 3.2e6, 2e6, fee, 0);
     }
 }

@@ -1,18 +1,28 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { startStubNode } from "./stub-node";
 
 /** Runs the built file, the same one that goes into the image. */
 const main = fileURLToPath(new URL("../dist/main.js", import.meta.url));
 let folder: string;
+let node: Server;
 
-beforeEach(() => {
+beforeEach(async () => {
   folder = mkdtempSync(join(tmpdir(), "youknow-worker-"));
+  node = startStubNode(0, "127.0.0.1");
+  await once(node, "listening");
 });
-afterEach(() => rmSync(folder, { recursive: true }));
+afterEach(() => {
+  node.close();
+  rmSync(folder, { recursive: true });
+});
 
 function start(env: Record<string, string>) {
   // An empty working directory: the file must not need node_modules.
@@ -25,7 +35,11 @@ function start(env: Record<string, string>) {
 }
 
 it("starts and stops cleanly on SIGTERM", async () => {
-  const worker = start({ SQLITE_PATH: "data/app.sqlite" });
+  const { port } = node.address() as AddressInfo;
+  const worker = start({
+    SQLITE_PATH: "data/app.sqlite",
+    BASE_SEPOLIA_RPC_URL: `http://127.0.0.1:${port}`,
+  });
   await vi.waitFor(() => expect(worker.read()).toContain("worker started"), 5_000);
 
   worker.child.kill("SIGTERM");
