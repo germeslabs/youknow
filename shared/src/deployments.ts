@@ -1,9 +1,12 @@
+import { type AbiVersion, youKnowMarketAbis } from "./abi";
 import file from "./deployments.json";
 
 /** One deployed `YouKnowMarket`. Addresses are in lowercase, as in the database. */
 export type Deployment = {
 	chainId: number;
 	market: `0x${string}`;
+	/** Events and calls of this market are encoded with this version. */
+	abi: AbiVersion;
 	/** The block of the deployment: events are read from here. */
 	deployBlock: number;
 	usdc: `0x${string}`;
@@ -41,6 +44,7 @@ function parseDeployment(item: unknown, where: string): Deployment {
 	return {
 		chainId: parseWholeNumber(item.chainId, `${where}, chainId`),
 		market: parseAddress(item.market, `${where}, market`),
+		abi: parseAbiVersion(item.abi, `${where}, abi`),
 		deployBlock: parseWholeNumber(item.deployBlock, `${where}, deployBlock`),
 		usdc: parseAddress(item.usdc, `${where}, usdc`),
 		priceSource: parseAddress(item.priceSource, `${where}, priceSource`),
@@ -50,6 +54,13 @@ function parseDeployment(item: unknown, where: string): Deployment {
 function parseAddress(value: unknown, where: string): `0x${string}` {
 	if (typeof value !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(value)) throw new Error(`${where} is not an address`);
 	return value.toLowerCase() as `0x${string}`;
+}
+
+function parseAbiVersion(value: unknown, where: string): AbiVersion {
+	if (typeof value !== "number" || !Object.hasOwn(youKnowMarketAbis, value)) {
+		throw new Error(`${where} is not a version from src/abi/`);
+	}
+	return value as AbiVersion;
 }
 
 function parseWholeNumber(value: unknown, where: string): number {
