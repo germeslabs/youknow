@@ -44,11 +44,23 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - `get_wallet` and the page never show `ready` yet. A verified policy alone gives `blocked` with `isolation_unverified`,
   because nothing makes the test signature.
 - A store that is locked or broken is not shown as an empty wallet: the state is `blocked` with the reason.
+- Damaged keys are not a broken store: `credential_state` answers with the active set and `isDamaged`. The page then offers
+  a new import and a deletion, agents get `storage_unavailable`, and the journal of purchases stays.
+- Agents are accepted before the window is made. Windows needs seconds for a window, and a pipe lets only one program wait.
+- Before a disconnect or a deletion the page lists the payments that are not settled, `unresolved` in the view. The list
+  stays empty until W11 joins the journal.
 - The settings have buttons to disconnect and to delete, and both ask once more. `disconnect` is still refused, because it
   has to outlive a restart and nothing stores it before `profile-lifecycle.ts` of W16 is joined. A deletion that is not
   finished says what is left: `remaining` in the view.
+- The page "Agents" connects Codex and Claude Code. The host looks for them and prepares the changes, `Registration::find`.
+  The page shows each entry as it will be written and sends back only the id of a change, so it cannot make one of its own.
+  An id works once, and only until the next look. Writing can wait for a client, so it has a thread of its own. Until W17 is
+  joined the page says that the app could not look for clients.
+- Direct access of a client to a Coinbase wallet is shown before the consent and after it. The entries stay. The page does
+  not turn purchases off: that is for `Platform::readiness`, which allows none yet.
 - The page of the wallet is not part of the site, so `.github/CODEOWNERS` leaves it to the two owners of everything.
 
 Checked by tests: `crates/host` against `host-v1.json` and a service played by hand, `tests/service/` against a host played
-by hand, `tests/native/` with the finished app, its service and real agents. Not checked: the look of the window on macOS
-and Windows, a second user of the same computer, several desktop sessions of one user.
+by hand, `tests/native/` with the finished app, its service and real agents. Not checked: the page "Agents" with real
+clients, the look of the window on macOS and Windows, a second user of the same computer, several desktop sessions of one
+user.
