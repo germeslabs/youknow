@@ -120,6 +120,9 @@ importers:
 
   wallet:
     devDependencies:
+      '@coinbase/cdp-cli':
+        specifier: 2.0.182
+        version: 2.0.182
       '@modelcontextprotocol/client':
         specifier: ^2.6.0
         version: 2.6.0
@@ -435,6 +438,11 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@coinbase/cdp-cli@2.0.182':
+    resolution: {integrity: sha512-w7eO8LqzQxRKBUIwf/WBPAPk94/rOztyWh4eNSmenejKIJl3x5zYe1ndV59/TzQMiDWy6XK3LUwsdaZ4fMobeQ==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   '@dotenvx/dotenvx@1.75.1':
     resolution: {integrity: sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ==}
@@ -4055,6 +4063,8 @@ snapshots:
 
   '@biomejs/cli-win32-x64@2.6.12':
     optional: true
+
+  '@coinbase/cdp-cli@2.0.182': {}
 
   '@dotenvx/dotenvx@1.75.1':
     dependencies:

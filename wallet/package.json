@@ -19,6 +19,7 @@
     "validate": "pnpm check && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
+    "@coinbase/cdp-cli": "2.0.182",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@tauri-apps/api": "^2.13.0",
