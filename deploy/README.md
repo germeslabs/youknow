@@ -43,27 +43,33 @@ Fill in the values in that file on the server.
 
 ## Update
 
-The two containers are updated separately, so a change to the site does not restart the worker. Site:
+The two containers are updated separately, so a change to the site does not restart the worker.
+
+The site updates itself. Cron runs `autodeploy.sh` every minute: it waits until the checks on the latest `main` commit are green, builds the image and replaces only `web`. If the new version is not healthy, it goes back to the previous image and writes to the Telegram group. That commit is not tried again; merge a fix or deploy by hand. Turn it on once, after the first install:
 
 ```bash
-cd ~/projects/youknow/deploy
-git pull --ff-only
-docker compose up -d --build --wait --no-deps web
-docker image prune -f --filter label=project=youknow
+(crontab -l 2>/dev/null | grep -v youknow/deploy/autodeploy.sh; echo '* * * * * $HOME/projects/youknow/deploy/autodeploy.sh >>$HOME/.local/state/youknow/autodeploy.log 2>&1') | crontab -
 ```
 
-Worker, once it is enabled, and only while it is not sending transactions:
+Pause it with `touch ~/.config/youknow/autodeploy-off`, and remove that file to resume. The log is `~/.local/state/youknow/autodeploy.log`.
+
+To deploy the latest `main` by hand, also while automatic updates are paused:
+
+```bash
+~/projects/youknow/deploy/autodeploy.sh --now
+```
+
+The worker is only updated by hand, once it is enabled and while it is not sending transactions. `flock` waits for a running site update:
 
 ```bash
 cd ~/projects/youknow/deploy
-git pull --ff-only
-docker compose build web
+flock ~/.local/state/youknow/autodeploy.lock docker compose build web
 docker compose up -d --no-deps worker
 ```
 
 `build web` builds the image that all containers use. It does not restart the site.
 
-The prune command removes only our old images. The server is shared, so never prune without the filter.
+The current and the previous site image are kept (`youknow:previous`), older ones are deleted. The server is shared, so never run `docker image prune` without `--filter label=project=youknow`.
 
 ## Backups
 
@@ -83,7 +89,7 @@ cd ~/projects/youknow/deploy
 
 The script stops the containers, saves the current database files unchanged in `/backups/before-restore-<time>`, puts the copy in place and starts `web` and `backup` again. Start the worker yourself after checking the result: `docker compose start worker`.
 
-After a change to `backup.mjs` or to the `backup` part of `compose.yaml`:
+`autodeploy.sh` also restarts `backup` when its files change. By hand:
 
 ```bash
 docker compose up -d --no-deps --force-recreate backup
