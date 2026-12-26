@@ -7,7 +7,7 @@ import {
 import { commitNonce, type Deployment } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { privateKeyToAccount } from "viem/accounts";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
 import { createSqlitePaymentStore } from "../adapters/sqlite-payment-store";
 import { createWorkerStatus } from "../adapters/sqlite-worker-status";
@@ -37,6 +37,15 @@ const entryUrl = `http://localhost/api/x402/rounds/84532/${deployment.market}/1/
 const purchaseUrl = `http://localhost/api/x402/entries/84532/${deployment.market}/5/purchase`;
 const entryBody = { commitHash, price: "100000", collateral: "320000" };
 
+const entryNonce = commitNonce({
+	chainId: 84532,
+	market: deployment.market,
+	roundId: 1n,
+	commitHash,
+	price: BigInt(entryBody.price),
+	collateral: BigInt(entryBody.collateral),
+});
+
 /** What a seller's client has to do: the ordinary one signs a random nonce. */
 class CommitScheme extends ExactEvmScheme {
 	override createPaymentPayload: ExactEvmScheme["createPaymentPayload"] =
@@ -47,14 +56,7 @@ class CommitScheme extends ExactEvmScheme {
 				value: amount,
 				validAfter: "0",
 				validBefore: String(Math.floor(Date.now() / 1000) + maxTimeoutSeconds),
-				nonce: commitNonce({
-					chainId: 84532,
-					market: deployment.market,
-					roundId: 1n,
-					commitHash,
-					price: BigInt(entryBody.price),
-					collateral: BigInt(entryBody.collateral),
-				}),
+				nonce: entryNonce,
 			};
 			const signature = await signer.signTypedData({
 				domain: {
@@ -128,7 +130,7 @@ function setup(finish?: { state: string; reason?: string }) {
 		},
 	};
 	const application = {
-		checkRate: () => {},
+		checkRate: vi.fn(),
 		quoteOrder: (order: Order) => quoteOrder(deps, order),
 		acceptPayment: (order: Order, authorization: Authorization) =>
 			acceptPayment(deps, order, authorization),
@@ -222,9 +224,9 @@ it("tells an ordinary client why it cannot pay for an entry", async () => {
 			"base64",
 		).toString(),
 	);
-	expect(required.accepts[0].extra.commitNonce).toMatch(
-		/^0xcd71e99d1542f232[0-9a-f]{48}$/,
-	);
+	expect(required.accepts[0].extra.commitNonce).toBe(entryNonce);
+	expect(required.resource.description).toContain("commitNonceOf");
+	expect((await quote.json()).error.message).toContain("commitNonceOf");
 });
 
 it("answers 202 when the purchase takes long, and the client does not pay twice", async () => {
@@ -238,11 +240,20 @@ it("answers 202 when the purchase takes long, and the client does not pay twice"
 	});
 	expect(requests).toHaveLength(2);
 	expect(rows()).toHaveLength(1);
+	expect(response.headers.get("Cache-Control")).toBe("no-store");
+	expect(application.checkRate.mock.calls.map(([, kind]) => kind)).toEqual([
+		"write",
+		"write",
+	]);
 
 	const status = await readPayment(
 		application,
 		new Request("http://localhost/api/payments/pay_1"),
 		Promise.resolve({ paymentId: "pay_1" }),
+	);
+	expect(application.checkRate).toHaveBeenLastCalledWith(
+		expect.anything(),
+		"read",
 	);
 	const text = await status.text();
 	expect(JSON.parse(text)).toMatchObject({ state: "queued" });
@@ -312,12 +323,14 @@ it("names the public address and the unsupported wallets before the payment", as
 		headers: { host: "app.example.com", "x-forwarded-proto": "https" },
 	});
 	expect(response.status).toBe(402);
+	expect(response.headers.get("Cache-Control")).toBe("no-store");
 	const required = JSON.parse(
 		Buffer.from(
 			response.headers.get("PAYMENT-REQUIRED") ?? "",
 			"base64",
 		).toString(),
 	);
+	expect(required.x402Version).toBe(2);
 	expect(required.resource.url).toBe(
 		purchaseUrl.replace("http://localhost", "https://app.example.com"),
 	);
