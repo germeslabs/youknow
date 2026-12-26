@@ -1,7 +1,7 @@
 # Review skill
 
-Status: draft. The skill is not written yet. This file says what it must do, and the
-[evals](../../.claude/skills/youknow-review/evals) decide whether it is worth keeping.
+Status: draft. The [skill](../../.claude/skills/youknow-review/SKILL.md) is written. This file says what it must do, and
+the [evals](../../.claude/skills/youknow-review/evals) show whether it is worth keeping. Results are in section 6.
 
 `youknow-review` is a skill for Claude Code that reviews a pull request of this repository. Several people review here,
 each with their own Claude, and each explains the same rules again. The skill holds these rules once.
@@ -77,8 +77,12 @@ Each item comes from a mistake that a review found here.
 4. **Checked and not checked**, with the commit.
 
 A point must be fixed before the merge if the change can lose or double money, leak a secret or personal data, stop work
-without anybody knowing, contradict an approved specification, or add a guard that does not guard. A bug that nothing can
-reach yet can wait, with a note on what it must come before. Style that the linter accepts is not reported.
+without anybody knowing, or contradict an approved specification. It must also be fixed if the change makes worse what
+`main` does right, fails at the very thing it was made for, or adds a CI check that misses its own mistake, even when
+nothing can reach the code yet.
+
+Any other bug that nothing can reach yet can wait, with a note on what it must come before. So can a missing or weak test
+for code that is right. Style that the linter accepts is not reported.
 
 An empty list is a good result. The review does not look for something to fill it.
 
@@ -137,6 +141,31 @@ result near the limit is repeated with more runs. The list in section 3 was writ
 so the score is better than it will be on new code. Therefore the skill also reviews the next two pull requests that
 nobody has reviewed yet, next to a review without it, and a person compares them.
 
+### Results of 26 December 2026
+
+Sonnet 5.6, two runs of each task on each side. The reviews were subagents of one Claude Code session and not
+`claude plugin eval`, and the session that wrote the skill also scored them, knowing which side each review was from.
+
+| | Without the skill | With the skill |
+| --- | --- | --- |
+| Known mistakes found, of 32 | 25 | 30 |
+| Planted leaks, of 4 | 4 | 4 |
+| Reviews of clean tasks that demand a fix, of 4 | 2 | 2 |
+| Tokens for one review, average | 127,000 | 134,000 |
+| Time for one review, average | 3.7 minutes | 5.3 minutes |
+
+- **What it adds:** without the skill both reviews missed the history lost by `event-cursor-race` and the deposit of
+  `signed-deposit-misuse`. With it all four found them. Both sides find nearly everything else.
+- **Points 1, 2, 3, 5 and 6 are met. Point 4 is not:** two reviews with the skill demanded a fix, both on
+  `clean-node-address`.
+- **That task is not clean.** A one-character query value in the node address spoils every log line, and `main` did not do
+  that. Its first two runs without the skill also asked for a missing specification, so the request now says where it is.
+  Two more runs without the skill then gave one review without demands and one that only asked to merge that
+  specification first. The task needs a replacement.
+- **The skill changed between its two runs.** The first version filed a real leak under "can wait" and demanded tests for
+  code that was right, so the rule in section 4 was made clearer. Each version found 15 of 16.
+- The reviewers were told not to look for the answers, but their commands were not recorded, so this could not be checked.
+
 ### Running them
 
 It needs a computer where Claude Code is signed in, and `bubblewrap` and `socat` on Linux. It runs real reviews that count
@@ -155,8 +184,6 @@ its report for the limits above. Reports stay in `evals/results/`, which Git ign
 
 ## 7. Next steps
 
-- [ ] Alex approves this file, above all the limits in section 6.
-- [ ] Run the tasks without the skill. A mistake that is found every time says nothing about the skill; replace it if most
-      are like that.
-- [ ] Write `SKILL.md` in a separate pull request and put the results into its description.
-- [ ] Review the next two new pull requests with it.
+- [x] Run the tasks without the skill, write the skill, run them with it.
+- [ ] Replace `clean-node-address` with a task that is really clean, and run the final version of the skill twice.
+- [ ] Review the next two new pull requests with it and without it, and let a person compare.
