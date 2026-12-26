@@ -61,9 +61,12 @@ function UiKitPage({
 					<a href="/prototype.html" className="focus-visible:outline-offset-4">
 						<Logo label="Know home" className="h-6 w-20 sm:h-7 sm:w-[93px]" />
 					</a>
-					<span className="border-l border-[#b0bfbb] pl-3 font-medium sm:pl-5">
+					<a
+						href="/ui-kit"
+						className="border-l border-[#b0bfbb] pl-3 font-medium underline-offset-4 hover:underline focus-visible:outline-offset-4 sm:pl-5"
+					>
 						UI Kit
-					</span>
+					</a>
 					<Button
 						asChild
 						size="sm"

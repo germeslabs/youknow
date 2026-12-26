@@ -20,6 +20,14 @@ function TypographyScreen() {
 			title="Typography"
 			description="Headlines, body copy, amounts and text to copy."
 		>
+			<TypographyExamples />
+		</UiKitPage>
+	);
+}
+
+function TypographyExamples() {
+	return (
+		<>
 			<Example number="01" title="Heading">
 				<Heading level={3} size="hero">
 					Buy a forecast. If it is wrong, get paid.
@@ -123,8 +131,8 @@ function TypographyScreen() {
 					))}
 				</div>
 			</Example>
-		</UiKitPage>
+		</>
 	);
 }
 
-export { TypographyScreen };
+export { TypographyExamples, TypographyScreen };

@@ -36,7 +36,7 @@ function Count() {
 	);
 }
 
-function NavigationExamples() {
+function NavigationExamples({ inline = false }: { inline?: boolean }) {
 	const [section, setSection] = useState("Market");
 	const [step, setStep] = useState(1);
 
@@ -45,6 +45,27 @@ function NavigationExamples() {
 		event.preventDefault();
 		setSection(name);
 	};
+
+	const bottomMenu = (
+		<BottomNavigation
+			aria-label={inline ? "Mobile sections" : "Sections"}
+			className={inline ? "static pb-0" : undefined}
+		>
+			{sections.map(({ name, short, icon }) => (
+				<NavItem
+					key={name}
+					variant="stacked"
+					href="#sections"
+					icon={<Icon name={icon} />}
+					current={section === name}
+					badge={name === "My deals" ? <Count /> : undefined}
+					onClick={open(name)}
+				>
+					{short}
+				</NavItem>
+			))}
+		</BottomNavigation>
+	);
 
 	return (
 		<>
@@ -65,12 +86,20 @@ function NavigationExamples() {
 						</NavItem>
 					))}
 				</nav>
-				<Text tone="muted" className="md:hidden">
-					On a phone the menu is at the bottom of the screen.
-				</Text>
-				<Text tone="muted" className="max-md:hidden">
-					Below 768 px the same sections move to the bottom of the screen.
-				</Text>
+				{inline ? (
+					<div className="-mx-5 max-w-[420px] sm:mx-0 [&>[data-slot=bottom-navigation]]:block [&>[data-slot=bottom-navigation]]:h-auto">
+						{bottomMenu}
+					</div>
+				) : (
+					<>
+						<Text tone="muted" className="md:hidden">
+							On a phone the menu is at the bottom of the screen.
+						</Text>
+						<Text tone="muted" className="max-md:hidden">
+							Below 768 px the same sections move to the bottom of the screen.
+						</Text>
+					</>
+				)}
 				<BackLink href="/prototype.html?s=g2" className="justify-self-start">
 					Market
 				</BackLink>
@@ -124,21 +153,7 @@ function NavigationExamples() {
 					))}
 				</Timeline>
 			</Example>
-			<BottomNavigation aria-label="Sections">
-				{sections.map(({ name, short, icon }) => (
-					<NavItem
-						key={name}
-						variant="stacked"
-						href="#sections"
-						icon={<Icon name={icon} />}
-						current={section === name}
-						badge={name === "My deals" ? <Count /> : undefined}
-						onClick={open(name)}
-					>
-						{short}
-					</NavItem>
-				))}
-			</BottomNavigation>
+			{!inline && bottomMenu}
 		</>
 	);
 }
