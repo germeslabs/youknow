@@ -40,7 +40,7 @@ Product code goes into `src/features/<slice>/` and `src/screens/`. See
 | `BASE_SEPOLIA_RPC_URL` | `https://sepolia.base.org` | Node of the blockchain. Must not contain a paid key |
 | `DEPLOY_CHECK` | none | Any value makes `GET /api/health` answer `"deployCheck": true`; shows that the server sees its variables |
 
-The API that stores or reads market data needs `DATA_STORE=sqlite`.
+With `in-memory` the API has an empty database of its own: it shows no rounds, because the worker writes them to the file.
 
 ## Commands
 
