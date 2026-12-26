@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Run with bash from the repository root. Use real commits to exercise deletions and missing history.
+set -euo pipefail
+script="$PWD/.github/scripts/check-paths.sh"
+repo=$(mktemp -d)
+trap 'rm -rf "$repo"' EXIT
+cd "$repo"
+git init -q
+git config user.name "CI"
+git config user.email "ci@example.invalid"
+git config commit.gpgsign false
+git commit -qm base --allow-empty
+
+check() {
+  local expected=$1 path name value
+  shift
+  for path in "$@"; do
+    mkdir -p "$(dirname "$path")"
+    echo change >> "$path"
+  done
+  if (( $# )); then
+    git add -A
+    git commit -qm change
+  fi
+  : > .git/outputs
+  GITHUB_OUTPUT="$repo/.git/outputs" bash "$script" > /dev/null
+  for name in changed contracts worker-chain site-image worker-image; do
+    value=false
+    if [[ " $expected " == *" $name "* ]]; then value=true; fi
+    echo "$name=$value"
+  done > .git/expected
+  if ! diff -u .git/expected .git/outputs; then
+    git log -1 --name-status --oneline
+    exit 1
+  fi
+}
+
+all="changed contracts worker-chain site-image worker-image"
+# The initial commit has no first parent. Keep the expected git error out of the CI log.
+check "$all" 2>.git/missing-parent.log
+check "" README.md docs/design/index.html .claude/example.sh LICENSE worker/README.md
+check "$all" .github/PULL_REQUEST_TEMPLATE.md
+check "$all" .github/workflows/check.yml
+check "changed" app/src/page.tsx docs/notes.md
+check "changed site-image" app/next.config.ts
+check "changed site-image" deploy/Dockerfile
+check "changed site-image" app/package.json
+check "changed worker-chain site-image worker-image" worker/package.json
+check "changed worker-chain site-image worker-image" package.json
+check "changed worker-chain site-image worker-image" pnpm-lock.yaml
+check "changed worker-chain" .nvmrc
+check "changed contracts worker-chain" .gitmodules
+check "changed contracts worker-chain" contracts/src/Market.sol
+check "changed contracts worker-chain worker-image" shared/scripts/abi.mjs
+check "changed contracts worker-chain worker-image" shared/src/abi/market.ts
+check "changed contracts worker-chain worker-image" shared/src/deployments.json
+check "changed worker-chain worker-image" shared/src/db/index.ts
+check "changed worker-chain worker-image" worker/src/main.ts
+git mv worker/src/main.ts docs/example.md
+git commit -qm rename
+check "changed worker-chain worker-image"
+check "changed worker-chain worker-image" $'worker/notes.md\nexample.ts'
+check "$all" contracts/src/Other.sol worker/src/other.ts deploy/compose.yaml

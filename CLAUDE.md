@@ -27,7 +27,7 @@ Remove a folder's `.gitkeep` when you add its first real file.
 - In a stack of pull requests, update the dependent branches before their review or merge, not after every commit to the
   branch below: each update starts the checks of every branch.
 - A pull request runs only the checks that its files can affect. When a check starts to depend on a new path, add the path
-  to the patterns in `.github/workflows/check.yml`.
+  to `.github/scripts/check-paths.sh` and cover it in `.github/scripts/test-check-paths.sh`.
 
 ## Rules
 
