@@ -14,6 +14,9 @@ need the old one.
 deployment adds a row with `chainId`, `market`, `abi` (its version), `deployBlock`, `usdc` and `priceSource`. While the list is empty, the worker
 reads nothing.
 
+`court-deployments.json` lists the deployed `CourtMarket` contracts. It is a separate file because the worker treats every row of
+`src/deployments.json` as a `YouKnowMarket`.
+
 Planned contents:
 
 - `feeds.json`, `rounds.json`, `sellers.json`: price feeds, round timing, test sellers

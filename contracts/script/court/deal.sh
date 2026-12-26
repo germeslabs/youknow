@@ -16,7 +16,7 @@ Usage: deal.sh <chiado|gnosis> <step> [arguments]
   answer <yes|no> [evidence /ipfs/CID]
   dispute [evidence /ipfs/CID]
   ruling <0|1|2>                                 Chiado: ruling of the practice court (refused, Yes, No)
-  verify                                         Gnosis: publish the source of the market in the explorer
+  verify                                         Gnosis: publish the source of the market on Sourcify
   court-step                                     Gnosis: make the next court step if the court is waiting
   claim [seller|buyer]                           pay both sides, or only one
   cancel                                         withdraw an unsold offer
@@ -232,7 +232,7 @@ case $step in
     echo "Constructor values: ${values[*]}"
     (cd "$contracts" && forge verify-contract "$MARKET" src/court/CourtMarket.sol:CourtMarket --chain 100 \
       --constructor-args "$(cast abi-encode "$types" "${values[@]}")" --watch \
-      --verifier blockscout --verifier-url https://gnosis.blockscout.com/api/)
+      --verifier sourcify)
     ;;
   court-step) send BUYER "courtStep()" ;;
   claim)

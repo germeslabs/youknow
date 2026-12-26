@@ -35,7 +35,7 @@ Five minutes after the offer, and within the next 15:
 
 The same steps with real money, without `practice` and `ruling`: the jurors decide. Every step shows what it does and asks before sending. `court-step` moves the case forward when the Kleros service does not.
 
-After `deploy`, publish the source code so that buyers and jurors can read it, and record the address in `shared/court-deployments.json`, never in `shared/deployments.json`:
+After `deploy`, publish the source code on Sourcify so that buyers and jurors can read it, and record the address in `shared/court-deployments.json`, never in `shared/src/deployments.json`:
 
 ```bash
 ./deal.sh gnosis verify

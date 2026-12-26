@@ -13,7 +13,7 @@ Smart contracts of the forecast market, built with [Foundry](https://book.getfou
 | `src/libraries/ForecastScore.sol` | Forecast score and the split of one copy's price |
 | `src/court/CourtMarket.sol` | Separate market for yes-or-no questions, with disputes in a Kleros court on Gnosis. Rules: [`docs/specs/court-market.md`](../docs/specs/court-market.md) |
 | `src/court/CourtCases.sol` | Opens Kleros cases and stores the rulings |
-| `script/court/` | Runs one court market deal step by step, see its [README](script/court/README.md) |
+| `script/court/` | Runs one court market deal step by step, see its [README](script/court/README.md). The first deal on mainnet: [Kleros case 1159](../docs/court-cases/1159/README.md) |
 | `test/` | Tests |
 | `lib/` | Dependencies, as git submodules |
 
