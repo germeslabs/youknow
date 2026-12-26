@@ -138,12 +138,24 @@ export function SignatureRequest({
 	);
 }
 
+/** What the person reads while the payment is on its way. None of them says how it ends. */
+const progressNotes = {
+	usual:
+		"Usually up to 20 seconds. You can close this window, it goes on by itself.",
+	late: "It takes longer than usual. You can close this window, it goes on by itself.",
+	unchecked:
+		"We can’t check it now. The payment may still go through, so don’t pay again.",
+};
+
 export function TransactionProgress({
 	phase,
 	completion,
+	delay,
 }: {
 	phase: "queued" | "sent";
 	completion: ReactNode;
+	/** `late`: longer than usual. `unchecked`: the last known phase, its state can't be read now. */
+	delay?: "late" | "unchecked";
 }) {
 	return (
 		<>
@@ -160,7 +172,7 @@ export function TransactionProgress({
 				<TimelineItem title={completion} />
 			</Timeline>
 			<p role="status" className="text-sm text-ink-soft">
-				You can close this window. Your payment is saved in this tab.
+				{progressNotes[delay ?? "usual"]}
 			</p>
 		</>
 	);

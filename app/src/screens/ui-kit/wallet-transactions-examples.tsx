@@ -60,6 +60,8 @@ const key = "ui-kit:meridian:14:payment";
 const scenarios = [
 	"Success",
 	"Pending",
+	"Slow payment",
+	"Status unavailable",
 	"Wrong network",
 	"Insufficient balance",
 	"Payments paused",
@@ -68,8 +70,27 @@ const scenarios = [
 ];
 const address = "0x000000000000000000000000000000000000dE00";
 
+/** Moves the focus into a new step, and the window back to its heading: a tall step would scroll it away. */
 function focusPanel(node: HTMLFieldSetElement | null) {
-	node?.focus();
+	if (!node) return;
+	node.focus({ preventScroll: true });
+	const dialog = node.closest('[role="dialog"]');
+	if (dialog) dialog.scrollTop = 0;
+}
+
+// The browser can refuse the storage, even to read it. The payment then lives only in the state of the page.
+function readSaved() {
+	try {
+		return sessionStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+function save(value: string | null) {
+	try {
+		if (value === null) sessionStorage.removeItem(key);
+		else sessionStorage.setItem(key, value);
+	} catch {}
 }
 
 export function PaymentDemo() {
@@ -80,25 +101,34 @@ export function PaymentDemo() {
 	const [cancelled, setCancelled] = useState(false);
 	const [ready, setReady] = useState(false);
 	const locked = useRef(false);
+	const waiting = step === "sign";
 	const pending = step === "queued" || step === "sent";
+	const delay =
+		scenario === "Slow payment"
+			? "late"
+			: scenario === "Status unavailable"
+				? "unchecked"
+				: undefined;
 	const settled = step === "done";
 	const name = wallets[wallet].name;
 	useEffect(() => {
-		const [phase, id] = sessionStorage.getItem(key)?.split(":") ?? [];
+		const [phase, id, saved] = readSaved()?.split(":") ?? [];
 		if (
 			(phase === "queued" || phase === "sent" || phase === "done") &&
 			(id === "metamask" || id === "coinbase" || id === "wc")
 		) {
 			setStep(phase);
 			setWallet(id);
-			if (phase !== "done") setScenario("Pending");
+			if (phase !== "done")
+				setScenario(saved && scenarios.includes(saved) ? saved : "Pending");
 			locked.current = true;
 		}
 		setReady(true);
 	}, []);
 
-	function record(phase: "queued" | "sent" | "done") {
-		sessionStorage.setItem(key, `${phase}:${wallet}`);
+	function record(phase: "queued" | "sent" | "done", mode = scenario) {
+		save(`${phase}:${wallet}:${mode}`);
+		setScenario(mode);
 		setStep(phase);
 	}
 	function confirm() {
@@ -115,15 +145,24 @@ export function PaymentDemo() {
 				setStep("failed");
 				break;
 			case "Pending":
+			case "Slow payment":
+			case "Status unavailable":
 				record("queued");
 				break;
 			default:
 				record("done");
 		}
 	}
+	function reject() {
+		if (locked.current) return;
+		setCancelled(true);
+		setStep("choose");
+		setOpen(false);
+	}
 	function changeOpen(next: boolean) {
-		if (!pending && !settled) {
-			setCancelled(!next && step === "sign");
+		setCancelled(false);
+		// Closing the window does not close the request in the wallet: it can still be confirmed there.
+		if (!waiting && !pending && !settled) {
 			setStep("choose");
 			locked.current = false;
 		}
@@ -147,7 +186,7 @@ export function PaymentDemo() {
 				Demo scenario
 				<NativeSelect
 					id="demo-scenario"
-					disabled={!ready || pending || settled}
+					disabled={!ready || waiting || pending || settled}
 					value={scenario}
 					onChange={(e) => setScenario(e.target.value)}
 				>
@@ -168,10 +207,23 @@ export function PaymentDemo() {
 					title="Payment cancelled. Nothing was charged."
 				/>
 			)}
+			{waiting && (
+				<TransactionStatus state="pending" title="Waiting for your wallet">
+					Confirm or reject the payment in {name}.
+				</TransactionStatus>
+			)}
 			{(pending || settled) && (
 				<TransactionStatus
 					state={pending ? "pending" : "success"}
-					title={pending ? "Payment pending" : "The copy is yours"}
+					title={
+						settled
+							? "The copy is yours"
+							: delay === "late"
+								? "Payment pending, longer than usual"
+								: delay === "unchecked"
+									? "We can’t check it now"
+									: "Payment pending"
+					}
 				>
 					{name} · {step}
 				</TransactionStatus>
@@ -179,11 +231,13 @@ export function PaymentDemo() {
 			<Dialog open={open} onOpenChange={changeOpen}>
 				<DialogTrigger asChild>
 					<Button disabled={!ready}>
-						{pending
-							? "View payment"
-							: settled
-								? "View receipt"
-								: "Buy forecast"}
+						{waiting
+							? "Back to payment"
+							: pending
+								? "View payment"
+								: settled
+									? "View receipt"
+									: "Buy forecast"}
 					</Button>
 				</DialogTrigger>
 				<DialogContent
@@ -309,14 +363,13 @@ export function PaymentDemo() {
 									>
 										Confirm
 									</Button>
-									<DialogClose asChild>
-										<Button
-											variant="secondary"
-											className="border-[#8a6fc9] px-2 text-inherit"
-										>
-											Reject
-										</Button>
-									</DialogClose>
+									<Button
+										variant="secondary"
+										className="border-[#8a6fc9] px-2 text-inherit"
+										onClick={reject}
+									>
+										Reject
+									</Button>
 								</div>
 							</>
 						)}
@@ -325,11 +378,20 @@ export function PaymentDemo() {
 								<TransactionProgress
 									phase={step}
 									completion="The copy is yours"
+									delay={delay}
 								/>
 								<Button
-									onClick={() => record(step === "queued" ? "sent" : "done")}
+									onClick={() =>
+										delay === "unchecked"
+											? record(step, "Pending")
+											: record(step === "queued" ? "sent" : "done")
+									}
 								>
-									{step === "queued" ? "Simulate sending" : "Simulate success"}
+									{delay === "unchecked"
+										? "Simulate a working check"
+										: step === "queued"
+											? "Simulate sending"
+											: "Simulate success"}
 								</Button>
 							</>
 						)}
@@ -393,7 +455,7 @@ export function PaymentDemo() {
 				<Button
 					variant="secondary"
 					onClick={() => {
-						sessionStorage.removeItem(key);
+						save(null);
 						locked.current = false;
 						setStep("choose");
 					}}
