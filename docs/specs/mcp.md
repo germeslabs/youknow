@@ -179,8 +179,10 @@ so a stranger could otherwise find somebody's forecast by trying values.
    shown as an empty list or "nothing to claim".
 3. The tool wrapper must do this itself. In a test on 26 December, `mcp-handler` 2.6.0 sent the text of a thrown error to
    the client, which could contain a salt or an address of the node.
-4. If the node does not answer, the code is `chain.unavailable`, not "not found".
-5. If payments are paused, both first calls say so before the agent signs anything.
+4. An argument that is missing, wrong or unknown is refused before the tool runs. The MCP library writes that message, so it
+   has `isError: true` and plain text without a code.
+5. If the node does not answer, the code is `chain.unavailable`, not "not found".
+6. If payments are paused, both first calls say so before the agent signs anything.
 
 ## 7. Security
 
