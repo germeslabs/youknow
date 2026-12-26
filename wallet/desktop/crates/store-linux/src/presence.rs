@@ -5,7 +5,7 @@ use nix::time::{ClockId, clock_gettime};
 use thiserror::Error;
 use zbus::{Connection, Proxy, Variant};
 
-use crate::host::{Host, check_session};
+use crate::host::{Host, checked_desktop};
 
 /// `polkit/markets.youknow.wallet.policy` defines it.
 const ACTION: &str = "markets.youknow.wallet.verify-owner";
@@ -72,7 +72,7 @@ impl Host {
     async fn ask(&self) -> Result<(), PresenceError> {
         let unavailable = |_| PresenceError::Unavailable;
         let bus = self.connect().await.map_err(unavailable)?;
-        check_session(&bus)
+        let desktop = checked_desktop(&bus)
             .await
             .map_err(|_| PresenceError::Unavailable)?;
         // Without a prompt the answer has to be "ask the owner". A yes here comes from a rule of the administrator or from
@@ -87,10 +87,14 @@ impl Host {
             // Nobody can show the prompt.
             Answer::HasToAsk => return Err(PresenceError::Unavailable),
         }
-        // The owner may have locked the screen after the answer.
-        check_session(&bus)
+        // A new desktop may also be unlocked. The prompt belongs to the original one.
+        let current = checked_desktop(&bus)
             .await
-            .map_err(|_| PresenceError::Unavailable)
+            .map_err(|_| PresenceError::Unavailable)?;
+        if current != desktop {
+            return Err(PresenceError::Unavailable);
+        }
+        Ok(())
     }
 }
 

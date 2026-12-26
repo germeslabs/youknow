@@ -66,7 +66,8 @@ erase, so the owner has to set a password again or delete the items in "Password
   session, so the usual answer is `Unknown`. It can refuse a peer but never prove one.
 - `verify_owner` opens the password prompt of polkit. The action asks for the owner's own password every time. A yes without a
   prompt, from a rule of the administrator or an earlier answer, does not count. The result belongs to one request and one
-  generation, is good for 30 seconds and is gone after one use. A lock of the screen during the prompt voids it.
+  generation, is good for 30 seconds and is gone after one use. When the prompt ends, the same desktop session must still
+  be in front and unlocked. A different session cannot finish the prompt even if it is unlocked.
 
 The prompt cannot show a price or a seller, because polkit accepts such details only from the administrator. The window has to
 show them, and W12 has to bind the exact request. The Linux package installs `polkit/markets.youknow.wallet.policy` into
