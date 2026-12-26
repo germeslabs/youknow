@@ -180,6 +180,22 @@ it("ties a figure to its name", () => {
 	expect(screen.getByRole("definition").textContent).toBe("15 of 22");
 });
 
+it("keeps the name, the value and the unit of a compact figure together", () => {
+	render(
+		<StatGroup layout="pairs">
+			<Stat size="compact" label="Paid" value={0} unit="USDC" />
+			<Stat size="compact" label="Average" value="−0.011" tone="bad" />
+		</StatGroup>,
+	);
+	expect(screen.getAllByRole("term").map((node) => node.textContent)).toEqual([
+		"Paid",
+		"Average",
+	]);
+	expect(
+		screen.getAllByRole("definition").map((node) => node.textContent),
+	).toEqual(["0 USDC", "−0.011"]);
+});
+
 it("shows a zero in a list row", () => {
 	render(
 		<List>
