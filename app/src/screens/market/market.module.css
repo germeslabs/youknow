@@ -1,0 +1,889 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the selectors go from the page to its parts, and each part is styled once. */
+/* The live pages: one column, thin lines and one kind of chart. The colours are those of the start page. */
+.root {
+	--rule: rgb(23 23 74 / 0.09);
+	--hatch: repeating-linear-gradient(
+		135deg,
+		rgb(0 0 0 / 0.6) 0 1px,
+		transparent 1px 5.6px
+	);
+	--blend: linear-gradient(90deg, #2b34b5, #c8607a);
+	min-height: 100dvh;
+	background: var(--color-ground, #f4f7f6);
+	color: #17174a;
+	font-family: var(--schibsted-grotesk), system-ui, sans-serif;
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+}
+.width {
+	width: min(1200px, 100% - 80px);
+	margin-inline: auto;
+}
+.root b,
+.root strong,
+.owner b {
+	font-weight: 600;
+}
+.root small {
+	font-size: 14px;
+}
+.muted {
+	color: #4f5370;
+}
+.note {
+	color: #4f5370;
+	font-size: 14px;
+}
+.root .good,
+.good {
+	color: #0b6a55;
+}
+.bad {
+	color: #b5331a;
+}
+.root a:focus-visible,
+.root button:focus-visible,
+.chart:focus-visible {
+	outline: 2px solid #2b34b5;
+	outline-offset: 3px;
+	border-radius: 6px;
+}
+
+/* Header */
+.header {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	background: #9cd9c3;
+}
+.headerRow {
+	display: flex;
+	align-items: center;
+	gap: 36px;
+	height: 72px;
+}
+.logo {
+	padding: 6px 0;
+}
+.header nav {
+	display: flex;
+	gap: 28px;
+	margin-right: auto;
+}
+.header nav a {
+	display: grid;
+	align-items: center;
+	height: 44px;
+}
+.header nav a:hover span,
+.header nav [aria-current] span {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 8px;
+}
+.header nav [aria-current] {
+	font-weight: 600;
+}
+.stale {
+	padding: 10px 40px;
+	background: #f8d9ae;
+	text-align: center;
+	font-size: 14px;
+}
+
+/* The green top. It overlaps the header by a pixel: at a fractional scale the page would show through. */
+.hero {
+	margin-top: -1px;
+	padding: 31px 0 40px;
+	background: #9cd9c3;
+}
+.intro {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 20px 48px;
+	align-items: end;
+	margin-bottom: 34px;
+}
+.intro .title {
+	font-size: clamp(31px, 4.2vw, 54px);
+	line-height: 1.08;
+	letter-spacing: -0.028em;
+	text-wrap: balance;
+}
+.intro p {
+	margin-top: 12px;
+	font-size: 17px;
+}
+.action {
+	display: grid;
+	gap: 8px;
+	justify-items: end;
+}
+.action small,
+.caption {
+	color: #26304f;
+}
+.caption {
+	max-width: 90ch;
+	margin-top: 20px;
+	font-size: 14px;
+}
+.sheet {
+	padding: 30px 32px;
+	border-radius: 12px;
+	background: #ddf3ea;
+	filter: drop-shadow(0 6px 16px rgb(10 14 50 / 0.07));
+}
+.sheetTop {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 20px 32px;
+}
+.big {
+	display: block;
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 58px;
+	line-height: 1;
+	letter-spacing: -0.035em;
+	font-variant-numeric: lining-nums tabular-nums;
+	white-space: nowrap;
+}
+.root .big,
+.record .big {
+	font-weight: 500;
+}
+.big + p {
+	margin-top: 4px;
+}
+.coins {
+	display: flex;
+	gap: 8px;
+}
+.coins button {
+	min-width: 122px;
+	padding: 10px 14px;
+	border-radius: 6px;
+	text-align: left;
+	font-weight: 600;
+	cursor: pointer;
+}
+.coins button:hover {
+	background: rgb(23 23 74 / 0.04);
+}
+.coins button[aria-pressed="true"] {
+	background: rgb(23 23 74 / 0.08);
+}
+.coins b {
+	display: block;
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 21px;
+	line-height: 1.35;
+	letter-spacing: -0.02em;
+	white-space: nowrap;
+}
+.root .coins b {
+	font-weight: 500;
+}
+.axis {
+	display: flex;
+	justify-content: space-between;
+	padding: 8px 104px 0 0;
+	color: #26304f;
+	font-size: 14px;
+}
+.axisNarrow {
+	padding-right: 44px;
+}
+.facts {
+	display: flex;
+	gap: 16px 56px;
+	margin-top: 24px;
+}
+.facts dt {
+	color: #26304f;
+	font-size: 14px;
+}
+.facts dd {
+	font-size: 18px;
+	font-weight: 600;
+}
+
+/* Charts */
+.chart {
+	position: relative;
+	border-radius: 6px;
+	cursor: crosshair;
+	touch-action: pan-y;
+	user-select: none;
+}
+.chart canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	animation: reveal 1.1s cubic-bezier(0.4, 0.1, 0.3, 1) both;
+}
+.priceChart {
+	height: 280px;
+	margin-top: 8px;
+}
+.resultChart {
+	height: 280px;
+	margin-top: 14px;
+}
+.recordChart {
+	height: 170px;
+	margin: 4px 0 8px;
+}
+.cross {
+	position: absolute;
+	inset: 38px auto 0;
+	border-left: 1px solid rgb(23 23 74 / 0.4);
+	pointer-events: none;
+}
+.spot {
+	position: absolute;
+	width: 11px;
+	height: 11px;
+	margin: -5.5px 0 0 -5.5px;
+	border: 2.5px solid #2b34b5;
+	border-radius: 50%;
+	background: white;
+	pointer-events: none;
+}
+.tip {
+	position: absolute;
+	top: 0;
+	padding: 6px 12px;
+	border-radius: 6px;
+	background: white;
+	box-shadow: 0 2px 10px rgb(10 14 50 / 0.12);
+	font-size: 14px;
+	line-height: 1.45;
+	white-space: nowrap;
+	pointer-events: none;
+}
+.tip b {
+	font-weight: 600;
+}
+@keyframes reveal {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0);
+	}
+}
+
+/* The last deal */
+.last {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 46px;
+	margin-top: 24px;
+	padding-top: 16px;
+	border-top: 1px solid rgb(23 23 74 / 0.25);
+}
+.last i {
+	flex: none;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: #0b6a55;
+}
+.arrives > * {
+	animation: arrive 0.7s ease-out;
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+/* The white part of a page */
+.page {
+	display: grid;
+	gap: 44px;
+	padding-block: 44px 72px;
+}
+.page > *,
+.section > * {
+	min-width: 0;
+}
+.section {
+	display: grid;
+	gap: 18px;
+}
+.sectionHead {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 6px 28px;
+}
+.list {
+	border-top: 1.5px solid #17174a;
+}
+.list li {
+	border-bottom: 1px solid #d3dbd9;
+}
+.row {
+	display: grid;
+	grid-template-columns:
+		44px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr)
+		16px;
+	gap: 16px;
+	align-items: center;
+	min-height: 70px;
+	padding: 10px 0;
+}
+.rowShort {
+	grid-template-columns:
+		44px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.9fr)
+		16px;
+}
+.row:hover {
+	background: linear-gradient(
+		90deg,
+		transparent,
+		rgb(23 23 74 / 0.06) 8% 92%,
+		transparent
+	);
+}
+.row > span:not(.mark, .go) {
+	display: grid;
+}
+.row small,
+.bars small,
+.tiles small {
+	color: #4f5370;
+}
+.right {
+	text-align: right;
+}
+.go {
+	color: #4f5370;
+	font-size: 20px;
+}
+.mark {
+	position: relative;
+	display: block;
+	flex: none;
+	width: 44px;
+	height: 44px;
+}
+
+/* Extra of the last rounds */
+.columns {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 14px;
+	align-items: end;
+	margin-bottom: 30px;
+	border-bottom: 1.5px solid #17174a;
+}
+.columns button {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	height: 220px;
+	color: #4f5370;
+	text-align: center;
+	cursor: pointer;
+}
+.columns b {
+	margin-bottom: 6px;
+	font-size: 15px;
+}
+.root .columns b {
+	font-weight: 500;
+}
+.columns span {
+	--shade: 0.5;
+	background-image: var(--blend);
+	mask:
+		linear-gradient(black, black) top / 100% 2.25px no-repeat,
+		repeating-linear-gradient(
+			135deg,
+			rgb(0 0 0 / var(--shade)) 0 1px,
+			transparent 1px 5.6px
+		);
+}
+.columns small {
+	position: absolute;
+	inset: calc(100% + 7px) 0 auto;
+	white-space: nowrap;
+}
+.columns button:hover b,
+.columns button:hover small {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.columns button[aria-pressed="true"] {
+	color: #17174a;
+}
+.columns button[aria-pressed="true"] span {
+	--shade: 1;
+}
+.columns button[aria-pressed="true"] b,
+.columns button[aria-pressed="true"] small {
+	font-weight: 600;
+}
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+.tiles a {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 14px;
+	border: 1px solid #d3dbd9;
+	border-radius: 8px;
+	background: white;
+}
+.tiles a:hover {
+	border-color: #17174a;
+}
+.tiles a > span:not(.mark) {
+	display: grid;
+}
+
+/* How often each seller paid extra */
+.bars a {
+	display: grid;
+	grid-template-columns: 36px minmax(118px, 190px) minmax(0, 1fr) 74px;
+	gap: 14px;
+	align-items: center;
+	padding: 9px 0;
+	border-top: 1px solid #d3dbd9;
+}
+.bars a:hover {
+	background: rgb(23 23 74 / 0.05);
+}
+.bars .mark {
+	width: 36px;
+	height: 36px;
+}
+.bars a > span:nth-child(2) {
+	display: grid;
+}
+.bars a > b {
+	text-align: right;
+}
+.bars b {
+	font-weight: 600;
+}
+.bars small {
+	font-size: 14px;
+}
+.track {
+	height: 18px;
+	border-left: 1.5px solid rgb(23 23 74 / 0.3);
+}
+.track i {
+	--blend: linear-gradient(90deg, #2b34b5, #c8607a);
+	display: block;
+	height: 18px;
+	background: var(--blend);
+}
+.track i,
+.race i {
+	mask:
+		linear-gradient(black, black) right / 2.25px 100% no-repeat,
+		repeating-linear-gradient(
+			135deg,
+			rgb(0 0 0 / 0.6) 0 1px,
+			transparent 1px 5.6px
+		);
+}
+
+/* Sellers against a coin flip */
+.ranking {
+	padding: 28px 30px 24px;
+}
+.ranking > p {
+	display: flex;
+	justify-content: center;
+	margin: 0 116px 8px 244px;
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 17px;
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+}
+.ranking a {
+	display: grid;
+	grid-template-columns: 36px 172px minmax(0, 1fr) 66px 14px;
+	gap: 18px;
+	align-items: center;
+	min-height: 54px;
+	border-radius: 6px;
+}
+.ranking a:hover {
+	background: rgb(23 23 74 / 0.06);
+}
+.ranking .mark {
+	width: 36px;
+	height: 36px;
+}
+.ranking a > b {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ranking strong {
+	color: #4f5370;
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 24px;
+	line-height: 1;
+	text-align: right;
+}
+.root .ranking strong {
+	font-weight: 500;
+}
+.root .ranking strong.winner {
+	color: #17174a;
+	font-weight: 600;
+}
+.race {
+	position: relative;
+	align-self: stretch;
+	display: flex;
+	align-items: center;
+}
+/* The rows touch each other, so their pieces make one dotted line. */
+.race::after {
+	content: "";
+	position: absolute;
+	inset: 0 auto 0 50%;
+	border-left: 1.5px dotted #17174a;
+}
+.race i {
+	height: 30px;
+	background: #7f86a8;
+}
+.race .winner {
+	background: linear-gradient(90deg, #2b34b5, #c8607a) no-repeat #c8607a;
+}
+
+.closing {
+	background: #9cd9c3;
+}
+.closingRow {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 22px 40px;
+	padding: 44px 0 36px;
+}
+.closing p {
+	margin-top: 8px;
+}
+
+/* Cards. The window is outside of the page, so nothing here depends on `root`. */
+.stack {
+	display: grid;
+	gap: 8px;
+}
+.stack > *,
+.record > * {
+	min-width: 0;
+}
+.stack b {
+	font-weight: 600;
+}
+.owner {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.record {
+	padding: 22px 0 18px;
+	border-radius: 12px;
+	background: #ddf3ea;
+}
+.recordTop {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 0 20px;
+}
+.recordTop .big {
+	font-size: 42px;
+}
+.recordTop p {
+	margin: 0;
+}
+.recordTop p b {
+	display: block;
+}
+.recordAxis {
+	display: flex;
+	justify-content: space-between;
+	padding: 0 20px;
+	color: #26304f;
+	font-size: 14px;
+}
+.cardFacts {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 14px;
+	padding: 14px 0;
+	border-block: 1px solid #d3dbd9;
+}
+.cardFacts dt {
+	color: #4f5370;
+	font-size: 14px;
+}
+.cardFacts dd {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 25px;
+	font-weight: 500;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
+}
+.panel {
+	display: grid;
+	gap: 2px;
+	padding: 22px 20px;
+	border: 1px solid #d3dbd9;
+	border-radius: 12px;
+	background: #f4f7f6;
+}
+.panel b {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 25px;
+	font-weight: 500;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+}
+.panel span {
+	color: #4f5370;
+}
+.panelPaid {
+	border-color: transparent;
+	background: #ddf3ea;
+}
+.calls {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 8px;
+}
+.calls li {
+	display: grid;
+	gap: 2px;
+	padding: 12px 14px;
+	border-radius: 8px;
+	background: #eceef3;
+	font-size: 14px;
+}
+.calls .rightCall {
+	background: #ddf3ea;
+}
+.calls b {
+	font-family: var(--besley), Rockwell, Georgia, serif;
+	font-size: 21px;
+	font-weight: 500;
+	line-height: 1.2;
+}
+.calls small {
+	font-size: 14px;
+	font-weight: 600;
+}
+.purchases li {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	gap: 14px;
+	padding: 9px 0;
+	border-top: 1px solid #d3dbd9;
+}
+
+@media (max-width: 767px) {
+	.width {
+		width: calc(100% - 40px);
+	}
+	.root {
+		padding-bottom: calc(57px + env(safe-area-inset-bottom));
+	}
+	.headerRow {
+		justify-content: space-between;
+		gap: 12px;
+		height: 60px;
+	}
+	/* The sections are at the bottom, under the thumb. */
+	.header nav {
+		position: fixed;
+		inset: auto 0 0;
+		z-index: 20;
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0;
+		padding-bottom: env(safe-area-inset-bottom);
+		border-top: 1px solid #d3dbd9;
+		background: white;
+	}
+	.header nav a {
+		height: 56px;
+		text-align: center;
+	}
+	.stale {
+		padding-inline: 20px;
+	}
+	.hero {
+		padding: 19px 0 26px;
+	}
+	.intro {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 18px;
+		margin-bottom: 24px;
+	}
+	.intro p {
+		margin-top: 8px;
+		font-size: 16px;
+	}
+	.action {
+		justify-items: stretch;
+	}
+	.action a {
+		min-height: 48px;
+	}
+	.action small {
+		text-align: center;
+	}
+	.sheet {
+		padding: 20px 16px;
+	}
+	.sheetTop {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 14px;
+	}
+	.big {
+		font-size: 46px;
+	}
+	.coins {
+		gap: 6px;
+	}
+	.coins button {
+		flex: 1;
+		min-width: 0;
+		padding: 8px 9px;
+	}
+	.coins b {
+		font-size: 17px;
+	}
+	.priceChart {
+		height: 220px;
+	}
+	.resultChart {
+		height: 230px;
+	}
+	.axis {
+		padding-right: 90px;
+		font-size: 13px;
+	}
+	.axisNarrow {
+		padding-right: 38px;
+	}
+	.facts {
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 18px;
+	}
+	.facts dt {
+		font-size: 13px;
+	}
+	.facts dd {
+		font-size: 16px;
+	}
+	.factsFour {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+	.page {
+		gap: 34px;
+		padding-block: 30px 48px;
+	}
+	.row,
+	.rowShort {
+		grid-template-columns: 40px minmax(0, 1fr) auto;
+		gap: 12px;
+		min-height: 74px;
+	}
+	.mark {
+		width: 40px;
+		height: 40px;
+	}
+	.columns {
+		gap: 8px;
+	}
+	.columns b {
+		font-size: 13px;
+	}
+	.tiles {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+	.bars a {
+		grid-template-columns: 32px minmax(112px, 1.3fr) minmax(0, 1fr) 62px;
+		gap: 10px;
+	}
+	.bars .mark {
+		width: 32px;
+		height: 32px;
+	}
+	.ranking {
+		padding: 22px 14px 18px;
+	}
+	.ranking > p {
+		margin: 0 56px 4px 148px;
+		font-size: 15px;
+	}
+	.ranking a {
+		grid-template-columns: 28px 104px minmax(0, 1fr) 48px;
+		gap: 8px;
+		min-height: 50px;
+	}
+	.ranking a > b {
+		font-size: 14px;
+	}
+	.ranking .mark {
+		width: 28px;
+		height: 28px;
+	}
+	.ranking strong {
+		font-size: 19px;
+	}
+	.race i {
+		height: 24px;
+	}
+	.closingRow {
+		padding: 32px 0 26px;
+	}
+	.closingRow a {
+		width: 100%;
+	}
+	.cardFacts dd,
+	.panel b {
+		font-size: 21px;
+	}
+	.calls li {
+		padding: 10px;
+	}
+	.calls b {
+		font-size: 18px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.chart canvas,
+	.arrives > * {
+		animation: none;
+	}
+}

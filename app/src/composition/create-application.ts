@@ -32,6 +32,8 @@ import {
 	submitOrder,
 } from "#/features/payments/usecases/prepare-order";
 import { quoteOrder } from "#/features/payments/usecases/quote-order";
+import { createBinancePrices } from "#/features/prices/adapters/binance";
+import { createPriceReader } from "#/features/prices/usecases/read-round-prices";
 import { createBlockTime } from "#/features/rounds/adapters/block-time";
 import { createSqliteClaimStore } from "#/features/rounds/adapters/sqlite-claim-store";
 import { createSqliteHistoryStore } from "#/features/rounds/adapters/sqlite-history-store";
@@ -44,6 +46,7 @@ import {
 	listTrades,
 	readAccount,
 } from "#/features/rounds/usecases/read-history";
+import { createMarketReader } from "#/features/rounds/usecases/read-market";
 import {
 	completeUpTo,
 	listRounds,
@@ -128,6 +131,18 @@ export function createApplication(deps: ApplicationDeps) {
 			readAccount(rounds, address, cursor),
 		/** Numbers of all markets together. */
 		readStats: createStatsReader(rounds, clock),
+		/** The rounds, forecasts and purchases that the pages of the site show. */
+		readMarket: createMarketReader(rounds, clock),
+		/** The prices of the coins during a round, for the chart of the first screen. */
+		readRoundPrices: createPriceReader({
+			loadRound: async (id) => {
+				const { assets, start, end } = await readRound(rounds, id);
+				const symbols = assets.flatMap(({ symbol }) => symbol ?? []);
+				return { symbols, start, end };
+			},
+			loadPrices: createBinancePrices(),
+			clock,
+		}),
 		/** Refunds and payouts of an account. */
 		listClaims: (account: `0x${string}`, cursor?: Position) =>
 			listClaims(rounds, account, cursor),

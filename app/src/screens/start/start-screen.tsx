@@ -78,22 +78,44 @@ export function StartScreen({
 					</ConnectAgent>
 				}
 			/>
-			<div className="bg-field">
-				<div className={cn(pageWidth, "pt-[18px] pb-10 md:pt-[26px] md:pb-16")}>
-					<div className="mb-7 grid gap-4 md:mb-9 md:grid-cols-[7.7fr_4.3fr] md:items-end md:gap-10">
-						<Heading level={1} size="headline">
-							When a forecast is wrong, the seller pays
-						</Heading>
-						<div className="grid gap-5 justify-items-start">
-							<Text size="lead">
-								Your AI agent can buy or sell forecasts for BTC, ETH and SOL
-								using test USDC.
-							</Text>
-							{connect}
-						</div>
-					</div>
+
+			{/* Green blocks overlap by a pixel: at a fractional screen scale the page would show through between them. */}
+			<div className="-mt-px bg-field pt-[19px] md:pb-[68px] md:pt-[27px] lg:pb-0">
+				<div
+					className={cn(
+						pageWidth,
+						"grid gap-4 md:grid-cols-[7.7fr_4.3fr] md:items-end md:gap-10",
+					)}
+				>
+					<Heading level={1} size="headline">
+						When a forecast is wrong, the seller pays
+					</Heading>
+					{/* The buttons below move up into the space under this block, from 1024 pixels under the text. */}
+					<p className="md:text-[17px] lg:pb-[68px]">
+						Your AI agent can buy or sell forecasts for BTC, ETH and SOL using
+						test USDC.
+					</p>
+				</div>
+			</div>
+			{/* A child of the whole page, so from 768 pixels the buttons stick to the header until the end of it. */}
+			<div className="-mt-px bg-field pt-[21px] md:pointer-events-none md:sticky md:top-3 md:z-30 md:-mt-12 md:h-12 md:bg-transparent md:pt-0">
+				<div
+					className={cn(
+						pageWidth,
+						"flex flex-col gap-2.5 md:flex-row-reverse md:*:pointer-events-auto",
+					)}
+				>
+					{connect}
+					<Button asChild variant="outline" className="bg-field">
+						<a href="/deals">See live deals</a>
+					</Button>
+				</div>
+			</div>
+			<div className="-mt-px bg-field">
+				<div className={cn(pageWidth, "pt-[29px] pb-10 md:pt-[37px] md:pb-16")}>
 					<ExampleNote />
-					<Text size="detail" className="mt-4 md:text-right">
+<Text size="detail" className="mt-4 md:text-right">
+
 						If all three calls are wrong, the buyer gets {example.back} USDC
 						back.
 					</Text>

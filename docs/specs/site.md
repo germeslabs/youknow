@@ -65,12 +65,12 @@ shorter ones of its own, such as `/app` and `/agents`.
 | `/buyer/{address}` | All deals of a buyer | `g12` |
 | `/connect` | Deals with the window "Connect an agent" open, for a link in a chat | `a1` |
 
-**The landing.** Its only action is a button "Connect your agent". It opens a window with the agents to choose from and the
+**The landing.** Its main action is a button "Connect your agent". It opens a window with the agents to choose from and the
 text that connects each of them: a command, a setting or the address of [the MCP server](mcp.md). The window has no other
-steps and asks for nothing. The header repeats the button only while no other one is on the screen. The page shows one
+steps and asks for nothing. "See live deals" beside it leads to `/deals`. When the page scrolls, both stay in the header. A
+phone has room there only for "Connect your agent", which shows while no other one is on the screen. The page shows one
 invented forecast, and its amounts are counted with the function that scores like the contract. A slider sets how sure its
 seller is, from 51 to 80%, and shows what the seller earns when all three calls are right and pays when all three are wrong.
-It links to no page that does not exist yet.
 
 **Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
 `/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The
