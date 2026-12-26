@@ -2,7 +2,7 @@ import type { Result } from "../public/errors";
 import type { Reference } from "../public/values";
 import type { PurchaseSnapshot } from "./chain-reader";
 import type { Deadlines } from "./deadlines";
-import type { Quote } from "./market";
+import type { Listing, Quote } from "./market";
 import type { PolicyScope } from "./policy-verifier";
 import type { Profile } from "./profile";
 
@@ -37,6 +37,8 @@ export type OrderQuestion = {
   request: { entry: Reference; maxPrice: bigint };
   profile: Profile & { address: Hex };
   quote: Quote;
+  /** Of the same moment as the quote. `not_for_sale` when the market cannot deliver the forecast. */
+  listing: Listing;
   policy: PolicyScope;
   chain: PurchaseSnapshot;
 };

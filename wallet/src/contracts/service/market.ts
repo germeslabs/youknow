@@ -15,6 +15,15 @@ export type Quote = {
   typedData: unknown;
 };
 
+/** The row of the entry in `get_round`, NOT checked. Only the market knows whether it can deliver the forecast. */
+export type Listing = {
+  round: string;
+  entry: string;
+  seller: string;
+  commitHash: string;
+  envelopeReady: boolean;
+};
+
 export type PaymentReport = {
   state: "queued" | "sent" | "done" | "failed";
   entry: string | undefined;
@@ -32,10 +41,15 @@ export type UncheckedForecast = {
 };
 
 /**
- * The calls of the market that only the desktop service may make. The address is fixed, redirects are refused, and no
+ * The calls of the market that only the wallet service may make. The address is fixed, redirects are refused, and no
  * request holds anything of Coinbase.
  */
 export type MarketService = {
+  /** Goes through the pages of `get_round` until it finds the entry. `not_found` when it is not there. */
+  readListing: (
+    request: { entry: Reference; round: Reference },
+    signal: AbortSignal,
+  ) => Promise<Result<Listing>>;
   prepareBuy: (
     request: { entry: Reference; buyer: Hex },
     signal: AbortSignal,
