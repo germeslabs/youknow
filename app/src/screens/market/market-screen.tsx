@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { MarketSnapshot } from "#/features/rounds";
+import { BottomNavigation } from "@/components/ui/bottom-navigation";
 import { Logo } from "@/components/ui/logo";
+import { NavItem } from "@/components/ui/nav-item";
 import { cn } from "@/lib/utils";
 import { Buyers } from "./buyers";
 import { Deals } from "./deals";
@@ -44,6 +46,17 @@ export function MarketScreen({
 	useEffect(() => {
 		document.title = `${name} · youknow`;
 	}, [name]);
+	const links = (variant: "inline" | "compact") =>
+		tabs.map((one) => (
+			<NavItem
+				key={one}
+				variant={variant}
+				current={one === tab}
+				{...navigation.linkTo({ tab: one })}
+			>
+				{pages[one].name}
+			</NavItem>
+		));
 	return (
 		<PageContext value={page}>
 			<div data-layout="standalone" className={styles.root}>
@@ -56,16 +69,8 @@ export function MarketScreen({
 								className="h-6 w-[108px] md:h-7 md:w-32"
 							/>
 						</a>
-						<nav aria-label="Sections">
-							{tabs.map((one) => (
-								<a
-									key={one}
-									aria-current={one === tab ? "page" : undefined}
-									{...navigation.linkTo({ tab: one })}
-								>
-									<span>{pages[one].name}</span>
-								</a>
-							))}
+						<nav aria-label="Sections" className="flex gap-7 max-md:hidden">
+							{links("inline")}
 						</nav>
 						<HeaderAction key={tab} />
 					</div>
@@ -77,6 +82,10 @@ export function MarketScreen({
 					</p>
 				)}
 				<Page />
+				{/* The same sections under the thumb. CSS shows one of the two menus at a time. */}
+				<BottomNavigation aria-label="Sections" size="compact">
+					{links("compact")}
+				</BottomNavigation>
 				<CardWindow mcpAddress={mcpAddress} />
 			</div>
 		</PageContext>
@@ -109,7 +118,7 @@ function HeaderAction() {
 			size="sm"
 			isMain={false}
 			className={cn(
-				"transition-[opacity,visibility]",
+				"ml-auto transition-[opacity,visibility]",
 				inSight && "invisible opacity-0",
 			)}
 		/>
