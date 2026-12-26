@@ -1,4 +1,5 @@
 import { isAppError, notFound, validation } from "#/core/errors/app-error";
+import { toClaimCall } from "#/features/mcp/adapters/claim-call";
 import type { McpMarket, OrderToSign } from "#/features/mcp/domain/market";
 import { describeDelay } from "#/features/mcp/domain/round";
 import { isSameForecast, isTooLate } from "#/features/payments/domain/order";
@@ -44,6 +45,17 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				!isTooLate("buy", BigInt(page.now), BigInt(page.start)) &&
 				application.canSendPayments();
 			return { ...page, isBuyable };
+		},
+		listClaims: async (account, cursor) => {
+			const application = getApplication();
+			const page = await application.listClaims(account, cursor);
+			const items = page.items.map((claim) => {
+				if (!claim.ready) return claim;
+				const deployment = application.findMarket(claim.chainId, claim.market);
+				if (!deployment) throw new Error("A claim of an unknown market");
+				return { ...claim, call: toClaimCall(deployment, claim, account) };
+			});
+			return { ...page, items, now: Number(await application.loadNow()) };
 		},
 		describePurchase: ({ chainId, market, id }, buyer) =>
 			getApplication().describePurchase({

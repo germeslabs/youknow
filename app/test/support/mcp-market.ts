@@ -16,6 +16,7 @@ import {
 	encodeFunctionResult,
 	erc20Abi,
 	type Hex,
+	multicall3Abi,
 	numberToHex,
 	parseAbi,
 	zeroHash,
@@ -78,6 +79,10 @@ export async function startMarket() {
 		buyers: new Set<string>(),
 		entryOf: new Map<string, bigint>(),
 		balance: 10_000_000n,
+		/** What the contract would pay for any claim now. */
+		claimable: [false, 0n] as [boolean, bigint],
+		/** Whether the contract has already paid every claim. */
+		isPaid: false,
 		price: 1_000_000n,
 		isSilent: false,
 		/** Only the server that reads the market is down. */
@@ -111,7 +116,7 @@ export async function startMarket() {
 					seller: (owner?.[0] as Hex | undefined) ?? sold.seller,
 					roundId: 1n,
 					status: args[0] === 5n && !chain.isEntryGone ? 1 : 0,
-					payoutClaimed: false,
+					payoutClaimed: chain.isPaid,
 					commitHash: chain.commitHash,
 					price: chain.price,
 					collateral: 4_800_000n,
@@ -119,11 +124,15 @@ export async function startMarket() {
 					score: 0n,
 				});
 			}
+			case "claimableRefund":
+			case "claimablePayout":
+				return encode(chain.claimable);
 			case "maxCopies":
 				return encode(3n);
 			case "entryIdOf":
 				return encode(chain.entryOf.get(args[1].toLowerCase()) ?? 0n);
 			case "purchaseOf":
+				if (chain.isPaid) return encode(2);
 				return encode(chain.buyers.has(args[1].toLowerCase()) ? 1 : 0);
 			default:
 				throw new Error(`The fake node has no ${functionName}`);
@@ -134,6 +143,17 @@ export async function startMarket() {
 		return functionName === "balanceOf"
 			? numberToHex(chain.balance, { size: 32 })
 			: numberToHex(0, { size: 32 });
+	};
+	const readMany = (data: Hex) => {
+		const { args } = decodeFunctionData({ abi: multicall3Abi, data });
+		return encodeFunctionResult({
+			abi: multicall3Abi,
+			functionName: "aggregate3",
+			result: (args[0] as readonly { callData: Hex }[]).map((call) => ({
+				success: true,
+				returnData: readMarket(call.callData),
+			})),
+		});
 	};
 	const client = createPublicClient({
 		chain: baseSepolia,
@@ -148,9 +168,14 @@ export async function startMarket() {
 					};
 				if (method === "eth_getCode") return "0x";
 				const { to, data } = params[0];
-				return to.toLowerCase() === deployment.usdc
-					? readUsdc(data)
-					: readMarket(data);
+				switch (to.toLowerCase()) {
+					case deployment.usdc:
+						return readUsdc(data);
+					case deployment.market:
+						return readMarket(data);
+					default:
+						return readMany(data);
+				}
 			},
 		}),
 	}) as unknown as ChainClient;

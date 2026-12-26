@@ -99,6 +99,7 @@ export function createApplication(deps: ApplicationDeps) {
 	return {
 		/** Call it first in every route and MCP tool, except the health check. */
 		checkRate: createRateLimit(clock),
+		findMarket,
 		/** Time of the latest block, in seconds since 1970. */
 		loadNow: rounds.loadNow,
 		/** Up to which time the data of a market is complete. */

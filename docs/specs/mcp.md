@@ -1,6 +1,6 @@
 # MCP server
 
-Status: draft. The endpoint and all tools except `prepare_claim` and the three history tools are built. `get_round` has no
+Status: draft. The endpoint and the seven trading tools are built, the history tools are not. `get_round` has no
 `sellerStats` yet. Everything marked *proposed* waits for approval.
 
 The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
@@ -161,10 +161,11 @@ refused as well.
 
 1. Each item has its kind (`refund` or `payout`), entry, amount, state (`waiting`, `ready` or `paid`) and the transaction
    hash. Right after a payment the amount and the hash are null for some seconds, until its event is read. The
-   answer says so and does not count the amount as zero.
+   answer says so and does not count the amount as zero. It promises no time when the data is old.
 2. The worker pays out by itself. An item that is ready and unpaid also has a transaction for
    `claimRefundFor(entryId, buyer)` or `claimPayoutFor(entryId)`: `chainId`, `to`, `data`, `value`. The tool tells the agent to send it only if the money has not arrived
-   within 10 minutes (*proposed*). The server does not know since when an item is ready, so it cannot count them itself.
+   within 10 minutes (*proposed*), and to call the tool again just before: a transaction from an old answer reverts and costs
+   gas once the worker has paid. An item with amount 0 has no transaction, because nothing is due. The server does not know since when an item is ready, so it cannot count them itself.
 3. Any wallet with ETH for gas can send it, because an agent's own wallet may have none. The money can only go to the
    participant. `claimRefund` and `claimPayout` are not used: they work only for the participant's own wallet.
 
