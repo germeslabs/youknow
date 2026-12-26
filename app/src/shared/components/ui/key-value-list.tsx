@@ -18,7 +18,7 @@ function KeyValueList({
 		>
 			{items.map(({ label, value }) => (
 				<div key={label} className="flex min-w-0 justify-between gap-4">
-					<dt className="min-w-0 text-ink-soft">{label}</dt>
+					<dt className="text-ink-soft">{label}</dt>
 					<dd className="min-w-1/2 text-right font-semibold wrap-anywhere">
 						{value}
 					</dd>
