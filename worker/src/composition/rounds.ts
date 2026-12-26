@@ -6,10 +6,11 @@ import { createSqliteRoundRequests } from "#/features/rounds/adapters/sqlite-rou
 import { createSettlementFee } from "#/features/rounds/adapters/viem-settlement-fee";
 import { createSettlementTrial } from "#/features/rounds/adapters/viem-settlement-trial";
 import { createClaims } from "#/features/rounds/usecases/create-claims";
-import { createEntryLook } from "#/features/rounds/usecases/create-entry-look";
 import { createMarks } from "#/features/rounds/usecases/create-marks";
 import { createOrganizerActions } from "#/features/rounds/usecases/create-organizer-actions";
 import { createVoidCheck } from "#/features/rounds/usecases/create-void-check";
+import { createEntryLook } from "#/features/rounds/usecases/create-entry-look";
+import { createRevealWatch } from "#/features/rounds/usecases/create-reveal-watch";
 import { createReveals } from "#/features/rounds/usecases/create-reveals";
 import type { ChainClient } from "#/platform/chain/client";
 import { findMarketMistakes } from "#/platform/chain/check-market";
@@ -64,11 +65,13 @@ export function createRounds(deps: {
     onError,
     now: Date.now,
   });
-  const entries = createEntryLook({ reader, deployments, onError, now: Date.now });
+  const createLook = () => createEntryLook({ reader, deployments, onError, now: Date.now });
+  const forecasts = createSqliteForecasts(db);
+  // The relayer reads the entries once for reveals and claims.
+  const entries = createLook();
   const reveals = createReveals({
     entries,
-    forecasts: createSqliteForecasts(db),
-    reportProblem: createProblemLog(logger),
+    forecasts,
     onSkipped: (subject, reason) => logger.warn({ subject, reason }, "cannot reveal a forecast"),
     onError,
   });
@@ -78,9 +81,20 @@ export function createRounds(deps: {
     reportProblem: createProblemLog(logger),
     onError,
   });
-  // Each wallet has its own look at the entries: the two loops run at the same time and pause at different moments.
-  const marks = createMarks({
-    entries: createEntryLook({ reader, deployments, onError, now: Date.now }),
+  const watchReveals = createRevealWatch({
+    reader,
+    entries: createLook(),
+    forecasts,
+    reportProblem: createProblemLog(logger),
   });
-  return { organizer, marks, urgentReveals: reveals.urgent, reveals: reveals.all, claims };
+  // Not the look of the relayer: the two loops run at the same time and pause at different moments.
+  const marks = createMarks({ entries: createLook() });
+  return {
+    organizer,
+    marks,
+    urgentReveals: reveals.urgent,
+    reveals: reveals.all,
+    claims,
+    watchReveals,
+  };
 }

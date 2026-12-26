@@ -7,9 +7,14 @@ const PAUSE_MS = 3_000;
 
 export type ClosedEntry = { deployment: Deployment; entry: Entry; round: Round };
 
+type Block = { number: bigint; timestampMs: number };
+
 export type EntryLook = {
-  /** Every unfinished entry whose round is settled or voided at this block. Empty during a pause. */
-  look: (blockNumber: bigint) => Promise<ClosedEntry[]>;
+  /**
+   * Every unfinished entry whose round is settled or voided at this block. Empty during a pause, and never what an
+   * earlier block showed: a chain reorganization can open a settled round again.
+   */
+  look: (block: Block) => Promise<ClosedEntry[]>;
   /**
    * This entry needs nothing more. Say so after every look: when it has been true for 5 minutes, the entry is not read
    * again until a restart. A chain reorganization can undo a new payout.
@@ -25,6 +30,7 @@ export function createEntryLook(deps: {
   deployments: Deployment[];
   /** Called when one market fails and the work goes on with the others. */
   onError: (error: unknown, subject: string) => void;
+  /** Milliseconds since 1970. Only for the pause. */
   now: () => number;
 }): EntryLook {
   const { reader, deployments, onError, now } = deps;
@@ -33,7 +39,7 @@ export function createEntryLook(deps: {
   /** What `finish` was called for since the last look. */
   const finishing = new Set<Entry>();
   const isFinal = createFinality<string>();
-  let last: { found: ClosedEntry[]; blockNumber: bigint; at: number } | undefined;
+  let last: { found: ClosedEntry[]; block: Block; at: number } | undefined;
   let isIdle = false;
 
   const knownOf = (deployment: Deployment) => {
@@ -42,9 +48,10 @@ export function createEntryLook(deps: {
     return known;
   };
 
-  async function lookAt(deployment: Deployment, blockNumber: bigint): Promise<ClosedEntry[]> {
+  async function lookAt(deployment: Deployment, block: Block): Promise<ClosedEntry[]> {
+    const blockNumber = block.number;
     const known = knownOf(deployment);
-    const time = BigInt(Math.floor(now() / 1_000));
+    const time = secondsOf(block);
     const [roundCount, entryCount] = await Promise.all([
       reader.roundCount(deployment, blockNumber),
       reader.entryCount(deployment, blockNumber),
@@ -63,25 +70,30 @@ export function createEntryLook(deps: {
     }
     return entries.flatMap((entry) => {
       const round = closedNow.get(entry.roundId);
-      return round ? [{ deployment, entry, round }] : [];
+      if (round) return [{ deployment, entry, round }];
+      // Open, perhaps again after a reorganization. Then what was seen before does not count for the 5 minutes.
+      isFinal(entryKey(deployment, entry), false, time);
+      return [];
     });
   }
 
   return {
-    look: async (blockNumber) => {
-      if (last?.blockNumber === blockNumber) return last.found;
+    look: async (block) => {
+      if (last?.block.number === block.number) return last.found;
       if (last && isIdle && now() - last.at < PAUSE_MS) return [];
 
-      const lastLookAt = BigInt(Math.floor((last?.at ?? 0) / 1_000));
-      for (const { deployment, entry } of last?.found ?? []) {
-        const key = `${deployment.market} entry ${entry.id}`;
-        if (isFinal(key, finishing.has(entry), lastLookAt))
-          knownOf(deployment).finished.add(entry.id);
+      if (last) {
+        const lastTime = secondsOf(last.block);
+        for (const { deployment, entry } of last.found) {
+          if (isFinal(entryKey(deployment, entry), finishing.has(entry), lastTime)) {
+            knownOf(deployment).finished.add(entry.id);
+          }
+        }
       }
       finishing.clear();
 
       const results = await Promise.allSettled(
-        deployments.map((deployment) => lookAt(deployment, blockNumber)),
+        deployments.map((deployment) => lookAt(deployment, block)),
       );
       const found: ClosedEntry[] = [];
       const errors: unknown[] = [];
@@ -96,7 +108,7 @@ export function createEntryLook(deps: {
       if (errors.length > 0 && errors.length === deployments.length) {
         throw new AggregateError(errors, "The entries of no market could be read");
       }
-      last = { found, blockNumber, at: now() };
+      last = { found, block, at: now() };
       return found;
     },
     finish: ({ entry }) => void finishing.add(entry),
@@ -105,6 +117,11 @@ export function createEntryLook(deps: {
     },
   };
 }
+
+const entryKey = ({ market }: Deployment, { id }: Entry) => `${market} entry ${id}`;
+
+/** Block time, not the clock of the server: a slow chain has not made a block final yet. */
+const secondsOf = ({ timestampMs }: Block) => BigInt(Math.floor(timestampMs / 1_000));
 
 function idsExcept(count: bigint, known: { has: (id: bigint) => boolean }): bigint[] {
   return Array.from({ length: Number(count) }, (_, index) => BigInt(index + 1)).filter(

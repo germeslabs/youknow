@@ -20,6 +20,8 @@ export type Action = {
   urgent: boolean;
   /** A contract refused the call at this block, and nothing was sent. Not called when the node is at fault. */
   onRejected?: (rejection: { reason: string; blockNumber: bigint }) => void;
+  /** The transaction was mined and failed, although its simulation had passed. Not called for one from before a restart. */
+  onReverted?: () => void;
 };
 
 export type EventLog = { address: Hex; topics: readonly Hex[]; data: Hex };
