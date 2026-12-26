@@ -97,6 +97,19 @@ it("does not ask for money when the wallet already has a copy", async () => {
 	expect(payments()).toEqual([]);
 });
 
+it("asks the agent to look again when the entry changed before the payment", async () => {
+	const { call, chain, payments } = await startWithForecast();
+	const { orderId, typedData } = await call("prepare_buy", { entry, buyer });
+	chain.price = 2_000_000n;
+
+	const { error } = await call("prepare_buy", {
+		orderId,
+		signature: await agent.signTypedData(typedData),
+	});
+	expect(error.code).toBe("payments.order_changed");
+	expect(payments()).toEqual([]);
+});
+
 it("asks to repeat, and never says failed, while the node is silent", async () => {
 	const { call, chain, finish } = await startWithForecast();
 	const { orderId, typedData } = await call("prepare_buy", { entry, buyer });
@@ -110,6 +123,10 @@ it("asks to repeat, and never says failed, while the node is silent", async () =
 	});
 	chain.isSilent = false;
 	expect(await call("prepare_buy", second)).toMatchObject({ state: "done" });
+	chain.isEntryGone = true;
+	const answer = await call("prepare_buy", second);
+	expect(answer.state).toBe("done");
+	expect(answer.opensAt).toBeUndefined();
 });
 
 it("says why a payment failed", async () => {
