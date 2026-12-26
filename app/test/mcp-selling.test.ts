@@ -37,6 +37,7 @@ it("sells a forecast: one collateral, however often the agent repeats", async ()
 	expect(order.typedData.message.value).toBe("4800000");
 	expect(order.warning).toContain("SOL");
 	expect(order.warning).not.toContain("ETH");
+	expect(order.summary).toContain("session key");
 	const { salt, commitHash, probs } = order.envelope;
 	expect(
 		hashForecast({ roundId: 1n, seller: order.envelope.seller, probs, salt }),
