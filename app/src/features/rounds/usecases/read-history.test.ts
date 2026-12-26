@@ -389,6 +389,103 @@ it("groups purchases by seller over all markets, the most frequent first", async
 	]);
 });
 
+it("shows how the bought forecasts did by asset", async () => {
+	const { deps, open, commit, buy, add } = setupTraded();
+	// Not known yet, so it does not count.
+	open(2);
+	commit(2, 3, seller, 1);
+	buy(2, 3, buyer);
+	expect((await readAccount(deps, buyer)).boughtStats).toEqual([
+		{
+			kind: "demo",
+			assets: [
+				{
+					feedId: feeds[0]?.id,
+					symbol: "ETH",
+					forecasts: 2,
+					calls: 1,
+					higherCalls: 1,
+					accuracy: 10_000,
+					confidence: 8000,
+					avgScore: "-3720000000",
+				},
+			],
+		},
+	]);
+	const sold = await readAccount(deps, seller);
+	expect(sold.boughtStats).toEqual([]);
+	expect(sold.sellerStats[0]?.assets).toMatchObject([
+		{ symbol: "ETH", forecasts: 1, avgScore: "8560000000" },
+	]);
+	// A purchase in a round that we never saw opened. Its deal fails, so it must be on another page.
+	add("ForecastCommitted", 9, 9, seller, { seller });
+	add("ForecastBought", 9, 9, buyer, { price: "1000000" });
+	const { pastPurchases } = await deps.history.readAccount(
+		[market],
+		buyer,
+		{ after: { block: 17, logIndex: 0 }, limit: 50 },
+		200,
+	);
+	expect(pastPurchases).toHaveLength(3);
+});
+
+it("checks the reveal of each deal against its own market", async () => {
+	const { db, deps, open, commit, settle } = setup([market, other]);
+	for (const { market: from } of [market, other]) {
+		open(1, from);
+		commit(1, 1, seller, 1, from);
+		settle(1, from);
+	}
+	const catchUp = db.prepare("INSERT INTO cursors VALUES (84532, ?, 1, ?)");
+	catchUp.run(market.market, 260);
+	catchUp.run(other.market, 259);
+	const { deals } = await readAccount(deps, seller);
+	expect(deals.map(({ entry }) => [entry.market, entry.state])).toEqual([
+		[other.market, "sealed"],
+		[market.market, "unrevealed"],
+	]);
+});
+
+it("does not count a marked entry of a round without a result", async () => {
+	const { deps, open, commit, buy, settle, add } = setup();
+	open(1);
+	commit(1, 1, seller, 1);
+	buy(1, 1, buyer);
+	add("MarkedUnrevealed", 1, 1, seller);
+	const read = async () => [
+		(await readAccount(deps, seller)).sellerStats.length,
+		(await readAccount(deps, buyer)).boughtStats.length,
+	];
+	expect(await read()).toEqual([0, 0]);
+	settle(1);
+	expect(await read()).toEqual([1, 1]);
+});
+
+it("counts the newest 200 purchases by asset, and no miss that only our delay explains", async () => {
+	const { deps, open, commit, buy, settle, add } = setup();
+	open(1);
+	settle(1);
+	open(2);
+	settle(2);
+	// The two oldest purchases were of wrong forecasts, all others of right ones.
+	for (let entry = 1; entry <= 201; entry++) {
+		commit(1, entry, seller, 1);
+		buy(1, entry, buyer);
+		const probs = [entry <= 2 ? "2000" : "8000"];
+		add("ForecastRevealed", 1, entry, seller, { probs, score: "0" });
+	}
+	const read = async () =>
+		(await readAccount(deps, buyer)).boughtStats[0]?.assets;
+	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 9_950 }]);
+	// A reorganization can leave a purchase in the database twice. It takes one place of the 200.
+	buy(1, 201, buyer);
+	expect(await read()).toMatchObject([{ forecasts: 200, accuracy: 9_950 }]);
+	// The deadline has passed, but our data is not complete up to it.
+	commit(2, 202, seller, 1);
+	buy(2, 202, buyer);
+	expect(await read()).toMatchObject([{ forecasts: 199 }]);
+});
+
 it("serves the first page when an older purchase has no commit event", async () => {
 	const { deps, open, commit, buy, pay } = setup();
 	for (let id = 1; id <= 52; id++) {

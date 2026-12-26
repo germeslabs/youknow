@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "mcp-handler";
 import type { McpMarket } from "../domain/market";
+import { registerGetAccount } from "./get-account";
 import { registerGetForecast } from "./get-forecast";
 import { registerGetRules } from "./get-rules";
 import { registerPrepareBuy } from "./prepare-buy";
@@ -47,6 +48,7 @@ export function createMcpEndpoint(
 		registerGetRules(server, market);
 		registerListRounds(server, market);
 		registerGetRound(server, market);
+		registerGetAccount(server, market);
 		registerPrepareBuy(server, market);
 		registerGetForecast(server, market);
 		registerPrepareCommit(server, market);

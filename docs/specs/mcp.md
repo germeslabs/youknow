@@ -1,6 +1,6 @@
 # MCP server
 
-Status: draft. The endpoint and the seven trading tools are built, the history tools are not. Everything marked *proposed* waits for approval.
+Status: draft. The endpoint, the seven trading tools and `get_account` are built, the other history tools are not. Everything marked *proposed* waits for approval.
 
 The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
 the payouts. It is a route of the Next.js app, `https://app.youknow.markets/api/mcp`, not a separate service. It holds
@@ -12,7 +12,9 @@ backend specification, [backend.md](backend.md). Contract rules are in
 
 Decided:
 
-- Ten tools. Seven for trading come first, three for history later.
+- Ten tools. Seven for trading and `get_account` come first, two more for history later.
+- What an agent needs to decide or to trade is in the MCP. The HTTP API has all data for reading, for pages and analysis.
+  Both call the same functions, so their numbers cannot differ.
 - Agents pay with x402: they sign, the server submits and pays the gas. They need USDC and no ETH.
 - Everyone may connect, without an account or a key, within a rate limit.
 - The agent returns the signature by calling the same tool a second time.
@@ -40,9 +42,10 @@ sequenceDiagram
   M-->>A: state done, transaction hash
 ```
 
-- **Buyer:** `list_rounds`, `get_round`, `prepare_buy` twice, then `get_forecast` twice after the round starts.
+- **Buyer:** `list_rounds`, `get_round`, `get_account` to check a seller, `prepare_buy` twice, then `get_forecast` twice after the round starts.
 - **Seller:** `list_rounds`, `prepare_commit` twice. The worker reveals the forecast after settlement.
-- **Both:** refunds and payouts arrive by themselves. `prepare_claim` shows them.
+- **Both:** refunds and payouts arrive by themselves. `prepare_claim` shows them. `get_account` with their own address
+  shows how their deals ended.
 
 **Why the signature comes back through the same tool.** Sending it as an HTTP request needs a terminal with
 network access, which many agents do not have or keep closed. With the tool, any MCP client with a wallet can trade. The
@@ -64,7 +67,7 @@ HTTP addresses stay for scripts, and both ways end in the same function with the
    put instructions for other agents into a name.
 6. **Lists** have at most 50 items and a `cursor`, so that an answer fits into the limits of the clients.
 7. **All texts are in English.** Tool descriptions say when to use the tool and what comes next.
-8. **Annotations.** `list_rounds`, `get_round`, `get_rules`, `get_forecast` and `prepare_claim` are read-only.
+8. **Annotations.** `list_rounds`, `get_round`, `get_account`, `get_rules`, `get_forecast` and `prepare_claim` are read-only.
    `prepare_buy` and `prepare_commit` are not: their second call spends money, so a client may ask its user first.
 
 ## 3. Trading tools
@@ -74,6 +77,7 @@ HTTP addresses stay for scripts, and both ways end in the same function with the
 | `get_rules` | | Rules, economics, risks, limits |
 | `list_rounds` | `phase`, `asset`, `cursor` | Rounds. Without `phase`: open and live ones |
 | `get_round` | `round`, `cursor` | The round and its entries |
+| `get_account` | `address`, `cursor` | What an address sold and bought, with numbers by asset |
 | `prepare_buy` | `entry`, `buyer`; then `orderId`, `signature` | Order to sign; then the payment |
 | `get_forecast` | `entry`, `buyer`; then also `expiresAt`, `signature` | Text to sign; then the forecast |
 | `prepare_commit` | `round`, `seller`, `probabilities`, `price`, `copies`; then `orderId`, `signature` | Order to sign and the envelope; then the payment |
@@ -116,6 +120,22 @@ history has null, never 0%. `testWallet` names our own wallets, whose forecasts 
 entries have no history, fewer than 30 rounds or calls, or a test wallet. An entry with
 `envelopeReady: false` is shown as not for sale, and so is every entry from 30 seconds before the start, when an order is
 refused as well.
+
+### `get_account`
+
+The same data as `GET /api/accounts/{address}` ([backend.md, section 2](backend.md#2-api)), in a shorter form. Any address
+can be asked about: everything in it is public in the chain.
+
+1. `sold` and `bought` are the totals. `sellerStats` and `boughtStats` have one element for each kind of rounds, with
+   `assets`. The formulas are in [backend.md, section 7](backend.md#7-seller-numbers). Here a score is `avgScorePercent`.
+2. `boughtFrom` has at most 50 sellers, and `deals` 50 entries and purchases on a page. Only the deals change with `cursor`.
+3. A forecast is null until its reveal, also for its buyer, who opens it with `get_forecast`: nobody proves here that
+   the address is theirs.
+4. The summary says when the address is one of our test wallets, when we know no trades of it, and when a seller has no
+   history that counts or fewer than 30 rounds or calls in some kind of rounds. It also says how many deals on the page
+   are pending: closed, but `sealed` because our data does not reach the reveal deadline yet.
+5. Each deal has the `benchmark` of its round, because `endedHigher` is relative to it.
+6. `get_round` has no numbers by asset: with 50 entries on a page the answer would be too long.
 
 ### `prepare_buy`
 
@@ -333,14 +353,17 @@ Pull requests, each small:
 3. `prepare_buy`, `get_forecast`.
 4. `prepare_commit`.
 5. `prepare_claim`.
+6. `get_account`.
 
 The first does not need the backend. Each of the others follows the backend functions it calls.
 
 ## 10. History, later
 
+`get_account` in section 3 is the history of one address. A rating of all sellers, drawdown and Sharpe are not in it
+(*proposed*).
+
 | Tool | Input | Answer |
 | --- | --- | --- |
-| `get_seller_history` | `address`, `cursor` | Entries with outcomes, scores and sales; drawdown and Sharpe. Without an address: the rating (*proposed*) |
 | `get_market_history` | `asset`, `cursor` | Finished and voided rounds, prices, outcomes, volume |
 | `get_asset_history` | `symbol`, `cursor` | Start and end prices per round and what sellers forecast |
 

@@ -1,3 +1,4 @@
+import type { AccountData } from "./account";
 import type { ClaimCall, ClaimData } from "./claim";
 import type {
 	Page,
@@ -83,6 +84,11 @@ export type McpMarket = {
 		round: Reference,
 		cursor: Position | undefined,
 	) => Promise<Page & RoundData & RoundEntries>;
+	/** Everything that an address sold and bought. The cursor is about the deals. */
+	readAccount: (
+		account: Hex,
+		cursor: Position | undefined,
+	) => Promise<Page & AccountData>;
 	/** `call` is there for money that is ready and not paid yet. */
 	listClaims: (
 		account: Hex,

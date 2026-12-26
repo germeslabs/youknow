@@ -14,8 +14,11 @@ import {
 } from "../domain/history";
 import { type Position, roundKinds, toEntry, toRound } from "../domain/round";
 import {
+	type BoughtStats,
 	type SellerStats,
-	toPastEntries,
+	toBoughtStats,
+	toKnownEntry,
+	toPastEntry,
 	toSellerStats,
 } from "../domain/seller-stats";
 import type { HistoryStore } from "../ports/history-store";
@@ -67,6 +70,8 @@ export type Account = {
 	totals: AccountTotals;
 	/** One for each kind of rounds in which the account has a history as a seller. */
 	sellerStats: SellerStats[];
+	/** The same for the forecasts that it bought, only by asset. */
+	boughtStats: BoughtStats[];
 	/** The sellers it bought from most often, at most `PAGE_SIZE`. Their number is in the totals. */
 	boughtFrom: SellerPurchases[];
 	/** Entries and purchases, newest first. */
@@ -81,12 +86,13 @@ export async function readAccount(
 ): Promise<Account & Paged & { now: number | null }> {
 	const { markets, history, loadNow } = deps;
 	const now = markets.length === 0 ? null : await loadNow();
-	const { asOf, sold, bought, deals, past } = await history.readAccount(
-		markets,
-		address,
-		{ after: cursor, limit: PAGE_SIZE + 1 },
-		MAX_HISTORY,
-	);
+	const { asOf, sold, bought, deals, past, pastPurchases } =
+		await history.readAccount(
+			markets,
+			address,
+			{ after: cursor, limit: PAGE_SIZE + 1 },
+			MAX_HISTORY,
+		);
 	const { page, nextCursor } = cutPage(deals);
 	const boughtFrom = groupBySeller(bought);
 	const describe = (
@@ -95,7 +101,7 @@ export async function readAccount(
 	): Deal => {
 		const round = toRound(deal.round, now);
 		const entry = {
-			...toEntry(deal.entry, round.phase, deal.envelopeReady),
+			...toEntry(deal.entry, round, deal.asOf, deal.envelopeReady),
 			testWallet: findTestWallet(deal.entry.committed.seller) ?? null,
 		};
 		return { side, time, txHash, result, paidTx, round, entry };
@@ -103,8 +109,14 @@ export async function readAccount(
 	const pastEntries =
 		now === null
 			? []
-			: past.flatMap(({ record, round, asOf }) =>
-					toPastEntries(record, toRound(round, now), asOf ?? 0),
+			: past.map(({ record, round, asOf }) =>
+					toPastEntry(record, toRound(round, now), asOf),
+				);
+	const purchases =
+		now === null
+			? []
+			: pastPurchases.map(({ record, round, asOf }) =>
+					toKnownEntry(record, toRound(round, now), asOf),
 				);
 	return {
 		address,
@@ -115,6 +127,9 @@ export async function readAccount(
 		},
 		sellerStats: roundKinds.flatMap(
 			(kind) => toSellerStats(kind, pastEntries) ?? [],
+		),
+		boughtStats: roundKinds.flatMap(
+			(kind) => toBoughtStats(kind, purchases) ?? [],
 		),
 		boughtFrom: boughtFrom.slice(0, PAGE_SIZE),
 		deals: now === null ? [] : page.map((deal) => describe(deal, now)),

@@ -135,10 +135,14 @@ const UNREVEALED_SCORE = "-16000000000";
 const MIN_PROBABILITY = 2000;
 const MAX_PROBABILITY = 8000;
 
-/** An entry as everybody sees it, ready for JSON. Its forecast comes only from the event of the reveal. */
+/**
+ * An entry as everybody sees it, ready for JSON. Its forecast comes only from the event of the reveal. `asOf` is the time
+ * up to which its market is complete.
+ */
 export function toEntry(
 	record: EntryRecord,
-	phase: RoundPhase,
+	round: Pick<Round, "phase" | "revealDeadline">,
+	asOf: number | null,
 	envelopeReady: boolean,
 ) {
 	const { committed, revealed } = record;
@@ -147,7 +151,12 @@ export function toEntry(
 		: record.isMarkedUnrevealed
 			? EntryStatus.Unrevealed
 			: EntryStatus.Committed;
-	const state = entryState(status, phase);
+	// The reveal can be in the chain already and not in our data yet. A seller must not get −160% for our delay.
+	const isUncertain =
+		status === EntryStatus.Committed &&
+		round.phase === "closed" &&
+		(asOf ?? 0) < (round.revealDeadline ?? 0);
+	const state = isUncertain ? "sealed" : entryState(status, round.phase);
 	return {
 		chainId: record.chainId,
 		market: record.market,

@@ -62,6 +62,7 @@ it("describes every tool", async () => {
 		"get_rules",
 		"list_rounds",
 		"get_round",
+		"get_account",
 		"prepare_buy",
 		"get_forecast",
 		"prepare_commit",

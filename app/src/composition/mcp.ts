@@ -46,6 +46,11 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 				application.canSendPayments();
 			return { ...page, isBuyable };
 		},
+		readAccount: async (account, cursor) => {
+			const application = getApplication();
+			const page = await application.readAccount(account, cursor);
+			return { ...page, now: page.now ?? Number(await application.loadNow()) };
+		},
 		listClaims: async (account, cursor) => {
 			const application = getApplication();
 			const page = await application.listClaims(account, cursor);

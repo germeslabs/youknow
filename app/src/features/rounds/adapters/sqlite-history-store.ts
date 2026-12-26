@@ -76,6 +76,13 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 		FROM event LEFT JOIN events payment ON payment.rowid =
 			(SELECT other.rowid FROM ${sameEntry("RefundClaimed")} AND other.account = event.account)`,
 	);
+	// Grouped: after a reorganization one purchase can be stored twice. `log_index` is of the row with the highest block.
+	// Without the index SQLite can read the whole market because of the grouping.
+	const listPurchasedEntries = db.prepare(
+		`SELECT event.entry_id FROM events event INDEXED BY events_by_account
+		WHERE event.name = 'ForecastBought' AND ${mine}
+		GROUP BY event.entry_id ORDER BY max(event.block_number) DESC, event.log_index DESC LIMIT ?4`,
+	);
 	const listEntries = db.prepare(
 		`${pageOfMine("ForecastCommitted")}
 		SELECT *, CAST(${entryResult} AS TEXT) AS result FROM (
@@ -202,14 +209,18 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 			inSnapshot(db, () => {
 				// Many deals and entries are in the same round, and reading a round counts all its events.
 				const rounds = new Map<string, RoundRecord>();
-				const loadRound = (at: DealRecord | SellerEntryRecord) => {
+				const findRound = (at: DealRecord | EntryRecord) => {
 					const { chainId, market, roundId } = at;
 					const key = `${chainId}/${market}/${roundId}`;
 					const round =
 						rounds.get(key) ?? reader.getRound(chainId, market, roundId);
+					if (round) rounds.set(key, round);
+					return round;
+				};
+				const loadRound = (at: DealRecord | SellerEntryRecord) => {
+					const round = findRound(at);
 					if (!round)
 						throw new Error(`Entry ${at.entryId} is stored without its round`);
-					rounds.set(key, round);
 					return round;
 				};
 				const deals = markets
@@ -222,7 +233,13 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 						const entry = reader.getEntry(chainId, market, entryId);
 						if (!entry)
 							throw new Error(`A deal is stored without its entry ${entryId}`);
-						return { ...deal, round, entry, envelopeReady: hasEnvelope(entry) };
+						return {
+							...deal,
+							round,
+							entry,
+							envelopeReady: hasEnvelope(entry),
+							asOf: reader.getCaughtUpTo(chainId, market),
+						};
 					});
 				const past = markets.flatMap((market) => {
 					const asOf = reader.getCaughtUpTo(market.chainId, market.market);
@@ -230,12 +247,28 @@ export function createSqliteHistoryStore(db: SqliteDatabase): HistoryStore {
 						.listSellerEntries(market, account, maxHistory)
 						.map((record) => ({ record, round: loadRound(record), asOf }));
 				});
+				// The worker can miss an event, and that must not hide the rest of the history.
+				const pastPurchases = markets.flatMap(({ chainId, market }) => {
+					const asOf = reader.getCaughtUpTo(chainId, market);
+					return listPurchasedEntries
+						.all(chainId, market, account, maxHistory)
+						.flatMap(({ entry_id }) => {
+							const record = reader.getEntry(
+								chainId,
+								market,
+								entry_id as string,
+							);
+							const round = record && findRound(record);
+							return round ? [{ record, round, asOf }] : [];
+						});
+				});
 				return {
 					asOf: loadAsOf(markets),
 					sold: markets.map((market) => getSold(market, account)),
 					bought: markets.flatMap((market) => listBought(market, account)),
 					deals,
 					past,
+					pastPurchases,
 				};
 			}),
 		getStats: async (markets, testWallets) => {

@@ -46,6 +46,12 @@ export function formatUsdc(units: bigint): string {
 	return `${digits.slice(0, -6)}${cents && `.${cents}`} USDC`;
 }
 
+/** With a sign: what somebody gained or lost. */
+export function formatResult(units: bigint): string {
+	if (units === 0n) return formatUsdc(units);
+	return units < 0n ? `−${formatUsdc(-units)}` : `+${formatUsdc(units)}`;
+}
+
 /** A price of the oracle in dollars, exact. Null without a price, or for a feed whose scale we do not know. */
 export function formatPrice(
 	price: string | null,

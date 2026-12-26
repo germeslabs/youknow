@@ -170,13 +170,20 @@ it("shows prices, sides and the revealed forecast as it was scored", async () =>
 });
 
 it("counts a hidden forecast as unrevealed from the deadline, before anybody marks it", async () => {
-	const { deps, open, commit, settle, chain } = setup(259n);
+	const { deps, open, commit, settle, chain, caughtUpTo } = setup(259n);
 	open(1);
 	commit(1);
 	settle();
 	const entry = { ...market, entryId: 1n };
 	expect(await readEntry(deps, entry)).toMatchObject({ state: "sealed" });
 	chain.now = 260n;
+	// Our data ends before the deadline: the reveal can be in the chain already.
+	caughtUpTo(259);
+	expect(await readEntry(deps, entry)).toMatchObject({
+		state: "sealed",
+		score: null,
+	});
+	caughtUpTo(260);
 	expect(await readEntry(deps, entry)).toMatchObject({
 		state: "unrevealed",
 		score: "-16000000000",
@@ -470,6 +477,11 @@ it("reports the oldest market cursor but checks each reveal against its own mark
 		expect([page.asOf, entry.asOf]).toEqual([asOf, asOf]);
 		expect(entry.sellerStats?.unrevealedRounds).toBe(unrevealedRounds);
 		expect(page.entries[0]?.sellerStats).toEqual(entry.sellerStats);
+		// This market is complete, whatever the other one is.
+		expect([page.entries[0]?.state, entry.state]).toEqual([
+			"unrevealed",
+			"unrevealed",
+		]);
 	};
 	await check(null, 1);
 	caughtUpTo(259, other);
