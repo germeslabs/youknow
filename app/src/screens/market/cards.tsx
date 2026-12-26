@@ -1,12 +1,16 @@
 "use client";
 
-import { type ReactNode, useMemo } from "react";
-import { MarketFacts } from "#/features/rounds";
+import type { ReactNode } from "react";
+import {
+	MarketFacts,
+	RecordChart,
+	SellerCard,
+	SellerPerformanceChart,
+} from "#/features/rounds";
 import { Countdown } from "@/components/ui/countdown";
-import { LineChart } from "@/components/ui/line-chart";
 import { cn } from "@/lib/utils";
 import { resultByRound } from "./buyers";
-import { addUp, drawRecord } from "./charts";
+import { addUp } from "./charts";
 import { amount, plural, signed } from "./format";
 import styles from "./market.module.css";
 import {
@@ -25,123 +29,27 @@ import {
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
 import { SellerBars, verdict } from "./parts";
+import { recordOf, resultOf } from "./seller-results";
 import type { View } from "./view";
 
-/** A number and the line that led to it, one step for each round. */
-function RecordChart({
-	value,
-	title,
-	text,
-	steps,
-	label,
-	from,
-	to,
-	hint,
-}: {
-	value: string;
-	title: string;
-	text: string;
-	steps: Parameters<typeof drawRecord>[0];
-	label: string;
-	from: string;
-	to: string;
-	/** What it means to be above the dotted line. */
-	hint: string;
-}) {
-	// The steps are new at every render. The chart is drawn again only when they say something else.
-	const key = JSON.stringify(steps);
-	const draw = useMemo(() => drawRecord(JSON.parse(key)), [key]);
-	return (
-		<div className={styles.stack}>
-			<div className={styles.record}>
-				<div className={styles.recordTop}>
-					<b className={styles.big}>{value}</b>
-					<p>
-						<b>{title}</b>
-						{text}
-					</p>
-				</div>
-				<LineChart draw={draw} label={label} className={styles.recordChart} />
-				<p className={styles.recordAxis}>
-					<span>{from}</span>
-					<span>{to}</span>
-				</p>
-			</div>
-			<p className={styles.note}>{hint}</p>
-		</div>
-	);
-}
-
-/** Every right call lifts the line by one and every wrong one lowers it, so the dotted line is a coin flip. */
-function SellerRecord({ seller }: { seller: Account }) {
-	const clockOf = useClock();
-	const past = pastOf(seller).filter((entry) =>
-		callsOf(entry).some((right) => right !== null),
-	);
-	const [first, last] = [past[0], past.at(-1)];
-	if (!first || !last) return null;
-	let value = 0;
-	const steps = [
-		{ value, when: clockOf(first.round.start), text: "Start" },
-		...past.map((entry) => {
-			const calls = callsOf(entry).filter((right) => right !== null);
-			value += sum(calls, (right) => (right ? 1 : -1));
-			const right = calls.filter(Boolean).length;
-			return {
-				value,
-				when: clockOf(entry.round.end),
-				text: `${right} of ${calls.length} right`,
-			};
-		}),
-	];
-	const wrong = seller.calls - seller.rightCalls;
-	return (
-		<RecordChart
-			value={`${Math.round(seller.share)}%`}
-			title="of calls were right"
-			text={`${seller.rightCalls} right, ${wrong} wrong`}
-			steps={steps}
-			label={`${seller.rightCalls} right calls and ${wrong} wrong calls`}
-			from={clockOf(first.round.start)}
-			to={clockOf(last.round.end)}
-			hint="Above the dotted line: better than a coin flip."
-		/>
-	);
-}
-
-function SellerCard({ seller }: { seller: Account }) {
+function SellerProfile({ seller }: { seller: Account }) {
 	const { now } = usePage();
-	// What the buyers gained the seller lost, and the other way round.
-	const earned = -totalsOf(seller.sold).gain;
+	const clockOf = useClock();
 	const offer = seller.entries.find((entry) => canBuy(entry, now));
 	return (
-		<>
-			<SellerRecord seller={seller} />
-			<MarketFacts
-				variant="card"
-				items={[
-					["Finished rounds", pastOf(seller).length],
-					["Copies sold", seller.sold.length],
-					[
-						earned < 0 ? "Lost, USDC" : "Earned, USDC",
-						amount(Math.abs(earned)),
-						isGain(earned),
-					],
-				]}
-			/>
-			{offer ? (
-				<p>
-					<b>On sale now for {amount(offer.price)} USDC.</b>{" "}
-					{plural(offer.maxCopies - offer.deals.length, "copy", "copies")} left,
-					sales close in{" "}
-					<Countdown
-						format="compact"
-						seconds={offer.round.start - SALE_ENDS - now}
-					/>
-					.
-				</p>
-			) : null}
-		</>
+		<SellerCard
+			record={recordOf(seller, clockOf)}
+			finishedRounds={pastOf(seller).length}
+			copiesSold={seller.sold.length}
+			result={resultOf(seller)}
+			offer={
+				offer && {
+					price: amount(offer.price),
+					copiesLeft: offer.maxCopies - offer.deals.length,
+					closesIn: offer.round.start - SALE_ENDS - now,
+				}
+			}
+		/>
 	);
 }
 
@@ -368,16 +276,10 @@ function ForecastCard({ entry }: { entry: Entry }) {
 							]
 				}
 			/>
-			{seller.calls ? (
-				<div className={styles.stack}>
-					<b>How often {seller.name} was right</b>
-					<SellerRecord seller={seller} />
-				</div>
-			) : (
-				<p>
-					<b>{seller.name} is new here</b>
-				</p>
-			)}
+			<div className={styles.stack}>
+				{seller.calls ? <b>How often {seller.name} was right</b> : null}
+				<SellerPerformanceChart {...recordOf(seller, clockOf)} />
+			</div>
 		</>
 	);
 }
@@ -417,7 +319,7 @@ export function useCard(card: View["card"]):
 	};
 	if (card.kind === "seller")
 		return made.length
-			? { ...owner, content: <SellerCard seller={account} /> }
+			? { ...owner, content: <SellerProfile seller={account} /> }
 			: undefined;
 	return bought.length
 		? { ...owner, content: <BuyerCard buyer={account} /> }
