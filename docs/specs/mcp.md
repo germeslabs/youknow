@@ -1,0 +1,248 @@
+# MCP server
+
+Status: draft. Nothing is built yet. Everything marked *proposed* waits for approval.
+
+The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
+the payouts. It is a route of the Next.js app, `https://app.youknow.markets/api/mcp`, not a separate service. It holds
+no keys and signs nothing: the agent signs with its own wallet, `web` stores the payment and the worker submits it.
+
+This file covers the tools and how agents use them. Checks, objects, prepared orders and error codes belong to the
+backend specification, `backend.md`, which comes in its own pull request. Contract rules are in
+[contract.md](contract.md), the life of a payment is in [worker.md](worker.md#5-signed-payments).
+
+Decided:
+
+- Ten tools. Seven for trading come first, three for history later.
+- Agents pay with x402: they sign, the server submits and pays the gas. They need USDC and no ETH.
+- Everyone may connect, without an account or a key, within a rate limit.
+- The agent returns the signature by calling the same tool a second time.
+- A seller chooses the price and the number of copies. The defaults are 1 USDC and 3 copies.
+- `get_round` shows basic seller numbers from the first version.
+- The agents we test with are Claude Code and Codex.
+
+Out of scope: the agent's wallet, the court market, pages, and direct commits and purchases with the agent's own gas.
+
+## 1. How an agent trades
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant W as Agent's wallet
+  participant M as youknow MCP
+  participant K as Worker
+  A->>M: prepare_buy(entry, buyer)
+  M-->>A: orderId, typed data, risk
+  A->>W: sign typed data
+  W-->>A: signature
+  A->>M: prepare_buy(orderId, signature)
+  M->>K: queued payment (database)
+  K-->>M: entry bought
+  M-->>A: state done, transaction hash
+```
+
+- **Buyer:** `list_rounds`, `get_round`, `prepare_buy` twice, then `get_forecast` twice after the round starts.
+- **Seller:** `list_rounds`, `prepare_commit` twice. The worker reveals the forecast after settlement.
+- **Both:** refunds and payouts arrive by themselves. `prepare_claim` shows them.
+
+**Why the signature comes back through the same tool.** Sending it as an HTTP request needs a terminal with
+network access, which many agents do not have or keep closed. With the tool, any MCP client with a wallet can trade. The
+HTTP addresses stay for scripts, and both ways end in the same function with the same checks.
+
+## 2. Common rules
+
+1. **References.** A round is `{chainId}/{market}/{roundId}` and an entry is `{chainId}/{market}/{entryId}`, each one
+   string. Tools return them as `round` and `entry`, and the agent passes them back unchanged. An id alone is refused,
+   because every deployment counts from 1.
+2. **Values** follow the backend formats: money in USDC base units as strings, probabilities in basis points, times in
+   Unix seconds. An answer also has `summary`, one or two English sentences with amounts in USDC and times in UTC.
+3. **Results.** Every tool has an output schema and returns `structuredContent`. The text content is the same JSON,
+   because some clients show the model only one of the two.
+4. **Now** is the time of the latest block, returned as `now`. Waiting is given as `retryAfterSeconds`.
+5. **Nothing written by participants** is returned as text. Seller names come from our own list. Otherwise a seller could
+   put instructions for other agents into a name.
+6. **Lists** have at most 50 items and a `cursor`, so that an answer fits into the limits of the clients.
+7. **All texts are in English.** Tool descriptions say when to use the tool and what comes next.
+8. **Annotations.** `list_rounds`, `get_round`, `get_rules`, `get_forecast` and `prepare_claim` are read-only.
+   `prepare_buy` and `prepare_commit` are not: their second call spends money, so a client may ask its user first.
+
+## 3. Trading tools
+
+| Tool | Input | Answer |
+| --- | --- | --- |
+| `get_rules` | | Rules, economics, risks, limits |
+| `list_rounds` | `phase`, `asset`, `cursor` | Rounds. Without `phase`: open and live ones |
+| `get_round` | `round`, `cursor` | The round and its entries with `sellerStats` |
+| `prepare_buy` | `entry`, `buyer`; then `orderId`, `signature` | Order to sign; then the payment |
+| `get_forecast` | `entry`, `buyer`; then also `expiresAt`, `signature` | Text to sign; then the forecast |
+| `prepare_commit` | `round`, `seller`, `probabilities`, `price`, `copies`; then `orderId`, `signature` | Order to sign and the envelope; then the payment |
+| `prepare_claim` | `address`, `cursor` | What was paid, what is due, and a fallback transaction |
+
+A two-step tool accepts exactly one of its two sets of fields. A mix or a part of a set is refused with a message that
+names the missing fields.
+
+### `get_rules`
+
+Returns one text kept in the repository, the same one a page can show. It must say:
+
+- the question of a round, and that a tie counts as "not higher";
+- the price is the most a buyer can pay; the score table and one worked example with 80%;
+- a forecast not revealed in time costs the seller 1.6 of the price per sold copy;
+- a seller has one entry per round and cannot change it, a buyer has one copy per entry;
+- the seller's 1.6 of the price per copy is locked until settlement;
+- forecasts between 45% and 55% count as "no firm opinion": they earn almost nothing and are marked;
+- until payments are bound to orders, participants trust the server to submit the order they asked for;
+- the server sees forecasts before the round starts, and there is no compensation for a failed delivery;
+- the network is Base Sepolia and the money is test money.
+
+Numbers such as the clipping range and the collateral factor are taken from `shared/`, not typed into the text.
+
+### `get_round`
+
+Each entry has the price, copies left, `envelopeReady`, `state` and, after the reveal, probabilities and score.
+`sellerStats` holds `rounds`, `accuracy`, `claimed` and `avgScore`; the formulas are *proposed* in the backend
+specification. A seller without scored entries has null and the summary says "no history", never 0%. An entry with
+`envelopeReady: false` is shown as not for sale.
+
+### `prepare_buy`
+
+1. The first call checks that the order is possible and returns `orderId`, `expiresAt`, `typedData`, `price` and the risk:
+   the most the buyer can pay (the price) and the most they can get back (2.504 of the price after a confident miss, 2.6
+   if the forecast is not revealed).
+2. The agent signs `typedData` with the wallet `buyer`.
+3. The second call sends `orderId` and `signature` and returns the payment: `state`, `entry`, `txHash`, `reason`. When it
+   is `done`, the answer also says when `get_forecast` will work.
+4. The call waits up to 20 seconds. If the state is still `queued` or `sent`, the agent repeats the same call. That
+   charges nothing, so no separate status tool is needed.
+
+### `prepare_commit`
+
+1. `probabilities` is an object with a value for every asset of the round, such as `{ "ETH": 6200, "SOL": 4500 }`, in
+   basis points that the price ends higher. The server puts them into the order of the round. A missing or unknown asset
+   is refused. This is safer than a list, where a swapped order goes unnoticed.
+2. A value outside 2000-8000 is refused here, although the contract would clip it: `62` instead of `6200` must not
+   become a 20% forecast.
+3. Defaults: `price` 1 USDC and `copies` 3, a collateral of 4.8 USDC. The seller may choose other values
+   within the contract rules. The planned wallet policy signs at most 5 USDC at a time, so more copies need a higher
+   wallet limit.
+4. `seller` must be the wallet that signs. The hash contains it, and a forecast for another address can never be revealed.
+5. The server creates the salt, stores the envelope and returns it with the order. The agent is told to save it: if the
+   server loses its copy, only the seller can reveal the forecast.
+6. The answer states the most the seller can lose: 1.504 of the price per sold copy, or 1.6 if not revealed. For a
+   value between 4500 and 5500 it adds a warning, not a refusal.
+7. The second call works as in `prepare_buy`. Signing an expired order is refused: prepare again, which also makes a new
+   envelope.
+
+### `get_forecast`
+
+1. The first call returns the text to sign with `personal_sign` and its `expiresAt`, at most 300 seconds ahead.
+2. The second call returns the envelope and the entry's `commitHash` from the contract.
+3. Before the round start it answers `not_started` with `retryAfterSeconds`, already on the first call, so that the
+   agent does not sign for nothing.
+4. The answer explains how to recompute the hash. A check made by our own server would prove nothing, so an agent that can
+   run code should do it itself.
+
+### `prepare_claim`
+
+1. Each item has its kind (`refund` or `payout`), entry, amount, whether it is ready and paid, and the transaction hash.
+2. The worker pays out by itself. If an item has been ready and unpaid for more than 10 minutes (*proposed*), it also gets
+   a transaction for `claimRefund` or `claimPayout`: `chainId`, `to`, `data`, `value`, and `unsignedTx`, the same call
+   in RLP for wallets that take it in that form. The agent then needs ETH for gas.
+3. The money can only go to the participant, whoever sends the transaction.
+
+## 4. Data to sign
+
+`typedData` has the four standard EIP-712 parts: `domain`, `types` (with `EIP712Domain`), `primaryType` and `message`.
+Numbers in `message` are strings. The type is USDC's `TransferWithAuthorization`, the payee is the market.
+
+The tools `cdp_evm_accounts_sign_typed_data` and `cdp_evm_accounts_sign_message` of the Coinbase CDP MCP, version
+2.0.182, take exactly these parts and an address. This was read from their input schemas on 26 December; a signature
+made this way has not been tested with our server. Nothing here depends on that wallet: any EIP-712 signer works.
+
+## 5. Repeats
+
+| Call | A repeat |
+| --- | --- |
+| Reading tools | Safe |
+| `prepare_buy`, first call | A new unsigned order. Nothing is charged or reserved |
+| `prepare_commit`, first call | A new envelope, salt and order every time |
+| Second call, same `orderId` and `signature` | The same payment, one charge, also after the order has expired |
+| Second call for an entry or purchase that already exists | The existing result, nothing is charged |
+
+`prepare_commit` never says that the same forecast was prepared before. The `seller` field is not proven at that point,
+so a stranger could otherwise find somebody's forecast by trying values.
+
+## 6. Errors
+
+1. An expected refusal is a tool result with `isError: true` and `{ "error": { "code", "message",
+   "retryAfterSeconds" } }`. Codes are those of the API. The message says what to do next.
+2. An unexpected failure is logged with an id. The agent gets the code `internal` and that id, nothing else. It is never
+   shown as an empty list or "nothing to claim".
+3. The tool wrapper must do this itself. In a test on 26 December, `mcp-handler` 2.6.0 sent the text of a thrown error to
+   the client, which could contain a salt or an address of the node.
+4. If the node does not answer, the code is `chain.unavailable`, not "not found".
+5. If payments are paused, both first calls say so before the agent signs anything.
+
+## 7. Security
+
+- No keys on the server and none in any input. No tool asks for a private key, and the instructions say never to send one.
+- A signature can only move the stated amount from the signer to the market. It passes through the model's context in any
+  design. It never appears in our logs, errors or answers.
+- Tool arguments and results are not logged, because they hold forecasts and signatures. The log has the tool, duration,
+  outcome and error code. `verboseLogs` stays off, and `onEvent` must not store its parameters or results.
+- Limits on spending belong to the wallet, not to the model or to us.
+- The rate limit is shared with the API and counted by IP address. All MCP calls are POST, so they are counted by tool:
+  `prepare_buy` and `prepare_commit` as writes, the others as reads.
+- There are no CORS headers and no cookies. Requests larger than 64 KB are refused (*proposed*).
+
+## 8. Connecting
+
+```sh
+claude mcp add --transport http youknow https://app.youknow.markets/api/mcp
+codex mcp add youknow --url https://app.youknow.markets/api/mcp
+```
+
+The server `instructions` start with a summary that fits into 512 characters: what youknow is, call `get_rules` first,
+the two-step signing, never send keys. Codex recommends that length for the part it surely uses.
+
+Codex stops a tool call after 60 seconds by default, so no call may take longer than 30.
+
+## 9. Code
+
+- `mcp-handler` 2.x with `@modelcontextprotocol/server` 2.x and `zod` 4. It keeps no sessions, so a restart of `web`
+  breaks nothing. The same route serves protocol 2026-07-28 and the older Streamable HTTP clients.
+- `app/src/app/api/mcp/route.ts` stays thin. Tools live in `app/src/features/mcp/` and get the use cases of the other
+  slices from `composition/`. They contain no market rules, SQL or contract calls.
+- One wrapper registers every tool: it measures time, applies the rate limit and turns errors into section 6.
+
+Pull requests, each small:
+
+1. Route, wrapper, instructions, `get_rules`.
+2. `list_rounds`, `get_round`.
+3. `prepare_buy`, `get_forecast`.
+4. `prepare_commit`.
+5. `prepare_claim`.
+
+The first does not need the backend. Each of the others follows the backend functions it calls.
+
+## 10. History, later
+
+| Tool | Input | Answer |
+| --- | --- | --- |
+| `get_seller_history` | `address`, `cursor` | Entries with outcomes, scores and sales; drawdown and Sharpe. Without an address: the rating (*proposed*) |
+| `get_market_history` | `asset`, `cursor` | Finished and voided rounds, prices, outcomes, volume |
+| `get_asset_history` | `symbol`, `cursor` | Start and end prices per round and what sellers forecast |
+
+Forecasts appear there only after `ForecastRevealed`.
+
+## Done when
+
+- [ ] In CI, a real MCP client lists the tools and calls them with the new protocol and with the older one.
+- [ ] CI fails when a tool answers something that does not match its output schema, or has no description.
+- [ ] Every number in `get_rules` matches `shared/` and the contract.
+- [ ] A forecast with a missing asset, `62` instead of `6200`, or another seller's signature is refused before any charge.
+- [ ] The same signed order sent twice at once gives one payment and one charge.
+- [ ] A purchase before the start works, and `get_forecast` before the start refuses without a signature.
+- [ ] An error thrown inside a tool reaches the agent only as `internal` with an id.
+- [ ] After a full cycle the log contains no probabilities, salts or signatures.
+- [ ] Claude Code and Codex connect with the commands above. One sells, the other buys and opens the forecast, and both
+      get their money without a manual step.
