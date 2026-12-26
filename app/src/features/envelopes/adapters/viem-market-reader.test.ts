@@ -24,7 +24,7 @@ const deployment: Deployment = {
 	priceSource: address("c"),
 };
 
-function answer(data: Hex): Hex {
+function answer(data: Hex, knownEntry: object = {}): Hex {
 	const { functionName, args } = decodeFunctionData({ abi, data });
 	if (functionName === "entryIdOf") {
 		const result = args[1] === address("1") ? 5n : 0n;
@@ -41,6 +41,7 @@ function answer(data: Hex): Hex {
 			collateral: 8n,
 			sold: 0n,
 			score: 0n,
+			...knownEntry,
 		};
 		return encodeFunctionResult({ abi, functionName, result });
 	}
@@ -60,18 +61,19 @@ function answer(data: Hex): Hex {
 	return encodeFunctionResult({ abi, functionName, result });
 }
 
-const client = createPublicClient({
-	chain: baseSepolia,
-	transport: custom({
-		request: async ({ method, params }) =>
-			method === "eth_call"
-				? answer(params[0].data)
-				: { timestamp: "0x32", number: "0x1", transactions: [] },
-	}),
-}) as unknown as ChainClient;
+const createClient = (knownEntry?: object) =>
+	createPublicClient({
+		chain: baseSepolia,
+		transport: custom({
+			request: async ({ method, params }) =>
+				method === "eth_call"
+					? answer(params[0].data, knownEntry)
+					: { timestamp: "0x32", number: "0x1", transactions: [] },
+		}),
+	}) as unknown as ChainClient;
 
 it("reads the round, the time of the latest block and the committed hash", async () => {
-	const reader = createViemMarketReader(client);
+	const reader = createViemMarketReader(createClient());
 	expect(await reader.loadRound(deployment, 1n)).toEqual({
 		start: 100n,
 		now: 50n,
@@ -84,6 +86,17 @@ it("reads the round, the time of the latest block and the committed hash", async
 	expect(
 		await reader.loadCommitHash(deployment, 1n, address("2")),
 	).toBeUndefined();
+});
+
+it.each([
+	["does not know it yet", { status: 0, seller: address("0"), roundId: 0n }],
+	["has another seller under its id", { seller: address("2") }],
+	["has another round under its id", { roundId: 2n }],
+])("asks to repeat when the second server %s", async (_, knownEntry) => {
+	const reader = createViemMarketReader(createClient(knownEntry));
+	await expect(
+		reader.loadCommitHash(deployment, 1n, address("1")),
+	).rejects.toMatchObject({ kind: "unavailable", code: "chain.behind" });
 });
 
 it("reports a silent node as unavailable, not as a missing round, and does not log its address", async () => {
