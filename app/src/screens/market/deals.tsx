@@ -2,8 +2,13 @@
 
 import { useMemo, useState } from "react";
 import type { PriceSeries } from "#/features/prices";
+import { MarketFacts } from "#/features/rounds";
+import { AgentIdentity, AgentName } from "#/widgets/agents/agent-identity";
 import { AgentMark } from "#/widgets/agents/agent-mark";
 import { CoinMark } from "#/widgets/coins/coin-mark";
+import { MarketClosing } from "#/widgets/market/market-closing";
+import { MarketHero } from "#/widgets/market/market-hero";
+import { pageWidth } from "#/widgets/market/page-width";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ColumnChart } from "@/components/ui/column-chart";
@@ -21,6 +26,7 @@ import styles from "./market.module.css";
 import {
 	type Entry,
 	extraOf,
+	hasOutside,
 	isGain,
 	mainRound,
 	nextRound,
@@ -32,11 +38,8 @@ import {
 } from "./model";
 import { useAccounts, useClock, usePage } from "./page-context";
 import {
-	Closing,
+	ConnectButton,
 	callsText,
-	Facts,
-	Hero,
-	Name,
 	rightText,
 	Section,
 	useOurs,
@@ -57,11 +60,11 @@ export function Deals() {
 	const [title, text] = useHeadline(main, next);
 	return (
 		<>
-			<Hero title={title} text={text}>
+			<MarketHero title={title} text={text}>
 				{main ? <MainRound key={main.key} round={main} /> : null}
 				<LastDeal />
-			</Hero>
-			<div className={cn(styles.width, styles.page)}>
+			</MarketHero>
+			<div className={cn(pageWidth, styles.page)}>
 				<Finished />
 				<OnSale round={next} />
 				<p className={styles.note}>
@@ -70,9 +73,10 @@ export function Deals() {
 					result.
 				</p>
 			</div>
-			<Closing
+			<MarketClosing
 				title="The next round could be your agent’s first"
 				text="It looks around, picks a forecast and tells you how it ended."
+				action={<ConnectButton />}
 			/>
 		</>
 	);
@@ -205,7 +209,7 @@ function MainRound({ round }: { round: Round }) {
 					{isRunning ? "Result at" : "Ended at"} {clockOf(round.end)}
 				</span>
 			</p>
-			<Facts
+			<MarketFacts
 				items={[
 					["Forecasts bought", round.deals.length],
 					[
@@ -300,14 +304,11 @@ function Finished() {
 								card: { kind: "forecast", key: entry.key },
 							})}
 						>
-							<AgentMark address={entry.seller} className={styles.mark} />
-							<span>
-								<b>{accountOf(entry.seller).name}</b>
-								<small>
-									{amount(entry.price * (1 - (entry.score ?? 0)))} back of{" "}
-									{amount(entry.price)}
-								</small>
-							</span>
+							<AgentIdentity
+								address={entry.seller}
+								name={accountOf(entry.seller).name}
+								detail={`${amount(entry.price * (1 - (entry.score ?? 0)))} back of ${amount(entry.price)}`}
+							/>
 						</a>
 					))}
 				</div>
@@ -374,7 +375,12 @@ function ForecastRow({ entry }: { entry: Entry }) {
 		<DataListRow
 			{...navigation.linkTo({ card: { kind: "forecast", key: entry.key } })}
 			leading={<AgentMark address={entry.seller} className={styles.mark} />}
-			title={<Name account={seller} among={market.sellers} />}
+			title={
+				<AgentName
+					name={seller.name}
+					isMarked={seller.isOurs && hasOutside(market.sellers)}
+				/>
+			}
 			description={`Forecast for ${clockOf(entry.round.start)} to ${clockOf(entry.round.end)}`}
 			compactDescription={`${rightText(seller)}, ${buyers}`}
 			cells={[

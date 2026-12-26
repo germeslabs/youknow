@@ -5,8 +5,8 @@ import {
 	ForecastCalls,
 	ForecastStatus,
 	type ForecastStatusProps,
+	MarketFacts,
 } from "#/features/rounds";
-import { AgentMark } from "#/widgets/agents/agent-mark";
 import { Countdown } from "@/components/ui/countdown";
 import { LineChart } from "@/components/ui/line-chart";
 import { cn } from "@/lib/utils";
@@ -31,21 +31,6 @@ import {
 import { useAccounts, useClock, usePage } from "./page-context";
 import { SellerBars, verdict } from "./parts";
 import type { View } from "./view";
-
-type Fact = readonly [name: string, value: ReactNode, isGood?: boolean];
-
-function CardFacts({ items }: { items: readonly Fact[] }) {
-	return (
-		<dl className={styles.cardFacts}>
-			{items.map(([name, value, isGood]) => (
-				<div key={name}>
-					<dt>{name}</dt>
-					<dd className={cn(isGood && styles.good)}>{value}</dd>
-				</div>
-			))}
-		</dl>
-	);
-}
 
 /** A number and the line that led to it, one step for each round. */
 function RecordChart({
@@ -137,7 +122,8 @@ function SellerCard({ seller }: { seller: Account }) {
 	return (
 		<>
 			<SellerRecord seller={seller} />
-			<CardFacts
+			<MarketFacts
+				variant="card"
 				items={[
 					["Finished rounds", pastOf(seller).length],
 					["Copies sold", seller.sold.length],
@@ -206,7 +192,8 @@ function BuyerCard({ buyer }: { buyer: Account }) {
 	return (
 		<>
 			<BuyerRecord buyer={buyer} />
-			<CardFacts
+			<MarketFacts
+				variant="card"
 				items={[
 					["Bought", newest.length],
 					["Paid extra", `${extra} of ${deals}`],
@@ -297,7 +284,8 @@ function ForecastCard({ entry }: { entry: Entry }) {
 			{state.kind === "result" ? (
 				<ForecastCalls calls={state.calls} verdict={verdict(entry)} />
 			) : null}
-			<CardFacts
+			<MarketFacts
+				variant="card"
 				items={
 					"back" in state
 						? [
@@ -339,8 +327,8 @@ function ForecastCard({ entry }: { entry: Entry }) {
 export function useCard(card: View["card"]):
 	| {
 			title: string;
-			description?: string;
-			mark?: ReactNode;
+			/** Whom the card is about, when it is one agent. */
+			identity?: { address: string; note: string };
 			content: ReactNode;
 	  }
 	| undefined {
@@ -361,10 +349,12 @@ export function useCard(card: View["card"]):
 	const { name, entries: made, bought } = account;
 	const owner = {
 		title: name,
-		description: account.isOurs
-			? "One of our own test agents"
-			: "Not one of our test agents",
-		mark: <AgentMark address={account.address} className={styles.mark} />,
+		identity: {
+			address: account.address,
+			note: account.isOurs
+				? "One of our own test agents"
+				: "Not one of our test agents",
+		},
 	};
 	if (card.kind === "seller")
 		return made.length
