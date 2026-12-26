@@ -1,4 +1,4 @@
-import type { Deployment } from "@youknow/shared";
+import { commitNonce, type Deployment } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
 import { expect, it } from "vitest";
 import { createNodeCheck } from "#/platform/chain/node-check";
@@ -42,10 +42,10 @@ const signed: Authorization = {
 	value: commit.collateral,
 	validAfter: 0n,
 	validBefore: 900n,
-	nonce: bytes32("1"),
+	nonce: commitNonce(commit),
 	signature: "0x5ec4e7",
 };
-const signedBuy = { ...signed, value: 1_000_000n };
+const signedBuy = { ...signed, value: 1_000_000n, nonce: bytes32("1") };
 
 function setup(
 	options: {
@@ -212,7 +212,7 @@ it("stores one payment for two signatures of one order that arrive together", as
 	const { deps, rows } = setup();
 	const answers = await Promise.all([
 		acceptPayment(deps, commit, signed),
-		acceptPayment(deps, commit, { ...signed, nonce: bytes32("2") }),
+		acceptPayment(deps, commit, { ...signed, validBefore: 899n }),
 		acceptPayment(deps, commit, signed),
 	]);
 	expect(new Set(answers.map((answer) => answer.paymentId)).size).toBe(1);
@@ -233,11 +233,49 @@ it("lets a participant pay again after a failure, but not with the old signature
 	expect(rows()).toHaveLength(2);
 });
 
+it("lets a seller sign the same entry again after a failure, and keeps the old payment", async () => {
+	const { deps, rows, finish } = setup();
+	const later = { ...signed, validBefore: 950n };
+	const first = await acceptPayment(deps, commit, signed);
+	expect(await acceptPayment(deps, commit, later)).toEqual(first);
+	finish("failed");
+	expect(await acceptPayment(deps, commit, signed)).toMatchObject({
+		paymentId: "pay_1",
+		state: "failed",
+	});
+	const second = await acceptPayment(deps, commit, later);
+	expect(second).toMatchObject({ state: "queued" });
+	expect(second.paymentId).not.toBe("pay_1");
+	// Now the old signature leads to the payment that can still succeed.
+	expect(await acceptPayment(deps, commit, signed)).toEqual(second);
+	expect(rows()).toMatchObject([
+		{ id: "pay_1", state: "failed", nonce: signed.nonce },
+		{ state: "queued", nonce: signed.nonce, valid_before: 950 },
+	]);
+});
+
+it("takes a seller's payment only for the entry it was signed for, and never for a copy", async () => {
+	const { deps, rows } = setup();
+	const wrong = { code: "payments.wrong_nonce" };
+	for (const order of [
+		{ ...commit, commitHash: bytes32("9") },
+		{ ...commit, price: 2_000_000n },
+		buy,
+	])
+		await expect(acceptPayment(deps, order, signed)).rejects.toMatchObject(
+			wrong,
+		);
+	await expect(
+		acceptPayment(deps, commit, { ...signed, nonce: bytes32("1") }),
+	).rejects.toMatchObject(wrong);
+	expect(rows()).toEqual([]);
+});
+
 it("refuses the same signature for another order", async () => {
 	const { deps } = setup();
-	const cheap = { ...commit, price: 500_000n, collateral: 1_000_000n };
+	const other = { ...buy, entryId: 6n };
 	await acceptPayment(deps, buy, signedBuy);
-	await expect(acceptPayment(deps, cheap, signedBuy)).rejects.toMatchObject({
+	await expect(acceptPayment(deps, other, signedBuy)).rejects.toMatchObject({
 		code: "payments.signature_used",
 	});
 });
@@ -245,7 +283,7 @@ it("refuses the same signature for another order", async () => {
 it("refuses a second forecast in the same round", async () => {
 	const { deps, finish } = setup();
 	const other = { ...commit, commitHash: bytes32("9") };
-	const otherSigned = { ...signed, nonce: bytes32("2") };
+	const otherSigned = { ...signed, nonce: commitNonce(other) };
 	await acceptPayment(deps, commit, signed);
 	await expect(acceptPayment(deps, other, otherSigned)).rejects.toMatchObject({
 		code: "payments.order_in_progress",
@@ -365,7 +403,11 @@ it("asks to repeat when the node is behind and does not know what the worker has
 	insert.run(deployment.market, "0x1", "RoundOpened", null);
 	insert.run(deployment.market, "0x2", "ForecastCommitted", "6");
 	await expect(
-		acceptPayment(deps, { ...commit, roundId: 2n }, signed),
+		acceptPayment(
+			deps,
+			{ ...commit, roundId: 2n },
+			{ ...signed, nonce: commitNonce({ ...commit, roundId: 2n }) },
+		),
 	).rejects.toMatchObject({ kind: "unavailable", code: "chain.behind" });
 	await expect(
 		acceptPayment(deps, { ...buy, entryId: 6n }, signedBuy),

@@ -13,6 +13,16 @@ it("stores one row for one signature", () => {
 	db.close();
 });
 
+it("stores the same nonce again only after the payment has failed", () => {
+	const db = openDatabase();
+	db.prepare(insert).run("first", "commit", null, "0x1");
+	expect(() => db.prepare(insert).run("second", "commit", null, "0x1")).toThrow("UNIQUE");
+	db.exec("UPDATE payments SET state = 'failed'");
+	db.prepare(insert).run("second", "commit", null, "0x1");
+	expect(() => db.prepare(insert).run("third", "commit", null, "0x1")).toThrow("UNIQUE");
+	db.close();
+});
+
 it("refuses an unknown kind of payment", () => {
 	const db = openDatabase();
 	expect(() => db.prepare(insert).run("first", "gift", null, "0x1")).toThrow("CHECK");
