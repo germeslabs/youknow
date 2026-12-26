@@ -121,6 +121,8 @@ Until payments are bound to orders (section 9), participants trust the relayer t
 
 `constructor(address usdc, address priceSource, address relayer)`. The deployer becomes the organizer.
 
+The organizer is `msg.sender` of the constructor and can never be changed, so the organizer wallet must deploy the market directly, with a plain `new YouKnowMarket(...)`. A deployment through a factory makes the factory the organizer, and then nobody can open a round. In a Foundry broadcast, `new YouKnowMarket{salt: ...}(...)` does exactly that: it goes through the CREATE2 factory `0x4e59b44847b379578588920cA78FbF26c0B4956C`. The deployment script checks that `organizer()` is the organizer wallet before it writes any address to `shared/`.
+
 ### Write
 
 | Function | Caller | When |
@@ -428,6 +430,6 @@ Each stage is a separate pull request.
 2. Foundry project, contract interfaces and the score library. The app can build against the ABI from here.
 3. Rounds, commits and purchases with `approve`.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
-5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path.
+5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path. With every function in place, the market is declared as `contract YouKnowMarket is IYouKnowMarket`, so the compiler checks the complete interface, including return types.
 6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
 7. Agent balances: their interfaces, functions, events, errors and tests. Until this stage the ABI does not have them. A deployed contract cannot change, so they come either before the deployment of stage 6 or with a later one. After a later deployment, old rounds finish on the old contract.
