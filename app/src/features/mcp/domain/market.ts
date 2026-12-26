@@ -93,6 +93,7 @@ export type McpMarket = {
 	prepareBuy: (entry: Reference, buyer: Hex) => Promise<OrderToSign>;
 	/** Keeps the forecast with a new salt, then prepares the order for its hash. */
 	prepareCommit: (forecast: {
+		network: string;
 		round: Reference;
 		seller: Hex;
 		probs: readonly number[];

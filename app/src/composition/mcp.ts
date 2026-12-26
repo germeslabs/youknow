@@ -73,7 +73,14 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 					buyer,
 				),
 			),
-		prepareCommit: async ({ round, seller, probs, price, collateral }) => {
+		prepareCommit: async ({
+			network,
+			round,
+			seller,
+			probs,
+			price,
+			collateral,
+		}) => {
 			const application = getApplication();
 			const place = {
 				chainId: round.chainId,
@@ -82,11 +89,14 @@ export function createMcpMarket(getApplication: () => Application): McpMarket {
 			};
 			await application.checkSale({ ...place, price, collateral }, seller);
 			// Then the envelope: an order for a forecast that we do not have is refused.
-			const { salt, commitHash } = await application.submitEnvelope({
-				...place,
-				seller,
-				probs: [...probs],
-			});
+			const { salt, commitHash } = await application.submitEnvelope(
+				{
+					...place,
+					seller,
+					probs: [...probs],
+				},
+				network,
+			);
 			const prepared = await application.prepareOrder(
 				{ kind: "commit", ...place, commitHash, price, collateral },
 				seller,

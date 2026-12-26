@@ -1,6 +1,7 @@
 import { hashForecast } from "@youknow/shared";
 import { concat, encodeAbiParameters, type Hex, keccak256, slice } from "viem";
 import { beforeEach, expect, it, vi } from "vitest";
+import { postEnvelope } from "#/features/envelopes/api/post-envelope";
 import {
 	agent,
 	entry,
@@ -174,6 +175,41 @@ it("does not tell whether the same forecast was prepared before", async () => {
 	expect(again.state).toBe("sign");
 	expect(again.envelope.salt).not.toBe(first.envelope.salt);
 	expect(again.envelope.commitHash).not.toBe(first.envelope.commitHash);
+});
+
+it("shares the 20 unused forecasts with the API for the same client network", async () => {
+	const { application, call, caller, envelopes } = await startMarket();
+	caller.address = "2001:db8::1";
+	const post = (index: number) =>
+		postEnvelope(
+			application,
+			new Request("http://localhost/api/envelopes", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-forwarded-for": `192.0.2.${index}, 2001:db8::2`,
+				},
+				body: JSON.stringify({
+					...sold,
+					roundId: "1",
+					probs: [6200, 4900, 3800 + index],
+				}),
+			}),
+		);
+	for (let i = 0; i < 19; i++) expect((await post(i)).status).toBe(200);
+	const order = await call("prepare_commit", forecast);
+	expect(order.state).toBe("sign");
+	const refused = await post(19);
+	expect(refused.status).toBe(429);
+	const error = { code: "envelopes.too_many_unused" };
+	expect(await refused.json()).toMatchObject({ error });
+	expect(await call("prepare_commit", forecast)).toMatchObject({ error });
+	expect((await post(0)).status).toBe(200);
+	expect(envelopes()).toHaveLength(20);
+	caller.address = "2001:db8:0:1::1";
+	expect((await call("prepare_commit", forecast)).state).toBe("sign");
+	expect(envelopes()).toHaveLength(21);
+	expect(log.join()).not.toContain("2001:db8");
 });
 
 it("takes the price and the copies of the seller", async () => {

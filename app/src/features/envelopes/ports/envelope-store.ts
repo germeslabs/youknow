@@ -2,9 +2,10 @@ import type { Envelope } from "@youknow/shared";
 import type { StoredEnvelope } from "../domain/envelope";
 
 export type EnvelopeStore = {
+	/** Synchronous with save so a concurrent request cannot take the last place between checking and counting. */
 	has: (
 		envelope: Pick<StoredEnvelope, "chainId" | "market" | "commitHash">,
-	) => Promise<boolean>;
+	) => boolean;
 	/**
 	 * Whether the forecast behind an entry is stored: hash, round and seller must all match, because the contract accepts
 	 * a copied hash. Without a seller only the hash and the round are compared.
@@ -31,5 +32,5 @@ export type EnvelopeStore = {
 	save: (
 		envelope: StoredEnvelope,
 		options: { createdAt: Date; limit: number },
-	) => Promise<boolean>;
+	) => boolean;
 };

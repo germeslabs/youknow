@@ -15,7 +15,10 @@ type Tool<Input extends z.ZodObject, Output extends z.ZodObject> = {
 	output: Output;
 	/** False for a tool that can spend money: the client may ask its user first, and the rate limit is stricter. */
 	isReadOnly: boolean;
-	run: (input: z.output<Input>) => z.input<Output> | Promise<z.input<Output>>;
+	run: (
+		input: z.output<Input>,
+		headers: Headers,
+	) => z.input<Output> | Promise<z.input<Output>>;
 };
 
 function errorResult(error: {
@@ -73,11 +76,9 @@ export function registerTool<
 				...details,
 			});
 		try {
-			checkRate(
-				context.http?.req?.headers ?? new Headers(),
-				tool.isReadOnly ? "read" : "write",
-			);
-			const result = tool.output.parse(await tool.run(input));
+			const headers = context.http?.req?.headers ?? new Headers();
+			checkRate(headers, tool.isReadOnly ? "read" : "write");
+			const result = tool.output.parse(await tool.run(input, headers));
 			console.info(log("ok"));
 			return {
 				structuredContent: result as Record<string, unknown>,
