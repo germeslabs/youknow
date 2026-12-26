@@ -12,6 +12,7 @@ pub struct Native {
     pub window: Box<dyn Window>,
     pub platform: Box<dyn Platform>,
     pub credentials: Box<dyn Credentials>,
+    pub registration: Box<dyn Registration>,
     pub approvals: Box<dyn Approvals>,
     pub cdp: Box<dyn Cdp>,
 }
@@ -97,6 +98,19 @@ impl Credentials for NoCredentials {
     }
     fn erase<'a>(&'a self, _: &'a ProfileKey) -> Reply<'a, ()> {
         refuse(ErrorCode::StorageUnavailable)
+    }
+}
+
+/// Our entries in the settings of Codex and Claude Code, W17.
+pub trait Registration: Send + Sync {
+    /// Fine when there is none.
+    fn remove<'a>(&'a self, profile_id: &'a Name) -> Reply<'a, ()>;
+}
+/// This build has registered nothing, so nothing is left.
+pub struct NoRegistration;
+impl Registration for NoRegistration {
+    fn remove<'a>(&'a self, _: &'a Name) -> Reply<'a, ()> {
+        Box::pin(async { Ok(()) })
     }
 }
 

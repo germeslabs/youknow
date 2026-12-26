@@ -170,6 +170,7 @@ impl Service {
         let Native {
             platform,
             credentials,
+            registration,
             approvals,
             cdp,
             ..
@@ -195,6 +196,10 @@ impl Service {
             }
             HostRequest::EraseCredentials { profile } => {
                 credentials.erase(&profile).await?;
+                Ok(json!({}))
+            }
+            HostRequest::RemoveBindings { profile_id } => {
+                registration.remove(&profile_id).await?;
                 Ok(json!({}))
             }
             HostRequest::RequestApproval(request) => {

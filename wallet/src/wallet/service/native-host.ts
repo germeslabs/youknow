@@ -31,6 +31,7 @@ export function createNativeHost(channel: HostChannel): NativeHost {
       done(await call("commit_credentials", { profile: keyOf(profile), address })),
     eraseCredentials: async (profile) =>
       done(await call("erase_credentials", { profile: keyOf(profile) })),
+    removeBindings: async (profileId) => done(await call("remove_bindings", { profileId })),
     requestApproval: async (request, signal) => {
       if (request.caller.client === null) return refuse("unbound");
       if (signal.aborted) return refuse("cancelled");

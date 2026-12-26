@@ -153,6 +153,7 @@ fn stage() -> Stage {
         window: Box::new(log.clone()),
         platform: Box::new(Codex),
         credentials: Box::new(NoCredentials),
+        registration: Box::new(NoRegistration),
         approvals: Box::new(log.clone()),
         cdp: Box::new(log.clone()),
     };

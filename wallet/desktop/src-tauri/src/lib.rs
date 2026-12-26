@@ -17,8 +17,8 @@ use tauri::{
     WindowEvent, webview::NewWindowResponse,
 };
 use youknow_wallet_host::{
-    Launch, Native, NoApprovals, NoCdp, NoCredentials, Service, ServiceRequest, Unproven,
-    WindowAction, WindowView,
+    Launch, Native, NoApprovals, NoCdp, NoCredentials, NoRegistration, Service, ServiceRequest,
+    Unproven, WindowAction, WindowView,
 };
 use youknow_wallet_ipc::{BindError, Endpoint, ErrorCode, RequestId};
 
@@ -44,11 +44,12 @@ pub struct Desk {
 impl Desk {
     pub fn new(settings: Settings, window: Box<dyn Window>) -> Self {
         let screen = Arc::new(Screen::new(window));
-        // Real parts take the place of these: W05, W09, W12 and the checks of each system, W06, W07 and W08.
+        // Real parts take the place of these: W05, W09, W12, W17 and the checks of each system, W06, W07 and W08.
         let native = Native {
             window: Box::new(Arc::clone(&screen)),
             platform: Box::new(Unproven),
             credentials: Box::new(NoCredentials),
+            registration: Box::new(NoRegistration),
             approvals: Box::new(NoApprovals),
             cdp: Box::new(NoCdp),
         };

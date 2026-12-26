@@ -15,8 +15,8 @@ mod tests;
 
 pub use channel::Service;
 pub use native::{
-    Approvals, Cdp, Client, Credentials, Native, NoApprovals, NoCdp, NoCredentials, Platform,
-    Readiness, Reply, Unproven, Unready, Window,
+    Approvals, Cdp, Client, Credentials, Native, NoApprovals, NoCdp, NoCredentials, NoRegistration,
+    Platform, Readiness, Registration, Reply, Unproven, Unready, Window,
 };
 pub use operations::{
     CdpId, CdpPurpose, CredentialState, InvalidateReason, ProfileKey, Scope, ServiceRequest,

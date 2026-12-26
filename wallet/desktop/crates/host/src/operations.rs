@@ -48,6 +48,9 @@ pub enum HostRequest {
     EraseCredentials {
         profile: ProfileKey,
     },
+    RemoveBindings {
+        profile_id: Name,
+    },
     /// Read by `Approvals`, which knows every field that the owner is shown.
     RequestApproval(Value),
     WithdrawApprovals(Scope),
