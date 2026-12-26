@@ -540,7 +540,7 @@
 		display: grid;
 		grid-template-rows: repeat(5, auto);
 		grid-auto-flow: column;
-		column-gap: 16px;
+		column-gap: 14px;
 	}
 	.earnings li {
 		position: static;
@@ -614,5 +614,12 @@
 	}
 	.honestyHead.payingHead {
 		margin-inline: 0 44px;
+	}
+}
+/* The narrowest phones have no room for two columns of names and amounts. */
+@media (max-width: 374px) {
+	.earnings ul {
+		grid-template-rows: none;
+		grid-auto-flow: row;
 	}
 }
