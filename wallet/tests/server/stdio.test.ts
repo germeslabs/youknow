@@ -58,6 +58,15 @@ describe.each([
   });
 });
 
+it("tells the agent only about tools it has here", async () => {
+  const client = await connect();
+  const { tools } = await client.listTools();
+  const texts = [client.getInstructions() ?? "", JSON.stringify(tools)].join(" ");
+  // Names of tools are the only words with these beginnings and an underscore.
+  const named = texts.match(/\b(?:get|list|prepare|setup|buy|open|sign)_[a-z_]+/g) ?? [];
+  expect(new Set(named)).toEqual(new Set(tools.map(({ name }) => name)));
+});
+
 it("refuses in our own words", async () => {
   const client = await connect();
   const round = roundReference.replace(/7$/, "999");

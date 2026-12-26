@@ -1,5 +1,5 @@
 import type { Result } from "../public/errors";
-import type { Approval } from "./approval";
+import type { ApprovalRequest } from "./approval";
 import type { ProfileKey } from "./profile";
 
 type Hex = `0x${string}`;
@@ -21,15 +21,10 @@ export type WalletProvider = {
     address: Hex,
     signal: AbortSignal,
   ) => Promise<Result<unknown>>;
-  /** The signature lives in memory only and is never logged, stored or returned over IPC. */
-  signPayment: (
-    profile: ProfileKey,
-    approval: Approval<"pay">,
-    signal: AbortSignal,
-  ) => Promise<Result<Hex>>;
-  signOpening: (
-    profile: ProfileKey,
-    approval: Approval<"open">,
-    signal: AbortSignal,
-  ) => Promise<Result<Hex>>;
+  /**
+   * The request made again after the last checks, see `ApprovalRequest`. The signature lives in memory only and is never
+   * logged, stored or sent to the agent.
+   */
+  signPayment: (request: ApprovalRequest<"pay">, signal: AbortSignal) => Promise<Result<Hex>>;
+  signOpening: (request: ApprovalRequest<"open">, signal: AbortSignal) => Promise<Result<Hex>>;
 };

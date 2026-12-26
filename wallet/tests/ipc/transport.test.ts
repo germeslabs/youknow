@@ -5,14 +5,14 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { ok, refuse } from "#/contracts/public";
 import type { WalletService } from "#/contracts/service";
-import { type Connection, connectLocal, createServiceLink } from "#/ipc";
+import type { Connection } from "#/ipc";
+import { connectLocal, createServiceLink } from "#/ipc/transport";
+import { serveAgent } from "#/wallet/service/serve-agent";
 import { connectionPair } from "#test/connection";
-import { fakeGuard, fakeWalletService, profileKey } from "#test/fakes";
-import { serveReference } from "#test/reference-service";
+import { fakeBind, fakeWalletService, profileKey } from "#test/fakes";
 
 const { installationId, profileId } = profileKey;
 const profile = { installationId, profileId };
-const peer = { processId: 100, userId: "501", executable: "/opt/youknow/agent" };
 
 /** A desktop app that can be closed and opened. */
 function desktop(service: Partial<WalletService> = {}) {
@@ -21,7 +21,7 @@ function desktop(service: Partial<WalletService> = {}) {
   const connect = vi.fn(async () => {
     if (!isRunning) return undefined;
     const [agentEnd, serviceEnd] = connectionPair();
-    serveReference(serviceEnd, { peer, guard: fakeGuard(), service: fakeWalletService(service) });
+    serveAgent(serviceEnd, { bind: fakeBind(), service: fakeWalletService(service) });
     ends.push(serviceEnd);
     return agentEnd;
   });

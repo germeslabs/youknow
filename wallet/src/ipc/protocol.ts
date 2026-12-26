@@ -10,8 +10,8 @@ import {
 
 /**
  * Version 1 of the private channel between the agent process and the desktop service, described in
- * docs/specs/wallet/local-contract.md. The service is a separate program in Rust: `tests/vectors/ipc-v1.json` holds the
- * messages that both sides must accept or refuse.
+ * docs/specs/wallet/local-contract.md. The native host carries the messages and verifies the process, and the wallet
+ * service answers them. `tests/vectors/ipc-v1.json` holds the messages that must be accepted or refused.
  */
 export const IPC_VERSION = 1;
 
