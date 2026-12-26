@@ -244,6 +244,7 @@ export function setup() {
         credentialState: vault.credentialState,
         importCredentials: vault.importCredentials,
         commitCredentials: vault.commitCredentials,
+        removeBindings: async () => world.bindings,
         eraseCredentials: (key) => {
           world.events.push("erase");
           return vault.eraseCredentials(key);
@@ -264,7 +265,6 @@ export function setup() {
       endSessions: () => {
         world.events.push("end sessions");
       },
-      removeBindings: async () => world.bindings,
       listUnresolved,
       reviewSpending: async (_, span) => {
         world.spans.push(span);

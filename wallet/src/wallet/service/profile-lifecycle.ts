@@ -74,7 +74,6 @@ export function createProfileLifecycle({
   chain,
   stopSigning,
   endSessions,
-  removeBindings,
   listUnresolved,
   reviewSpending,
 }: {
@@ -90,6 +89,7 @@ export function createProfileLifecycle({
     | "importCredentials"
     | "commitCredentials"
     | "eraseCredentials"
+    | "removeBindings"
     | "withdrawApprovals"
   >;
   provider: Pick<WalletProvider, "getAccount">;
@@ -99,8 +99,6 @@ export function createProfileLifecycle({
   stopSigning: () => void;
   /** Every open connection has to say hello again. */
   endSessions: () => void;
-  /** Takes our entry out of Codex and Claude Code (W17). Succeeds also when there is none. */
-  removeBindings: () => Promise<Result<void>>;
   /** All operations in the journal, also of other profiles, that may have been charged and are not finished. */
   listUnresolved: () => Promise<Result<readonly Operation[]>>;
   /**
@@ -381,7 +379,7 @@ export function createProfileLifecycle({
       // Also when the store shows nothing: only a successful answer proves that no part is left.
       const erased = await host.eraseCredentials(keyOf(newest));
       if (signal.aborted || !erased.ok) return refuse("delete_pending");
-      const unbound = await removeBindings();
+      const unbound = await host.removeBindings(profileId);
       if (signal.aborted || !unbound.ok) return refuse("delete_pending");
       const after = await host.credentialState(profileId);
       if (signal.aborted || !after.ok || after.value.active || after.value.staged)

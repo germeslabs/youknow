@@ -68,15 +68,14 @@ credentials and address does not wait again.
 **The record of the profile** is a file of its own next to the journal. It has public data only. If it is lost, the wallet
 counts as not connected: the owner confirms the address again, and payments wait as after an import.
 
-**A difference from the shared contract.** `ProfileKey` says that a reconnect makes a new generation. Only the native host
-can make one, and it has no such operation, so a reconnect keeps the generation. All approvals and sessions of before are
-ended by the disconnect.
+**A reconnect keeps the generation**, because a generation is one imported set of credentials. The disconnect itself ends all
+approvals and sessions of before, and the reconnect repeats every check.
 
 **Open points**
 
 - The journal needs a list of unresolved operations (W13). The lifecycle takes it as `listUnresolved`.
 - The reading of the chain behind `reviewSpending` does not exist yet (W11). Without it, payments after an import stay off.
-- Removing the entry from Codex and Claude Code has no operation in the native host yet (W17, W01). It is `removeBindings`.
+- The native host does not remove the entry from Codex and Claude Code yet (W17). The call is `removeBindings`.
 - The settings page has no actions and explanations for disconnect, deletion and revocation at Coinbase (W04).
 - `main.ts` does not create the lifecycle yet.
 - After `purchase_conflict` there is no way to record the decision of a person, so payments stay off.
