@@ -21,19 +21,21 @@ export function App({ service }: { service: Service }) {
   return (
     <div className="window">
       <header>
-        <Mark />
-        <nav aria-label="Pages">
-          {(["wallet", "agents", "settings"] as const).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-current={page === name ? "page" : undefined}
-              onClick={() => setPage(name)}
-            >
-              {pages[name]}
-            </button>
-          ))}
-        </nav>
+        <div className="bar">
+          <span className="wordmark" role="img" aria-label="YouKnow" />
+          <nav aria-label="Pages">
+            {(["wallet", "agents", "settings"] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-current={page === name ? "page" : undefined}
+                onClick={() => setPage(name)}
+              >
+                {pages[name]}
+              </button>
+            ))}
+          </nav>
+        </div>
       </header>
       {view?.isSimulated && <p className="simulated">Simulated data. No wallet is connected.</p>}
       <main>
@@ -89,14 +91,4 @@ function useView(service: Service) {
     };
   }, [service]);
   return view;
-}
-
-/** The "o" of the logo, two halves of a lot. */
-function Mark() {
-  return (
-    <svg className="mark" viewBox="0 0 128 128" aria-hidden="true">
-      <path d="M0 62a57 62 0 0 1 114 0H81C81 25 74 7 57 7S33 25 33 62Z" />
-      <path d="M14 66h33c0 37 7 55 24 55s24-18 24-55h33a57 62 0 0 1-114 0Z" />
-    </svg>
-  );
 }

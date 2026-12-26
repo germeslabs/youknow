@@ -95,7 +95,7 @@ function ClientState({
 }) {
   const name = clientNames[client];
   return (
-    <section aria-label={name}>
+    <section aria-label={name} data-client={client}>
       <h2>{name}</h2>
       {result !== undefined && <Result name={name} result={result} />}
       {found === undefined ? (

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ErrorCode, PendingRequest, ProfileState, View } from "#/contracts/public";
 import { Act, continueThere, useNativeAction } from "./act";
 import { AskTwice, deleteChoice, importChoice } from "./ask-twice";
+import { Banknote } from "./banknote";
 import type { Service } from "./service";
 import { formatUsdc, nameOf, shortAddress } from "./view";
 
@@ -85,11 +86,12 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
 function Connect({ view, service }: { view: View; service: Service }) {
   const { notice, run } = useNativeAction({ started: continueThere });
   return (
-    <section>
+    <section className="connect">
       {view.setupAskedBy && (
         <p className="asked">{nameOf(view.setupAskedBy)} asked to set up a wallet.</p>
       )}
       <h1>Connect your Coinbase wallet</h1>
+      <Banknote />
       <p>
         Choose the key files that you downloaded from Coinbase Developer Platform. They go to the
         credential store of this computer, and your agent never sees them.
