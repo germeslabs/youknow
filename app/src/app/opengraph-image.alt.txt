@@ -1,0 +1,1 @@
+A forecast for 5.00 test USDC at 80% confidence. When all three calls are wrong, the buyer gets the 5.00 back and 7.52 from the seller’s deposit.

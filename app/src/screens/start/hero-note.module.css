@@ -1,0 +1,58 @@
+/* A note with coupons. The holes of the perforation are cut out of both sides of each edge. */
+.note {
+	--hole-left: radial-gradient(circle at 0 50%, transparent 3px, black 3.6px);
+	--hole-right: radial-gradient(
+		circle at 100% 50%,
+		transparent 3px,
+		black 3.6px
+	);
+	--hole-top: radial-gradient(circle at 50% 0, transparent 3px, black 3.6px);
+	--hole-bottom: radial-gradient(
+		circle at 50% 100%,
+		transparent 3px,
+		black 3.6px
+	);
+	display: flex;
+	flex-direction: column;
+	filter: drop-shadow(0 0 0.6px rgb(10 14 50 / 0.45))
+		drop-shadow(0 8px 14px rgb(10 14 50 / 0.1));
+}
+.body,
+.coupon {
+	position: relative;
+	min-width: 0;
+	background: #ddf3ea;
+}
+.body {
+	border-radius: 6px 6px 0 0;
+	mask: var(--hole-bottom) 0 0 / 11.6px 100% round;
+}
+.coupon {
+	mask:
+		var(--hole-top) 0 0 / 11.6px 51% round no-repeat,
+		var(--hole-bottom) 0 100% / 11.6px 51% round no-repeat;
+}
+.coupon:last-child {
+	border-radius: 0 0 6px 6px;
+	mask: var(--hole-top) 0 0 / 11.6px 100% round;
+}
+@media (min-width: 64rem) {
+	.note {
+		flex-direction: row;
+		height: 444px;
+	}
+	.body {
+		flex: 1;
+		border-radius: 6px 0 0 6px;
+		mask: var(--hole-right) 0 0 / 100% 11.6px round;
+	}
+	.coupon {
+		mask:
+			var(--hole-left) 0 0 / 51% 11.6px no-repeat round,
+			var(--hole-right) 100% 0 / 51% 11.6px no-repeat round;
+	}
+	.coupon:last-child {
+		border-radius: 0 6px 6px 0;
+		mask: var(--hole-left) 0 0 / 100% 11.6px round;
+	}
+}
