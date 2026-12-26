@@ -244,7 +244,7 @@ function createJournal(db: DatabaseSync, clock: Clock): Journal {
         if (!payment || !mayHaveCharged(state) || state === "verified" || state === "conflict") {
           return refuse("internal");
         }
-        if (!isAbout(evidence, operation, payment.nonce)) return refuse("internal");
+        if (!isAbout(evidence, operation, payment.nonce)) return refuse("order_mismatch");
         const settlement = settlePayment(payment, evidence);
         if (settlement.state === "pending_verification") return ok({ operation, settlement });
         // The hash that the market has claimed proves nothing, so the one from the chain replaces it, also with nothing.
