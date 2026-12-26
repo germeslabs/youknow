@@ -1,6 +1,16 @@
 import type { Deployment } from "@youknow/shared";
+import {
+	ContractFunctionZeroDataError,
+	concat,
+	HttpRequestError,
+	hexToBigInt,
+	numberToHex,
+	parseSignature,
+	serializeCompactSignature,
+	signatureToCompactSignature,
+} from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { ChainClient } from "#/platform/chain/client";
 import type { Authorization } from "../domain/order";
 import {
@@ -29,14 +39,12 @@ const message = {
 	nonce: `0x${"1".repeat(64)}`,
 } as const;
 
-/** `code` is what the node has at the signer's address. */
-function setup(code?: `0x${string}`) {
-	const client = {
-		getCode: async () => code,
-		verifyTypedData: async () => true,
-	};
+/** `code` is what the node has at the signer's address, `answer` is what that code says about a signature. */
+function setup(code?: `0x${string}`, answer: () => Promise<string> = yes) {
+	const client = { getCode: async () => code, readContract: answer };
 	return createViemMarketReader(client as unknown as ChainClient);
 }
+const yes = async () => "0x1626ba7e";
 
 async function sign(): Promise<Authorization> {
 	const signature = await signer.signTypedData({
@@ -68,7 +76,49 @@ it("accepts the signature of an ordinary wallet and refuses any change", async (
 		);
 });
 
-it("lets a smart wallet decide about its signature", async () => {
+it("refuses forms of a signature that USDC refuses", async () => {
+	const signed = await sign();
+	const { r, s, yParity } = parseSignature(signed.signature);
+	const order =
+		0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+	const highS = numberToHex(order - hexToBigInt(s), { size: 32 });
+	for (const signature of [
+		serializeCompactSignature(signatureToCompactSignature({ r, s, yParity })),
+		concat([r, s, numberToHex(yParity, { size: 1 })]),
+		concat([r, highS, yParity === 0 ? "0x1c" : "0x1b"]),
+	])
+		expect(await setup().isSignedBy(deployment, { ...signed, signature })).toBe(
+			false,
+		);
+});
+
+it("lets the code of a wallet decide about its signature", async () => {
 	const signed = { ...message, signature: "0x12" } as const;
 	expect(await setup("0x60").isSignedBy(deployment, signed)).toBe(true);
+});
+
+it("refuses the signature of the key when the wallet has code that does not accept it", async () => {
+	const signed = await sign();
+	const no = async () => "0xffffffff";
+	const noAnswer = async () => {
+		throw new ContractFunctionZeroDataError({
+			functionName: "isValidSignature",
+		});
+	};
+	expect(await setup("0xef0100", no).isSignedBy(deployment, signed)).toBe(
+		false,
+	);
+	expect(await setup("0xef0100", noAnswer).isSignedBy(deployment, signed)).toBe(
+		false,
+	);
+});
+
+it("does not take a silent node for a refusal", async () => {
+	vi.spyOn(console, "error").mockImplementation(() => {});
+	const silent = async () => {
+		throw new HttpRequestError({ url: "http://localhost" });
+	};
+	await expect(
+		setup("0xef0100", silent).isSignedBy(deployment, await sign()),
+	).rejects.toMatchObject({ code: "chain.unavailable" });
 });
