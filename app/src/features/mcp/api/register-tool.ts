@@ -1,7 +1,10 @@
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import type { z } from "zod";
-import { isAppError } from "#/core/errors/app-error";
+import { type AppError, isAppError } from "#/core/errors/app-error";
+import { RETRY_AFTER_SECONDS } from "#/platform/http/error-response";
 import { generateId } from "#/platform/runtime/generate-id";
+
+type CheckRate = (headers: Headers, kind: "read" | "write") => void;
 
 type Tool<Input extends z.ZodObject, Output extends z.ZodObject> = {
 	name: string;
@@ -10,16 +13,27 @@ type Tool<Input extends z.ZodObject, Output extends z.ZodObject> = {
 	/** Use `z.strictObject`, so that a misspelled argument is refused and not ignored. */
 	input: Input;
 	output: Output;
-	/** False for a tool that can spend money: the client may then ask its user first. */
+	/** False for a tool that can spend money: the client may ask its user first, and the rate limit is stricter. */
 	isReadOnly: boolean;
 	run: (input: z.output<Input>) => z.input<Output> | Promise<z.input<Output>>;
 };
 
-function errorResult(error: { code: string; message: string }) {
+function errorResult(error: {
+	code: string;
+	message: string;
+	retryAfterSeconds?: number;
+}) {
 	return {
 		isError: true,
 		content: [{ type: "text" as const, text: JSON.stringify({ error }) }],
 	};
+}
+
+/** When it makes sense to repeat the same call. Nothing for a refusal that a repeat does not change. */
+function retryAfter({ kind, code }: AppError): { retryAfterSeconds?: number } {
+	if (kind === "too_many" || code === "payments.paused")
+		return { retryAfterSeconds: RETRY_AFTER_SECONDS };
+	return kind === "unavailable" ? { retryAfterSeconds: 5 } : {};
 }
 
 /**
@@ -47,8 +61,8 @@ function describeFailure(error: unknown) {
 export function registerTool<
 	Input extends z.ZodObject,
 	Output extends z.ZodObject,
->(server: McpServer, tool: Tool<Input, Output>): void {
-	const run = async (input: z.output<Input>) => {
+>(server: McpServer, checkRate: CheckRate, tool: Tool<Input, Output>): void {
+	const run = async (input: z.output<Input>, context: ServerContext) => {
 		const startedAt = performance.now();
 		const log = (outcome: string, details: object = {}) =>
 			JSON.stringify({
@@ -59,6 +73,10 @@ export function registerTool<
 				...details,
 			});
 		try {
+			checkRate(
+				context.http?.req?.headers ?? new Headers(),
+				tool.isReadOnly ? "read" : "write",
+			);
 			const result = tool.output.parse(await tool.run(input));
 			console.info(log("ok"));
 			return {
@@ -69,7 +87,11 @@ export function registerTool<
 		} catch (error) {
 			if (isAppError(error)) {
 				console.info(log("refused", { code: error.code }));
-				return errorResult({ code: error.code, message: error.message });
+				return errorResult({
+					code: error.code,
+					message: error.message,
+					...retryAfter(error),
+				});
 			}
 			const errorId = generateId("err");
 			console.error(log("failed", { errorId, ...describeFailure(error) }));

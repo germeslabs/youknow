@@ -1,5 +1,9 @@
+import type { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "mcp-handler";
+import type { McpMarket } from "../domain/market";
+import { registerGetForecast } from "./get-forecast";
 import { registerGetRules } from "./get-rules";
+import { registerPrepareBuy } from "./prepare-buy";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -33,11 +37,18 @@ async function readBody(request: Request): Promise<Blob | null> {
 }
 
 /** The MCP server as a request handler. It keeps no sessions and serves both current protocol generations. */
-export function createMcpEndpoint(): (request: Request) => Promise<Response> {
+export function createMcpEndpoint(
+	market: McpMarket,
+): (request: Request) => Promise<Response> {
+	const registerTools = (server: McpServer) => {
+		registerGetRules(server, market);
+		registerPrepareBuy(server, market);
+		registerGetForecast(server, market);
+	};
 	const handle = createMcpHandler(
 		(server) => {
 			try {
-				registerGetRules(server);
+				registerTools(server);
 			} catch (error) {
 				// `mcp-handler` answers with an error but logs nothing.
 				console.error("MCP tools could not be registered", error);

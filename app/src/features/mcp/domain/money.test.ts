@@ -1,0 +1,28 @@
+import { expect, it } from "vitest";
+import { formatTime, formatUsdc, largestRefunds } from "./money";
+
+it("computes the refunds of contract.md", () => {
+	expect(largestRefunds(10_000_000n)).toEqual({
+		afterMiss: 25_040_000n,
+		ifNotRevealed: 26_000_000n,
+	});
+});
+
+it("rounds in favour of the buyer, like the contract", () => {
+	// The seller's share is floor(5 * -1.504) = -8.
+	expect(largestRefunds(5n).afterMiss).toBe(13n);
+});
+
+it.each([
+	[1_000_000n, "1 USDC"],
+	[1_500_000n, "1.5 USDC"],
+	[25_040_000n, "25.04 USDC"],
+	[5n, "0.000005 USDC"],
+	[0n, "0 USDC"],
+])("shows %s base units as %s", (units, text) => {
+	expect(formatUsdc(units)).toBe(text);
+});
+
+it("shows a time in UTC", () => {
+	expect(formatTime(1_798_268_400n)).toBe("2026-12-26 07:00:00 UTC");
+});

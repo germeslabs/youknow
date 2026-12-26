@@ -3,6 +3,7 @@ import type { IClock } from "#/core/ports/clock";
 import type { GenerateIdFn } from "#/core/ports/id-generator";
 import {
 	type Authorization,
+	type Forecast,
 	hasValidNonce,
 	isSameForecast,
 	type Order,
@@ -12,6 +13,7 @@ import { type Payment, type StoredPayment, toPayment } from "../domain/payment";
 import type { PaymentStore } from "../ports/payment-store";
 import {
 	checkOrderIsPossible,
+	checkWallet,
 	type LoadedOrder,
 	loadOrder,
 	type QuoteDeps,
@@ -36,6 +38,8 @@ export async function acceptPayment(
 	deps: AcceptPaymentDeps,
 	order: Order,
 	authorization: Authorization,
+	/** What a buyer was shown before signing. Without it the current forecast of the entry is taken. */
+	confirmed?: Forecast,
 ): Promise<Payment> {
 	const { reader, store, generateId, clock } = deps;
 	const deployment = servedMarket(deps, order);
@@ -68,7 +72,13 @@ export async function acceptPayment(
 
 	const loaded = await loadOrder(deps, order);
 	const { quote } = loaded;
-	if (authorization.value !== quote.amount) throw wrongPayment();
+	const isSameAmount = authorization.value === quote.amount;
+	if (confirmed && !(isSameAmount && isSameForecast(confirmed, quote.forecast)))
+		throw conflict(
+			"The entry now has another forecast or price. Nothing was taken. Look at it and prepare a new order",
+			"payments.order_changed",
+		);
+	if (!isSameAmount) throw wrongPayment();
 	const active = await store.findActive(quote, from);
 	if (active) return answerToSecond(active, quote);
 	const made = await findMadeOrder(deps, loaded, from);
@@ -76,19 +86,7 @@ export async function acceptPayment(
 
 	await checkOrderIsPossible(deps, loaded, from);
 	checkTimes(authorization, loaded);
-	const wallet = await reader.loadWallet(deployment, authorization);
-	if (wallet.isNonceUsed)
-		throw paymentRequired(
-			order.kind === "commit"
-				? "This payment was already used or cancelled. Commit the forecast again with a new salt"
-				: "This payment was already used or cancelled",
-			"payments.used",
-		);
-	if (wallet.balance < quote.amount)
-		throw paymentRequired(
-			"The wallet has too little USDC",
-			"payments.too_little_usdc",
-		);
+	await checkWallet(deps, loaded, authorization);
 
 	const paymentId = generateId("pay");
 	const { payment } = await store.add(

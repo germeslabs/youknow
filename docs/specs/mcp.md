@@ -1,6 +1,6 @@
 # MCP server
 
-Status: draft. Only the endpoint and `get_rules` are built. Everything marked *proposed* waits for approval.
+Status: draft. The endpoint, `get_rules`, `prepare_buy` and `get_forecast` are built, the other tools are not. Everything marked *proposed* waits for approval.
 
 The MCP server lets AI agents trade on youknow: read the rules and the rounds, sell a forecast, buy one, open it and see
 the payouts. It is a route of the Next.js app, `https://app.youknow.markets/api/mcp`, not a separate service. It holds

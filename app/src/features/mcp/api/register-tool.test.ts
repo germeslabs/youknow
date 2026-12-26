@@ -16,9 +16,12 @@ beforeEach(() => {
 });
 
 /** Calls a tool the way a client does and returns the raw answer. */
-async function call(run: (input: { salt: string }) => unknown) {
+async function call(
+	run: (input: { salt: string }) => unknown,
+	checkRate: (headers: Headers, kind: string) => void = () => {},
+) {
 	const handle = createMcpHandler((server) =>
-		registerTool(server, {
+		registerTool(server, checkRate, {
 			name: "trial",
 			title: "Trial",
 			description: "Only for this test",

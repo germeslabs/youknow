@@ -63,6 +63,29 @@ const schema = `
 	-- read the whole table for each failed payment.
 	CREATE INDEX IF NOT EXISTS payments_by_nonce_all ON payments (chain_id, from_address, nonce);
 
+	-- Orders that MCP prepared for signing: only the site uses them. An order reserves nothing. With the signature of its
+	-- wallet it becomes a payment with the same nonce, so signing it twice is still one payment. entry_id is empty for a
+	-- commit. commit_hash and seller are as in payments: they say which forecast a buyer has seen. amount is what is paid:
+	-- the collateral or the price. Times are as in payments.
+	CREATE TABLE IF NOT EXISTS orders (
+		id TEXT PRIMARY KEY,
+		chain_id INTEGER NOT NULL,
+		market TEXT NOT NULL,
+		kind TEXT NOT NULL CHECK (kind IN ('commit', 'buy')),
+		round_id TEXT NOT NULL,
+		entry_id TEXT,
+		wallet TEXT NOT NULL,
+		amount TEXT NOT NULL,
+		price TEXT NOT NULL,
+		commit_hash TEXT NOT NULL,
+		seller TEXT,
+		valid_after INTEGER NOT NULL,
+		valid_before INTEGER NOT NULL,
+		nonce TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		CHECK ((kind = 'buy') = (seller IS NOT NULL))
+	) STRICT;
+
 	-- The row 'lease' says which worker may work. The row 'payments_ready' has the last time when the worker could send a
 	-- payment: the site accepts none without a fresh one. Every other row is a worker loop and the time of its last
 	-- completed step. Times are milliseconds since 1970.
