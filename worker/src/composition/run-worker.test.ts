@@ -1,7 +1,12 @@
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
-import { LEASE_MS, renewLease, takeLease } from "#/platform/sqlite/worker-status";
+import { LEASE_MS, forgetOtherLoops, renewLease, takeLease } from "#/platform/sqlite/worker-status";
 import { runWorker } from "./run-worker";
 
 const timing = { leaseRetryMs: 1, leaseRenewMs: 1, stopTimeoutMs: 1_000 };
@@ -37,6 +42,39 @@ it("keeps the other loops running when one fails, and records only completed ste
   stop.abort();
   expect(await worker).toBe("stopped");
   expect(rows()).toEqual(["healthy"]);
+});
+
+it("deletes the rows of loops that do not run, so that they do not look like hanging ones", async () => {
+  db.exec("INSERT INTO worker_status (name, updated_at) VALUES ('relayer', 1)");
+  const stop = new AbortController();
+  const worker = runWorker({ db, logger, loops: [loop("events")], timing }, stop.signal);
+
+  await vi.waitFor(() => expect(rows()).toEqual(["events", "lease"]));
+  stop.abort();
+  await worker;
+});
+
+it("does not write the row of a loop again after the next worker has deleted it", async () => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const step = vi.fn(() => promise);
+  const slow = { ...timing, leaseRenewMs: 60_000 };
+  const stop = new AbortController();
+  const worker = runWorker(
+    { db, logger, loops: [loop("relayer", step)], timing: slow },
+    stop.signal,
+  );
+  await vi.waitFor(() => expect(step).toHaveBeenCalled());
+
+  // This worker has not noticed yet that another one took over, without a relayer loop.
+  takeLease(db, "other", Date.now() + LEASE_MS);
+  forgetOtherLoops(db, ["events"]);
+  resolve();
+  await vi.waitFor(() => expect(step.mock.calls.length).toBeGreaterThan(1));
+
+  expect(rows()).toEqual(["lease"]);
+  stop.abort();
+  await worker;
+  expect(rows()).toEqual(["lease"]);
 });
 
 it("holds the lease until the step in flight has finished", async () => {
@@ -159,3 +197,76 @@ it("stops by itself when another worker has taken the lease", async () => {
   expect(await worker).toBe("lease lost");
   expect(rows()).toEqual(["events", "lease"]);
 });
+
+/** Another process that writes to the database. In a thread of its own: SQLite stops the worker's while it waits. */
+async function lockDatabase(path: string) {
+  const site = new Worker(
+    `const { parentPort, workerData } = require("node:worker_threads");
+     const db = new (require("node:sqlite").DatabaseSync)(workerData, { timeout: 5_000 });
+     db.exec("BEGIN IMMEDIATE");
+     parentPort.once("message", () => {
+       const releasedAt = Date.now();
+       db.exec("COMMIT");
+       db.close();
+       parentPort.postMessage(releasedAt);
+     });
+     parentPort.postMessage("locked");`,
+    { eval: true, workerData: path },
+  );
+  await once(site, "message");
+  return {
+    release: async (): Promise<number> => {
+      const released = once(site, "message");
+      site.postMessage("release");
+      return (await released)[0];
+    },
+    stop: () => site.terminate(),
+  };
+}
+
+it("renews the lease soon after the site locked the database, and fails no step", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "youknow-lock-"));
+  const path = join(folder, "app.sqlite");
+  const file = openDatabase(path);
+  const lines: string[] = [];
+  const log = createLogger({ stream: { write: (line: string) => void lines.push(line) } });
+  const stop = new AbortController();
+  const step = vi.fn(async () => {});
+  const renewedAt = () =>
+    Number(
+      file.prepare("SELECT updated_at FROM worker_status WHERE name = 'lease'").get()?.updated_at,
+    );
+  const waitFor = (check: () => void) => vi.waitFor(check, { timeout: 10_000, interval: 20 });
+  let site: Awaited<ReturnType<typeof lockDatabase>> | undefined;
+  try {
+    const leaseRenewMs = 2_000;
+    const worker = runWorker(
+      {
+        db: file,
+        logger: log,
+        loops: [{ name: "events", intervalMs: 50, step }],
+        timing: { leaseRenewMs, leaseRetryMs: 10 },
+      },
+      stop.signal,
+    );
+    await waitFor(() => expect(step).toHaveBeenCalled());
+    site = await lockDatabase(path);
+    await waitFor(() => {
+      expect(lines.join()).toContain("could not renew the lease");
+      expect(lines.join()).toContain("could not write the heartbeat");
+    });
+
+    const releasedAt = await site.release();
+    await waitFor(() => expect(renewedAt()).toBeGreaterThanOrEqual(releasedAt));
+    // Not after the usual pause: a longer lock would then cost the lease.
+    expect(renewedAt() - releasedAt).toBeLessThan(leaseRenewMs / 2);
+    expect(lines.join()).not.toContain("step failed");
+    stop.abort();
+    expect(await worker).toBe("stopped");
+  } finally {
+    stop.abort();
+    await site?.stop();
+    file.close();
+    rmSync(folder, { recursive: true });
+  }
+}, 20_000);
