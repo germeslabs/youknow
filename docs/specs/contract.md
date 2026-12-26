@@ -197,7 +197,7 @@ Bit `i` of `outcomes` is 1 when asset `i` ended higher. Round and entry ids star
 - `ForecastCommitted(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, bytes32 commitHash, uint256 price, uint256 collateral, uint256 maxCopies)`
 - `ForecastBought(uint256 indexed roundId, uint256 indexed entryId, address indexed buyer, uint256 price, uint256 sold)`
 - `RoundSettled(uint256 indexed roundId, uint256 outcomes, uint64 settledAt, uint64 revealDeadline, int64[] startPrices, int64[] endPrices)`
-- `ForecastRevealed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, uint16[] probs, int256 score)`, with the probabilities as submitted, before clipping, so that anyone can recompute the commit hash from the event. The score uses the clipped values
+- `ForecastRevealed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, uint16[] probs, bytes32 salt, int256 score)`, with the probabilities as submitted, before clipping, and the salt, so that anyone can recompute the commit hash from the event. The score uses the clipped values, and the app clips to 2000–8000 before it displays probabilities or computes statistics
 - `MarkedUnrevealed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, int256 score)`
 - `RefundClaimed(uint256 indexed roundId, uint256 indexed entryId, address indexed buyer, uint256 amount)`
 - `PayoutClaimed(uint256 indexed roundId, uint256 indexed entryId, address indexed seller, uint256 amount)`
@@ -262,7 +262,7 @@ Checks run in the order listed. `NotOrganizer` and `NotRelayer` come first. `Zer
 | `returnIntercepted` | `NotOrganizer`, `AlreadyAccounted`, `AuthorizationNotUsed`, `BadSignature`, `NoSurplus` |
 | `maxCopies`, `claimableRefund`, `claimablePayout` | `UnknownEntry` |
 | `sellerShare` | `BadPrice`, `BadScore` |
-| Pyth adapter | `ZeroPythAddress`, `WrongFee(uint256 sent, uint256 required)` |
+| Pyth adapter | `ZeroPythAddress`, `WrongFee(uint256 sent, uint256 required)`; errors of the Pyth contract itself, such as no price within the 60 seconds, pass through unchanged |
 | Score library | `EmptyForecast` |
 
 ## 11. Security requirements
@@ -336,5 +336,5 @@ Each stage is a separate pull request.
 2. Foundry project, contract interfaces and the score library. The app can build against the ABI from here.
 3. Rounds, commits and purchases with `approve`.
 4. Settlement, reveal, payouts (including those triggered by a third party) and void. Tests 1–10 pass.
-5. Pyth adapter and the deployment script, then a trial round on Base Sepolia.
-6. Signed payments and recovery of intercepted payments. A deployed contract cannot change, so this stage ends with a new deployment.
+5. Signed payments and recovery of intercepted payments. They come before the deployment because a deployed contract cannot change, and signed payments are the app's main path.
+6. Pyth adapter and the deployment script, then a trial round on Base Sepolia. The deployment writes the ABI, the addresses of the market, the price source and the relayer, and the deployment block to `shared/`.
