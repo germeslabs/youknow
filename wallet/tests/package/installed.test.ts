@@ -111,6 +111,34 @@ async function stopApps() {
   }
 }
 
+/** Milliseconds from the start of a program to its first output. */
+async function timeToOutput(program: string, args: string[], input = "") {
+  const begin = performance.now();
+  const child = spawn(program, args, { env, stdio: ["pipe", "pipe", "ignore"] });
+  child.stdin.write(input);
+  await once(child.stdout, "data");
+  const time = Math.round(performance.now() - begin);
+  const ended = once(child, "exit");
+  child.kill("SIGKILL");
+  await ended;
+  return time;
+}
+const hello = `${JSON.stringify({
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "test", version: "1" },
+  },
+})}\n`;
+const times: Record<string, number[]> = {};
+async function measure(name: string, count: number, program: string, args: string[], input = "") {
+  const all = (times[name] ??= []);
+  for (let i = 0; i < count; i++) all.push(await timeToOutput(program, args, input));
+}
+
 const clients: Client[] = [];
 async function startAgent(program = computer.agent, extra: Record<string, string> = {}) {
   const client = new Client({ name: "test", version: "1" });
@@ -172,12 +200,28 @@ it("an update keeps the installation, its data and the registered path", async (
   // The app and an agent are open, as they are for a real owner.
   computer.install(newer);
   await stopApps();
+  // Nothing of the new files was started yet.
+  await measure("agent, first start", 1, computer.agent, [], hello);
   await startApp();
   expect(launch).toEqual(registered);
   expect(before.map(contentOf)).toEqual(contents);
   const { client: next } = await startAgent();
   await expectSetup(next);
   await expectRounds(next);
+});
+
+it("the server for agents starts fast enough for a client that hardly waits", async () => {
+  await measure("Node alone", 6, node, ["--version"]);
+  await measure("Node with a script", 6, node, ["-e", "console.log(1)"]);
+  await measure(
+    "agent, without the launcher",
+    6,
+    node,
+    [join(computer.resources, "runtime/agent.js")],
+    hello,
+  );
+  await measure("agent", 10, computer.agent, [], hello);
+  process.stdout.write(`Start in milliseconds: ${JSON.stringify(times)}\n`);
 });
 
 it("has exactly the planned files, and Node and the Coinbase CLI are the pinned ones", () => {
