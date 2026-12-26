@@ -33,6 +33,7 @@ planned systems. [The desktop app](desktop/README.md) has its own guide. The rul
 | `src/wallet/providers/coinbase/` | Private client for Coinbase CDP MCP | Service |
 | `src/wallet/policies/` | Check the wallet's active spending and signing restrictions | Service |
 | `src/config/` | Non-secret settings such as the selected wallet profile | Agent and service |
+| `desktop/packaging/` | Installers for three systems, see [W18](../docs/specs/wallet/w18-packaging.md) | |
 | `tooling/` | The import boundaries and the check of the built files | |
 | `tests/` | Tests, stand-ins in `support/` and vectors shared with Rust in `vectors/` | |
 
@@ -44,6 +45,7 @@ From the repository root, with Node 26:
 pnpm install --frozen-lockfile
 pnpm --filter @youknow/wallet validate     # format, lint, types, build, all tests. Part of `pnpm validate` and CI
 pnpm --filter @youknow/wallet boundaries   # only the import boundaries
+pnpm --filter @youknow/wallet desktop:package   # the unsigned installer of this system, in desktop/target/candidate/
 ```
 
 The tests need no network, no Coinbase account and no funded wallet. No server image contains this folder.
