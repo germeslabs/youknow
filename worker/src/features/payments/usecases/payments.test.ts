@@ -271,6 +271,9 @@ describe("choosing a payment", () => {
     leaseHeld = false;
     await worker.choose();
     expect(payment("a").state).toBe("queued");
+    expect(
+      db.prepare("SELECT 1 FROM worker_status WHERE name = 'payments_ready'").get(),
+    ).toBeUndefined();
   });
 });
 
