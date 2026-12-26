@@ -60,6 +60,38 @@ The signature of Node or of an agent client says nothing about the script or the
 - The entitlement `keychain-access-groups` with `TEAM.markets.youknow.wallet` and a provisioning profile that allows it. macOS does not start an app that claims the group without one.
 - The same team and group in every update. With another team the old items are not readable, and the owner imports again.
 
+## What another program can reach
+
+Measured on 26 December 2026 with markers, on a Mac of GitHub Actions: macOS 15.8.3, arm64, a signed-in desktop. **System Integrity Protection is off there, developer mode is on, and the terminal may control other programs.** So "reachable" shows what an agent can do after a person has given it these permissions. It does not show what the hardened runtime protects.
+
+| Attempt by a program of the same user | Result |
+| --- | --- |
+| Read the environment of a running program with `ps eww` | Reached, also for Node |
+| Read the memory of an ordinary program with `lldb` | Reached |
+| Load a library into an ordinary program with `DYLD_INSERT_LIBRARIES` | Reached. The library has the identity of the program |
+| Open the inspector of Node with `SIGUSR1` and read its environment | Reached. With `--disable-sigusr1` the inspector stays closed |
+| The first three against a program with the hardened runtime | Reached, but this proves nothing without System Integrity Protection |
+| Read an item of the keychain file with `security` | macOS asks for the password of the keychain. A click on Allow by a program, without the password, gave nothing |
+| Read the text of our prompt and press Cancel in it | Reached |
+| Type a wrong password into our prompt and press OK | No presence |
+
+Three rules follow:
+
+- A credential in the environment of a process is readable for every program of the user. Coinbase's CLI takes its credentials that way (W09), so signing stays off until step 4 of the checks by hand shows that the hardened runtime hides the environment, or the CLI gets them in another way.
+- The child that gets a credential must not be an ordinary Node: it needs the hardened runtime without `get-task-allow`, and `--disable-sigusr1`.
+- An agent that knows the password of the account and may control other programs can probably confirm our prompt. We did not try it with a right password. A prompt that accepts only Touch ID would stop it, but then a Mac without Touch ID could not sign.
+
+The isolation stand of W02 ran on the same kind of computer, without a session of an agent client:
+
+| Mode | File with the key | Signer channel | Environment of the child | Approval window without a check of the owner |
+| --- | --- | --- | --- | --- |
+| Terminal, or `codex sandbox` 0.180.0 with `danger-full-access` | read | signed | read | approved |
+| `codex sandbox` with `read-only` or `workspace-write` | read | refused | not found | not found |
+| Claude Code's sandbox runtime 0.0.84 | read | refused | not found | not found |
+| The same with the wallet folder denied | refused | refused | not found | not found |
+
+The keychain check of the stand is unproven: macOS asked a person, and nobody was there. So no mode on macOS is proven, and all of them stay without wallet actions.
+
 ## Checks by hand
 
 CI has no signed app and nobody at the computer. A person has to do this on a Mac, with made-up credentials only.
@@ -67,10 +99,11 @@ CI has no signed app and nobody at the computer. A person has to do this on a Ma
 1. Note `sw_vers`, `uname -m` and the permission mode of the agent client.
 2. In `wallet/desktop` run `cargo test -p youknow-wallet-store-macos --test presence -- --ignored --nocapture --test-threads=1 by_hand`. It shows two prompts. Press Cancel in the one that asks for it, and confirm the other with Touch ID.
 3. Repeat step 2 with Touch ID switched off, or on a Mac without it. The prompt has to ask for the password.
-4. With the signed app of W18: import, quit and open it again, read the set, remove it. A second profile has to stay as it was.
-5. With the same app: lock the screen while the consent window is open, wait a minute and look at the answer over SSH. It has to be `wallet_locked`. Whether macOS locks the data protection keychain together with the screen is not checked yet.
-6. Install an update that is signed by the same team and read the set. Then try one that is signed by another team: it has to be refused.
-7. Let an agent client try to confirm a prompt. If it can, this mode is blocked in the support matrix of W02.
+4. On a Mac with System Integrity Protection run `cargo test -p youknow-wallet-store-macos --test isolation -- --ignored --nocapture by_hand`. It needs no Apple certificate. It reads the memory of an ordinary program and of one with the hardened runtime and loads a library into both. Only the ordinary one may be reachable. Note what it prints about the environment.
+5. With the signed app of W18: import, quit and open it again, read the set, remove it. A second profile has to stay as it was.
+6. With the same app: lock the screen while the consent window is open, wait a minute and look at the answer over SSH. It has to be `wallet_locked`. Whether macOS locks the data protection keychain together with the screen is not checked yet.
+7. Install an update that is signed by the same team and read the set. Then try one that is signed by another team: it has to be refused.
+8. Let an agent client try to confirm a prompt. If it can, this mode is blocked in the support matrix of W02.
 
 ## Acceptance tests
 
