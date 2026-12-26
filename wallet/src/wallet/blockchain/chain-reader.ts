@@ -23,11 +23,8 @@ import type {
   PurchaseQuestion,
   PurchaseSnapshot,
 } from "#/contracts/service";
-import { type Hex, toLower } from "./hex";
+import { type Hex, toLower } from "#/security/hex";
 import { readPaymentEvidence } from "./payment-evidence";
-
-/** A constant on purpose, like the address of the market: whoever chooses the node decides what the checks see. */
-export const RPC_URL = "https://sepolia.base.org";
 
 const REQUEST_TIMEOUT_MS = 5_000;
 /** How far the time of the latest block may be from this computer's. Base makes a block every two seconds. */
@@ -37,7 +34,7 @@ const authorizationAbi = parseAbi([
   "function authorizationState(address authorizer, bytes32 nonce) view returns (bool)",
 ]);
 
-export const createChainClient = (url: string = RPC_URL) =>
+const createChainClient = (url: string) =>
   createPublicClient({
     chain: baseSepolia,
     // Without this viem would answer some reads from its own memory.
@@ -51,12 +48,36 @@ export const createChainClient = (url: string = RPC_URL) =>
   });
 type ChainClient = PublicClient<Transport, typeof baseSepolia>;
 
-/** Our own reading of Base Sepolia. The market takes no part in it. */
-export function createChainReader({
-  client = createChainClient(),
+/**
+ * `rpcUrl` comes only from the trusted settings of the service, never from a request: whoever chooses the node decides
+ * what the checks see. Without a usable address every read is refused, so nothing can be signed.
+ */
+export function openChainReader({
+  rpcUrl,
   clock,
 }: {
-  client?: ChainClient;
+  rpcUrl: string | undefined;
+  clock: Clock;
+}): ChainReader {
+  if (rpcUrl !== undefined && URL.parse(rpcUrl)?.protocol === "https:")
+    return createChainReader({ client: createChainClient(rpcUrl), clock });
+  const refuseRead = async () => refuse("chain_unavailable");
+  return {
+    head: refuseRead,
+    purchaseSnapshot: refuseRead,
+    paymentEvidence: refuseRead,
+    hasCode: refuseRead,
+    usdcBalance: refuseRead,
+    isNonceUsed: refuseRead,
+  };
+}
+
+/** Our own reading of Base Sepolia. The market takes no part in it. */
+export function createChainReader({
+  client,
+  clock,
+}: {
+  client: ChainClient;
   clock: Clock;
 }): ChainReader {
   /**

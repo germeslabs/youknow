@@ -8,4 +8,4 @@ export {
   type SignedPayment,
   type SigningCoordinator,
 } from "./coordinator";
-export { disabledSigningHost, type SigningHost, type SigningRequest } from "./host";
+export { toApprovalPayload } from "./request";

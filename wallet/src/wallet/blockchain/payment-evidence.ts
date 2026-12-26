@@ -2,7 +2,7 @@ import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
 import { parseAbi, parseAbiItem, type PublicClient, type Transport } from "viem";
 import type { baseSepolia } from "viem/chains";
 import type { ChainHead, PaymentEvidence, PaymentQuestion } from "#/contracts/service";
-import { isSameHex, toLower } from "./hex";
+import { isSameHex, toLower } from "#/security/hex";
 
 type ChainClient = PublicClient<Transport, typeof baseSepolia>;
 

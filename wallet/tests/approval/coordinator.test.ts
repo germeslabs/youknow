@@ -1,13 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { refuse } from "#/contracts/public";
-import {
-  createSigningCoordinator,
-  disabledSigningHost,
-  type PreparedPayment,
-} from "#/wallet/signing";
-import { orderValidator } from "#/security/order-validator";
+import type { PreparedPayment } from "#/wallet/signing";
 import * as fakes from "../support/fakes";
-import { buyer, caller, entry, owner, payment, quote, setup, signWith, stranger } from "./setup";
+import { buyer, caller, owner, payment, quote, setup, signWith, stranger } from "./setup";
 
 type Setup = ReturnType<typeof setup>;
 type World = Setup["world"];
@@ -33,11 +28,6 @@ const changes: { name: string; change: (world: World) => void; code: string }[] 
     name: "the wallet was switched off",
     change: (world) => (world.profile = { ...world.profile, state: "disabled" }),
     code: "cancelled",
-  },
-  {
-    name: "the isolation is not proven any more",
-    change: (world) => (world.isIsolated = false),
-    code: "isolation_unverified",
   },
   {
     name: "Coinbase allows no payments to the market",
@@ -195,6 +185,20 @@ describe("a payment", () => {
     expect(host.events).toEqual(["ask", "sign"]);
   });
 
+  it("refuses a client that the system could not name", async () => {
+    const { coordinator, host, signal } = setup();
+    const unproven = { ...payment, caller: { ...caller, client: null } };
+    expect(await coordinator.preparePayment(unproven, signal)).toEqual(refusal("unbound"));
+    expect(host.events).toEqual([]);
+  });
+
+  it("does not ask while the market cannot deliver the forecast", async () => {
+    const { host, pay } = setup();
+    const listing = { ...payment.listing, envelopeReady: false };
+    expect(await pay(undefined, { ...payment, listing })).toEqual(refusal("not_for_sale"));
+    expect(host.events).toEqual([]);
+  });
+
   it("does not see a quote that changes after the check", async () => {
     const { coordinator, signal } = setup();
     const changing = structuredClone(payment);
@@ -274,6 +278,18 @@ describe.each(["pay", "open"] as const)("stopping: %s", (kind) => {
       return decide();
     };
     expect(await all[kind]()).toMatchObject({ ok: true });
+  });
+
+  it("needs a proven isolation, before the question and after it", async () => {
+    const readsOnly = { mode: "reads_only", reason: "unproven_isolation" } as const;
+    const before = setup();
+    before.host.mode = readsOnly;
+    expect(await before[kind]()).toEqual(refusal("isolation_unverified"));
+    expect(before.host.events).toEqual([]);
+    const after = setup();
+    whileAsking(after, () => (after.host.mode = readsOnly));
+    expect(await after[kind]()).toEqual(refusal("isolation_unverified"));
+    expect(after.host.events).toEqual(["ask", "cancel"]);
   });
 
   it("does not start when it is already cancelled", async () => {
@@ -376,23 +392,4 @@ describe("an opening", () => {
     expect(await all.open()).toEqual(refusal(code === "policy" ? "policy_unverified" : code));
     expect(all.host.events).toEqual(["ask", "cancel"]);
   });
-});
-
-it("signs nothing with the only host of this package", async () => {
-  const { signal, world, clock } = setup();
-  const coordinator = createSigningCoordinator({
-    host: disabledSigningHost,
-    guard: { readiness: async () => ({ mode: "wallet" }) },
-    policies: { resolve: async () => ({ ok: true, value: world.scope }) },
-    chain: { purchaseSnapshot: async () => ({ ok: true, value: world.chain }) },
-    validator: orderValidator,
-    currentProfile: () => ({ ok: true, value: world.profile }),
-    clock,
-  });
-  const prepared = await coordinator.preparePayment(payment, signal);
-  if (!prepared.ok) throw new Error(prepared.error.code);
-  expect(prepared.value.order.entry).toEqual(entry);
-  expect(await coordinator.signPayment(prepared.value, signal)).toEqual(
-    refusal("isolation_unverified"),
-  );
 });

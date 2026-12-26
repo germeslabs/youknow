@@ -16,7 +16,7 @@ import {
 } from "viem";
 import { baseSepolia } from "viem/chains";
 import { describe, expect, it } from "vitest";
-import { createChainReader } from "#/security/chain-reader";
+import { createChainReader } from "#/wallet/blockchain/chain-reader";
 import { buyer, fakeClock, seller } from "../support/fakes";
 
 const { current } = deployments;

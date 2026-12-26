@@ -1,19 +1,22 @@
 import { privateKeyToAccount } from "viem/accounts";
 import { ok, parseReference, refuse, type Result } from "#/contracts/public";
 import type {
+  ApprovalRequest,
+  ApprovalScope,
   BoundCaller,
   CheckedOpening,
+  Listing,
   PolicyScope,
   PurchaseSnapshot,
   Quote,
+  Readiness,
 } from "#/contracts/service";
 import { orderValidator } from "#/security/order-validator";
 import {
   createSigningCoordinator,
   type PaymentRequest,
   type ReadyProfile,
-  type SigningHost,
-  type SigningRequest,
+  toApprovalPayload,
 } from "#/wallet/signing";
 import * as fakes from "../support/fakes";
 
@@ -35,7 +38,16 @@ export const quote: Quote = {
   ...fakes.quote,
   typedData: { ...typedData, message: { ...typedData.message, from: buyer } },
 };
-export const payment = { caller, request: { entry, maxPrice: 50_000n }, quote };
+export const listing: Listing = {
+  round: fakes.round,
+  entry: fakes.entry,
+  seller: fakes.seller,
+  commitHash: fakes.snapshot.entry.commitHash,
+  envelopeReady: true,
+};
+export const payment = { caller, request: { entry, maxPrice: 50_000n }, quote, listing };
+
+type SigningRequest = ReturnType<typeof toApprovalPayload>;
 
 /** Only the fields and a wrong text: the signed text must not come from here. */
 export const opening = {
@@ -49,7 +61,7 @@ export const opening = {
  * Behaves like the native side: one decision for one exact request, used up by `sign`. The test chooses what the owner
  * and the signer do, and `events` shows the order of the calls.
  */
-function fakeHost(signer: (request: SigningRequest) => Promise<unknown>) {
+function fakeHost(signer: (request: SigningRequest) => Promise<Hex>) {
   const agreed = new Map<string, string>();
   const events: string[] = [];
   const asked: SigningRequest[] = [];
@@ -61,14 +73,19 @@ function fakeHost(signer: (request: SigningRequest) => Promise<unknown>) {
     cancelled: [] as string[],
     decide: async (): Promise<Result<void>> => ok(undefined),
     signer,
-    ask: async (request: SigningRequest) => {
+    readiness: async () => ok(host.mode),
+    mode: { mode: "wallet" } as Readiness,
+    requestApproval: async (given: ApprovalRequest) => {
+      const request = toApprovalPayload(given);
       events.push("ask");
       asked.push(request);
       const decision = await host.decide();
-      if (decision.ok) agreed.set(request.requestId, JSON.stringify(request));
-      return decision;
+      if (!decision.ok) return decision;
+      agreed.set(request.requestId, JSON.stringify(request));
+      return ok({ expiresAt: given.deadline });
     },
-    sign: async (request: SigningRequest) => {
+    sign: async (given: ApprovalRequest): Promise<Result<Hex>> => {
+      const request = toApprovalPayload(given);
       events.push("sign");
       signed.push(request);
       const known = agreed.get(request.requestId);
@@ -77,13 +94,15 @@ function fakeHost(signer: (request: SigningRequest) => Promise<unknown>) {
       if (known !== JSON.stringify(request)) return refuse("order_mismatch");
       return ok(await host.signer(request));
     },
-    cancel: (requestId: string) => {
+    withdrawApprovals: async (scope: ApprovalScope) => {
+      if (scope.scope !== "request") throw new Error("Only one request is withdrawn here");
       events.push("cancel");
-      host.cancelled.push(requestId);
-      agreed.delete(requestId);
+      host.cancelled.push(scope.requestId);
+      agreed.delete(scope.requestId);
+      return ok(undefined);
     },
   };
-  return host satisfies SigningHost;
+  return host;
 }
 
 /** Everything is right at first. A test changes one thing, before the question or while the owner thinks. */
@@ -92,7 +111,6 @@ export function setup() {
     chain: { ...fakes.snapshot, buyer } as PurchaseSnapshot,
     scope: { ...fakes.policyScope, address: buyer } as PolicyScope,
     profile: { ...fakes.profile, address: buyer } as ReadyProfile,
-    isIsolated: true,
     isLocked: false,
   };
   const clock = fakes.fakeClock(fakes.snapshot.head.time);
@@ -100,12 +118,7 @@ export function setup() {
   const host = fakeHost(signWith(owner));
   const coordinator = createSigningCoordinator({
     host,
-    guard: {
-      readiness: async () =>
-        world.isIsolated
-          ? { mode: "wallet" }
-          : { mode: "reads_only", reason: "unproven_isolation" },
-    },
+    provider: { signPayment: host.sign, signOpening: host.sign },
     policies: { resolve: async () => ok(world.scope) },
     chain: { purchaseSnapshot: async () => ok(world.chain) },
     validator: orderValidator,
@@ -138,7 +151,7 @@ export const signWith =
     if (action.kind === "open") return account.signMessage({ message: openingText(action) });
     const { authorization, usdc } = action;
     return account.signTypedData({
-      domain: { name: "USDC", version: "2", chainId: 84_532, verifyingContract: usdc },
+      domain: { name: "USDC", version: "2", chainId: 84_532, verifyingContract: usdc as Hex },
       types: {
         TransferWithAuthorization: [
           { name: "from", type: "address" },
@@ -151,7 +164,9 @@ export const signWith =
       },
       primaryType: "TransferWithAuthorization",
       message: {
-        ...authorization,
+        from: authorization.from as Hex,
+        to: authorization.to as Hex,
+        nonce: authorization.nonce as Hex,
         value: BigInt(authorization.value),
         validAfter: 0n,
         validBefore: BigInt(authorization.validBefore),
