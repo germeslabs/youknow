@@ -27,7 +27,8 @@ folder. Do not confuse it with `src/shared`, which holds UI primitives.
 
 ## Adding a slice
 
-`features/envelopes/` is the first one and an example to follow.
+Follow `features/envelopes/` for a slice that needs application wiring.
+The MCP tool `get_rules` reads constants from `@youknow/shared` and needs no wiring.
 
 1. `features/<slice>/` with the folders from the table that it needs.
 2. `composition/create-application.ts`: a plain function that binds use cases to the adapters it is given. It does
