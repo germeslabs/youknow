@@ -193,7 +193,8 @@ Alex), so the model does not copy long fields. The table is *proposed*. `web` st
 ## 5. Delivering a forecast
 
 The buyer signs this text with `personal_sign`: `\n` between lines, none at the end, lowercase addresses, `expiresAt`
-not in the past and at most 300 seconds ahead.
+not in the past and at most 300 seconds after the latest block. The block can be a little behind the clock of the
+client, so sign for 240 seconds or less.
 
 ```text
 youknow open
@@ -206,6 +207,7 @@ expiresAt: 1798268700
 
 | Check, in order | Refusal |
 | --- | --- |
+| The market has the entry | 404 |
 | The signature belongs to `buyer` and has not expired | 401 |
 | `purchaseOf` is `Bought` or `Refunded` | 403 |
 | The round has started | 409, repeat later |
