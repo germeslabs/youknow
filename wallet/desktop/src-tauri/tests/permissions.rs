@@ -7,6 +7,7 @@ use tauri::{
     test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
     webview::InvokeRequest,
 };
+use youknow_wallet_approval::NoOwnerCheck;
 use youknow_wallet_desktop::*;
 
 struct Nobody;
@@ -15,11 +16,22 @@ impl Window for Nobody {
     fn update(&self, _: Option<&View>) {}
 }
 
+impl ConsentScreen for Nobody {
+    fn announce(&self, _: Option<PendingRequest>) {}
+    fn open(&self, _: Serial) {}
+    fn close(&self, _: Serial) {}
+}
+
 fn app() -> tauri::App<MockRuntime> {
     let home = tempfile::tempdir().unwrap();
     let settings = Settings::load(home.path()).unwrap();
     with_commands(mock_builder())
         .manage(Desk::new(settings, Box::new(Nobody)))
+        .manage(ConsentDesk::new(
+            || 0,
+            Box::new(NoOwnerCheck),
+            Box::new(Nobody),
+        ))
         .build(context())
         .unwrap()
 }
@@ -131,8 +143,12 @@ fn the_page_reaches_its_commands_and_nothing_else() {
 #[test]
 fn another_window_or_page_reaches_nothing() {
     let app = app();
-    let second = window(&app, "second");
-    assert!(invoke(&second, OWN_PAGE, "get_view", json!({})).is_err());
+    for label in ["second", "consent-1"] {
+        let window = window(&app, label);
+        for page in [OWN_PAGE, "consent://localhost/"] {
+            assert!(invoke(&window, page, "get_view", json!({})).is_err());
+        }
+    }
     let main = window(&app, "main");
     assert!(invoke(&main, "https://example.com", "get_view", json!({})).is_err());
 }
