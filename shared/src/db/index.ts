@@ -60,7 +60,8 @@ const schema = `
 	-- valid_before, and that is a new row. The newest row of a nonce has the highest rowid.
 	CREATE UNIQUE INDEX IF NOT EXISTS payments_by_nonce ON payments (chain_id, from_address, nonce) WHERE state <> 'failed';
 
-	-- The row 'lease' says which worker may work. Every other row is a worker loop and the time of its last
+	-- The row 'lease' says which worker may work. The row 'payments_ready' has the last time when the worker could send a
+	-- payment: the site accepts none without a fresh one. Every other row is a worker loop and the time of its last
 	-- completed step. Times are milliseconds since 1970.
 	CREATE TABLE IF NOT EXISTS worker_status (
 		name TEXT PRIMARY KEY,

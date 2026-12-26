@@ -15,7 +15,32 @@ export const idSchema = z
 	.regex(/^[1-9]\d{0,17}$/)
 	.transform((value) => BigInt(value));
 
-/** Reads the body of a request. The error names the wrong fields and never repeats a value: it may be a secret. */
+/** Longer than 65 bytes for a smart wallet. */
+export const signatureSchema = z
+	.string()
+	.regex(/^0x([0-9a-fA-F]{2})+$/)
+	.transform((value) => value as `0x${string}`);
+/** A chain id in an address. */
+export const chainIdSchema = z
+	.string()
+	.regex(/^[1-9]\d{0,9}$/)
+	.transform(Number);
+
+/** The error names the wrong fields and never repeats a value: it may be a secret. */
+export function parseInput<Schema extends z.ZodType>(
+	schema: Schema,
+	input: unknown,
+	code = "request.wrong_fields",
+): z.output<Schema> {
+	const parsed = schema.safeParse(input);
+	if (parsed.success) return parsed.data;
+	const fields = parsed.error.issues.map((issue) => issue.path.join("."));
+	throw validation(
+		`Missing or wrong: ${[...new Set(fields)].filter(Boolean).join(", ") || "input"}`,
+		code,
+	);
+}
+
 export async function parseBody<Schema extends z.ZodType>(
 	request: Request,
 	schema: Schema,
@@ -23,11 +48,5 @@ export async function parseBody<Schema extends z.ZodType>(
 	const body = await request.json().catch(() => {
 		throw validation("The body is not valid JSON", "request.not_json");
 	});
-	const parsed = schema.safeParse(body);
-	if (parsed.success) return parsed.data;
-	const fields = parsed.error.issues.map((issue) => issue.path.join("."));
-	throw validation(
-		`Missing or wrong: ${[...new Set(fields)].join(", ") || "body"}`,
-		"request.wrong_fields",
-	);
+	return parseInput(schema, body);
 }
