@@ -54,6 +54,7 @@ export function describeMarketRules(): MarketRules {
 			"Sellers publish sealed price forecasts, buyers pay in USDC. A seller who was confidently wrong pays the buyer back with compensation. Base Sepolia, test money.",
 		round: [
 			"A round asks one question for each asset: will its price in US dollars at the end be higher than at the start? An equal price counts as not higher.",
+			"If a round names a benchmark other than USD, the question is whether the asset does better than that benchmark, not whether its price in dollars rises.",
 			`A forecast is one probability of "higher" for each asset, in basis points: 6200 is 62%. It must be between ${min}% and ${max}%. Below 50% means "more likely not higher".`,
 			"Forecasts are committed and bought only before the round starts. Buyers can open a forecast once it has started.",
 			"After the end the round is settled with Pyth prices, the forecasts are revealed and the money is paid out without a request.",
@@ -78,6 +79,7 @@ export function describeMarketRules(): MarketRules {
 		trust: [
 			"The server cannot take more than you signed or send it anywhere but the market contract. But the signature does not name the entry or the forecast yet, so you trust the server to submit the order you asked for.",
 			"The server sees forecasts before the round starts. If it fails to deliver one you bought, there is no compensation for that.",
+			"Sign with an ordinary key or a smart wallet with a permanent owner key. Wallets whose signatures expire, such as session keys, are not supported: a payment that goes wrong might never be returned to them.",
 			"youknow never needs your private key or seed phrase. Sign with your own wallet and never send a key to any tool.",
 		],
 		scores: [5000, 5500, 6000, 7000, 8000].map((probability) => ({

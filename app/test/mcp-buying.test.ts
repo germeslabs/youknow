@@ -37,6 +37,7 @@ it("buys a forecast, waits for the start and opens it", async () => {
 		opensAt: Number(START),
 		expiresAt: 5300,
 	});
+	expect(order.summary).toContain("session key");
 	const signature = await agent.signTypedData(order.typedData);
 	const second = { orderId: order.orderId, signature };
 	expect(await call("prepare_buy", second)).toMatchObject({
@@ -51,6 +52,7 @@ it("buys a forecast, waits for the start and opens it", async () => {
 	expect(await call("prepare_buy", second)).toMatchObject({
 		state: "done",
 		entry,
+		opensAt: Number(START),
 		txHash: `0x${"7".repeat(64)}`,
 	});
 
@@ -93,6 +95,21 @@ it("does not ask for money when the wallet already has a copy", async () => {
 	expect(answer.state).toBe("done");
 	expect(answer.typedData).toBeUndefined();
 	expect(payments()).toEqual([]);
+});
+
+it("asks to repeat, and never says failed, while the node is silent", async () => {
+	const { call, chain, finish } = await startWithForecast();
+	const { orderId, typedData } = await call("prepare_buy", { entry, buyer });
+	const second = { orderId, signature: await agent.signTypedData(typedData) };
+	await call("prepare_buy", second);
+	finish("done", "5");
+
+	chain.isSilent = true;
+	expect(await call("prepare_buy", second)).toMatchObject({
+		error: { code: "chain.unavailable" },
+	});
+	chain.isSilent = false;
+	expect(await call("prepare_buy", second)).toMatchObject({ state: "done" });
 });
 
 it("says why a payment failed", async () => {
