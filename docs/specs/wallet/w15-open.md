@@ -51,8 +51,9 @@ in [`openings.json`](../../../wallet/tests/vectors/openings.json).
 ## The way of one call
 
 [`open-forecast.ts`](../../../wallet/src/wallet/service/open-forecast.ts) joins the steps, and the two calls of the market are
-in [`forecast-client.ts`](../../../wallet/src/market/service/forecast-client.ts). **Nothing can be opened yet:** the signing
-host refuses everything, and the service program that would hold this code is still a placeholder.
+in [`forecast-client.ts`](../../../wallet/src/market/service/forecast-client.ts). The service program
+creates them in [`main.ts`](../../../wallet/src/wallet/service/main.ts). **Nothing can be opened yet:** without the test
+signature of W02 no profile is given out, and the Coinbase part is still a stand-in that refuses.
 
 1. Read the profile, the policy and the chain. Before the round starts the answer is `wait`, and neither the market nor the
    owner is asked.
@@ -67,8 +68,8 @@ host refuses everything, and the service program that would hold this code is st
   on. The next call for the same entry on the same connection joins it, so there is one window and one consent.
 - **Result.** It stays in memory for at most 5 minutes, is given once, and only to the connection that the owner has seen.
   The profile is read again first: after a disconnect nothing is shown.
-- **Stopping.** A cancelled call ends the window. When a connection closes between two calls, the program of the service has
-  to call `invalidate({ connectionId })` of the coordinator.
+- **Stopping.** A cancelled call ends the window. When a connection closes between two calls, the service calls
+  `invalidate({ connectionId })` of the coordinator.
 
 ## Acceptance tests
 
