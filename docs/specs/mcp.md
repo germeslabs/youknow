@@ -186,8 +186,20 @@ it protects against. So `prepare_commit` returns every value of the calculation 
    `keccak256(abi.encode(chainId, market, roundId, commitHash, price, collateral))`.
 3. `to` is the market in the round reference, and `value` is the collateral.
 
-An agent that cannot run code can sign without the check, and then it trusts the server. The answer says so. A purchase
-has a random nonce that never starts with the tag. It names no entry, so there is nothing to check in it.
+An agent that cannot run code can sign without the check, and then it trusts the server. The answer says so.
+
+**Check before signing a purchase.** Our server gives a purchase a random nonce that never starts with the tag, but that is
+a promise of the side the check protects against. So `prepare_buy` returns the field `check` too, and the agent signs
+only if all of this holds. It needs no code, only a comparison:
+
+1. `nonce` in `message` does not start with `COMMIT_NONCE_TAG`, `0xcd71e99d1542f232`. A nonce with the tag pays for a
+   commit, not for a purchase.
+2. `to` is the market in the entry reference, `value` is the price of the entry, and `from` is the buyer's wallet.
+
+The nonce of a purchase does not name the entry, so the buyer still trusts the server to buy the entry they asked for.
+
+A server that wants to cheat can also leave out `check` or write a false one. Whoever sets up an agent should therefore
+put both checks into the agent's own instructions, from this file.
 
 ## 5. Repeats
 
