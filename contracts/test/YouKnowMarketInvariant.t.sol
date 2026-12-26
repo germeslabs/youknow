@@ -32,6 +32,17 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
     mapping(uint256 entryId => bytes32) internal _saltOf;
     uint256 internal _nonce;
 
+    /// @dev Payments that reached the market outside its functions, and how much of them it still holds.
+    struct Intercepted {
+        Authorization auth;
+        uint256 value;
+        bool returned;
+    }
+
+    Intercepted[] internal _intercepted;
+    uint256 public interceptedHeld;
+    uint256 public returnsMade;
+
     /// @dev What the run reached, so that the test can tell a real run from an empty one.
     uint256 public signedCommits;
     uint256 public directCommits;
@@ -132,13 +143,17 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
             ) {
                 ++signedCommits;
                 return (true, id);
-            } catch {}
+            } catch (bytes memory reason) {
+                _expect(reason, RoundStarted.selector, AlreadyCommitted.selector, bytes4(0));
+            }
         } else {
             vm.prank(seller);
             try market.commitForecast(draft.roundId, hash, draft.price, draft.collateral) returns (uint256 id) {
                 ++directCommits;
                 return (true, id);
-            } catch {}
+            } catch (bytes memory reason) {
+                _expect(reason, RoundStarted.selector, AlreadyCommitted.selector, bytes4(0));
+            }
         }
     }
 
@@ -153,14 +168,16 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
             vm.prank(relayer);
             try market.buyForecastWithAuthorization(entryId, auth) {
                 ++signedBuys;
-            } catch {
+            } catch (bytes memory reason) {
+                _expect(reason, RoundStarted.selector, AlreadyBought.selector, SoldOut.selector);
                 return;
             }
         } else {
             vm.prank(vm.addr(key));
             try market.buyForecast(entryId) {
                 ++directBuys;
-            } catch {
+            } catch (bytes memory reason) {
+                _expect(reason, RoundStarted.selector, AlreadyBought.selector, SoldOut.selector);
                 return;
             }
         }
@@ -204,6 +221,24 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
         _claimPayout(entryIds[entrySeed % entryIds.length], byAnyone);
     }
 
+    /// Someone submits a signed payment straight to USDC: the money arrives and nothing is recorded.
+    function intercept(uint256 walletSeed, uint256 value) external {
+        if (_intercepted.length == 60) return;
+        value = bound(value, 1, 50_000_000);
+        Authorization memory auth = _authorize(_key(walletSeed % WALLETS), value, uint64(block.timestamp + 1 days));
+        usdc.transferWithAuthorization(
+            auth.from, address(market), value, auth.validAfter, auth.validBefore, auth.nonce, auth.signature
+        );
+        _intercepted.push(Intercepted({auth: auth, value: value, returned: false}));
+        interceptedHeld += value;
+    }
+
+    /// The organizer returns an intercepted payment, sometimes a second time or with another amount.
+    function giveBack(uint256 seed, bool anotherAmount) external {
+        if (_intercepted.length == 0) return;
+        _giveBack(seed % _intercepted.length, anotherAmount);
+    }
+
     function pass(uint256 time) external {
         skip(bound(time, 1, 3 hours));
     }
@@ -220,6 +255,9 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
         for (uint256 i = 0; i < entryIds.length; i += 2) {
             this.reveal(i);
         }
+        for (uint256 i = 0; i < _intercepted.length; ++i) {
+            _giveBack(i, false);
+        }
         skip(2 hours);
         for (uint256 i = 0; i < entryIds.length; ++i) {
             for (uint256 w = 0; w < WALLETS; ++w) {
@@ -230,6 +268,34 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
     }
 
     // ---------------------------------------------------------------- Helpers
+
+    /// @dev The market may refuse a commit or a purchase only for a reason the handler can cause.
+    /// Any other refusal is a defect and stops the run.
+    function _expect(bytes memory reason, bytes4 first, bytes4 second, bytes4 third) internal pure {
+        bytes4 selector = bytes4(reason);
+        bool known =
+            reason.length == 4 && (selector == first || selector == second || (third != 0 && selector == third));
+        assertTrue(known, "the market refused a valid commit or purchase");
+    }
+
+    function _giveBack(uint256 index, bool anotherAmount) internal {
+        Intercepted storage item = _intercepted[index];
+        address signer = item.auth.from;
+        uint256 value = anotherAmount ? item.value + 1 : item.value;
+        uint256 before = usdc.balanceOf(signer);
+        vm.prank(organizer);
+        try market.returnIntercepted(value, item.auth) {}
+        catch {
+            assertTrue(item.returned || anotherAmount, "a valid return failed");
+            return;
+        }
+        assertFalse(item.returned, "a payment was returned twice");
+        assertFalse(anotherAmount, "a return of another amount went through");
+        assertEq(usdc.balanceOf(signer) - before, item.value);
+        item.returned = true;
+        interceptedHeld -= item.value;
+        ++returnsMade;
+    }
 
     function _claimRefund(uint256 entryId, address buyer, bool byAnyone) internal {
         uint256 before = usdc.balanceOf(buyer);
@@ -310,6 +376,7 @@ contract MarketHandler is Test, IYouKnowMarketTypes {
 
 /// @dev Whatever the participants do and in whatever order, the market holds exactly what it owes,
 /// no entry pays out more than was put into it, and in the end every entry pays out all of it.
+/// Money that arrived outside the market's functions stays apart from the escrow until it is returned.
 contract YouKnowMarketInvariantTest is Test {
     YouKnowMarket internal market;
     MockUSDC internal usdc;
@@ -325,7 +392,7 @@ contract YouKnowMarketInvariantTest is Test {
         market = new YouKnowMarket(address(usdc), address(source), relayer);
         handler = new MarketHandler(market, usdc, source, organizer, relayer);
 
-        bytes4[] memory actions = new bytes4[](10);
+        bytes4[] memory actions = new bytes4[](12);
         actions[0] = MarketHandler.openRound.selector;
         actions[1] = MarketHandler.commit.selector;
         actions[2] = MarketHandler.buy.selector;
@@ -336,12 +403,18 @@ contract YouKnowMarketInvariantTest is Test {
         actions[7] = MarketHandler.claimRefund.selector;
         actions[8] = MarketHandler.claimPayout.selector;
         actions[9] = MarketHandler.pass.selector;
+        actions[10] = MarketHandler.intercept.selector;
+        actions[11] = MarketHandler.giveBack.selector;
         targetSelector(FuzzSelector({addr: address(handler), selectors: actions}));
         targetContract(address(handler));
     }
 
     function invariant_EscrowEqualsBalanceAndNoEntryOverpays() public view {
-        assertEq(market.escrowed(), usdc.balanceOf(address(market)), "escrow differs from the balance");
+        assertEq(
+            usdc.balanceOf(address(market)),
+            market.escrowed() + handler.interceptedHeld(),
+            "the balance differs from the escrow plus the intercepted money"
+        );
         uint256 entries = handler.entryTotal();
         for (uint256 i = 0; i < entries; ++i) {
             uint256 entryId = handler.entryIds(i);
@@ -373,5 +446,15 @@ contract YouKnowMarketInvariantTest is Test {
         assertEq(handler.directCommits(), 1);
         assertEq(handler.signedBuys(), 2);
         assertEq(handler.directBuys(), 2);
+
+        // A second intercepted payment stays in the market, so only the market's own record of the
+        // first return stops a repeat of it.
+        handler.intercept(4, 7_000_000);
+        handler.intercept(4, 7_000_000);
+        handler.giveBack(0, true);
+        handler.giveBack(0, false);
+        handler.giveBack(0, false);
+        assertEq(handler.returnsMade(), 1);
+        assertEq(handler.interceptedHeld(), 7_000_000);
     }
 }
