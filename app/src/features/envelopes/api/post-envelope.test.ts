@@ -60,6 +60,10 @@ it("does not show or log an unexpected error with the forecast", async () => {
 	expect(response.status).toBe(500);
 	expect(await response.text()).not.toContain("disk");
 	expect(log).toHaveBeenCalledOnce();
+	const logged = log.mock.calls.flat().map(String).join();
+	expect(logged).toContain("disk is full");
+	expect(logged).not.toContain("6200");
+	expect(logged).not.toContain(body.salt);
 });
 
 it("does nothing above the rate limit and says when to come back", async () => {
