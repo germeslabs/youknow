@@ -108,31 +108,6 @@ export const drawResult =
 		return points;
 	};
 
-/** The small chart of a card, without a scale. The dotted line is the start. */
-export const drawRecord =
-	(steps: readonly Step[]): DrawChart =>
-	(c, w, h) => {
-		const values = steps.map(({ value }) => value);
-		const high = Math.max(...values);
-		const low = Math.min(...values);
-		const foot = h - 2;
-		const place = (value: number) =>
-			TOP +
-			((high - value) / (high - low || 1)) * (h * (low < 0 ? 0.86 : 0.8) - TOP);
-		const points = steps.map(({ value, when, text }, i) => ({
-			x: 20 + (i / Math.max(1, steps.length - 1)) * (w - 48),
-			y: place(value),
-			when,
-			value: text,
-		}));
-		area(
-			c,
-			points.map(({ x, y }) => [x, y]),
-			{ from: 20, to: w - 20, foot, zero: place(0) },
-		);
-		return points;
-	};
-
 /** Turns results of single rounds into the running total that a chart shows. */
 export function addUp(
 	results: readonly { gain: number; when: string }[],
