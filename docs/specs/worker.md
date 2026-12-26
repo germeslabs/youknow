@@ -201,6 +201,9 @@ Only these findings mean that a round cannot be settled:
   price in them has `prev_publish_time < second <= publish_time`. Pyth gives the same error for an incomplete answer or
   a price of another second, although the price exists.
 
+`BadOraclePrice` includes a start price published at or after the end of the round. Until the void delay has passed, a
+refused settlement is only simulated again, at most every 15 seconds, and costs no gas.
+
 Any other failure of `settleRound`, such as `BadOracleData`, `InsufficientFee` or another Pyth error, is reported as
 `settlement_late` and goes to a person.
 

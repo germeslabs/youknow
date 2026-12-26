@@ -332,3 +332,14 @@ it("checks every overdue round in turn when the answers are slow", async () => {
   }
   expect(checked).toEqual([...ids, ...ids]);
 });
+
+it("voids a round whose stored prices the contract refuses for good", async () => {
+  rounds.set(old, [round(1n, TEN)]);
+  hopeless.add(1n);
+  const choose = actions({});
+  time = TEN + 8 * HOUR;
+  expect((await choose())?.key).toBe(settleKey(old, 1));
+  // The queue has simulated it, sent nothing and pauses it.
+  delayed.add(settleKey(old, 1));
+  expect((await choose())?.key).toBe(`void:${old.market}:1`);
+});
