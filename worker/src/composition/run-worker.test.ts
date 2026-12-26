@@ -6,7 +6,13 @@ import { Worker } from "node:worker_threads";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLogger } from "#/platform/logging/logger";
-import { LEASE_MS, forgetOtherLoops, renewLease, takeLease } from "#/platform/sqlite/worker-status";
+import {
+  LEASE_MS,
+  addMissingLoops,
+  forgetOtherLoops,
+  renewLease,
+  takeLease,
+} from "#/platform/sqlite/worker-status";
 import { runWorker } from "./run-worker";
 
 const timing = { leaseRetryMs: 1, leaseRenewMs: 1, stopTimeoutMs: 1_000 };
