@@ -1,0 +1,237 @@
+# Backend
+
+Status: draft for review. Alex accepted the main choices on 26 December. Items marked *proposed* are starting values and
+details that were added later and wait for approval.
+
+The backend is the server side of the Next.js app in `app/`. It accepts forecasts and signed payments, shows rounds and
+entries, and gives buyers the forecasts they paid for. It holds no private key and never sends a transaction: it writes
+to SQLite, and the worker does the rest. Contract names are in [contract.md](contract.md), the life of a payment after
+`queued` is in [worker.md](worker.md#5-signed-payments), hosting is in [deployment.md](deployment.md).
+
+Out of scope: MCP tools, pages, history and the full rating (second step), the court market. The backend prepares no
+transactions for the direct path of the contract (`commitForecast`, `buyForecast`). A seller who uses it still submits
+the forecast here first, otherwise nobody can buy the entry through us and the worker cannot reveal it.
+
+## 1. Where facts come from
+
+| Fact | Source |
+| --- | --- |
+| Lists, history, transaction hashes, the entries of a round | `events` in the database, up to about 10 seconds late |
+| Status, price, copies left, purchases, amounts to claim | Contract reads |
+| Current time | Time of the latest block, never the server clock |
+| Probabilities shown to everyone | `ForecastRevealed` only, never `envelopes` |
+
+1. A node error or timeout is answered with 503 `chain.unavailable`. It never becomes "not found" or "no purchase".
+2. A node can be behind. If the contract does not know an id that `events` has, the answer is also 503.
+3. An old deployment works like the current one, with its own ABI version. With no deployments, lists are empty.
+
+## 2. API
+
+Pages, API and MCP call the same use cases directly, not over HTTP.
+
+- `{round}` is `{chainId}/{market}/{roundId}`, `{entry}` is `{chainId}/{market}/{entryId}`. A market that is not in
+  `shared/src/deployments.json` gives 404.
+- Money (USDC base units), scores, oracle prices and ids are decimal strings. Probabilities (basis points), counts and
+  times (Unix seconds) are integers. Addresses and hashes are returned in lowercase.
+- Lists: 50 items, newest first, `{ "items": [], "nextCursor": null }`, the next page with `?cursor=`.
+- Errors: `{ "error": { "code": "<slice>.<reason>", "message": "..." } }`.
+
+| Address | Input | Answer |
+| --- | --- | --- |
+| `GET /api/rounds` | `phase` (comma-separated), `asset` (symbol), `cursor` | List of Round |
+| `GET /api/rounds/{round}` | `cursor` | Round and its `entries`, 50 at a time, with `nextCursor` |
+| `GET /api/entries/{entry}` | | Entry |
+| `POST /api/envelopes` | Envelope | `{ "commitHash" }` |
+| `POST /api/x402/rounds/{round}/entries` | `commitHash`, `price`, `collateral`, header `PAYMENT-SIGNATURE` | Payment |
+| `POST /api/x402/entries/{entry}/purchase` | Header `PAYMENT-SIGNATURE` | Payment |
+| `GET /api/payments/{paymentId}` | | Payment |
+| `POST /api/entries/{entry}/open` | `buyer`, `expiresAt`, `signature` | Envelope |
+| `GET /api/accounts/{address}/claims` | | List of Claim |
+| `GET /api/health` | | See [worker.md](worker.md#10-health-and-problems) |
+
+**Why these three.** Without the round address a buyer cannot see what is for sale. Without the payment address an agent
+that got 202 cannot learn the result. The claims are what
+`prepare_claim` in MCP shows. Their function belongs to the first full cycle, the route itself to the second step.
+
+**Objects**
+
+- **Round:** `chainId`, `market`, `roundId`, `kind`, `phase`, `start`, `end`, `revealDeadline`, `voidAfter`,
+  `benchmark`, `assets` (`feedId`, `symbol`, `expo`, `startPrice`, `endPrice`, `up`), `entryCount`, `purchaseCount`,
+  `openedTx`, `settledTx`. Unknown values are null.
+- **Entry:** `chainId`, `market`, `roundId`, `entryId`, `seller`, `sellerName`, `commitHash`, `price`, `collateral`,
+  `sold`, `maxCopies`, `envelopeReady`, `state`, `probs`, `score`, `committedTx`. `probs` is null until the reveal, then
+  clipped to 2000-8000.
+- **Envelope:** `chainId`, `market`, `roundId`, `seller`, `probs`, `salt`.
+- **Payment:** `paymentId`, `kind` (`commit` or `buy`), `state`, `entryId`, `txHash`, `reason`. Never the signature.
+- **Claim:** `kind` (`refund` or `payout`), `chainId`, `market`, `roundId`, `entryId`, `ready`, `amount`, `claimed`,
+  `txHash`.
+
+`kind` comes from the length of the round: up to 30 minutes is `demo`, up to 12 hours `hour`, up to 3 days `day`, up to
+14 days `week`, longer `month` (*proposed*).
+
+| Phase | Condition |
+| --- | --- |
+| `open` | `Open`, `now < start` |
+| `live` | `Open`, `start <= now < end` |
+| `awaiting` | `Open`, `now >= end` |
+| `reveal` | `Settled`, before the reveal deadline |
+| `closed` | `Settled`, from the reveal deadline |
+| `voided` | `Voided` |
+
+An entry is `sealed`, `revealed`, `unrevealed` or `voided`. In a `closed` round an entry without a score is already
+`unrevealed` with −160%, even if `markUnrevealed` has not been called yet.
+
+## 3. Accepting a forecast
+
+1. The seller submits the envelope before the commit. The server computes the hash itself.
+2. It is rejected when the round is unknown, the number of probabilities differs from the number of assets, or a value
+   is not a `uint16`. A probability outside 2000-8000 is accepted, because the contract clips it.
+3. The same envelope again gives the same answer and changes nothing. A stored envelope is never changed or deleted.
+4. After the round start, only an envelope whose hash, round and seller match an entry in the contract is accepted.
+5. No signature is asked for, so a round keeps at most 1,000 envelopes without an entry (*proposed*). Above that, only
+   envelopes of existing entries are accepted, the others get 429. The rate limit in section 6 makes it harder to fill
+   this limit on purpose, but does not prevent it.
+6. For an agent that sends no salt through MCP, the server creates 32 random bytes and returns them. Every such call
+   makes a new envelope with a new salt. It never returns or mentions an earlier one: otherwise a stranger could find
+   somebody's forecast by trying values.
+
+**An envelope belongs to an entry** only if deployment, `commitHash`, `roundId` and `seller` all match. The contract
+accepts a copied hash, so matching by hash alone would let a stranger read a forecast early. `envelopeReady` and `open`
+use the same check.
+
+## 4. Accepting a payment
+
+x402 version 2, scheme `exact`, network `eip155:84532`. The payee is the market, the asset is USDC, the amount is the
+collateral for an entry and the price for a purchase.
+
+Checks, in this order. Nothing is stored until all pass:
+
+1. The body and the ids are well formed. Price and collateral pass the rules of the contract.
+2. Without a payment header: checks 7 to 9 that need no signature, so that nobody signs for nothing, then 402 with the
+   requirements. `maxTimeoutSeconds` is at most 300 and ends 5 seconds before the round start (*proposed*).
+3. The signature is valid for the signer, this market, this amount and these times. Smart wallets are checked through
+   the node.
+4. The same authorization is already stored: return that payment, also after the round start. With another order: 409
+   `payments.signature_used`.
+5. The participant already has this entry or purchase in the contract: 200 with `state` `done`, nothing is charged.
+   An entry with another hash: 409 `payments.already_committed`.
+6. The participant has a `queued` or `sent` payment for the same round (entry) or entry (purchase): return it and do not
+   store the new one. For another forecast: 409 `payments.order_in_progress`.
+7. Payments are accepted now: 503 `payments.paused` when the worker has been silent for a minute or has never run, or
+   `payments_paused` or `no_wallet_keys` is open.
+8. At least 60 seconds are left before the start for an entry, 30 for a purchase. `validBefore` has not passed and
+   is not later than the start. USDC has not used the authorization, and the signer has enough USDC.
+9. For an entry: the matching envelope is stored. For a purchase: copies are left and `envelopeReady` is true. Otherwise
+   the buyer would pay for a forecast that nobody can deliver.
+
+Then the row is added to `payments` as `queued`. Checks 4 and 6 are repeated in the same `BEGIN IMMEDIATE` transaction,
+so two requests at once cannot store two payments for one order.
+
+| Answer | When |
+| --- | --- |
+| 200 | `done` |
+| 202 | Not finished within 20 seconds. The agent asks `GET /api/payments/{paymentId}` |
+| 402 | No payment, a wrong one, or `failed`; the reason is in the body |
+| 409 | Too late, sold out, no forecast on the server, or another order in progress |
+| 503 | The node does not answer or payments are paused. Nothing was stored |
+
+`web` never changes a stored payment. If the agent disconnects, the payment goes on, and the same request returns it.
+Until payments are bound to orders, the signature does not name the entry or the forecast: the participant trusts us.
+
+**Prepared orders** (*proposed*). MCP prepares an order in one call and gets only its id and the signature in the next,
+so the model does not copy long fields. `web` stores it in the table `orders`: `id` (random), `chain_id`, `market`,
+`kind`, `round_id`, `entry_id`, `wallet`, `amount`, `price`, `commit_hash`, `valid_after`, `valid_before`, `nonce`,
+`created_at`.
+
+- It holds no probabilities, no salt and no signature. It reserves nothing: copies can sell out before it is signed.
+- The signature must belong to `wallet` and to exactly the stored values. Then the checks above apply without change.
+- The nonce is fixed when the order is prepared, so signing the same order twice is still one payment.
+- A repeat of the order id and the signature returns the existing payment, also after `valid_before`. Without one the
+  order is refused after `valid_before` and has to be prepared again. An entry then gets a new envelope too.
+- Preparing runs checks 7 to 9, so a paused market refuses before anybody signs.
+- The HTTP path does not need it: there the x402 client chooses the nonce.
+
+## 5. Delivering a forecast
+
+The buyer signs this text with `personal_sign`: `\n` between lines, none at the end, lowercase addresses, `expiresAt`
+not in the past and at most 300 seconds ahead.
+
+```text
+youknow open
+chainId: 84532
+market: 0x2222222222222222222222222222222222222222
+entryId: 1
+buyer: 0x7e5f4552091a69125d5dfcb7b8c2659029395bdf
+expiresAt: 1798268700
+```
+
+| Check, in order | Refusal |
+| --- | --- |
+| The signature belongs to `buyer` and has not expired | 401 |
+| `purchaseOf` is `Bought` or `Refunded` | 403 |
+| The round has started | 409, repeat later |
+| A matching envelope is stored | 404 |
+
+The answer has `Cache-Control: no-store`. Probabilities, salts and payment signatures never appear in logs, error texts
+or other answers. A 404 for a bought entry is logged as an error with the entry id only: a buyer has paid and got
+nothing.
+
+## 6. Repeats and limits
+
+Everyone may use the API and MCP, within a rate limit (Alex, 26 December).
+
+| Action | A repeat |
+| --- | --- |
+| Submit the same envelope with its salt | Same answer, no second row |
+| Prepare an entry without a salt | A new envelope every time, on purpose |
+| Send the same signed payment | Same payment, one charge |
+| Sign the same order again | Existing payment or finished result, no charge |
+| Open a forecast, read anything | Safe, nothing changes |
+
+- The limit is counted by IP address, in the memory of the single `web` process, in one place for API and MCP. A restart
+  resets it. *Proposed:* 600 reads and 60 writes a minute, high because many people at the venue share one address.
+- Above it the answer is 429 `requests.too_many` with `Retry-After`. `/api/health` has no limit.
+- The address is the one nginx adds last to `X-Forwarded-For`; earlier values can be forged. If the domain goes through
+  the Cloudflare proxy, that address belongs to Cloudflare. Check this before turning the limit on.
+
+## 7. Seller numbers
+
+Each entry of a round comes with `sellerStats`, or null for a seller without scored entries: `rounds`, `accuracy`,
+`claimed` (basis points) and `avgScore`. The formulas are *proposed*:
+
+- All scored entries of the seller with the same `kind` count, sold or not, on all deployments. Voided rounds do not.
+- `accuracy` is the share of assets where the stated side was right. Exactly 50% and unrevealed entries are left out.
+- `claimed` is the mean probability the seller gave to the stated side of the same assets.
+- `avgScore` is the mean score. An unrevealed entry counts as −160%.
+- `rounds` is always shown next to the rest: a short history proves little.
+
+## 8. Code
+
+- Slices in `app/src/features/`: `envelopes`, `rounds` (rounds, entries, claims) and `payments` (also orders). They do
+  not import each other; `composition/` connects them. Routes stay thin.
+- Functions MCP needs too: list rounds, read a round, submit an envelope, build payment requirements with the data to
+  sign, accept a payment, read its status, open a forecast, list claims.
+- `shared/` gets the forecast hash, the text to sign, the phase, the feeds, the seller numbers, and the tables
+  `envelopes`, `payments` and `orders`. The worker uses the first two tables.
+- `AppErrorKind` gets the statuses 401, 402, 429 and 503. An unexpected error is logged and gives 500, never an empty
+  list.
+- `web` gets one new variable, `BASE_SEPOLIA_RPC_URL`. It must not contain a paid key.
+- Chain tests run on Anvil with `YouKnowMarket` and a test token, like the worker's, not on the trial contract. Anvil is
+  used only in tests.
+
+Pull requests, each small: shared rules and tables; envelopes; rounds and entries; payments;
+delivery; the claims function and health. Second step: the claims route, history and ratings.
+
+## Done when
+
+- [ ] The hash and the signature match the reference examples.
+- [ ] An envelope with a wrong number of probabilities is rejected, and an entry without an envelope is not accepted.
+- [ ] A copied hash does not give `envelopeReady` or the forecast, also when the copier bought their own entry.
+- [ ] One payment sent twice at the same moment gives one row and one charge. So do two signatures for one order.
+- [ ] Preparing the same forecast twice gives two different hashes and says nothing about the first.
+- [ ] Above the rate limit the answer is 429, and a forged `X-Forwarded-For` does not avoid it.
+- [ ] A payment with a wrong payee, amount, signature or time is refused and not stored.
+- [ ] A forecast is refused before the start, without a purchase and with an old signature.
+- [ ] With the node switched off every answer that needs it is 503.
+- [ ] The log and all answers before the reveal contain no probabilities, salts or signatures, except the answer to the
+  buyer and the one to the seller who submitted them.

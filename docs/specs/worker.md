@@ -350,7 +350,7 @@ itself has no rules about rounds or money.
    not accounted it, the reason becomes `intercepted` and a person is called. USDC does not tell a used authorization
    from a cancelled one, so the person first checks the transaction as [contract.md](contract.md) requires, and only
    then returns the money with `returnIntercepted`.
-8. *Proposed:* `web` accepts no new payments while the worker has been silent for a minute, or `payments_paused` or
+8. `web` accepts no new payments while the worker has been silent for a minute, or `payments_paused` or
    `no_wallet_keys` is open.
 
 ## 6. Reading events
