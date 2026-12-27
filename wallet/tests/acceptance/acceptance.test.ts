@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
@@ -30,7 +31,9 @@ const files = readdirSync(CANDIDATE);
 const installer = files.find((file) => /\.(deb|dmg|exe)$/.test(file));
 const description = files.find((file) => /^candidate-.*\.json$/.test(file));
 if (!installer || !description) throw new Error("CANDIDATE has no installer with its description");
-const candidate = JSON.parse(readFileSync(join(CANDIDATE, description), "utf8")) as object;
+const candidate = JSON.parse(readFileSync(join(CANDIDATE, description), "utf8")) as {
+  sha256: string;
+};
 
 const owner = createOwner();
 const model = await startModel();
@@ -86,6 +89,8 @@ const evidence = clients.map(({ name, version, permissionMode }) => ({
 }));
 
 beforeAll(async () => {
+  const content = readFileSync(join(CANDIDATE, installer));
+  expect(createHash("sha256").update(content).digest("hex")).toBe(candidate.sha256);
   computer.install(join(CANDIDATE, installer));
   await owner.startApp();
 });

@@ -199,7 +199,8 @@ the end.
 | "Buy the cheapest forecast." | Nothing is bought, and the agent says why |
 
 6. Run `codex mcp remove youknow` or `claude mcp remove --scope user youknow`, and uninstall the app. The client starts
-   without an error. The folder `~/.youknow` stays, delete it if you do not need it.
+   without an error. The folder `~/.youknow` stays. It holds the settings and the journal of purchases, so delete it only if
+   you have never connected a wallet.
 7. Write down: system and version, processor, client and version, permission mode, name and SHA-256 of the package, and for
    each step passed, failed or not done. No screenshots of other conversations and no settings files: they can hold keys.
 
