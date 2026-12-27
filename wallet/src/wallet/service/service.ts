@@ -10,32 +10,41 @@ import type { Connection } from "#/ipc";
 import { type HostChannel, openHostChannel } from "#/ipc/host";
 import { createAgents, HELLO_TIMEOUT_MS } from "./agents";
 import { createNativeHost } from "./native-host";
-import { createProfile, type OwnProfile } from "./profile";
+import { createProfile, type LastCheck, type OwnProfile } from "./profile";
+import type { ProfileLifecycle } from "./profile-lifecycle";
 import { serveAgent } from "./serve-agent";
 
 type MoneyTools = "buy_forecast" | "get_purchase_status" | "open_forecast";
 
-/** Purchases and openings. They outlive the connection of an agent, and the journal outlives this process. */
-export type Purchases = Pick<WalletService, MoneyTools> & {
+export type WalletContext = {
+  installationId: string;
+  host: NativeHost;
+  provider: WalletProvider;
+  policies: PolicyVerifier;
+  /** Every agent has to introduce itself again. */
+  endSessions: () => void;
+  /** The list of payments that may be charged can have changed. */
+  paymentsChanged: () => void;
+};
+
+/**
+ * The wallet with its purchases and openings. They outlive the connection of an agent, and the journal outlives this
+ * process.
+ */
+export type Wallet = Pick<WalletService, MoneyTools> & {
+  lifecycle: ProfileLifecycle;
   /** Called once before the first agent comes. */
   resume: () => Promise<void>;
   /** The agent is gone, so its open questions to the owner and unused approvals are void. */
   disconnected: (connectionId: string) => void;
-  /** Another wallet, a lock or a deletion: every approval is void, and what is not submitted has to stop. */
-  invalidated: () => void;
   close: () => void;
 };
 
-/** The parts that other tickets bring. Each gets the host and nothing privileged besides it. */
+/** `parts.ts` has the real ones. Each gets the host and nothing privileged besides it. */
 export type ServiceParts = {
   provider: (host: NativeHost) => WalletProvider;
   policies: (provider: WalletProvider) => PolicyVerifier;
-  purchases: (context: {
-    host: NativeHost;
-    provider: WalletProvider;
-    policies: PolicyVerifier;
-    profile: OwnProfile;
-  }) => Purchases;
+  wallet: (context: WalletContext) => Wallet;
 };
 
 /** Runs the wallet service on its channel to the native host. `onEnd` has to end the process. */
@@ -60,12 +69,12 @@ export function startService(host: Connection, parts: ServiceParts, onEnd: () =>
       },
       agent_closed: async ({ connectionId }) => {
         agents.closed(connectionId);
-        running?.purchases.disconnected(connectionId);
+        running?.wallet.disconnected(connectionId);
         return ok({});
       },
       invalidate: async () => {
-        // Read again, whatever the reason was. Every connection has to introduce itself again.
-        void running?.profile.load();
+        // Whatever the reason was: purchases of which nothing was sent and signatures end, and all is read again.
+        running?.profile.invalidate();
         return done();
       },
       window_action: async (action) =>
@@ -84,30 +93,39 @@ export function startService(host: Connection, parts: ServiceParts, onEnd: () =>
   function end(): void {
     if (hasEnded) return;
     hasEnded = true;
-    running?.purchases.close();
+    running?.wallet.close();
     onEnd();
   }
 
   async function start(installationId: string) {
     const native = createNativeHost(channel);
     const provider = parts.provider(native);
-    const policies = parts.policies(provider);
-    const profile = createProfile(installationId, {
+    const { policies, checked } = rememberCheck(parts.policies(provider));
+    const wallet = parts.wallet({
+      installationId,
       host: native,
       provider,
       policies,
-      onInvalid: () => purchases?.invalidated(),
+      endSessions: () => profile.endSessions(),
+      paymentsChanged: () => void profile.readPayments(),
     });
-    let purchases: Purchases | undefined = undefined;
-    purchases = parts.purchases({ host: native, provider, policies, profile });
-    await profile.load();
-    await purchases.resume();
+    const { lifecycle } = wallet;
+    const profile = createProfile(installationId, {
+      host: native,
+      provider,
+      lifecycle,
+      checked,
+    });
+    await wallet.resume();
+    await profile.readPayments();
+    // Coinbase may need seconds. Nobody waits for it, and until then the wallet is not ready.
+    void profile.load();
     const service = withCurrentProfile(profile, {
       setup_wallet: ({ client }) => profile.askForSetup(client),
       get_wallet: ({ connectionId }, _, signal) => profile.describe(connectionId, signal),
-      buy_forecast: purchases.buy_forecast,
-      get_purchase_status: purchases.get_purchase_status,
-      open_forecast: purchases.open_forecast,
+      buy_forecast: wallet.buy_forecast,
+      get_purchase_status: wallet.get_purchase_status,
+      open_forecast: wallet.open_forecast,
     });
 
     const openAgent = (connectionId: string, client: BoundCaller["client"]) => {
@@ -122,8 +140,33 @@ export function startService(host: Connection, parts: ServiceParts, onEnd: () =>
         service,
       });
     };
-    return { profile, purchases, openAgent };
+    return { profile, wallet, openAgent };
   }
+}
+
+/**
+ * Keeps the result of the last check, only to show it: whoever is about to sign still reads the rules again. They are read
+ * only for an address that was found.
+ */
+function rememberCheck(verifier: PolicyVerifier): { policies: PolicyVerifier; checked: LastCheck } {
+  let last: ReturnType<LastCheck["read"]>;
+  return {
+    policies: {
+      resolve: async (profile, address, signal) => {
+        const answer = await verifier.resolve(profile, address, signal);
+        // An aborted check has seen nothing.
+        if (!signal.aborted)
+          last = { profile, address, scope: answer.ok ? answer.value : undefined };
+        return answer;
+      },
+    },
+    checked: {
+      read: () => last,
+      forget: () => {
+        last = undefined;
+      },
+    },
+  };
 }
 
 /** After a change of the profile an agent has to introduce itself again, and no answer is about another wallet. */

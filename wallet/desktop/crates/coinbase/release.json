@@ -1,0 +1,11 @@
+{
+  "name": "@coinbase/cdp-cli",
+  "version": "2.0.182",
+  "integrity": "sha512-w7eO8LqzQxRKBUIwf/WBPAPk94/rOztyWh4eNSmenejKIJl3x5zYe1ndV59/TzQMiDWy6XK3LUwsdaZ4fMobeQ==",
+  "files": {
+    "package.json": "a85006ed87362d33722c5f51bb04ed66499895c13cd9a2d131f8009ebe6b16a5",
+    "dist/index.js": "3aba2cba25b16ef38f14b0a52ff3b11bad27daa2d17114be6be5dc69dbb9a897",
+    "dist/spec.json": "9553f0fe4412bedc9673d93f2ebcecd4bac461aa010b95be6d7a3aecd5b23ab5",
+    "dist/version.txt": "26623d747ac8aaec1386eb681011f5ad47744529e0aa3555ff1095762714a620"
+  }
+}
