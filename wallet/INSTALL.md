@@ -55,6 +55,8 @@ sudo apt install ./youknow-wallet-*.deb
 
 Open **YouKnow Wallet** from the list of apps, or run `youknow-wallet`.
 
+If an installation or update was interrupted, run `sudo dpkg --configure -a`, then the install command again.
+
 ### Windows
 
 1. Start the `.exe`. If SmartScreen stops it, choose **More info**, then **Run anyway**.
