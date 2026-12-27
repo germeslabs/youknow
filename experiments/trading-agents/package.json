@@ -1,0 +1,16 @@
+{
+  "name": "youknow-agents",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "wallets": "tsx src/wallets.ts",
+    "check": "tsx src/check.ts",
+    "start": "tsx src/start.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": { "tsx": "^4.23.16", "viem": "^2.58.15" },
+  "devDependencies": { "@types/node": "^26.6.12", "typescript": "^6.0.3", "vitest": "^5.1.2" }
+}
