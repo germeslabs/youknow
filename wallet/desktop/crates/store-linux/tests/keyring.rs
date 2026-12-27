@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use secret_service::{EncryptionType, SecretService};
-use support::{Bus, Running, start_keyring, wait_until};
+use support::{Bus, Running, copy_program, start_keyring, wait_until};
 use tempfile::TempDir;
 use youknow_wallet_import::store::{ProfileScope, SecretItems, StoreError};
 use youknow_wallet_import::testing::{Marker, address, check_adapter, check_blocked_adapter};
@@ -290,7 +290,7 @@ fn another_program_with_the_name_of_the_service_is_refused() {
     let mut desktop = Desktop::unlocked();
     assert_eq!(desktop.store().probe(), Ok(()));
     let copy = desktop.home.path().join("gnome-keyring-daemon");
-    fs::copy("/usr/bin/gnome-keyring-daemon", &copy).unwrap();
+    copy_program("/usr/bin/gnome-keyring-daemon", &copy);
     desktop.log_in_with(copy.to_str().unwrap(), Some(PASSWORD));
     check_blocked_adapter(&desktop.store(), StoreError::Unavailable);
 }

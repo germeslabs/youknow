@@ -62,6 +62,14 @@ impl Bus {
     }
 }
 
+/// Not `fs::copy`: another test that starts a program at that moment inherits the open file, and Linux does not run a file
+/// that somebody can still write to.
+#[allow(dead_code)]
+pub fn copy_program(from: &str, to: &Path) {
+    let copied = Command::new("cp").arg(from).arg(to).status().unwrap();
+    assert!(copied.success());
+}
+
 #[allow(dead_code)]
 pub fn start_keyring(mut program: Command, password: Option<&str>) -> Running {
     program.args(["--foreground", "--components=secrets"]);

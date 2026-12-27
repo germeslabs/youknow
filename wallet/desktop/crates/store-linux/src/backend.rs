@@ -153,6 +153,7 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+    use crate::support::copy_program;
 
     #[test]
     fn finds_the_file_of_a_collection() {
@@ -188,7 +189,7 @@ mod tests {
     fn a_deleted_program_has_to_belong_to_root() {
         let folder = tempfile::TempDir::new().unwrap();
         let program = folder.path().join("sleep");
-        fs::copy("/usr/bin/sleep", &program).unwrap();
+        copy_program("/usr/bin/sleep", &program);
         let mut running = Command::new(&program).arg("60").spawn().unwrap();
         let process = Path::new("/proc").join(running.id().to_string());
         let is_known = |program: &Path| runs_installed_program(&process, program.to_str().unwrap());
@@ -196,7 +197,7 @@ mod tests {
         let before = is_known(&program);
         // The way of a package manager: a new file takes the name of the old one.
         let new = folder.path().join("new");
-        fs::copy("/usr/bin/sleep", &new).unwrap();
+        copy_program("/usr/bin/sleep", &new);
         fs::rename(&new, &program).unwrap();
         let after = is_known(&program);
         let other = is_known(Path::new("/usr/bin/sleep"));

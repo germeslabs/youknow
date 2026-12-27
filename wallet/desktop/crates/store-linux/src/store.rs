@@ -175,13 +175,9 @@ fn meaning(error: Error) -> StoreError {
 }
 
 #[cfg(test)]
-#[path = "../tests/support/mod.rs"]
-mod support;
-
-#[cfg(test)]
 mod tests {
-    use super::support::{Bus, start_keyring, wait_until};
     use super::*;
+    use crate::support::{Bus, start_keyring, wait_until};
 
     /// The other tests of the store are in `tests/keyring.rs`. This lock has to come at one exact moment.
     #[test]
