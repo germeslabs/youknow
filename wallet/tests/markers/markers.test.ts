@@ -97,10 +97,25 @@ async function texts() {
 const press = (name: string) => desktop.press(app.pid ?? 0, name);
 const untilShown = (text: string) =>
   vi.waitFor(async () => expect(await texts()).toContain(text), slowly);
+/** The accessibility interface of Windows does not call the button of a system message a button. */
+const closeMessage = () =>
+  execFileSync("powershell", [
+    "-NoProfile",
+    "-Command",
+    `Add-Type -Namespace Win -Name User -MemberDefinition '
+      [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+      public static extern IntPtr FindWindow(string kind, string title);
+      [DllImport("user32.dll")]
+      public static extern bool PostMessage(IntPtr window, uint message, IntPtr one, IntPtr two);'
+    $close = 0x10
+    $message = [Win.User]::FindWindow('#32770', 'YouKnow Wallet')
+    if (-not [Win.User]::PostMessage($message, $close, 0, 0)) { exit 1 }`,
+  ]);
 /** The message of the system after an import. The next step needs the window behind it. */
 async function answerMessage(text: string) {
   await untilShown(text);
-  await press("OK");
+  if (process.platform === "win32") closeMessage();
+  else await press("OK");
   await vi.waitFor(async () => expect(await texts()).not.toContain(text), slowly);
 }
 
@@ -351,15 +366,11 @@ const places = () => {
   const system = isLinux
     ? ["/tmp", "/var/tmp", "/var/crash", "/var/lib/systemd/coredump"]
     : process.platform === "darwin"
-      ? [
-          realpathSync(tmpdir()),
-          "/tmp/",
-          join(HOME, "Library/Logs"),
-          "/Library/Logs/DiagnosticReports",
-        ]
+      ? [tmpdir(), "/tmp", join(HOME, "Library/Logs"), "/Library/Logs/DiagnosticReports"]
       : [tmpdir(), join(LOCALAPPDATA, "CrashDumps"), "C:\\ProgramData\\Microsoft\\Windows\\WER"];
   const others = searchFiles(
-    system.filter((one) => existsSync(one)),
+    // Without links: `/tmp` of macOS is one, and the folder of the test in it has to be known by its path.
+    [...new Set(system.filter((one) => existsSync(one)).map((one) => realpathSync(one)))],
     needles(),
     (file) => !isTest(file) && !file.startsWith(owner.home) && since(file),
   );
@@ -455,7 +466,7 @@ it.skipIf(isLinux)("the log of the system has no key", () => {
           "powershell",
           "-NoProfile",
           "-Command",
-          `foreach ($log in 'Application','System','Windows PowerShell') { Get-WinEvent -ErrorAction SilentlyContinue -FilterHashtable @{ LogName = $log; StartTime = [DateTime]'${local}' } | Format-List -Property * }`,
+          `foreach ($log in 'Application','System','Windows PowerShell') { Get-WinEvent -ErrorAction SilentlyContinue -FilterHashtable @{ LogName = $log; StartTime = [DateTime]'${local}' } | ForEach-Object { $_.ToXml() } }`,
         ];
   const log = execFileSync(command ?? "", args, { maxBuffer: 1 << 30 });
   evidence["systemLog"] = { bytes: log.length, found: search(log, needles()) };

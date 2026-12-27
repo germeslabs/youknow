@@ -152,9 +152,9 @@ not merged.
 
 | Check | Evidence today | Open |
 | --- | --- | --- |
-| Agent boundary | `tests/ipc/host.test.ts` with a marker, the acceptance for what a model sees | A marker in the real credential store of an installed app |
+| Agent boundary | `tests/ipc/host.test.ts` with a marker, the acceptance for what a model sees, `tests/markers/` with keys in the store | A signature. The keychain of a signed macOS app |
 | Market boundary | `tests/server/market-client.test.ts`, `tests/buy/purchase-client.test.ts` and `tests/open/forecast-client.test.ts`: one address, no redirect | The traffic of the installed service |
-| Local persistence | The acceptance for files of the home folder, `tests/recovery/journal.test.ts` for the journal | Process arguments, crash reports and logs of the system, with keys in the store |
+| Local persistence | The acceptance for files of the home folder, `tests/recovery/journal.test.ts` for the journal, `tests/markers/` with keys in the store | A memory dump of the app, see the known limits |
 | Capability limits | The acceptance: only planned tools, no address, path or URL | The same with all eight tools on every system |
 | Store failure | `tests/whole/wallet.test.ts` with stand-ins | Locking the real Keychain, Credential Manager and keyring |
 | Owner control | `tests/whole/wallet.test.ts` and `tests/profiles/` with stand-ins | A person in the real window. Two buyers on one computer |
@@ -162,6 +162,42 @@ not merged.
 
 **A result for reads is no result for a buyer.** W02 ([PR 205](https://github.com/germeslabs/youknow/pull/205)) has not proven on any system that an agent cannot
 reach the keys, so the app must refuse every signature.
+
+### Made-up keys in the running app
+
+`wallet/tests/markers/` gives new made-up keys to [a build for tests](w05-import.md#a-build-that-takes-made-up-keys): six
+wrong files, a good import, an answer of Coinbase that repeats the key, all eight tools, the entries of both clients, a crash
+and a deletion. It looks for every 16 characters of a key as text, UTF-16, hex, base64 and bytes. Each search is also tried on a
+place that has a key.
+
+| Place | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| Windows of the app, answers and stderr for the agent, output of the app | @L | @M | @W |
+| Files of the home folder with the settings of both clients and the journal, temporary files, crash reports | @L | @M | @W |
+| Arguments of all processes on the computer | @L | @M | @W |
+| Everything that the app, its service and its page write, also for a moment | @L | Not checked | Not checked |
+| Memory of the service, the page and the agent | @L | Not checked | Not checked |
+| Log of the system | Not checked | @M | @W |
+
+**Known limits:**
+
+- The Coinbase CLI gets its keys through its environment, which other programs of the user can read. The test expects this
+  and fails when any other process has a key there. Windows is not checked for it.
+- A part of the API key stays in the memory of the app after the CLI has started, on Linux 72 of the 88 characters of the
+  secret. The likely reason is the copy that Rust makes for the environment of the child and does not clear. The Wallet Secret
+  did not stay, but no signature was started, and then it goes the same way. A memory dump of a crash could hold it. The
+  service, the page and the agent have nothing of it. The change that takes the keys out of the environment has to end this too.
+
+The app for users is not affected by either while the import is closed and the CLI does not start.
+
+Not covered: a signature, the real Coinbase CLI, the file windows of the system and the keychain of a signed macOS app.
+
+To repeat it, on Linux inside `xvfb-run -a dbus-run-session --`:
+
+```sh
+pnpm --filter @youknow/wallet desktop:markers
+CLIENTS=/tmp/clients EVIDENCE=/tmp/evidence pnpm --filter @youknow/wallet test:markers
+```
 
 ### What a person checks
 

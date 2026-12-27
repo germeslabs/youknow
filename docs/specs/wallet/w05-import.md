@@ -80,6 +80,19 @@ The code that starts the Coinbase CLI gets a clone of `StoredCredentials` and bo
 
 If a part of the active set is missing or damaged while the store works, `credential_state` still names the set and its address and says `isDamaged`. The service can then offer a new import, which replaces the set, or its deletion. A store that does not work is `storage_unavailable`, because it says nothing about the set. The same goes for a manifest whose copy is damaged too.
 
+### A build that takes made-up keys
+
+The app for users keeps the import closed, so nobody could see what happens to a key inside the running app. The Cargo
+feature `markers` opens the import for `wallet/tests/markers/` and nothing else:
+
+- It does not start without `YOUKNOW_WALLET_MARKERS`, the folder of the test, and takes files only from there.
+- Its window says "TEST BUILD FOR MADE-UP KEYS". It has another name and identifier, and no installer is made of it.
+- `desktop:package` refuses an app with a feature for tests, and the test of the installed packages looks for the same words.
+- The import, the store, the service, the page and the start of the CLI are those of the app. The test replaces the file
+  window of the system and the Coinbase CLI, and on macOS the keychain: an unsigned app has none of its own.
+
+What it found is in [W19](w19-acceptance.md#made-up-keys-in-the-running-app).
+
 ### For W06, W07 and W08
 
 An adapter implements `SecretItems`: `probe`, `put`, `get` and `delete` for named values of up to 2,000 bytes. A write replaces a value as a whole, and "no such value" is an answer only of a store that works. With the feature `testing`, `check_adapter` checks a working store and `check_blocked_adapter` one that is locked or refuses access.
