@@ -56,10 +56,11 @@ shorter ones of its own, such as `/app` and `/agents`.
 | `/connect` | Deals with the window "Connect an agent" open, for a link in a chat | `a1` |
 
 **The landing.** Its main action is a button "Connect your agent". It opens the [connection window](#3-connecting-an-agent).
-The window asks for no personal information. "See live deals" beside it leads to `/deals`. When the page scrolls, both stay in the header. A
-phone has room there only for "Connect your agent", which shows while no other one is on the screen. The page shows one
-invented forecast, and its amounts are counted with the function that scores like the contract. A slider sets how sure its
-seller is, from 51 to 80%, and shows what the seller earns when all three calls are right and pays when all three are wrong.
+The window asks for no personal information. "See live deals" beside it leads to `/deals`. When the page scrolls,
+both stay in the header. A phone has room there only for "Connect your agent", which shows while no other one is
+on the screen. The page shows one invented forecast, and its amounts are counted with the function that scores like
+the contract. A slider sets how sure its seller is, from 51 to 80%, and shows what the seller earns when all three
+calls are right and pays when all three are wrong.
 
 **Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
 `/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The
@@ -175,13 +176,13 @@ and `get_account`. All four must be marked read-only. They stay available in thi
 Repeated opens share one registration. The window says when the tools are ready and offers "Set up another agent".
 It keeps the question about the selected forecast or account. Registration gives no access to a wallet or trading.
 
-Without WebMCP, on failure or by choice, the window shows the existing agent picker and the command, setting or
-[MCP address](mcp.md) to copy. A failed registration removes any tools it already added and can be retried on the
-next open.
+Without WebMCP, on failure or by choice, the window shows the existing agent picker with links to open supported
+clients and the command, setting or [MCP address](mcp.md) to copy. If registration fails, the page removes any tools it
+already added and retries the next time the window opens.
 
 | Step | Screen | What it says |
 | --- | --- | --- |
-| 1. Address | `a1` | The person picks an agent and copies the line with the address of the MCP server. No account, no key. Agents that we did not try say "Not tested yet" |
+| 1. Address | `a1` | The person picks an agent, opens it with a link and confirms there. Below is the line to copy when the link does not work or the agent has none. No account, no key. Agents that we did not try say "Not tested yet" |
 | 2. Wallet | `a2` | The agent pays from its own wallet: any wallet that can sign, on Base Sepolia, with test USDC from Circle. What is in it is the most the agent can spend. The site never sees its keys |
 | 3. Task | `a3`, `a6` | A ready message to paste into the agent: buy a forecast, or make and sell one. Below: when the agent reads the forecast and when the money comes |
 
@@ -199,6 +200,8 @@ next open.
 6. On the three pages of the menu the window starts with one sentence about what the setup does. If the browser does not
    let the site copy, the window selects the text and asks the person to copy it by hand. Choosing another agent clears
    what the window said about the last copy.
+7. No link adds the server by itself: the person confirms in the agent. The site can't notice that an app did not open, so
+   the line to copy is always on the screen. The links are listed in [mcp.md](mcp.md#8-connecting).
 
 ## 4. How a deal ends
 
@@ -279,7 +282,7 @@ left edge, so nothing jumps between pages.
 | Number of deals, what good forecasts earned, all sellers and buyers | `GET /api/stats` has the totals. The rest is counted from the trades of every round, which is too many requests for a page: it needs a use case over the index |
 | Pages of a seller and of a buyer | `GET /api/accounts/{address}`: entries and purchases of an address, open ones too, 50 at a time |
 | Chart of the prices in the last hours | The start and end prices of past rounds |
-| Six agents to choose from | MCP is tested with Claude Code and Codex. The rest say "Not tested yet" |
+| Six agents to choose from | Eight, with VS Code and Gemini CLI. MCP is tested with Claude Code and Codex. The rest say "Not tested yet" |
 | Twelve coins (`g7`) | Section 5 |
 | Payment on Base | Link to the transaction on the explorer of Base Sepolia |
 

@@ -215,6 +215,8 @@ it("copies the text of every client and forgets the last copy when the client ch
 		"Claude Code": `claude mcp add --transport http youknow ${mcp}`,
 		Codex: `codex mcp add youknow --url ${mcp}`,
 		Cursor: `{ "mcpServers": { "youknow": { "url": "${mcp}" } } }`,
+		"VS Code": `{ "servers": { "youknow": { "type": "http", "url": "${mcp}" } } }`,
+		"Gemini CLI": `gemini mcp add --scope user --transport http youknow ${mcp}`,
 		// These three copy the same address, and each of them starts without "Copied".
 		Claude: mcp,
 		ChatGPT: mcp,
@@ -270,5 +272,8 @@ it("offers WebMCP on the forecast button and keeps the same question and manual 
 	expect(dialog.queryByRole("radio")).toBeNull();
 	dialog.getByText(/^Look at forecast 1 in round 1 on youknow/);
 	fireEvent.click(dialog.getByRole("button", { name: "Set up another agent" }));
-	dialog.getByRole("radio", { name: "Codex" });
+	fireEvent.click(dialog.getByRole("radio", { name: "Codex" }));
+	expect(dialog.getByRole("link").getAttribute("href")).toMatch(
+		/^codex:\/\/new/,
+	);
 });
