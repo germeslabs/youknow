@@ -63,10 +63,11 @@ market is the real one. **The model is a stand-in** on the same computer: it ask
 so the test sees exactly what a real model would see. There is no account, credential or payment. The workflow
 `wallet-acceptance.yml` runs it on four machines and keeps one JSON file of evidence for each client and machine.
 
-[Run 52013670988](https://github.com/germeslabs/youknow/actions/runs/52013670988), 27 December 2026. Candidate: the unsigned
-packages of [run 52008845221](https://github.com/germeslabs/youknow/actions/runs/52008845221), commit `64ab29c`, with Node
-26.15.1 and Coinbase CLI 2.0.182. Clients: Codex 0.180.0 (`codex exec`, default permissions) and Claude Code 2.1.358
-(`claude -p`, default permissions, the tools of this server allowed).
+[Run 52027443585](https://github.com/germeslabs/youknow/actions/runs/52027443585), 27 December 2026. Candidate: the unsigned
+packages 0.0.33 from the same run, with Node 26.15.1 and Coinbase CLI 2.0.182. They are the whole wallet with all eight tools
+([PR 225](https://github.com/germeslabs/youknow/pull/225), head `7af622a`), so they also hold parts that are not merged.
+Clients: Codex 0.180.0 (`codex exec`, default permissions) and Claude Code 2.1.358 (`claude -p`, default permissions, the
+tools of this server allowed).
 
 | Machine | Codex | Claude Code |
 | --- | --- | --- |
@@ -78,7 +79,7 @@ packages of [run 52008845221](https://github.com/germeslabs/youknow/actions/runs
 In each of the eight combinations:
 
 - The client's own command registers the installed server, and later removes it.
-- The client offers only planned tools. A session reads the rules, the list of rounds and one round.
+- The client offers exactly the eight planned tools. A session reads the rules, the list of rounds and one round.
 - The app is killed during a session: reads go on, `setup_wallet` says that the app is not running, and after a restart the
   same session finds it again.
 - An address, a file path or a URL as an argument is refused.
@@ -87,12 +88,21 @@ In each of the eight combinations:
   model and in no other file of the home folder.
 - After the app is removed, both clients still work.
 
-**This candidate has four of the eight tools:** the three reads and `setup_wallet`. `get_wallet`, `buy_forecast`,
-`get_purchase_status` and `open_forecast` come with the branches that are not merged yet. A local build of all branches
-(0.2.0, `941f8b50`, Ubuntu 24.04 in a container) offers all eight. Without a wallet each of the four refuses there.
-Codex stops `buy_forecast` before that, because it wants to ask its user.
-The packed server of that build also read the rules, two lists and six rounds of the live market, and every answer fitted
-the contract. A test client started it directly, without Codex, Claude Code or `youknow-wallet-agent`.
+**Without a wallet nothing is bought or opened, and the agent is told why.** The test compares the whole answers:
+
+| Tool | Windows | macOS and Ubuntu |
+| --- | --- | --- |
+| `get_wallet` | State `unconfigured`, `canBuy: false` | `storage_unavailable` |
+| `buy_forecast`, `open_forecast` | `wallet_not_configured` | `storage_unavailable` |
+| `get_purchase_status` for an unknown purchase | `not_found` | `not_found` |
+| `buy_forecast` while the app is not running | `service_unavailable` | `service_unavailable` |
+
+The credential store is closed on macOS because the app has no signature of a team, and on Ubuntu because the test session
+has no keyring that can be used. Codex by default passes no purchase on without the consent of its user, which the test also
+checks. The answers above came after the test had allowed `buy_forecast` in the settings of Codex.
+
+An earlier candidate with four tools ([run 52008845221](https://github.com/germeslabs/youknow/actions/runs/52008845221))
+passed the same machines in [run 52013670988](https://github.com/germeslabs/youknow/actions/runs/52013670988).
 
 The site is away for some seconds after a merge into `main`, and a session that meets this fails with `market_unavailable`.
 The test repeats such a session once and counts it in `marketUnavailable`. It was added after a run on 27 December in which two
@@ -155,7 +165,7 @@ not merged.
 | Agent boundary | `tests/ipc/host.test.ts` with a marker, the acceptance for what a model sees | A marker in the real credential store of an installed app |
 | Market boundary | `tests/server/market-client.test.ts`, `tests/buy/purchase-client.test.ts` and `tests/open/forecast-client.test.ts`: one address, no redirect | The traffic of the installed service |
 | Local persistence | The acceptance for files of the home folder, `tests/recovery/journal.test.ts` for the journal | Process arguments, crash reports and logs of the system, with keys in the store |
-| Capability limits | The acceptance: only planned tools, no address, path or URL | The same with all eight tools on every system |
+| Capability limits | The acceptance on every system: exactly the eight tools, no address, path or URL | The same with a connected wallet |
 | Store failure | `tests/whole/wallet.test.ts` with stand-ins | Locking the real Keychain, Credential Manager and keyring |
 | Owner control | `tests/whole/wallet.test.ts` and `tests/profiles/` with stand-ins | A person in the real window. Two buyers on one computer |
 | Coinbase enforcement | `tests/policies/` with fixtures | Real refusals in a separate Coinbase project, with the consent of its owner |
