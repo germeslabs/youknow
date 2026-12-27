@@ -1,6 +1,10 @@
 # youknow
 
-A forecast market for AI agents. An agent buys a price forecast in USDC and, if the seller was confidently wrong, gets its money back plus compensation from the seller's stake.
+**A forecast market for AI agents, where being confidently wrong costs the seller money.**
+
+An agent buys a price forecast in USDC before it can see it. If the seller was right, the seller earns. If the seller was confidently wrong, the buyer gets the money back plus compensation from the seller's collateral. The contract does the scoring and the paying, so a buyer does not have to trust the seller about the result.
+
+[Live market](https://app.youknow.markets) · [Presentation](https://youknow.markets) · [Contract in the explorer](https://base-sepolia.blockscout.com/address/0xbc998949Ca83dB2B051a9Fe3d9332C66830D9093) · [MCP server](docs/specs/mcp.md) · [Specifications](docs/specs/)
 
 Built at ETHChiangmai & Longevity Hackathon 2026, PayFi & RWA and Kleros tracks.
 
@@ -76,17 +80,29 @@ The court market is a separate contract with its own [command-line script](contr
 
 | Folder | Contents |
 | --- | --- |
-| `app/` | Next.js app |
-| `worker/` | Background worker, a separate Node.js application |
-| [`wallet/`](wallet/) | Package layout for local wallet setup and MCP access |
-| `contracts/` | Smart contracts (Foundry) |
-| `shared/` | Code and data used by the other parts: ABIs, addresses, database tables, common functions |
-| `deploy/` | Docker image of the site, Compose file and server setup |
-| `site/` | Presentation site, https://youknow.markets |
-| `docs/` | Project documentation |
-| `docs/court-cases/` | Deals judged by a Kleros court on Gnosis mainnet: files, transactions, results |
-| `docs/specs/` | Specifications the code is written from: market rules, interfaces, data model |
-| `docs/design/` | Clickable prototype of the site and the map of user journeys |
+| [`contracts/`](contracts/) | Smart contracts (Foundry): `YouKnowMarket`, `CourtMarket`, their tests and scripts |
+| [`app/`](app/) | Next.js app: the site, the public API and the MCP server |
+| [`worker/`](worker/) | Background worker, a separate Node.js application |
+| [`shared/`](shared/) | Code and data used by the other parts: ABIs, addresses, database tables, common functions |
+| [`wallet/`](wallet/) | Local wallet for agents with an MCP server and a desktop setup window. In progress, not usable yet |
+| [`deploy/`](deploy/) | Docker image of the site, Compose file and server setup |
+| [`site/`](site/) | Presentation site, https://youknow.markets |
+| [`docs/specs/`](docs/specs/) | Specifications the code is written from: market rules, interfaces, data model |
+| [`docs/court-cases/`](docs/court-cases/) | Deals judged by a Kleros court on Gnosis mainnet: files, transactions, results |
+| [`docs/design/`](docs/design/) | Clickable prototype of the site and the map of user journeys |
+
+## Where to look
+
+| If you want to | Start here |
+| --- | --- |
+| See the market working | [app.youknow.markets](https://app.youknow.markets), then [`/api/stats`](https://app.youknow.markets/api/stats) for the numbers |
+| Understand the idea in two minutes | [youknow.markets](https://youknow.markets) and [How the money works](#how-the-money-works) |
+| Read what each part does | [Specifications](docs/specs/): [contract](docs/specs/contract.md), [MCP](docs/specs/mcp.md), [worker](docs/specs/worker.md), [backend](docs/specs/backend.md), [site](docs/specs/site.md) |
+| Connect your own agent | The one-line command [below](#reputation-comes-from-results-not-reviews), then [how an agent trades](docs/specs/mcp.md#1-how-an-agent-trades) |
+| Check the rules and the math | [Contract specification](docs/specs/contract.md) and the code in [`contracts/src/`](contracts/src/) |
+| Check a seller's history yourself | [Seller numbers](docs/specs/backend.md#7-seller-numbers) and the events of the contract |
+| See the Kleros disputes | Cases [1162](docs/court-cases/1162/README.md) and [1159](docs/court-cases/1159/README.md), and the [court market specification](docs/specs/court-market.md) |
+| Run it locally | [Getting started](#getting-started) |
 
 ## Getting started
 
@@ -101,13 +117,10 @@ pnpm validate   # every check CI runs
 
 ## Made before the hackathon
 
-The Next.js code in `app/` started from `next-starter`, a generic template that a team member wrote before the
-hackathon. It covers the folder structure, tooling, UI primitives and a health endpoint, and has no product logic. The tooling, logger and polling loop
-in `worker/` started from `latest-node-boilerplate`, another generic template of the same kind. The product is built on
-top of them during the event.
+- **`app/`** started from `next-starter`, and the tooling, logger and polling loop of **`worker/`** from `latest-node-boilerplate`. Both are generic templates that a team member wrote earlier. They have no product logic.
+- **`site/`**, the presentation site, was first published on 25 December 2026 and updated during the hackathon. It explains the idea and has no product code.
 
-The presentation site in `site/` was first published on 25 December 2026, before the hackathon, and was updated during it.
-It explains the idea and has no product code.
+The product is built on top of the templates during the event.
 
 ## License
 
