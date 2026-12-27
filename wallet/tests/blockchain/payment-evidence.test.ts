@@ -96,6 +96,7 @@ function setUp({
   isReorganized = false,
   failsAt,
   isRecorded = true,
+  delay = 0n,
 }: {
   usedIn?: bigint;
   accountedIn?: bigint;
@@ -105,7 +106,10 @@ function setUp({
   isReorganized?: boolean;
   failsAt?: string;
   isRecorded?: boolean;
+  /** Seconds that every call of a contract takes. */
+  delay?: bigint;
 }) {
+  const clock = fakeClock(now);
   const reached = (block: bigint, change?: bigint) => change !== undefined && block >= change;
   let requests = 0;
   const answer = ({ to, data }: { to: Hex; data: Hex }, block: bigint): Hex => {
@@ -158,8 +162,10 @@ function setUp({
         transactions: [],
       };
     }
-    if (method === "eth_call")
+    if (method === "eth_call") {
+      clock.advance(delay);
       return answer(first as { to: Hex; data: Hex }, hexToBigInt(second as Hex));
+    }
     if (method !== "eth_getLogs") throw new Error(`Unexpected ${method}`);
     const filter = first as { address: Hex; fromBlock: Hex; toBlock: Hex; topics: Topic[] };
     const [from, to] = [hexToBigInt(filter.fromBlock), hexToBigInt(filter.toBlock)];
@@ -184,7 +190,7 @@ function setUp({
     cacheTime: 0,
     transport: custom({ request }, { retryCount: 0 }),
   });
-  const reader = createChainReader({ client, clock: fakeClock(now) });
+  const reader = createChainReader({ client, clock });
   return { reader, countRequests: () => requests };
 }
 
@@ -355,6 +361,12 @@ it.each([
       ok: false,
       error: { code: "chain_unavailable" },
     });
+});
+
+it("is still found when the node takes longer than a block may be old", async () => {
+  const chain = { ...purchase, logs: [bought(), used(), transfer()], delay: 31n };
+  for (const tag of ["latest", "safe"] as const)
+    expect(await evidenceOf(chain, tag)).toMatchObject({ purchase: { state: "bought" } });
 });
 
 it("asks nothing about a market that is not in the list", async () => {

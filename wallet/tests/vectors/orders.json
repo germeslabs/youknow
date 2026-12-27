@@ -191,6 +191,15 @@
       "submitBefore": "1800000070",
       "validBefore": "1800000095",
       "digest": "0xe94a1001e1e854b74c336abba616ddb07f024be7e1b60304b75c4e247f3318a7"
+    },
+    {
+      "name": "the longest order id, 100 characters",
+      "set": {
+        "quote.orderId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "submitBefore": "1800000070",
+      "validBefore": "1800000095",
+      "digest": "0xe94a1001e1e854b74c336abba616ddb07f024be7e1b60304b75c4e247f3318a7"
     }
   ],
   "refused": [
