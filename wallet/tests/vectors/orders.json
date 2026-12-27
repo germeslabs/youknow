@@ -397,6 +397,14 @@
       "field": "quote.orderId"
     },
     {
+      "name": "an order id of 101 characters",
+      "set": {
+        "quote.orderId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "code": "order_mismatch",
+      "field": "quote.orderId"
+    },
+    {
       "name": "a quote for another entry",
       "set": {
         "quote.entry": "84532/0xbc998949ca83db2b051a9fe3d9332c66830d9093/8"
