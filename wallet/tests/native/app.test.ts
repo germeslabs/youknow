@@ -194,14 +194,20 @@ describe("a program that speaks to the app by itself", () => {
 });
 
 describe.runIf(process.platform === "linux")("the processes of the app", () => {
-  function treeOf(child: ChildProcess): string[] {
+  function treeOf(child: ChildProcess, attempts = 20): string[] {
     const tree = [String(child.pid)];
-    for (const pid of tree)
-      for (const task of readdirSync(`/proc/${pid}/task`))
-        tree.push(
-          ...readFileSync(`/proc/${pid}/task/${task}/children`, "utf8").split(" ").filter(Boolean),
-        );
-    return tree;
+    try {
+      for (const pid of tree)
+        for (const task of readdirSync(`/proc/${pid}/task`)) {
+          const children = readFileSync(`/proc/${pid}/task/${task}/children`, "utf8");
+          tree.push(...children.split(" ").filter(Boolean));
+        }
+      return tree;
+    } catch (error) {
+      // A thread has ended in the meantime, and its children belong to another one now.
+      if (attempts === 1) throw error;
+      return treeOf(child, attempts - 1);
+    }
   }
   const isService = (pid: string) => {
     try {
