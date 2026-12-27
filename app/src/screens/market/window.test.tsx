@@ -218,7 +218,7 @@ it("copies the text of every client and forgets the last copy when the client ch
 		"VS Code": `{ "servers": { "youknow": { "type": "http", "url": "${mcp}" } } }`,
 		"Gemini CLI": `gemini mcp add --scope user --transport http youknow ${mcp}`,
 		// These three copy the same address, and each of them starts without "Copied".
-		Claude: mcp,
+		"Claude Desktop": mcp,
 		ChatGPT: mcp,
 		"Another agent": mcp,
 	};
@@ -239,9 +239,7 @@ it("selects the text to copy by hand when the browser refuses", async () => {
 	fireEvent.click(getByRole("button", { name: "Copy" }));
 	const hint = await findByRole("alert");
 	expect(hint.textContent).toContain("Select the text and copy it yourself");
-	expect(window.getSelection()?.toString()).toBe(
-		`claude mcp add --transport http youknow ${mcp}`,
-	);
+	expect(window.getSelection()?.toString()).toBe(mcp);
 	fireEvent.click(getByRole("radio", { name: "Codex" }));
 	expect(queryByRole("alert")).toBeNull();
 	fireEvent.click(getByRole("button", { name: "Copy question" }));
@@ -269,6 +267,12 @@ it("offers WebMCP on the forecast button and keeps the same question and manual 
 	const dialog = setup();
 	await dialog.findByText(/Market tools are ready/);
 	expect(registerTool).toHaveBeenCalledTimes(4);
+	const desktop = dialog.getByRole("link", { name: "Add to Claude Desktop" });
+	expect(
+		new URL(desktop.getAttribute("href") ?? "").searchParams.get(
+			"connectorUrl",
+		),
+	).toBe(mcp);
 	expect(dialog.queryByRole("radio")).toBeNull();
 	dialog.getByText(/^Look at forecast 1 in round 1 on youknow/);
 	fireEvent.click(dialog.getByRole("button", { name: "Set up another agent" }));

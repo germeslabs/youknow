@@ -173,10 +173,12 @@ The two "Connect my agent" links on youknow.markets go straight to `/deals/conne
 on the landing or the market, including by a direct link, checks for WebMCP. On a supported browser the page reads
 the tool descriptions and schemas from its own `/api/mcp` and registers only `get_rules`, `list_rounds`, `get_round`
 and `get_account`. All four must be marked read-only. They stay available in this document after the window closes.
-Repeated opens share one registration. The window says when the tools are ready and offers "Set up another agent".
+Repeated opens share one registration. The window says when the tools are ready. "Add to Claude Desktop" opens
+the prefilled connector form on claude.ai for confirmation with the same account as the desktop app. This action
+is independent of WebMCP. "Set up another agent" opens the picker with Claude Desktop selected by default.
 It keeps the question about the selected forecast or account. Registration gives no access to a wallet or trading.
 
-Without WebMCP, on failure or by choice, the window shows the existing agent picker with links to open supported
+Without WebMCP, on failure or by choice, the window shows the same agent picker with links to open supported
 clients and the command, setting or [MCP address](mcp.md) to copy. If registration fails, the page removes any tools it
 already added and retries the next time the window opens.
 

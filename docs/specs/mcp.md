@@ -310,14 +310,14 @@ screen for when nothing opens. The code is in `app/src/widgets/ai-agents/agents.
 
 | Agent | What the link opens | Format |
 | --- | --- | --- |
-| Claude Code | A session with the command written in the message | [`claude-cli://open`](https://code.claude.com/docs/en/deep-links) |
 | Codex | A chat of the desktop app with the command written in the message | [`codex://new`](https://developers.openai.com/codex/app/commands) |
 | Cursor | A question whether to install the server | [`cursor://…/mcp/install`](https://cursor.com/docs/mcp/install-links) |
 | VS Code | The page of the server with a button to install it | [`vscode:mcp/install`](https://code.visualstudio.com/api/extension-guides/ai/mcp) |
-| Claude | The form of a custom connector, filled in | [`claude.ai/customize/connectors`](https://claude.com/docs/connectors/building/directory-vs-custom) |
+| Claude Desktop | The custom connector form on claude.ai with the name and URL filled in | [`claude.ai/customize/connectors`](https://claude.com/docs/connectors/building/directory-vs-custom) |
 | ChatGPT | The page of plugins. The address has to be pasted | [Plugins](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt) |
 
-Gemini CLI has only a command. The link of Claude Code works after Claude Code was used once on that computer.
+For Claude Desktop, confirm the connector on claude.ai with the same account as in the desktop app.
+Claude Code and Gemini CLI have commands to copy. Neither opens a terminal from the site.
 
 The server `instructions` start with a summary that fits into 512 characters: what youknow is, call `get_rules` first,
 the two-step signing, never send keys. Codex recommends that length for the part it surely uses.
