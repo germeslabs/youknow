@@ -1,4 +1,5 @@
 packages:
+  - agents
   - app
   - shared
   - wallet

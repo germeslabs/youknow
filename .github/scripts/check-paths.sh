@@ -31,8 +31,8 @@ else
       wallet/tests/vectors/*|wallet/tests/native/*|wallet/tests/isolation/linux/*) native=true ;;
       package.json|pnpm-*|.nvmrc) native=true ;;
     esac
-    # No image contains the wallet, not even its manifest. The rest of it is checked by `pnpm validate`.
-    case "$path" in wallet/*) continue ;; esac
+    # No image contains the wallet or the test agents, not even their manifests. `pnpm validate` checks the rest of them.
+    case "$path" in agents/*|wallet/*) continue ;; esac
     case "$path" in
       .gitmodules|contracts/*) contracts=true chain=true ;;
       shared/scripts/*|shared/src/abi/*|shared/src/deployments.json) contracts=true chain=true worker=true ;;

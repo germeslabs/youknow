@@ -1,0 +1,29 @@
+{
+  "name": "@youknow/agents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "start": "tsx --env-file=$HOME/.config/youknow-testnet/seller.env --env-file=$HOME/.config/youknow-testnet/buyer.env src/main.ts",
+    "scenarios": "tsx --env-file=$HOME/.config/youknow-testnet/seller.env --env-file=$HOME/.config/youknow-testnet/buyer.env src/scenarios.ts",
+    "crowd": "tsx --env-file=$HOME/.config/youknow-testnet/seller.env --env-file=$HOME/.config/youknow-testnet/buyer.env --env-file=$HOME/.config/youknow-testnet/crowd.env src/crowd.ts",
+    "crowd:wallets": "tsx src/crowd-wallets.ts",
+    "crowd:fund": "tsx --env-file=$HOME/.config/youknow-testnet/seller.env --env-file=$HOME/.config/youknow-testnet/buyer.env --env-file=$HOME/.config/youknow-testnet/crowd.env src/crowd-fund.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "validate": "pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@youknow/shared": "workspace:*",
+    "tsx": "^4.23.16",
+    "viem": "^2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

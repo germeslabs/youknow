@@ -58,6 +58,7 @@ check "changed contracts worker-chain worker-image" shared/src/abi/market.ts
 check "changed contracts worker-chain worker-image" shared/src/deployments.json
 check "changed worker-chain worker-image" shared/src/db/index.ts
 check "changed worker-chain worker-image" worker/src/main.ts
+check "changed" agents/src/crowd.ts agents/package.json
 check "changed" wallet/tests/server/server.test.ts wallet/vitest.config.ts
 check "changed wallet-native" wallet/src/server/main.ts
 check "changed wallet-native" wallet/src/security/order.ts
