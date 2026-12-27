@@ -85,6 +85,7 @@ jobs:
             curl -fsS -o /dev/null -w "%{http_code} %{size_download} $path\n" "http://127.0.0.1:3100$path"
           done
           style=$(curl -fsS http://127.0.0.1:3100/deals | grep -oE '/_next/static/[^"]+\.css' | head -1)
+          test -n "$style"
           curl -fsS -o /dev/null "http://127.0.0.1:3100$style"
           docker rm -f site
       - name: Build the worker image and check its Node version

@@ -74,7 +74,7 @@ export function createMarketReader(
 	};
 }
 
-/** Rounds that do not change any more, by market, id and the number of their events. */
+/** Rounds that do not change any more, by market, id, the number of their events and how they ended. */
 type Finished = Map<string, MarketRound>;
 
 /** Every forecast has its score, so every refund is known too. */
@@ -97,8 +97,17 @@ async function readMarket(
 	const stillFinished: Finished = new Map();
 	for (const record of records) {
 		const { chainId, market, roundId, entryCount, purchaseCount } = record;
-		// An event that was found late changes the counts, and the round is read again.
-		const key = [chainId, market, roundId, entryCount, purchaseCount].join("/");
+		const { isVoided, settledTx } = record;
+		// Read again after an event that was found late, and after a chain reorganization that changed the end of the round.
+		const key = [
+			chainId,
+			market,
+			roundId,
+			entryCount,
+			purchaseCount,
+			isVoided,
+			settledTx,
+		].join("/");
 		const round = finished.get(key) ?? (await describe(deps, record, now));
 		if (isFinished(round, now)) stillFinished.set(key, round);
 		rounds.push(round);

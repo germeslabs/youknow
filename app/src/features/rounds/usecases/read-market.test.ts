@@ -144,4 +144,7 @@ it("counts a finished round again only when it has new events", async () => {
 	round.purchaseCount = 1;
 	expect(await readAt(3830)).toBe(4);
 	expect(await readAt(3840)).toBe(4);
+	// A chain reorganization has replaced the cancellation.
+	round.isVoided = false;
+	expect(await readAt(3850)).toBe(5);
 });

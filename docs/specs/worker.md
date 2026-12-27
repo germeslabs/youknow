@@ -310,7 +310,8 @@ not closed, the worker opens nothing else.
 
 **One step of a sender** either moves the open transaction forward or starts a new one. It waits for a receipt for up to
 10 seconds and then returns; the next step continues from the database, and so does a restart. All requests of a step
-share one deadline of 22 seconds. After a transaction has succeeded, the next step starts at once. After it the step fails and does nothing more, so it stays within its 25 seconds.
+share one deadline of 22 seconds. After the deadline the step fails and does nothing more, so it stays within its
+25 seconds. When a transaction has succeeded, the next step starts at once.
 
 **What the queue does not know.** It takes an action from the code of rounds, payments or payouts: the action key, the
 call, the value, and the contract errors that mean "already done". When a contract rejects the simulation, the queue tells

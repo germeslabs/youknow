@@ -41,7 +41,7 @@ check "$all" 2>.git/missing-parent.log
 check "" README.md docs/specs/site.md .claude/example.sh LICENSE worker/README.md wallet/README.md docs/specs/wallet/w01-foundation.md
 check "$all" .github/PULL_REQUEST_TEMPLATE.md
 check "$all" .github/workflows/check.yml
-check "changed worker-chain" app/src/page.tsx docs/notes.md
+check "changed worker-chain site-image" app/src/page.tsx docs/notes.md
 check "changed worker-chain site-image" app/next.config.ts
 check "changed site-image" deploy/Dockerfile
 check "changed site-image" docs/design/journey.html

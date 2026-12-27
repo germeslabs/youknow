@@ -157,6 +157,13 @@ it("sends one transaction per step, each with the next nonce", async () => {
   expect(rows()).toEqual(["a 0 succeeded", "a 1 succeeded"]);
 });
 
+it("asks for the next step at once only after a transaction has succeeded", async () => {
+  const step = createStep();
+  expect(await step()).toBe("again");
+  node.mines = false;
+  expect(await step()).toBeUndefined();
+});
+
 it("saves the bytes before it broadcasts them", async () => {
   const broadcast = vi.spyOn(node.chain, "broadcast").mockImplementation(async () => {
     expect(rows()).toEqual(["a 0 open"]);
@@ -600,8 +607,8 @@ it("closes a reverted transaction and tries the action again later", async () =>
     node.mine(bytes, false),
   );
   const step = createStep();
-  await step();
-  await step();
+  expect(await step()).toBeUndefined();
+  expect(await step()).toBeUndefined();
   expect(rows()).toEqual(["a 0 reverted"]);
 
   node.mines = true;
