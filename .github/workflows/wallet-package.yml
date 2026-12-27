@@ -10,8 +10,13 @@ on:
       - wallet/desktop/crates/agent/**
       - wallet/desktop/src-tauri/tauri.conf.json
       - wallet/tests/package/**
+      # The candidate is then used with real clients and in its window.
+      - .github/workflows/wallet-acceptance.yml
+      - wallet/tests/acceptance/**
+      - wallet/tests/window/**
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: wallet-package-${{ github.ref }}
   cancel-in-progress: true
@@ -57,3 +62,10 @@ jobs:
           path: wallet/desktop/target/candidate/
           if-no-files-found: error
           retention-days: 7
+  acceptance:
+    needs: package
+    # Also when one of the systems has failed: the others have their candidate.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/wallet-acceptance.yml
+    with:
+      run: ${{ github.run_id }}

@@ -6,6 +6,8 @@
 mod clients;
 mod consent;
 mod dialogs;
+mod held;
+mod parts;
 mod screen;
 mod settings;
 mod view;
@@ -13,6 +15,8 @@ mod view;
 pub use clients::{Offers, ShownClient, Written};
 pub use consent::{ConsentDesk, ConsentScreen, Decision, Serial, serve_page};
 pub use dialogs::SystemDialogs;
+pub use held::Held;
+pub use parts::{Installed, Parts};
 pub use screen::{Screen, Window};
 pub use settings::Settings;
 pub use view::{Account, Asker, Outcome, PendingRequest, View};
@@ -24,8 +28,7 @@ use tauri::{
 };
 use youknow_wallet_approval::NoOwnerCheck;
 use youknow_wallet_host::{
-    Launch, Native, NoApprovals, NoCdp, NoCredentials, NoRegistration, Service, ServiceRequest,
-    Unproven, WindowAction, WindowView,
+    Launch, Native, Service, ServiceRequest, Unproven, WindowAction, WindowView,
 };
 use youknow_wallet_ipc::{BindError, Endpoint, ErrorCode, RequestId};
 
@@ -50,16 +53,17 @@ pub struct Desk {
     pub offers: Offers,
 }
 impl Desk {
-    pub fn new(settings: Settings, window: Box<dyn Window>) -> Self {
+    pub fn new(settings: Settings, window: Box<dyn Window>, parts: Parts) -> Self {
         let screen = Arc::new(Screen::new(window));
-        // Real parts take the place of these: W05, W09, W12, W17 and the checks of each system, W06, W07 and W08.
         let native = Native {
             window: Box::new(Arc::clone(&screen)),
+            // Until W02 has shown that only this app can sign, nothing is bought. The checks of W06, W07 and W08 come here.
             platform: Box::new(Unproven),
-            credentials: Box::new(NoCredentials),
-            registration: Box::new(NoRegistration),
-            approvals: Box::new(NoApprovals),
-            cdp: Box::new(NoCdp),
+            // Also no real key comes in: any program of the same user could read it and sign without this app.
+            credentials: Box::new(Held(parts.credentials)),
+            registration: parts.registration,
+            approvals: parts.approvals,
+            cdp: Box::new(Held(parts.cdp)),
         };
         let service = Arc::new(Service::new(settings.installation_id.clone(), native));
         Self {
@@ -69,6 +73,11 @@ impl Desk {
             offers: Offers::default(),
         }
     }
+}
+
+/// The desk that the app runs with. Without a proven check of the owner every answer is a refusal.
+pub fn consent_desk(screen: Box<dyn ConsentScreen>) -> ConsentDesk {
+    ConsentDesk::new(unix_now, Box::new(NoOwnerCheck), screen)
 }
 
 #[tauri::command]
@@ -191,17 +200,22 @@ pub fn run() -> Result<(), StartError> {
                 }
                 Err(error) => return Err(error.into()),
             };
-            let desk = Desk::new(settings, Box::new(TauriWindow(handle.clone())));
+            let consent = consent_desk(Box::new(consent::TauriScreen(handle.clone())));
+            let resources = app.path().resource_dir()?;
+            let launch = launch(&resources, home);
+            let parts = Parts::of_this_system(
+                handle,
+                &settings,
+                &launch.home,
+                &Installed::beside_this_program(&launch, &resources)?,
+                &consent,
+            );
+            let desk = Desk::new(settings, Box::new(TauriWindow(handle.clone())), parts);
             let service = Arc::clone(&desk.service);
             #[cfg(feature = "simulation")]
             let is_simulated = simulate(&desk.screen)?;
             app.manage(desk);
-            // `Desk::new` will get a clone as its `approvals`. Without a proven check of the owner every answer is a refusal.
-            app.manage(ConsentDesk::new(
-                unix_now,
-                Box::new(NoOwnerCheck),
-                Box::new(consent::TauriScreen(handle.clone())),
-            ));
+            app.manage(consent);
             #[cfg(feature = "simulation")]
             if is_simulated {
                 open_window(handle)?;
@@ -209,7 +223,6 @@ pub fn run() -> Result<(), StartError> {
                 return Ok(());
             }
             // Before the window: Windows needs seconds to create one, and lets a single agent wait until `accept`.
-            let launch = launch(&app.path().resource_dir()?, home);
             tauri::async_runtime::spawn(youknow_wallet_host::run(launch, listener, service));
             open_window(handle)?;
             Ok(())

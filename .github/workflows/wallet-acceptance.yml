@@ -7,12 +7,12 @@ on:
       run:
         description: Run of "Packages of the wallet" with the candidate. Empty for the one in candidate.json
         required: false
-  # Only for the acceptance itself. A new candidate is a change of candidate.json.
-  pull_request:
-    paths:
-      - .github/workflows/wallet-acceptance.yml
-      - wallet/tests/acceptance/**
-      - wallet/vitest.acceptance.config.ts
+  # "Packages of the wallet" calls it with its own candidate. It runs there for pull requests.
+  workflow_call:
+    inputs:
+      run:
+        type: string
+        required: true
 permissions:
   contents: read
   # To read the candidate of another run.
@@ -27,7 +27,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -53,9 +53,14 @@ jobs:
           run-id: ${{ steps.chosen.outputs.run }}
           github-token: ${{ github.token }}
           path: candidate
-      - name: Install a screen on Linux
+      # A screen, and for the window its reader, a window manager and a keyring.
+      - name: Install a desktop on Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 openbox wmctrl imagemagick gnome-keyring libglib2.0-bin
+          # Where a person who logged in has the bus of their session. The window test puts a keyring there.
+          [ -d "/run/user/$UID" ] || sudo install -d -o "$USER" -m 700 "/run/user/$UID"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -67,6 +72,12 @@ jobs:
           CODEX: ${{ steps.chosen.outputs.codex }}
           CLAUDE: ${{ steps.chosen.outputs.claude }}
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session --' || '' }} pnpm --filter @youknow/wallet exec vitest run --config vitest.acceptance.config.ts
+      # The app above has started a keyring without a password, which keeps the name on the bus. The window test brings its own.
+      - run: pkill -x -U "$UID" gnome-keyring-d || true
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+      # The same candidate as its owner sees it: the real window is read and pressed.
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session --' || '' }} pnpm --filter @youknow/wallet test:window
+        if: ${{ !cancelled() }}
       - run: cat evidence/*.json | tee -a "$GITHUB_STEP_SUMMARY"
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4

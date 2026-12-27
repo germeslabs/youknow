@@ -507,3 +507,31 @@ async fn ends_a_service_that_does_not_keep_to_the_protocol() {
         assert!(stage.log.take().iter().all(|one| !one.starts_with("show")));
     }
 }
+
+#[tokio::test]
+async fn the_owner_ends_the_approvals_although_the_service_hangs() {
+    let window_action = |action: &str| {
+        let payload =
+            json!({ "profileId": "buyer", "generation": 2, "action": { "kind": action } });
+        json!({ "op": "window_action", "payload": payload })
+    };
+    let locked = json!({ "profileId": "buyer", "reason": "locked" });
+    let requests = [
+        (json!({ "op": "invalidate", "payload": locked }), true),
+        (window_action("disconnect"), true),
+        (window_action("delete"), true),
+        (window_action("reconnect"), false),
+    ];
+    for (request, is_withdrawn) in requests {
+        let stage = stage();
+        let mut service = Played::start(&stage).await;
+        let host = Arc::clone(&stage.service);
+        let sent = serde_json::from_value(request.clone()).unwrap();
+        let asked = tokio::spawn(async move { host.ask(sent).await });
+        // The service has the request and never answers.
+        assert!(service.receive().await.is_some());
+        let withdrawn = stage.log.take().contains(&"withdraw profile".to_owned());
+        assert_eq!(withdrawn, is_withdrawn, "{request}");
+        asked.abort();
+    }
+}

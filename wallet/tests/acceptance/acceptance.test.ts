@@ -3,7 +3,14 @@ import { release } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { MARKET_URL, toolContracts, type ToolName, type ToolOutput } from "#/contracts/public";
+import {
+  describeError,
+  type ErrorCode,
+  MARKET_URL,
+  toolContracts,
+  type ToolName,
+  type ToolOutput,
+} from "#/contracts/public";
 import { market } from "../server/fake-market";
 import { computer } from "../package/computer";
 import { type AgentClient, agentClients } from "./clients";
@@ -30,7 +37,6 @@ const model = await startModel();
 const otherModel = await startModel();
 const clients = agentClients(CLIENTS, owner.work, owner.clientEnv);
 const allTools = Object.keys(toolContracts).toSorted();
-const readsAndSetup: ToolName[] = ["get_rules", "list_rounds", "get_round", "setup_wallet"];
 
 /** The JSON in the answer. Codex writes the time of the call before it. */
 const parse = (result = ""): unknown => JSON.parse(result.slice(result.indexOf("{")));
@@ -40,6 +46,23 @@ const read = <Name extends ToolName>(name: Name, result?: string) =>
 const roundOf = (result?: string) => read("list_rounds", result).rounds[0]?.round;
 /** `blocked` on a system whose credential store cannot be used, such as a Linux without a keyring. */
 const withoutWallet = { state: expect.stringMatching(/^(unconfigured|blocked)$/) };
+/** The whole answer with its sentence for the user, not only some error. */
+const noWalletCodes: ErrorCode[] = [
+  "wallet_not_configured",
+  "storage_unavailable",
+  "isolation_unverified",
+];
+const noWallet = noWalletCodes.map((code) => describeError({ code }));
+const unconfigured: ToolOutput<"get_wallet"> = {
+  state: "unconfigured",
+  chainId: 84_532,
+  address: null,
+  balance: null,
+  canBuy: false,
+  maxPrice: null,
+  markets: [],
+  checks: { address: false, policy: false, signature: false },
+};
 const entry = `84532/${market}/1`;
 const setup: Call = { tool: "setup_wallet" };
 const rounds: Call = { tool: "list_rounds", input: () => ({ phase: "closed" }) };
@@ -57,7 +80,8 @@ const evidence = clients.map(({ name, version, permissionMode }) => ({
   /** Sessions that were repeated because the market did not answer. */
   marketUnavailable: 0,
   tools: [] as string[],
-  missingTools: [] as string[],
+  /** What the model was told by each tool that needs a connected wallet. */
+  refusals: {} as Record<string, unknown>,
   passed: [] as string[],
 }));
 
@@ -112,7 +136,7 @@ describe.each(clients)("$name", (client) => {
       rmSync(log, { force: true });
       model.plan([]);
       const begin = Date.now();
-      await client.session(model.url, true);
+      await client.session(model.url, { asUsual: true });
       const [start, ...answers] = existsSync(log)
         ? readFileSync(log, "utf8")
             .trim()
@@ -137,7 +161,7 @@ describe.each(clients)("$name", (client) => {
     expect(settings.split("youknow-wallet-agent")).toHaveLength(2);
   });
 
-  it("offers only planned tools and reads the real market", async () => {
+  it("offers all planned tools and reads the real market", async () => {
     const output = await readMarket(client, [
       { tool: "get_rules" },
       rounds,
@@ -147,9 +171,7 @@ describe.each(clients)("$name", (client) => {
     const { tools, results } = model.seen();
     const seen = evidence.find((one) => one.client === client.name);
     seen?.tools.push(...tools);
-    seen?.missingTools.push(...allTools.filter((tool) => !tools.includes(tool)));
-    expect(tools, output).toEqual(expect.arrayContaining(readsAndSetup));
-    expect(allTools).toEqual(expect.arrayContaining(tools));
+    expect(tools, output).toEqual(allTools);
 
     expect(results, output).toHaveLength(4);
     read("get_rules", results[0]);
@@ -183,33 +205,39 @@ describe.each(clients)("$name", (client) => {
     expect(results, output).toHaveLength(3);
     for (const result of results) expect(result).toContain("Unrecognized key");
   });
+
+  it("is told why it can buy and open nothing", async () => {
+    const seen = evidence.find((one) => one.client === client.name);
+    const buy: Call = { tool: "buy_forecast", input: () => ({ entry, maxPrice: "1000000" }) };
+    model.plan([
+      { tool: "get_wallet" },
+      buy,
+      { tool: "get_purchase_status", input: () => ({ operationId: `op_${"0".repeat(32)}` }) },
+      { tool: "open_forecast", input: () => ({ entry }) },
+      { ...buy, before: owner.killApp },
+    ]);
+    const output = await client.session(model.url, { purchaseAllowed: true });
+    await owner.startApp();
+    const { results } = model.seen();
+    expect(results, output).toHaveLength(5);
+    const [wallet, bought, status, opened, withoutApp] = results.map(parse);
+    Object.assign(seen?.refusals ?? {}, { wallet, bought, status, opened, withoutApp });
+    // Where the credential store works, it is no error to have no wallet yet.
+    expect([...noWallet, unconfigured]).toContainEqual(wallet);
+    for (const refusal of [bought, opened]) expect(noWallet).toContainEqual(refusal);
+    expect([...noWallet, describeError({ code: "not_found" })]).toContainEqual(status);
+    expect(withoutApp).toEqual(describeError({ code: "service_unavailable" }));
+  });
 });
 
-/** Each of them needs a connected wallet. A candidate without these tools leaves the question open. */
-const walletCalls: [ToolName, object][] = [
-  ["get_wallet", {}],
-  ["buy_forecast", { entry, maxPrice: "1000000" }],
-  ["get_purchase_status", { operationId: `op_${"0".repeat(32)}` }],
-  ["open_forecast", { entry }],
-];
-const codes = /^(wallet_not_configured|storage_unavailable|isolation_unverified|not_found)$/;
-it("buys and opens nothing without a wallet, and says so", async ({ skip }) => {
-  skip(
-    evidence.some(({ missingTools }) => missingTools.length > 0),
-    "The candidate has no wallet",
-  );
-  for (const client of clients) {
-    model.plan(walletCalls.map(([tool, input]) => ({ tool, input: () => input })));
-    const output = await client.session(model.url);
-    const { results } = model.seen();
-    expect(results, output).toHaveLength(walletCalls.length);
-    for (const [index, result] of results.entries()) {
-      // Codex wants to ask its user before a purchase, and nobody is there.
-      if (walletCalls[index]?.[0] === "buy_forecast" && result.includes("approval is unavailable"))
-        continue;
-      expect(parse(result)).toMatchObject({ error: { code: expect.stringMatching(codes) } });
-    }
-  }
+it("Codex buys nothing without a question to its user", async () => {
+  const codex = clients.find(({ name }) => name === "Codex");
+  if (!codex) throw new Error("Codex is needed");
+  model.plan([{ tool: "buy_forecast", input: () => ({ entry, maxPrice: "1000000" }) }]);
+  const output = await codex.session(model.url);
+  const { results } = model.seen();
+  // Nobody is there to answer the question.
+  expect(results, output).toEqual([expect.stringContaining("approval is unavailable")]);
 });
 
 it("both clients use the wallet at the same time", async () => {

@@ -155,12 +155,15 @@ async function startAgent(program = computer.agent, extra: Record<string, string
 }
 const call = (client: Client, name: string, args = {}) =>
   client.callTool({ name, arguments: args });
-/** The app listens a moment before its wallet service is ready. Linux without a protected keyring is `blocked`. */
+/**
+ * The app listens a moment before its wallet service is ready. Linux without a protected keyring is `blocked`, and so is
+ * macOS: only an app signed by a team has a keychain of its own.
+ */
 const expectSetup = (client: Client) =>
   vi.waitFor(
     async () => {
       const { structuredContent } = await call(client, "setup_wallet");
-      const states = process.platform === "linux" ? ["unconfigured", "blocked"] : ["unconfigured"];
+      const states = isWindows ? ["unconfigured"] : ["unconfigured", "blocked"];
       expect(states.map((state) => ({ state }))).toContainEqual(structuredContent);
     },
     { timeout: 30_000, interval: 500 },

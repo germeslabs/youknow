@@ -8,8 +8,9 @@ import { createMarketClient } from "#/market/public/market-client";
 import { createForecastCalls } from "#/market/service/forecast-client";
 import { createPurchaseClient } from "#/market/service/purchase-client";
 import { BASE_SEPOLIA_RPC } from "#/security/network";
+import { toTypedData } from "#/security/typed-data";
 import { openChainReader } from "#/wallet/blockchain/chain-reader";
-import { absentParts } from "./absent-parts";
+import { createAccountReader, createSigner } from "#/wallet/providers/coinbase";
 import { createOpenForecast } from "./open-forecast";
 import { createParts } from "./parts";
 import { startService } from "./service";
@@ -35,15 +36,17 @@ const folder = join(homedir(), ".youknow");
 mkdirSync(folder, { recursive: true, mode: 0o700 });
 
 const chain = openChainReader({ rpcUrl: BASE_SEPOLIA_RPC, clock });
-
+const market = { ...createPurchaseClient(), ...createForecastCalls() };
 const parts = createParts({
   folder,
   chain,
   rules: createMarketClient(),
-  market: createPurchaseClient(),
-  ...absentParts,
-  openForecast: (opening) =>
-    createOpenForecast({ ...opening, chain, market: createForecastCalls() }),
+  market,
+  provider: (host) => ({
+    ...createAccountReader({ host }),
+    ...createSigner({ host, toTypedData }),
+  }),
+  openForecast: (known) => createOpenForecast({ market, chain, ...known }),
   clock,
   // Resolves early when the signal fires.
   wait: (seconds, signal) =>
