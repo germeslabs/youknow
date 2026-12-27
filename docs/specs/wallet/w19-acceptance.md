@@ -170,14 +170,17 @@ wrong files, a good import, an answer of Coinbase that repeats the key, all eigh
 and a deletion. It looks for every 16 characters of a key as text, UTF-16, hex, base64 and bytes. Each search is also tried on a
 place that has a key.
 
+Runs of 27 December 2026 on GitHub: [Linux and macOS on Apple silicon](https://github.com/germeslabs/youknow/actions/runs/52033633894),
+[Windows](https://github.com/germeslabs/youknow/actions/runs/52034585802).
+
 | Place | Linux | macOS | Windows |
 | --- | --- | --- | --- |
-| Windows of the app, answers and stderr for the agent, output of the app | @L | @M | @W |
-| Files of the home folder with the settings of both clients and the journal, temporary files, crash reports | @L | @M | @W |
-| Arguments of all processes on the computer | @L | @M | @W |
-| Everything that the app, its service and its page write, also for a moment | @L | Not checked | Not checked |
-| Memory of the service, the page and the agent | @L | Not checked | Not checked |
-| Log of the system | Not checked | @M | @W |
+| Windows of the app, answers and stderr for the agent, output of the app | No key found | No key found | No key found |
+| Files of the home folder with the settings of both clients and the journal, temporary files, crash reports | No key found | No key found | No key found |
+| Arguments of all processes on the computer | No key found | No key found | No key found |
+| Everything that the app, its service and its page write, also for a moment | No key found | Not checked | Not checked |
+| Memory of the service, the page and the agent | No key found | Not checked | Not checked |
+| Log of the system | Not checked | No key found | No key found |
 
 **Known limits:**
 
@@ -190,7 +193,7 @@ place that has a key.
 
 The app for users is not affected by either while the import is closed and the CLI does not start.
 
-Not covered: a signature, the real Coinbase CLI, the file windows of the system and the keychain of a signed macOS app.
+Not covered: a signature, a memory dump of a real crash, a Mac with Intel, the real Coinbase CLI, the file windows of the system and the keychain of a signed macOS app.
 
 To repeat it, on Linux inside `xvfb-run -a dbus-run-session --`:
 

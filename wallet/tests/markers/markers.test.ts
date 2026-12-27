@@ -416,6 +416,13 @@ it("shows no key in a window, an answer to the agent or its own output", async (
   evidence["windows"] = { texts: shown.size, found: search([...shown].join("\n"), needles()) };
   evidence["agent"] = { answers: answers.length, found: search(answers.join("\n"), needles()) };
   evidence["output"] = { characters: output.length, found: search(output, needles()) };
+  // Windows locks some files of the page while it is open. Its processes end a moment after the app.
+  await vi.waitFor(() => {
+    const { home } = places();
+    evidence["filesAfterTheEnd"] = summary(home);
+    expect(home.found).toEqual([]);
+    expect(home.unreadable).toEqual([]);
+  }, slowly);
   expect(output).toContain("TEST BUILD FOR MADE-UP KEYS");
   expect(answers.join("\n")).toContain(buyer);
   expect(evidence).toMatchObject({
