@@ -14,6 +14,7 @@ import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { collectLicenses, findRustNotice } from "./licenses.ts";
 import nodeRelease from "./node.json" with { type: "json" };
 
 /**
@@ -44,6 +45,7 @@ const build = join(desktop, "target");
 const staged = join(build, "package");
 const runtime = join(staged, "runtime");
 const coinbase = join(runtime, "cdp-cli");
+const licenses = join(staged, "licenses");
 const candidate = join(build, "candidate");
 
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -125,6 +127,18 @@ function addCoinbase() {
     .version;
 }
 
+/** For the owner of the computer. Stops the build when a library has no license or one that is not allowed. */
+function addLicenses() {
+  // The page is built once more with the app. Here only to know what is in it.
+  tool("vite/bin/vite.js", ["build", "--config", "desktop/vite.config.ts"]);
+  const { text, undecided } = collectLicenses(system);
+  mkdirSync(licenses);
+  writeFileSync(join(licenses, "THIRD-PARTY-LICENSES.txt"), text);
+  copyFileSync(findRustNotice(), join(licenses, "RUST-LIBRARY.html"));
+  copyFileSync(join(repository, "LICENSE"), join(licenses, "LICENSE.txt"));
+  return undecided;
+}
+
 /** The compiled programs name the source files of a panic. Without this they would show the folders of the developer. */
 // oxlint-disable-next-line node/no-process-env -- where Cargo keeps the sources
 const cargoHome = process.env["CARGO_HOME"] ?? join(homedir(), ".cargo");
@@ -159,6 +173,7 @@ mkdirSync(candidate, { recursive: true });
 await addNode();
 addPrograms();
 const coinbaseVersion = addCoinbase();
+const undecidedLicenses = addLicenses();
 addLauncher();
 const settings = join(desktop, "packaging/tauri.package.json");
 const version = JSON.stringify({ version: values.version });
@@ -205,6 +220,8 @@ writeFileSync(
       coinbaseCli: coinbaseVersion,
       // Neither a Developer ID nor a Windows certificate. On macOS only the ad-hoc signature that Apple silicon needs.
       isSigned: false,
+      // Has to be empty before anybody gets a public release.
+      undecidedLicenses,
     },
     undefined,
     2,

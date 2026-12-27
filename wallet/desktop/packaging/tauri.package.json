@@ -10,7 +10,10 @@
     "category": "Finance",
     "shortDescription": "Setup window and local server of the YouKnow wallet",
     "externalBin": ["../target/package/youknow-wallet-agent"],
-    "resources": { "../target/package/runtime/": "runtime/" },
+    "resources": {
+      "../target/package/runtime/": "runtime/",
+      "../target/package/licenses/": "licenses/"
+    },
     "linux": {
       "deb": { "depends": ["libatomic1", "libstdc++6"], "section": "utils" }
     },

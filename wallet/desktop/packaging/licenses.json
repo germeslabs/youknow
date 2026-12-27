@@ -1,0 +1,73 @@
+{
+  "allowed": [
+    "MIT",
+    "MIT-0",
+    "ISC",
+    "0BSD",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Zlib",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Unicode-3.0",
+    "OFL-1.1"
+  ],
+  "undecided": [
+    {
+      "name": "option-ext",
+      "license": "MPL-2.0",
+      "why": "Its own files stay under this license. Whoever gets the program has to learn where their source code is."
+    },
+    {
+      "name": "NSIS",
+      "license": "Zlib AND bzip2-1.0.6 AND CPL-1.0",
+      "why": "The installer of Windows unpacks itself with its LZMA code, which is under CPL-1.0 with an exception for linking."
+    },
+    {
+      "name": "nsis_tauri_utils",
+      "license": "UNKNOWN",
+      "why": "Tauri downloads this library for the installer of Windows without a license text. Nobody has looked it up."
+    }
+  ],
+  "copied": [
+    { "name": "ajv", "license": "MIT", "text": "ajv.txt" },
+    { "name": "ajv-formats", "license": "MIT", "text": "ajv-formats.txt" },
+    { "name": "content-type", "license": "MIT", "text": "content-type.txt" },
+    { "name": "fast-deep-equal", "license": "MIT", "text": "fast-deep-equal.txt" },
+    { "name": "fast-uri", "license": "BSD-3-Clause", "text": "fast-uri.txt" },
+    { "name": "json-schema-traverse", "license": "MIT", "text": "json-schema-traverse.txt" }
+  ],
+  "added": [
+    {
+      "name": "Besley and Schibsted Grotesk",
+      "license": "OFL-1.1",
+      "source": "Fonts of the window",
+      "text": "../../src/fonts/LICENSE.txt"
+    },
+    {
+      "name": "Microsoft WebView2 loader",
+      "license": "BSD-3-Clause",
+      "source": "https://www.nuget.org/packages/Microsoft.Web.WebView2",
+      "text": "webview2-loader.txt",
+      "with": "webview2-com-sys"
+    },
+    {
+      "name": "NSIS",
+      "license": "Zlib AND bzip2-1.0.6 AND CPL-1.0",
+      "source": "https://nsis.sourceforge.io",
+      "text": "nsis.txt",
+      "system": "win32-x64"
+    },
+    {
+      "name": "nsis_tauri_utils",
+      "license": "UNKNOWN",
+      "source": "https://github.com/tauri-apps/nsis-tauri-utils",
+      "system": "win32-x64"
+    }
+  ],
+  "standardTexts": {
+    "MIT": "MIT.txt",
+    "BSD-3-Clause": "BSD-3-Clause.txt",
+    "MPL-2.0": "MPL-2.0.txt"
+  }
+}

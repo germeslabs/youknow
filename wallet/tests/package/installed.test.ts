@@ -252,6 +252,19 @@ it("has exactly the planned files, and Node and the Coinbase CLI are the pinned 
     expect(sha256(join(resources, "runtime/cdp-cli", file)), file).toBe(sha256(join(pinned, file)));
 });
 
+it("brings the licenses of everything in it", () => {
+  const folder = join(computer.resources, "licenses");
+  expect(filesOf(folder)).toEqual(["LICENSE.txt", "RUST-LIBRARY.html", "THIRD-PARTY-LICENSES.txt"]);
+  const text = readFileSync(join(folder, "THIRD-PARTY-LICENSES.txt"), "utf8");
+  const ofSystem = { linux: "webkit2gtk", darwin: "objc2", win32: "Microsoft WebView2 loader" };
+  const system = ofSystem[process.platform as keyof typeof ofSystem];
+  for (const name of ["@coinbase/cdp-cli", "tauri", "viem", "react-dom", "ajv", system])
+    expect(text, name).toMatch(new RegExp(`^${name}[ \\d.]*: `, "m"));
+  // Node has its own file next to it, with the licenses of its libraries.
+  const ofNode = readFileSync(join(computer.resources, "runtime/NODE-LICENSE.txt"), "utf8");
+  expect(ofNode).toContain("OpenSSL");
+});
+
 it("shows no folder of the developer, no test data and no development setting", () => {
   const forbidden = [
     wallet.slice(0, -1),
@@ -270,6 +283,8 @@ it("shows no folder of the developer, no test data and no development setting", 
     computer.agent,
     join(computer.resources, "runtime/agent.js"),
     join(computer.resources, "runtime/service.js"),
+    join(computer.resources, "licenses/THIRD-PARTY-LICENSES.txt"),
+    join(computer.resources, "licenses/RUST-LIBRARY.html"),
   ]) {
     const content = readFileSync(file);
     expect(
