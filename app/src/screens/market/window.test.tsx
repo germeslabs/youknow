@@ -246,3 +246,29 @@ it("selects the text to copy by hand when the browser refuses", async () => {
 	await findByRole("alert");
 	expect(window.getSelection()?.toString()).toMatch(/^What is on sale/);
 });
+
+it("offers WebMCP on the forecast button and keeps the same question and manual setup", async () => {
+	const registerTool = vi.fn();
+	vi.stubGlobal("navigator", { modelContext: { registerTool } });
+	const tools = ["get_rules", "list_rounds", "get_round", "get_account"].map(
+		(name) => ({
+			name,
+			description: name,
+			inputSchema: { type: "object" },
+			annotations: { readOnlyHint: true },
+		}),
+	);
+	vi.stubGlobal("fetch", async (_path: string, init: RequestInit) =>
+		Response.json({ id: JSON.parse(String(init.body)).id, result: { tools } }),
+	);
+	renderAt(first.path);
+	expect(registerTool).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole("link", { name: "Connect my agent" }));
+	const dialog = setup();
+	await dialog.findByText(/Market tools are ready/);
+	expect(registerTool).toHaveBeenCalledTimes(4);
+	expect(dialog.queryByRole("radio")).toBeNull();
+	dialog.getByText(/^Look at forecast 1 in round 1 on youknow/);
+	fireEvent.click(dialog.getByRole("button", { name: "Set up another agent" }));
+	dialog.getByRole("radio", { name: "Codex" });
+});

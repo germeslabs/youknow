@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Agent } from "#/widgets/ai-agents/agents";
-import { AgentSetup } from "#/widgets/ai-agents/connect-agent";
+import { AgentSetup, BrowserSetup } from "#/widgets/ai-agents/connect-agent";
 import { CardWindow } from "#/widgets/market/card-window";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Text } from "@/components/ui/text";
@@ -38,16 +38,18 @@ function Connect({ mcpAddress }: { mcpAddress: string }) {
 	const question = useQuestion();
 	return (
 		<>
-			<Text>
-				Add youknow to your agent as an MCP server, and it can read the market
-				and its rules for you.
-			</Text>
-			<AgentSetup
-				address={mcpAddress}
-				agent={agent}
-				setAgent={setAgent}
-				hasManualCopy
-			/>
+			<BrowserSetup>
+				<Text>
+					Add youknow to your agent as an MCP server, and it can read the market
+					and its rules for you.
+				</Text>
+				<AgentSetup
+					address={mcpAddress}
+					agent={agent}
+					setAgent={setAgent}
+					hasManualCopy
+				/>
+			</BrowserSetup>
 			<div className="grid gap-2 *:min-w-0">
 				<p>
 					<strong className="font-semibold">Then ask your agent</strong>

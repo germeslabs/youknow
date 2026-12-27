@@ -1,15 +1,48 @@
 "use client";
 
-import { type ReactElement, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Text } from "@/components/ui/text";
 import { AgentSelector } from "./agent-selector";
 import { type Agent, agents } from "./agents";
+import { connectWebMcp } from "./webmcp";
 
-/**
- * The main action of the site: a window with the command that connects an agent. The site never learns whose agent it
- * is, so the window asks for nothing.
- */
+/** Mounted only inside the open connection window, shared by the landing and the market. */
+export function BrowserSetup({ children }: { children: ReactNode }) {
+	const [state, setState] = useState<"pending" | "ready" | "manual">("pending");
+	useEffect(() => {
+		let active = true;
+		const registration = connectWebMcp();
+		if (!registration) setState("manual");
+		else
+			registration.then((ready) => {
+				if (active)
+					setState((current) =>
+						ready && current === "pending" ? "ready" : "manual",
+					);
+			});
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	if (state === "manual") return children;
+	return (
+		<>
+			<Text role="status">
+				{state === "pending"
+					? "Setting up market tools in this tab…"
+					: "Market tools are ready in this tab. Your browser agent can read the rules, rounds and account history. Keep this page open."}
+			</Text>
+			<Button variant="outline" onClick={() => setState("manual")}>
+				Set up another agent
+			</Button>
+		</>
+	);
+}
+
 export function ConnectAgent({
 	address,
 	children,
@@ -24,7 +57,9 @@ export function ConnectAgent({
 		<Dialog>
 			<DialogTrigger asChild>{children}</DialogTrigger>
 			<DialogContent title="Connect your agent" size="wide">
-				<AgentSetup address={address} agent={agent} setAgent={setAgent} />
+				<BrowserSetup>
+					<AgentSetup address={address} agent={agent} setAgent={setAgent} />
+				</BrowserSetup>
 			</DialogContent>
 		</Dialog>
 	);
