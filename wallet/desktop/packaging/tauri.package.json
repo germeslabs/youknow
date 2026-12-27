@@ -12,7 +12,13 @@
     "externalBin": ["../target/package/youknow-wallet-agent"],
     "resources": { "../target/package/runtime/": "runtime/" },
     "linux": {
-      "deb": { "depends": ["libatomic1", "libstdc++6"], "section": "utils" }
+      "deb": {
+        "depends": ["libatomic1", "libstdc++6"],
+        "section": "utils",
+        "files": {
+          "/usr/share/polkit-1/actions/markets.youknow.wallet.policy": "../crates/store-linux/polkit/markets.youknow.wallet.policy"
+        }
+      }
     },
     "macOS": {
       "minimumSystemVersion": "14.0",
