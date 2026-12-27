@@ -16,6 +16,10 @@ This is Rust although the wallet service is TypeScript: it is part of the native
 work before there is a wallet, and the settings can hold keys of other servers, which neither the page of the window nor
 the service may read. It knows nothing about the market.
 
+A client is there when its program or its settings are found. For Codex its folder is enough: it works for a long time without
+`config.toml`, and an app started from the desktop does not see the programs of nvm. On macOS an app that runs from its disk
+image or from a temporary place, because nobody moved it to Applications, registers nothing and says why.
+
 ## Rules
 
 - **Only the server for agents can be registered.** The app passes the paths of its private programs, the wallet service
