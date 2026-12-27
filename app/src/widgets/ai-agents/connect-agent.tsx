@@ -1,16 +1,55 @@
 "use client";
 
-import { type ReactElement, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Text } from "@/components/ui/text";
 import { AgentSelector } from "./agent-selector";
-import { type Agent, agents } from "./agents";
+import { type Agent, agents, defaultAgent } from "./agents";
+import { connectWebMcp } from "./webmcp";
 
-/**
- * The main action of the site: a window that connects an agent, with a link that opens it and a text to copy when the link
- * does not work. The site never learns whose agent it is, so the window asks for nothing.
- */
+/** Mounted only inside the open connection window, shared by the landing and the market. */
+export function BrowserSetup({
+	address,
+	children,
+}: {
+	address: string;
+	children: ReactNode;
+}) {
+	const [state, setState] = useState<"pending" | "ready" | "manual">("pending");
+	useEffect(() => {
+		if (state !== "pending") return;
+		const registration = connectWebMcp();
+		if (!registration) {
+			setState("manual");
+			return;
+		}
+		let active = true;
+		registration.then((ready) => {
+			if (active) setState(ready ? "ready" : "manual");
+		});
+		return () => {
+			active = false;
+		};
+	}, [state]);
+
+	if (state === "manual") return children;
+	return (
+		<>
+			<Text role="status">
+				{state === "pending"
+					? "Setting up market tools in this tab…"
+					: "Market tools are ready in this tab. Your browser agent can read the rules, rounds and account history. Keep this page open."}
+			</Text>
+			<AgentLink agent={defaultAgent} address={address} />
+			<Button variant="outline" onClick={() => setState("manual")}>
+				Set up another agent
+			</Button>
+		</>
+	);
+}
+
 export function ConnectAgent({
 	address,
 	children,
@@ -20,14 +59,38 @@ export function ConnectAgent({
 	/** The button that opens the window. */
 	children: ReactElement;
 }) {
-	const [agent, setAgent] = useState<Agent>("code");
+	const [agent, setAgent] = useState<Agent>(defaultAgent);
 	return (
 		<Dialog>
 			<DialogTrigger asChild>{children}</DialogTrigger>
 			<DialogContent title="Connect your agent" size="wide">
-				<AgentSetup address={address} agent={agent} setAgent={setAgent} />
+				<BrowserSetup address={address}>
+					<AgentSetup address={address} agent={agent} setAgent={setAgent} />
+				</BrowserSetup>
 			</DialogContent>
 		</Dialog>
+	);
+}
+
+function AgentLink({ agent, address }: { agent: Agent; address: string }) {
+	const { link } = agents[agent];
+	if (!link) return null;
+	const href = link.href(address);
+	return (
+		<div className="grid gap-2 *:min-w-0">
+			<Button asChild>
+				<a
+					href={href}
+					{...(href.startsWith("https:") && {
+						target: "_blank",
+						rel: "noreferrer",
+					})}
+				>
+					{link.label}
+				</a>
+			</Button>
+			<p>{link.next}</p>
+		</div>
 	);
 }
 
@@ -44,30 +107,15 @@ export function AgentSetup({
 	hasManualCopy?: boolean;
 }) {
 	const { name, link, how, text } = agents[agent];
+	const label = link?.hasAddress ? `${name} did not open?` : `${name}.`;
 	return (
 		<>
 			<AgentSelector value={agent} onValueChange={setAgent} />
-			{link ? (
-				<div className="grid gap-2 *:min-w-0">
-					<Button asChild>
-						{/* A web page opens in a new tab. The address of an app leaves this page where it is. */}
-						<a
-							href={link.href(address)}
-							{...(link.href(address).startsWith("https:") && {
-								target: "_blank",
-								rel: "noreferrer",
-							})}
-						>
-							{link.label}
-						</a>
-					</Button>
-					<p>{link.next}</p>
-				</div>
-			) : null}
+			<AgentLink agent={agent} address={address} />
 			<div className="grid gap-2 *:min-w-0">
 				<p aria-live="polite">
 					<strong className="font-semibold">
-						{link?.hasAddress ? `${name} did not open?` : `${name}.`}
+						{agent === "claude" ? "Set up manually." : label}
 					</strong>{" "}
 					{how}
 				</p>

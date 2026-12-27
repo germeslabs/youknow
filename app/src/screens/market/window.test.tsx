@@ -218,7 +218,7 @@ it("copies the text of every client and forgets the last copy when the client ch
 		"VS Code": `{ "servers": { "youknow": { "type": "http", "url": "${mcp}" } } }`,
 		"Gemini CLI": `gemini mcp add --scope user --transport http youknow ${mcp}`,
 		// These three copy the same address, and each of them starts without "Copied".
-		Claude: mcp,
+		"Claude Desktop": mcp,
 		ChatGPT: mcp,
 		"Another agent": mcp,
 	};
@@ -239,12 +239,45 @@ it("selects the text to copy by hand when the browser refuses", async () => {
 	fireEvent.click(getByRole("button", { name: "Copy" }));
 	const hint = await findByRole("alert");
 	expect(hint.textContent).toContain("Select the text and copy it yourself");
-	expect(window.getSelection()?.toString()).toBe(
-		`claude mcp add --transport http youknow ${mcp}`,
-	);
+	expect(window.getSelection()?.toString()).toBe(mcp);
 	fireEvent.click(getByRole("radio", { name: "Codex" }));
 	expect(queryByRole("alert")).toBeNull();
 	fireEvent.click(getByRole("button", { name: "Copy question" }));
 	await findByRole("alert");
 	expect(window.getSelection()?.toString()).toMatch(/^What is on sale/);
+});
+
+it("offers WebMCP on the forecast button and keeps the same question and manual setup", async () => {
+	const registerTool = vi.fn();
+	vi.stubGlobal("navigator", { modelContext: { registerTool } });
+	const tools = ["get_rules", "list_rounds", "get_round", "get_account"].map(
+		(name) => ({
+			name,
+			description: name,
+			inputSchema: { type: "object" },
+			annotations: { readOnlyHint: true },
+		}),
+	);
+	vi.stubGlobal("fetch", async (_path: string, init: RequestInit) =>
+		Response.json({ id: JSON.parse(String(init.body)).id, result: { tools } }),
+	);
+	renderAt(first.path);
+	expect(registerTool).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole("link", { name: "Connect my agent" }));
+	const dialog = setup();
+	await dialog.findByText(/Market tools are ready/);
+	expect(registerTool).toHaveBeenCalledTimes(4);
+	const desktop = dialog.getByRole("link", { name: "Add to Claude Desktop" });
+	expect(
+		new URL(desktop.getAttribute("href") ?? "").searchParams.get(
+			"connectorUrl",
+		),
+	).toBe(mcp);
+	expect(dialog.queryByRole("radio")).toBeNull();
+	dialog.getByText(/^Look at forecast 1 in round 1 on youknow/);
+	fireEvent.click(dialog.getByRole("button", { name: "Set up another agent" }));
+	fireEvent.click(dialog.getByRole("radio", { name: "Codex" }));
+	expect(dialog.getByRole("link").getAttribute("href")).toMatch(
+		/^codex:\/\/new/,
+	);
 });

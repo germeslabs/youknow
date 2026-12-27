@@ -104,7 +104,7 @@ it("gives every agent its own text in one window without steps", async () => {
 		Codex: `codex mcp add youknow --url ${mcp}`,
 		Cursor: `{ "mcpServers": { "youknow": { "url": "${mcp}" } } }`,
 		"VS Code": `{ "servers": { "youknow": { "type": "http", "url": "${mcp}" } } }`,
-		Claude: mcp,
+		"Claude Desktop": mcp,
 		ChatGPT: mcp,
 		"Gemini CLI": `gemini mcp add --scope user --transport http youknow ${mcp}`,
 		"Another agent": mcp,
@@ -186,4 +186,17 @@ it("keeps the button of the header away while one on the page is in sight", asyn
 	resize();
 	expect(watched).toHaveLength(3);
 	expect(margin).toBe("-72px 0px 0px");
+});
+
+it("falls back to the agent picker if the market cannot list WebMCP tools", async () => {
+	const registerTool = vi.fn();
+	const fetch = vi.fn().mockRejectedValue(new Error("Offline"));
+	vi.stubGlobal("navigator", { modelContext: { registerTool } });
+	vi.stubGlobal("fetch", fetch);
+	render(<StartScreen mcpAddress={mcp} />);
+	expect(fetch).not.toHaveBeenCalled();
+	const dialog = openWindow();
+	await dialog.findByRole("link", { name: "Add to Claude Desktop" });
+	expect(fetch).toHaveBeenCalledOnce();
+	expect(registerTool).not.toHaveBeenCalled();
 });

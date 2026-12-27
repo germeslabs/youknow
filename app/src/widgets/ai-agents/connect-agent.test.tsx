@@ -10,14 +10,14 @@ const mcp = "https://example.invalid/api/mcp";
 
 afterEach(cleanup);
 
-function linkOf(name: string) {
+function linkOf(name?: string) {
 	render(
 		<ConnectAgent address={mcp}>
 			<Button>Connect</Button>
 		</ConnectAgent>,
 	);
 	fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-	fireEvent.click(screen.getByRole("radio", { name }));
+	if (name) fireEvent.click(screen.getByRole("radio", { name }));
 	return screen.queryByRole("link");
 }
 
@@ -27,13 +27,18 @@ const hrefOf = (name: string) => {
 	return new URL(href);
 };
 
-it("opens Claude Code and Codex with the command written in the message", () => {
-	const code = hrefOf("Claude Code");
-	expect(code.href).toMatch(/^claude-cli:\/\/open\?q=/);
-	expect(code.searchParams.get("q")?.split("\n")[1]).toBe(
-		`claude mcp add --scope user --transport http youknow ${mcp}`,
+it("offers the Claude Desktop connector by default and keeps Claude Code copy-only", () => {
+	const link = linkOf();
+	expect(link?.textContent).toBe("Add to Claude Desktop");
+	expect(link?.getAttribute("href")).toMatch(
+		/^https:\/\/claude\.ai\/customize\/connectors\?/,
 	);
-	cleanup();
+	fireEvent.click(screen.getByRole("radio", { name: "Claude Code" }));
+	expect(screen.queryByRole("link")).toBeNull();
+	screen.getByRole("button", { name: "Copy" });
+});
+
+it("opens Codex with the command written in the message", () => {
 	const codex = hrefOf("Codex");
 	expect(codex.href).toMatch(/^codex:\/\/new\?prompt=/);
 	expect(codex.searchParams.get("prompt")?.split("\n")[1]).toBe(
@@ -59,7 +64,7 @@ it("gives Cursor, VS Code and Claude our name and address to confirm", () => {
 		url: mcp,
 	});
 	cleanup();
-	const claude = hrefOf("Claude");
+	const claude = hrefOf("Claude Desktop");
 	expect(claude.origin + claude.pathname).toBe(
 		"https://claude.ai/customize/connectors",
 	);
@@ -71,7 +76,7 @@ it("gives Cursor, VS Code and Claude our name and address to confirm", () => {
 });
 
 it("opens a web page in a new tab and an app from the same one", () => {
-	expect(linkOf("Claude")?.getAttribute("target")).toBe("_blank");
+	expect(linkOf("Claude Desktop")?.getAttribute("target")).toBe("_blank");
 	cleanup();
 	expect(linkOf("Cursor")?.getAttribute("target")).toBeNull();
 });
