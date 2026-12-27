@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Deployments } from "@youknow/shared";
 import { type ErrorCode, ok, refuse, type Result } from "#/contracts/public";
+import { BASE_SEPOLIA } from "#/security/network";
 import type { PolicyScope, PolicyVerifier, WalletProvider } from "#/contracts/service";
 import { judgePolicies, type Pinned, toText, type UnverifiedReason } from "./judge";
 
@@ -9,9 +10,12 @@ type Hex = `0x${string}`;
 /** The largest payment that a rule of Coinbase may allow, 5 USDC. Not a daily budget: Coinbase has none for this. */
 export const MAX_RULE_VALUE = 5_000_000n;
 
-/** New payments go to the current market only. Forecasts of the older ones on the same chain can still be opened. */
+/**
+ * New payments go to the current market only. Forecasts of the older ones on the same chain can still be opened. Nothing is
+ * pinned when the current market is on another chain than the first release supports.
+ */
 export function pinMarkets({ current, all }: Deployments): Pinned | undefined {
-  if (!current) return undefined;
+  if (current?.chainId !== BASE_SEPOLIA) return undefined;
   const { chainId, usdc, market } = current;
   return {
     chainId,
