@@ -56,18 +56,24 @@ type Way = {
  * to their owners. The one of VS Code is a plain sign for an editor, not its logo.
  */
 export const agents: Record<Agent, Way> = {
+	claude: {
+		name: "Claude Desktop",
+		mark: claude.src,
+		tested: false,
+		link: {
+			label: "Add to Claude Desktop",
+			href: (address) =>
+				`https://claude.ai/customize/connectors?${query({ modal: "add-custom-connector", connectorName: "youknow", connectorUrl: address })}`,
+			next: "Confirm the connector on claude.ai using the same account you use in Claude Desktop.",
+			hasAddress: true,
+		},
+		how: "Open Settings, then Connectors, add a custom connector and paste this address",
+		text: (address) => address,
+	},
 	code: {
 		name: "Claude Code",
 		mark: code.src,
 		tested: true,
-		link: {
-			label: "Open in Claude Code",
-			// The new session starts in the home folder, so the server is added for every folder.
-			href: (address) =>
-				`claude-cli://open?${query({ q: `Run this command to add the youknow MCP server, then tell me to start a new session:\nclaude mcp add --scope user --transport http youknow ${shell(address)}` })}`,
-			next: "Claude Code opens on your computer with the request written. Send it and allow the command.",
-			hasAddress: true,
-		},
 		how: "Run this in the terminal on your computer",
 		text: (address) =>
 			`claude mcp add --transport http youknow ${shell(address)}`,
@@ -116,20 +122,6 @@ export const agents: Record<Agent, Way> = {
 		text: (address) =>
 			`{ "servers": { "youknow": { "type": "http", "url": ${JSON.stringify(address)} } } }`,
 	},
-	claude: {
-		name: "Claude",
-		mark: claude.src,
-		tested: false,
-		link: {
-			label: "Add to Claude",
-			href: (address) =>
-				`https://claude.ai/customize/connectors?${query({ modal: "add-custom-connector", connectorName: "youknow", connectorUrl: address })}`,
-			next: "Claude opens with the name and the address filled in. Check them and confirm.",
-			hasAddress: true,
-		},
-		how: "Open Settings, then Connectors, add a custom connector and paste this address",
-		text: (address) => address,
-	},
 	gpt: {
 		name: "ChatGPT",
 		mark: openai.src,
@@ -160,4 +152,5 @@ export const agents: Record<Agent, Way> = {
 	},
 };
 
+export const defaultAgent: Agent = "claude";
 export const agentIds = Object.keys(agents) as Agent[];

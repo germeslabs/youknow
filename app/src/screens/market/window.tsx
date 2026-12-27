@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Agent } from "#/widgets/ai-agents/agents";
+import { type Agent, defaultAgent } from "#/widgets/ai-agents/agents";
 import { AgentSetup, BrowserSetup } from "#/widgets/ai-agents/connect-agent";
 import { CardWindow } from "#/widgets/market/card-window";
 import { CodeBlock } from "@/components/ui/code-block";
@@ -34,11 +34,11 @@ function useQuestion(): string {
 }
 
 function Connect({ mcpAddress }: { mcpAddress: string }) {
-	const [agent, setAgent] = useState<Agent>("code");
+	const [agent, setAgent] = useState<Agent>(defaultAgent);
 	const question = useQuestion();
 	return (
 		<>
-			<BrowserSetup>
+			<BrowserSetup address={mcpAddress}>
 				<Text>
 					Add youknow to your agent as an MCP server, and it can read the market
 					and its rules for you.
