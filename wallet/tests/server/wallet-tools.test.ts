@@ -68,6 +68,7 @@ it("offers the wallet tools and names no tool that is missing", async () => {
     "get_wallet",
     "buy_forecast",
     "get_purchase_status",
+    "open_forecast",
   ]);
 
   const instructions = client.getInstructions() ?? "";
