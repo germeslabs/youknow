@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { View } from "#/contracts/public";
 import { AgentsPage } from "./agents-page";
+import { Icon } from "./icon";
 import type { Service } from "./service";
 import { SettingsPage } from "./settings-page";
 import { WalletPage } from "./wallet-page";
@@ -23,22 +24,27 @@ export function App({ service }: { service: Service }) {
       <header>
         <div className="bar">
           <span className="wordmark" role="img" aria-label="YouKnow" />
-          <nav aria-label="Pages">
-            {(["wallet", "agents", "settings"] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-current={page === name ? "page" : undefined}
-                onClick={() => setPage(name)}
-              >
-                {pages[name]}
-              </button>
-            ))}
-          </nav>
+          <span className="network">
+            <Icon name="network" />
+            Base Sepolia
+          </span>
         </div>
       </header>
+      <nav aria-label="Pages">
+        {(["wallet", "agents", "settings"] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-current={page === name ? "page" : undefined}
+            onClick={() => setPage(name)}
+          >
+            <Icon name={name} />
+            {pages[name]}
+          </button>
+        ))}
+      </nav>
       {view?.isSimulated && <p className="simulated">Simulated data. No wallet is connected.</p>}
-      <main>
+      <main key={page}>
         {view === undefined ? null : view === null ? (
           <section role="alert">
             <h1>The wallet service does not answer</h1>
@@ -52,7 +58,12 @@ export function App({ service }: { service: Service }) {
           </section>
         ) : page === "wallet" ? (
           // A new profile or request starts with a clean page: an old notice would be about something else.
-          <WalletPage key={`${view.generation} ${requestId}`} view={view} service={service} />
+          <WalletPage
+            key={`${view.generation} ${requestId}`}
+            view={view}
+            service={service}
+            onAgents={() => setPage("agents")}
+          />
         ) : page === "agents" ? (
           <AgentsPage service={service} />
         ) : (

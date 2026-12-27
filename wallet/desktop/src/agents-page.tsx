@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "./icon";
 import type { FoundClient, Offer, Place, RegistrationProblem, Service, Written } from "./service";
 import { clientNames } from "./view";
 
@@ -28,10 +29,7 @@ export function AgentsPage({ service }: { service: Service }) {
   return (
     <section>
       <h1>Connect your agents</h1>
-      <p>
-        YouKnow Wallet adds one entry to the settings of Codex or Claude Code. You see it before it
-        is written.
-      </p>
+      <p>Choose a client to read the market. Review its settings entry before YouKnow writes it.</p>
       {found === undefined ? (
         <p role="status">Looking for Codex and Claude Code…</p>
       ) : found === null ? (
@@ -52,11 +50,13 @@ export function AgentsPage({ service }: { service: Service }) {
       {found !== undefined && (
         <button
           type="button"
+          className="rescan"
           onClick={() => {
             setResults({});
             void look();
           }}
         >
+          <Icon name="refresh" />
           Look again
         </button>
       )}
@@ -96,7 +96,10 @@ function ClientState({
   const name = clientNames[client];
   return (
     <section aria-label={name} data-client={client}>
-      <h2>{name}</h2>
+      <div className="client-title">
+        <span className="client-mark" aria-hidden="true" />
+        <h2>{name}</h2>
+      </div>
       {result !== undefined && <Result name={name} result={result} />}
       {found === undefined ? (
         <p>Not found on this computer.</p>
@@ -106,10 +109,14 @@ function ClientState({
       ) : (
         <>
           {found.offer.change === "nothing" ? (
-            <p>Connected.</p>
+            <p className="connected">
+              <Icon name="check" />
+              Connected.
+            </p>
           ) : (
-            <button type="button" onClick={onConnect}>
+            <button type="button" className="client-action" onClick={onConnect}>
               {found.offer.change === "add" ? `Connect ${name}…` : `Update the entry in ${name}…`}
+              <Icon name="arrow" />
             </button>
           )}
           {found.offer.change === "nothing" && (

@@ -42,13 +42,20 @@ export function Banknote() {
           return (
             <path
               key={i}
-              d={`M0 ${83 + y} C42 ${83 + y * 0.45} 80 ${83 - y * 1.7} 166 ${83 + y * 0.55}
-              M234 ${83 + y * 0.55} C320 ${83 - y * 1.7} 358 ${83 + y * 0.45} 400 ${83 + y}`}
+              d={`M188 ${83 + y} Q225 ${83 + y * 0.6} 269 ${83 - y * 0.6}
+                  M312 ${83 + y * 0.5} Q370 ${83 - y * 0.85} 400 ${83 + y}`}
             />
           );
         })}
       </g>
-      <g transform="translate(200 83)">
+      <path
+        d="M182 16V151"
+        stroke="#8dc4b4"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeDasharray=".1 8"
+      />
+      <g transform="translate(295 83)">
         <circle r="58" fill="var(--paper)" />
         {lines.map((i) => (
           <use

@@ -3,14 +3,17 @@ import type { ErrorCode, PendingRequest, ProfileState, View } from "#/contracts/
 import { Act, continueThere, useNativeAction } from "./act";
 import { AskTwice, deleteChoice, importChoice } from "./ask-twice";
 import { Banknote } from "./banknote";
+import { Icon } from "./icon";
 import type { Service } from "./service";
 import { formatUsdc, nameOf, shortAddress } from "./view";
 
-export function WalletPage({ view, service }: { view: View; service: Service }) {
+type WalletProps = { view: View; service: Service; onAgents: () => void };
+
+export function WalletPage({ view, service, onAgents }: WalletProps) {
   if (view.request) return <ConsentPreview view={view} request={view.request} service={service} />;
   switch (view.state) {
     case "unconfigured":
-      return <Connect view={view} service={service} />;
+      return <Connect view={view} service={service} onAgents={onAgents} />;
     case "importing":
     case "verifying_policy":
       return <SetupProgress state={view.state} />;
@@ -83,29 +86,40 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
   }
 }
 
-function Connect({ view, service }: { view: View; service: Service }) {
+function Connect({ view, service, onAgents }: WalletProps) {
   const { notice, run } = useNativeAction({ started: continueThere });
   return (
     <section className="connect">
       {view.setupAskedBy && (
         <p className="asked">{nameOf(view.setupAskedBy)} asked to set up a wallet.</p>
       )}
+      <div className="wallet-ticket">
+        <Banknote />
+        <div className="ticket-copy">
+          <strong>Wallet</strong>
+          <span>Not connected</span>
+        </div>
+      </div>
       <h1>Connect your Coinbase wallet</h1>
-      <Banknote />
-      <p>
-        Choose the key files that you downloaded from Coinbase Developer Platform. They go to the
-        credential store of this computer, and your agent never sees them.
-      </p>
+      <p>Choose your key files from Coinbase Developer Platform. Never paste keys into a chat.</p>
       <Problem view={view} />
       <button
         type="button"
         className="primary"
         onClick={() => run(service.act(view, { kind: "import" }))}
       >
+        <Icon name="folder" />
         Choose files…
       </button>
       {notice}
       <p className="quiet">This version works with test USDC on Base Sepolia only.</p>
+      <button type="button" className="read-link" onClick={onAgents}>
+        <Icon name="agents" />
+        <span>
+          Connect an agent<small>Read the market without a wallet</small>
+        </span>
+        <Icon name="arrow" />
+      </button>
     </section>
   );
 }
