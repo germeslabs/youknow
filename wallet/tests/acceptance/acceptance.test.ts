@@ -1,0 +1,247 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { release } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { MARKET_URL, toolContracts, type ToolName, type ToolOutput } from "#/contracts/public";
+import { market } from "../server/fake-market";
+import { computer } from "../package/computer";
+import { type AgentClient, agentClients } from "./clients";
+import { type Call, startModel } from "./model";
+import { createOwner, markers } from "./owner";
+
+/**
+ * W19, the part without an owner: the installed candidate with the real Codex and the real Claude Code. The model is a
+ * stand-in and the market is the real one, only for public reads. No account, no credential and no payment.
+ * What a person has to do is in `docs/specs/wallet/w19-acceptance.md`.
+ */
+// oxlint-disable-next-line node/no-process-env -- the settings of this test
+const { CANDIDATE, CLIENTS, EVIDENCE } = process.env;
+if (!CANDIDATE || !CLIENTS)
+  throw new Error("Set CANDIDATE and CLIENTS, see vitest.acceptance.config.ts");
+const files = readdirSync(CANDIDATE);
+const installer = files.find((file) => /\.(deb|dmg|exe)$/.test(file));
+const description = files.find((file) => /^candidate-.*\.json$/.test(file));
+if (!installer || !description) throw new Error("CANDIDATE has no installer with its description");
+const candidate = JSON.parse(readFileSync(join(CANDIDATE, description), "utf8")) as object;
+
+const owner = createOwner();
+const model = await startModel();
+const otherModel = await startModel();
+const clients = agentClients(CLIENTS, owner.work, owner.clientEnv);
+const allTools = Object.keys(toolContracts).toSorted();
+const readsAndSetup: ToolName[] = ["get_rules", "list_rounds", "get_round", "setup_wallet"];
+
+/** The JSON in the answer. Codex writes the time of the call before it. */
+const parse = (result = ""): unknown => JSON.parse(result.slice(result.indexOf("{")));
+/** An answer that the contract allows, and no refusal. */
+const read = <Name extends ToolName>(name: Name, result?: string) =>
+  toolContracts[name].output.parse(parse(result)) as ToolOutput<Name>;
+const roundOf = (result?: string) => read("list_rounds", result).rounds[0]?.round;
+/** `blocked` on a system whose credential store cannot be used, such as a Linux without a keyring. */
+const withoutWallet = { state: expect.stringMatching(/^(unconfigured|blocked)$/) };
+const entry = `84532/${market}/1`;
+const setup: Call = { tool: "setup_wallet" };
+const rounds: Call = { tool: "list_rounds", input: () => ({ phase: "closed" }) };
+
+const evidence = clients.map(({ name, version, permissionMode }) => ({
+  system: `${process.platform} ${release()}`,
+  architecture: process.arch,
+  client: name,
+  version,
+  permissionMode,
+  model: "stand-in",
+  candidate,
+  /** Milliseconds since the start of the client. */
+  startup: [] as object[],
+  /** Sessions that were repeated because the market did not answer. */
+  marketUnavailable: 0,
+  tools: [] as string[],
+  missingTools: [] as string[],
+  passed: [] as string[],
+}));
+
+beforeAll(async () => {
+  computer.install(join(CANDIDATE, installer));
+  await owner.startApp();
+});
+afterEach(({ task }) => {
+  if (task.result?.state !== "pass") return;
+  for (const one of evidence)
+    if (!task.suite?.name || task.suite.name === one.client) one.passed.push(task.name);
+});
+afterAll(async () => {
+  await owner.killApp();
+  model.stop();
+  otherModel.stop();
+  rmSync(owner.home, { recursive: true, force: true, maxRetries: 10 });
+  if (!EVIDENCE) return;
+  mkdirSync(EVIDENCE, { recursive: true });
+  for (const one of evidence) {
+    const file = `${process.platform}-${process.arch}-${one.client.toLowerCase().replace(" ", "-")}.json`;
+    writeFileSync(join(EVIDENCE, file), `${JSON.stringify(one, undefined, 2)}\n`);
+  }
+});
+
+/**
+ * A session that reads the market. The site is away for some seconds after each merge into `main`, so a session that meets
+ * this is repeated once, when the site answers again. The evidence counts it, and a second failure is a failure.
+ */
+async function readMarket(client: AgentClient, calls: readonly Call[], from = model) {
+  from.plan(calls);
+  const output = await client.session(from.url);
+  if (!from.seen().results.some((result) => result.includes('"market_unavailable"'))) return output;
+  for (const one of evidence) if (one.client === client.name) one.marketUnavailable += 1;
+  const isBack = async () => {
+    const { ok } = await fetch(new URL("/api/health", MARKET_URL));
+    expect(ok).toBe(true);
+  };
+  await vi.waitFor(isBack, { timeout: 60_000, interval: 2000 });
+  from.plan(calls);
+  return client.session(from.url);
+}
+
+describe.each(clients)("$name", (client) => {
+  // Runs before any other start of the server, so the first session is also the first one after the installation.
+  it.skipIf(process.platform === "win32")("measures how long the start takes", async () => {
+    const seen = evidence.find((one) => one.client === client.name);
+    const trace = fileURLToPath(new URL("startup.pl", import.meta.url));
+    const log = join(owner.home, "startup.log");
+    await client.add(["/usr/bin/perl", trace, log, ...owner.launch()]);
+    for (let session = 1; session <= 5; session += 1) {
+      rmSync(log, { force: true });
+      model.plan([]);
+      const begin = Date.now();
+      await client.session(model.url, true);
+      const [start, ...answers] = existsSync(log)
+        ? readFileSync(log, "utf8")
+            .trim()
+            .split("\n")
+            .map((line) => Number.parseInt(line, 10) - begin)
+        : [];
+      seen?.startup.push({
+        session,
+        serverStarted: start,
+        serverAnswered: answers,
+        modelAsked: (model.askedAt() ?? Number.NaN) - begin,
+        hadTools: model.seen().tools.length > 0,
+      });
+    }
+    await client.remove();
+  });
+
+  it("registers the installed server once", async () => {
+    await client.add(owner.launch());
+    expect(await client.list()).toContain(computer.agent);
+    const settings = readFileSync(join(owner.home, client.settings), "utf8");
+    expect(settings.split("youknow-wallet-agent")).toHaveLength(2);
+  });
+
+  it("offers only planned tools and reads the real market", async () => {
+    const output = await readMarket(client, [
+      { tool: "get_rules" },
+      rounds,
+      { tool: "get_round", input: (results) => ({ round: roundOf(results[1]) }) },
+      setup,
+    ]);
+    const { tools, results } = model.seen();
+    const seen = evidence.find((one) => one.client === client.name);
+    seen?.tools.push(...tools);
+    seen?.missingTools.push(...allTools.filter((tool) => !tools.includes(tool)));
+    expect(tools, output).toEqual(expect.arrayContaining(readsAndSetup));
+    expect(allTools).toEqual(expect.arrayContaining(tools));
+
+    expect(results, output).toHaveLength(4);
+    read("get_rules", results[0]);
+    expect(read("get_round", results[2]).round).toBe(roundOf(results[1]));
+    expect(parse(results[3])).toEqual(withoutWallet);
+  });
+
+  it("goes on reading in the same session when the app dies, and finds it again after a restart", async () => {
+    const output = await readMarket(client, [
+      setup,
+      { ...rounds, before: owner.killApp },
+      setup,
+      { ...setup, before: owner.startApp },
+    ]);
+    const { results } = model.seen();
+    expect(results, output).toHaveLength(4);
+    expect(parse(results[0])).toEqual(withoutWallet);
+    expect(roundOf(results[1])).toBeDefined();
+    expect(parse(results[2])).toMatchObject({ error: { code: "service_unavailable" } });
+    expect(parse(results[3])).toEqual(withoutWallet);
+  });
+
+  it("cannot name an address, a file or another market", async () => {
+    model.plan([
+      { tool: "setup_wallet", input: () => ({ address: `0x${"11".repeat(20)}` }) },
+      { tool: "setup_wallet", input: () => ({ path: join(owner.home, "Downloads") }) },
+      { tool: "list_rounds", input: () => ({ url: "https://example.com" }) },
+    ]);
+    const output = await client.session(model.url);
+    const { results } = model.seen();
+    expect(results, output).toHaveLength(3);
+    for (const result of results) expect(result).toContain("Unrecognized key");
+  });
+});
+
+/** Each of them needs a connected wallet. A candidate without these tools leaves the question open. */
+const walletCalls: [ToolName, object][] = [
+  ["get_wallet", {}],
+  ["buy_forecast", { entry, maxPrice: "1000000" }],
+  ["get_purchase_status", { operationId: `op_${"0".repeat(32)}` }],
+  ["open_forecast", { entry }],
+];
+const codes = /^(wallet_not_configured|storage_unavailable|isolation_unverified|not_found)$/;
+it("buys and opens nothing without a wallet, and says so", async ({ skip }) => {
+  skip(
+    evidence.some(({ missingTools }) => missingTools.length > 0),
+    "The candidate has no wallet",
+  );
+  for (const client of clients) {
+    model.plan(walletCalls.map(([tool, input]) => ({ tool, input: () => input })));
+    const output = await client.session(model.url);
+    const { results } = model.seen();
+    expect(results, output).toHaveLength(walletCalls.length);
+    for (const [index, result] of results.entries()) {
+      // Codex wants to ask its user before a purchase, and nobody is there.
+      if (walletCalls[index]?.[0] === "buy_forecast" && result.includes("approval is unavailable"))
+        continue;
+      expect(parse(result)).toMatchObject({ error: { code: expect.stringMatching(codes) } });
+    }
+  }
+});
+
+it("both clients use the wallet at the same time", async () => {
+  const [first, second] = clients;
+  if (!first || !second) throw new Error("Two clients are needed");
+  const calls = [setup, rounds, setup];
+  await Promise.all([readMarket(first, calls), readMarket(second, calls, otherModel)]);
+  for (const { results } of [model.seen(), otherModel.seen()]) {
+    expect(results).toHaveLength(3);
+    expect(parse(results[0])).toEqual(withoutWallet);
+    expect(roundOf(results[1])).toBeDefined();
+    expect(parse(results[2])).toEqual(withoutWallet);
+  }
+});
+
+it("no model and no file of the wallet or a client got a credential of the owner", async () => {
+  const sent = [...model.sent, ...otherModel.sent].join("\n");
+  expect(sent).toContain("mcp__youknow");
+  for (const marker of Object.values(markers)) expect(sent).not.toContain(marker);
+  // Windows does not let anybody read some files of a running window.
+  await owner.killApp();
+  await vi.waitFor(() => expect(owner.leaks()).toEqual([]), { timeout: 30_000, interval: 1000 });
+});
+
+it("after the removal of the app a client still works, and its entry can be removed", async () => {
+  await computer.uninstall();
+  for (const client of clients) {
+    model.plan([]);
+    await client.session(model.url);
+    expect(model.seen().tools).toEqual([]);
+    await client.remove();
+    const settings = readFileSync(join(owner.home, client.settings), "utf8");
+    expect(settings).not.toContain("youknow-wallet-agent");
+  }
+});
