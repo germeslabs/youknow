@@ -48,7 +48,7 @@ Atomic imports, readback and partial writes belong to the vault of W05, and the 
 
 ### Ways out
 
-Measured on Windows Server 2025, x64, on a GitHub runner with markers only. The tests run in CI: `separate_account.rs`, `app_container.rs` and `store.rs`.
+Measured on Windows Server 2025, x64, on a GitHub runner with markers only. The tests ran in CI until 27 December 2026: `separate_account.rs`, `app_container.rs` and `store.rs`.
 
 | Way | Does it keep the secret from other programs of the user? | How we know |
 | --- | --- | --- |

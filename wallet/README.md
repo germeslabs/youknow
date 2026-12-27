@@ -44,7 +44,7 @@ From the repository root, with Node 26:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @youknow/wallet validate     # format, lint, types, build, all tests. Part of `pnpm validate` and CI
+pnpm --filter @youknow/wallet validate     # format, lint, types, build, all tests. Not part of `pnpm validate` or CI
 pnpm --filter @youknow/wallet boundaries   # only the import boundaries
 pnpm --filter @youknow/wallet desktop:package   # the unsigned installer of this system, in desktop/target/candidate/
 ```

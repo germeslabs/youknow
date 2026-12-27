@@ -10,7 +10,8 @@ Everything in this repository is in English: code, comments, documentation, comm
 
 - `app/`: the Next.js app.
 - `worker/`: the background worker, a separate Node.js application.
-- `wallet/`: the local wallet of an agent: a stdio MCP server and a desktop app. Not usable yet.
+- `wallet/`: the local wallet of an agent: a stdio MCP server and a desktop app. Not usable, and to be removed: CI does not
+  check it.
 - `contracts/`: smart contracts, their tests and deployment scripts.
 - `shared/`: only what the contracts, the app and the worker must agree on, such as ABIs, deployed addresses, database tables and common functions.
 - `deploy/`: server setup and deployment files.
@@ -33,11 +34,11 @@ Remove a folder's `.gitkeep` when you add its first real file.
 - All work goes into `next`: merge your branch or push to it directly. No pull request, no approval and no CI there.
   Nothing is deployed from it.
 - CI does not check `next`, so before you push to it, run the checks of what you changed and fix what fails:
-  - `app/`, `worker/`, `shared/`, `wallet/`: `pnpm --filter @youknow/<folder> validate`. After a change in `shared/`, a
+  - `app/`, `worker/`, `shared/`: `pnpm --filter @youknow/<folder> validate`. After a change in `shared/`, a
     `package.json` or the lockfile: `pnpm validate`.
   - Payments, delivery, claims, the queue, the event reader or a chain adapter: also `test:chain` of that package.
   - `contracts/`: `forge fmt --check`, `forge test` and the `node --test` files in `contracts/README.md`.
-  - `wallet/desktop/`: `cargo fmt --all --check`, `cargo clippy` and `cargo test`. The other systems are checked in CI.
+  - `wallet/`: nothing runs in CI. `wallet/README.md` has its commands.
 - A release is a pull request from `next` into `main`. Open it only when `next` is ready to go out: this starts CI. A
   pull request from any other branch fails the required check `quality`.
 - While it is open, push to `next` only what fixes it. Each push starts CI again and removes the approval.
