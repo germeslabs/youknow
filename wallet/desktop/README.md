@@ -41,6 +41,8 @@ pnpm --filter @youknow/wallet desktop         # the app with a page that reloads
 pnpm --filter @youknow/wallet desktop:build   # the finished app in desktop/target/release, without an installer
 pnpm --filter @youknow/wallet test:native     # the finished app, its service and real agents as processes
 pnpm --filter @youknow/wallet test:window     # an installed package: the test reads and presses its real window
+pnpm --filter @youknow/wallet desktop:markers # a build that takes made-up keys, only for the next command
+pnpm --filter @youknow/wallet test:markers    # looks for them in all that the running app shows, writes and sends
 cd wallet/desktop && cargo test --workspace
 ```
 

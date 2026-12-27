@@ -170,8 +170,8 @@ wrong files, a good import, an answer of Coinbase that repeats the key, all eigh
 and a deletion. It looks for every 16 characters of a key as text, UTF-16, hex, base64 and bytes. Each search is also tried on a
 place that has a key.
 
-Runs of 27 December 2026 on GitHub: [Linux and macOS on Apple silicon](https://github.com/germeslabs/youknow/actions/runs/52033633894),
-[Windows](https://github.com/germeslabs/youknow/actions/runs/52034585802).
+Runs of 27 December 2026 on GitHub: [Linux and Windows](https://github.com/germeslabs/youknow/actions/runs/52035842350),
+[macOS on Apple silicon](https://github.com/germeslabs/youknow/actions/runs/52033633894).
 
 | Place | Linux | macOS | Windows |
 | --- | --- | --- | --- |

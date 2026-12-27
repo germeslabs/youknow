@@ -4,7 +4,7 @@ name: Made-up keys in the wallet
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-1kr9t2]
+    branches: [main]
     paths: &paths
       - .github/workflows/wallet-markers.yml
       - wallet/desktop/crates/**
@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         # The machines with macOS are few, so a pull request waits only for Linux, where the test sees the most.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2025"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-15", "windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
