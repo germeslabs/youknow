@@ -75,6 +75,11 @@ impl Desk {
     }
 }
 
+/// The desk that the app runs with. Without a proven check of the owner every answer is a refusal.
+pub fn consent_desk(screen: Box<dyn ConsentScreen>) -> ConsentDesk {
+    ConsentDesk::new(unix_now, Box::new(NoOwnerCheck), screen)
+}
+
 #[tauri::command]
 fn get_view(desk: State<'_, Desk>) -> Option<View> {
     desk.screen.view()
@@ -195,12 +200,7 @@ pub fn run() -> Result<(), StartError> {
                 }
                 Err(error) => return Err(error.into()),
             };
-            // Without a proven check of the owner every answer is a refusal.
-            let consent = ConsentDesk::new(
-                unix_now,
-                Box::new(NoOwnerCheck),
-                Box::new(consent::TauriScreen(handle.clone())),
-            );
+            let consent = consent_desk(Box::new(consent::TauriScreen(handle.clone())));
             let resources = app.path().resource_dir()?;
             let launch = launch(&resources, home);
             let parts = Parts::of_this_system(
