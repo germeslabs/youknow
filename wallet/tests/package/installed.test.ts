@@ -228,7 +228,9 @@ it("a payment without an answer and a disconnect survive a restart", async () =>
     expect.arrayContaining(["journal.sqlite", "profiles.sqlite", "wallet.json"]),
   );
   // The new start of the service turns the payment that was just sent into one that has to be looked for.
-  await vi.waitFor(() => expect(contentOf("journal.sqlite")).toContain("pending_verification"));
+  await vi.waitFor(() =>
+    expect(contentOf("journal.sqlite")).toContain('"state":"pending_verification"'),
+  );
   records = { registered: launch, files, contents: files.map(contentOf) };
   await expectSafeguards();
 });
