@@ -5,6 +5,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { describeMarketRules } from "#/features/mcp/domain/rules";
+import { tools as documentedTools } from "#/screens/docs/docs-screen";
 import { POST } from "./route";
 
 const url = new URL("http://localhost/api/mcp");
@@ -76,6 +77,21 @@ it("describes every tool", async () => {
 		[...llms.matchAll(/^- `(\w+)`:/gm)].map((match) => match[1]).sort(),
 		"the tools in llms.txt",
 	).toEqual(tools.map((tool) => tool.name).sort());
+	for (const { name, input } of documentedTools)
+		expect(
+			input
+				.match(/\w+/g)
+				?.filter((word) => !["nothing", "then", "also"].includes(word))
+				.sort(),
+			`the input of ${name} on the docs page`,
+		).toEqual(
+			Object.keys(
+				tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {},
+			).sort(),
+		);
+	expect(documentedTools.map(({ name }) => name)).toEqual(
+		tools.map((tool) => tool.name),
+	);
 	for (const tool of tools) {
 		expect(tool.description, tool.name).toBeTruthy();
 		expect(tool.outputSchema, tool.name).toBeDefined();
