@@ -295,8 +295,11 @@ it("shows the addresses and connects the wallet", async () => {
     },
     { timeout: 60_000, interval: 3000 },
   );
-  const named = (await texts()).split("\n").find((line) => line.includes(buyer) && line !== buyer);
-  await press(named ?? buyer);
+  // The button has the name and the address. Windows also shows the item of the list, without the space between them.
+  const lines = (await texts())
+    .split("\n")
+    .filter((line) => line.includes(buyer) && line !== buyer);
+  await press(lines.find((line) => line.includes(` ${buyer}`)) ?? lines[0] ?? buyer);
   await untilShown("Purchases are off");
   const { get_wallet: wallet, buy_forecast: buying } = await askEverything();
   evidence["wallet"] = wallet;
