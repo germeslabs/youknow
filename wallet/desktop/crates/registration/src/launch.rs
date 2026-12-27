@@ -29,6 +29,11 @@ impl Launch {
                 "its path contains control characters",
             ));
         }
+        if cfg!(target_os = "macos") && is_passing_place(text) {
+            return Err(Problem::InvalidLaunch(
+                "move YouKnow Wallet to the Applications folder and start it from there",
+            ));
+        }
         // Claude Code replaces `${NAME}` in a command, and there is no way to escape it.
         if text.contains("${") {
             return Err(Problem::InvalidLaunch("its path contains `${`"));
@@ -76,6 +81,12 @@ impl Launch {
     }
 }
 
+/// Where macOS runs an app that nobody moved out of its disk image or out of Downloads. An entry with such a path would stop
+/// working after the image is ejected or the app is started again. Apple offers no way to ask, so this knows the two forms.
+fn is_passing_place(path: &str) -> bool {
+    path.starts_with("/Volumes/") || path.contains("/AppTranslocation/")
+}
+
 #[cfg(unix)]
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -86,4 +97,23 @@ fn is_executable(path: &Path) -> bool {
 #[cfg(not(unix))]
 fn is_executable(path: &Path) -> bool {
     path.is_file()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_passing_place;
+
+    #[test]
+    fn knows_a_disk_image_and_a_moved_app() {
+        let app = "YouKnow Wallet.app/Contents/MacOS/youknow-wallet-agent";
+        for place in [
+            "/Volumes/YouKnow Wallet/",
+            "/private/var/folders/x/y/T/AppTranslocation/0A/d/",
+        ] {
+            assert!(is_passing_place(&format!("{place}{app}")));
+        }
+        for place in ["/Applications/", "/Users/one/Applications/"] {
+            assert!(!is_passing_place(&format!("{place}{app}")));
+        }
+    }
 }

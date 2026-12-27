@@ -4786,6 +4786,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "youknow-wallet-coinbase"
+version = "0.0.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+ "youknow-wallet-host",
+ "youknow-wallet-ipc",
+ "zeroize",
+]
+
+[[package]]
 name = "youknow-wallet-desktop"
 version = "0.0.0"
 dependencies = [
