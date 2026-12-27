@@ -305,20 +305,6 @@ claude mcp add --transport http youknow https://app.youknow.markets/api/mcp
 codex mcp add youknow --url https://app.youknow.markets/api/mcp
 ```
 
-The site also has links that open the agent. The person confirms there, and the command or the address stays on the
-screen for when nothing opens. The code is in `app/src/widgets/ai-agents/agents.ts`.
-
-| Agent | What the link opens | Format |
-| --- | --- | --- |
-| Claude Code | A session with the command written in the message | [`claude-cli://open`](https://code.claude.com/docs/en/deep-links) |
-| Codex | A chat of the desktop app with the command written in the message | [`codex://new`](https://developers.openai.com/codex/app/commands) |
-| Cursor | A question whether to install the server | [`cursor://…/mcp/install`](https://cursor.com/docs/mcp/install-links) |
-| VS Code | The page of the server with a button to install it | [`vscode:mcp/install`](https://code.visualstudio.com/api/extension-guides/ai/mcp) |
-| Claude | The form of a custom connector, filled in | [`claude.ai/customize/connectors`](https://claude.com/docs/connectors/building/directory-vs-custom) |
-| ChatGPT | The page of plugins. The address has to be pasted | [Plugins](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt) |
-
-Gemini CLI has only a command. The link of Claude Code works after Claude Code was used once on that computer.
-
 The server `instructions` start with a summary that fits into 512 characters: what youknow is, call `get_rules` first,
 the two-step signing, never send keys. Codex recommends that length for the part it surely uses.
 
