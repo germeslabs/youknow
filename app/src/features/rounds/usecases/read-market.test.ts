@@ -148,3 +148,78 @@ it("counts a finished round again only when it has new events", async () => {
 	round.isVoided = false;
 	expect(await readAt(3850)).toBe(5);
 });
+
+it("shows every purchase of a round with thousands of them", async () => {
+	const db = openDatabase();
+	const insert = db.prepare(
+		"INSERT INTO events VALUES (84532, ?, ?, 0, ?, ?, ?, '1', ?, ?, ?)",
+	);
+	const add = (
+		index: number,
+		name: string,
+		entry: string | null,
+		data: object,
+	) =>
+		insert.run(
+			market.market,
+			Math.floor(index / 100) + 1,
+			`0x${index}`,
+			index % 100,
+			name,
+			entry,
+			entry && `0x${String(index % 3000).padStart(40, "0")}`,
+			JSON.stringify(data),
+		);
+	db.exec("BEGIN");
+	insert.run(
+		market.market,
+		0,
+		"0xa",
+		0,
+		"RoundOpened",
+		null,
+		null,
+		JSON.stringify({
+			start: "100",
+			end: "200",
+			assets: [],
+			benchmark: `0x${"0".repeat(64)}`,
+			revealWindow: "50",
+			voidDelay: "300",
+		}),
+	);
+	insert.run(
+		market.market,
+		0,
+		"0xb",
+		1,
+		"ForecastCommitted",
+		"1",
+		address("1"),
+		JSON.stringify({
+			seller: address("1"),
+			commitHash: `0x${"7".repeat(64)}`,
+			price: "50000",
+			collateral: "240000000",
+			maxCopies: "3000",
+		}),
+	);
+	for (let index = 0; index < 3000; index++)
+		add(index, "ForecastBought", "1", { price: "50000" });
+	for (let index = 3000; index < 6000; index++)
+		add(index, "RefundClaimed", "1", { amount: "60000" });
+	db.exec("COMMIT");
+
+	const { rounds } = await createMarketReader(
+		{
+			markets: [market],
+			store: createSqliteRoundStore(db),
+			history: createSqliteHistoryStore(db),
+			hasEnvelope: async () => false,
+		},
+		{ now: () => new Date(262_000) },
+	)();
+	const purchases = rounds[0]?.entries[0]?.purchases ?? [];
+	expect(purchases).toHaveLength(3000);
+	expect(purchases.every(({ back }) => back === 60_000)).toBe(true);
+});

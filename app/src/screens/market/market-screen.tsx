@@ -98,10 +98,14 @@ export function MarketFrame({
 					/>
 				</div>
 			</header>
-			{isLive ? null : (
+			{isLive && !market.isBehind ? null : (
 				<p role="status" className={styles.stale}>
-					Live updates have stopped. These numbers are from{" "}
-					{ago(now - market.now)}.
+					{isLive
+						? "Our copy of the blockchain is behind, so nothing is shown as on sale."
+						: "Live updates have stopped."}
+					{market.asOf === null
+						? null
+						: ` These numbers are from ${ago(Math.max(0, now - (isLive ? market.asOf : market.now)))}.`}
 				</p>
 			)}
 			<Page />

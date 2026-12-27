@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MarketRound, MarketSnapshot } from "#/features/rounds";
-import { type Round, toMarket } from "./model";
+import { isOld, type Round, toMarket } from "./model";
 
 const POLL_MS = 5_000;
 /** After so many failed updates in a row the page says that it is not live. */
@@ -104,7 +104,12 @@ export function useMarket(initial: MarketSnapshot) {
 	}).current;
 	usePolling(poll, POLL_MS);
 
-	const market = useMemo(() => toMarket(snapshot), [snapshot]);
+	// By the clock and not only by the last answer: the server can stop answering too.
+	const isBehind = isOld(snapshot.asOf, now);
+	const market = useMemo(
+		() => toMarket(snapshot, isBehind),
+		[snapshot, isBehind],
+	);
 	return { market, now, isLive: failures < MAX_FAILURES };
 }
 

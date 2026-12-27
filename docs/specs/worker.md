@@ -348,7 +348,8 @@ itself has no rules about rounds or money.
    means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
    after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
    broadcast their stored bytes again and report `transaction_dropped`. Whatever state its payment had, it goes
-   back to `sent` in the same database transaction. A row that reverts twice counts as one revert.
+   back to `sent` in the same database transaction. When the order was signed again and the newer payment was closed as
+   `done` by this transaction, the newer one goes back to `queued`. A row that reverts twice counts as one revert.
 6. The count is compared on every step, also while a transaction is open: when an earlier one is dropped, the open one
    cannot be mined, whatever its fee. The dropped one is sent first. This is the only case in which two nonces are open.
 7. A dropped nonce is not repeated if it was `superseded`, is not in the table, or a later transaction has the same
@@ -435,8 +436,8 @@ itself has no rules about rounds or money.
    the next step goes on where this one stopped, so every payment gets its turn. A step that has no time left for even
    one payment fails.
 8. *Proposed:* `web` accepts no new payments when the row `payments_ready` of `worker_status` is missing or older than a
-   minute. The relayer's loop renews it at least every 20 seconds while it is free to send and has enough ETH
-   (section 7). So it stops with a silent worker, missing keys, low gas, a stuck transaction or a node that is behind.
+   minute. The relayer's loop renews it at least every 20 seconds while it is free to send, has enough ETH and the gas
+   price is within the limit (section 7). So it stops with a silent worker, missing keys, low gas, a stuck transaction or a node that is behind.
    It is not a loop: its age is a pause of payments, not a hanging worker. The state of accepted payments stays readable.
 9. The worker sends a payment to the market in its row. If it does not know that market, because the site was updated and
    the worker was not, it reports `unknown_market`, sends the other payments, and lets this one expire.
@@ -480,6 +481,7 @@ can rise at any time, so the limits below leave a wide margin.
 | --- | --- |
 | Below 0.002 ETH on either wallet, checked every minute | `gas_low`: a person tops it up |
 | Relayer below 0.0005 ETH | `payments_paused`: the worker sends no payments, and `web` accepts none. The rest is kept for reveals, refunds and payouts |
+| Gas price above `MAX_FEE_GWEI` | `payments_paused` too: an accepted payment could not be sent |
 | Not enough for the next transaction | `gas_empty`: the worker keeps checking and continues by itself after a top-up |
 
 Payments stop first because a payment that was not accepted costs nobody anything, while a missed reveal costs the
@@ -617,7 +619,7 @@ Rules:
 | `pyth_key_rejected` | Hermes answers 401 or 403, or there is a current deployment and no key | Put a new key into the env file, recreate the worker's container |
 | `pyth_unavailable`, `price_missing` | Section 3 | Check Hermes. If the price does not exist, the round will be voided |
 | `price_unclear` | The void delay has passed, and Hermes does not find the price of the boundary, and not all of the current and other old prices that it is asked for either | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
-| `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet |
+| `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet. For `payments_paused` look at the details first: when they name the gas price, do as for `gas_price_high` |
 | `events_behind`, `rpc_behind` | More than a minute behind | Check the node, switch the URL |
 | `payment_intercepted` | Section 5 | Find the USDC transaction with this signer and nonce, soon. If it holds `AuthorizationUsed`, followed directly by a `Transfer` from the signer to the market for exactly the amount of the payment, stop the worker, call `returnIntercepted` and start it again. If it holds `AuthorizationCanceled`, no money has moved: run `UPDATE payments SET reason = 'cancelled' WHERE id = '<id from the log>'` in the database. Both close the problem |
 | `payment_unclear` | Section 5, rule 3: the contract has accounted for a payment, and the stored events do not say how | Look for missing events. Deleting the `events` and `cursors` rows makes the worker read them again |

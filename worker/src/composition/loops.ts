@@ -77,6 +77,7 @@ export function createLoops(deps: {
     problems,
     deployments,
     relayer: sending?.accounts.relayer.address,
+    maxFeePerGas: sending?.maxFeePerGas,
     holdsLease: () => holdsLease(),
   });
   const prices = createPrices({ db, client, logger, problems, deployments, pythApiKey });

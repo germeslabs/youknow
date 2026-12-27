@@ -119,6 +119,13 @@ export function createSqlitePaymentStore(deps: {
         id,
       ),
 
+    refuse: (id, reason) =>
+      change(
+        "UPDATE payments SET state = 'failed', reason = ? WHERE id = ? AND state = 'queued'",
+        reason.slice(0, 200),
+        id,
+      ),
+
     complete: (id, { entryId, txHash }) =>
       change(
         "UPDATE payments SET state = 'done', reason = NULL, entry_id = ?, tx_hash = ? WHERE id = ?",
@@ -155,6 +162,13 @@ export function createSqlitePaymentChanges(db: SqliteDatabase): PaymentChanges {
         `UPDATE payments SET state = 'sent', tx_hash = NULL, entry_id = CASE kind WHEN 'buy' THEN entry_id END
          WHERE id = ? AND state = ?`,
       ).run(id, previous);
+      if (previous !== "done") return;
+      // `markDone` has closed the live payment with this nonce instead of this one. No transaction of its own is open.
+      db.prepare(
+        `UPDATE payments SET state = 'queued', tx_hash = NULL, entry_id = CASE kind WHEN 'buy' THEN entry_id END
+         WHERE state = 'done' AND id <> ?1
+           AND (chain_id, from_address, nonce) = (SELECT chain_id, from_address, nonce FROM payments WHERE id = ?1)`,
+      ).run(id);
     },
   };
 }
