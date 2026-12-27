@@ -26,6 +26,7 @@ pub enum ErrorCode {
     InsufficientBalance,
     NotForSale,
     NotBought,
+    NotDelivered,
     AlreadyBought,
     OperationInProgress,
     ConsentDeclined,
