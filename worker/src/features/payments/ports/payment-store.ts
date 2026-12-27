@@ -28,6 +28,11 @@ export type PaymentStore = {
   accountedResult: (payment: Payment) => AccountedResult;
   /** Leaves a payment that is done as it is. */
   fail: (id: string, reason: string) => boolean;
+  /**
+   * Ends only a payment that is still `queued`. An answer of the node can come after the step has run out of time, and
+   * by then another step may have sent the payment.
+   */
+  refuse: (id: string, reason: string) => boolean;
   complete: (id: string, result: { entryId: bigint; txHash: Hex }) => boolean;
 };
 
@@ -43,6 +48,9 @@ export type PaymentChanges = {
   markDone: (id: string, result: { entryId: bigint; txHash: Hex }) => void;
   /** Changes only a `sent` payment. One that has expired in the meantime stays `failed`. */
   requeue: (id: string) => void;
-  /** The transaction that made it `done` or `queued` is on its way again. */
+  /**
+   * The transaction that made it `done` or `queued` is on its way again. When `markDone` closed another payment with this
+   * nonce, that one goes back to `queued`.
+   */
   markSentAgain: (id: string, previous: "done" | "queued") => void;
 };

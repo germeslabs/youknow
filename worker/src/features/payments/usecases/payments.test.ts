@@ -1,6 +1,6 @@
 import { hashForecast } from "@youknow/shared";
 import { openDatabase, type SqliteDatabase } from "@youknow/shared/db";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inTransaction } from "#/platform/sqlite/transaction";
 import {
   createSqlitePaymentChanges,
@@ -44,6 +44,7 @@ function createNode() {
     time: START - 300,
     blockAge: 0,
     balance: ETHER,
+    isGasTooExpensive: false,
     round: { start: BigInt(START), assetCount: 2 } as
       | { start: bigint; assetCount: number }
       | undefined,
@@ -86,10 +87,11 @@ function startWorker(deadlineMs?: number) {
   const { chooseAction, hooks } = createPaymentSender({
     ...shared,
     changes: createSqlitePaymentChanges(db),
+    isGasTooExpensive: async () => node.state.isGasTooExpensive,
   });
   const choose = (delayed: string[] = []) =>
     chooseAction({
-      block: { number: node.state.block, timestampMs: node.state.time * 1000 },
+      block: { number: node.state.block, timestampMs: node.state.time * 1000, baseFee: 1n },
       isDelayed: (key) => delayed.includes(key),
     });
   /** As the queue does it, inside its own database transaction. */
@@ -256,6 +258,41 @@ describe("choosing a payment", () => {
     node.state.balance = ETHER;
     await worker.choose();
     expect(readyAt()).toBe(first + 20_000);
+  });
+
+  it("takes no payments while the gas price is above the limit", async () => {
+    const isReady = () =>
+      db.prepare("SELECT 1 FROM worker_status WHERE name = 'payments_ready'").get() !== undefined;
+    addPayment("a", buy);
+    node.state.isGasTooExpensive = true;
+    expect(await worker.choose()).toBeUndefined();
+    expect(isReady()).toBe(false);
+    expect(problems).toContain("payments_paused relayer");
+
+    node.state.isGasTooExpensive = false;
+    expect(await worker.choose()).toBeDefined();
+    expect(isReady()).toBe(true);
+    expect(problems).not.toContain("payments_paused relayer");
+  });
+
+  it("does not fail a payment that was sent while an old answer was on its way", async () => {
+    addPayment("a", buy);
+    const late = Promise.withResolvers<Entry>();
+    const answer = node.chain.entry;
+    node.chain.entry = () => late.promise;
+    const oldStep = worker.choose();
+    await vi.waitFor(() => expect(node.state.requests).toBeGreaterThan(0));
+
+    // That step has run out of time, and the next one sends the payment.
+    node.chain.entry = answer;
+    const action = await worker.choose();
+    worker.inQueue((hooks) => hooks.onFirstAttempt({ actionKey: "pay:a" }));
+    late.resolve({ ...ENTRY, price: 11n });
+    await oldStep;
+    expect(payment("a")).toMatchObject({ state: "sent", reason: null });
+    // The same for a refused simulation.
+    for (const blockNumber of [101n, 102n]) action?.onRejected({ reason: "SoldOut", blockNumber });
+    expect(payment("a")).toMatchObject({ state: "sent", reason: null });
   });
 
   it("reports a contract that it does not know and sends the other payments", async () => {
@@ -509,6 +546,27 @@ describe("the checker", () => {
       hooks.onClosed({ actionKey: "pay:a", outcome: "succeeded", hash: HASH, logs: [log] }),
     );
     expect(payment("a").state).toBe("failed");
+    expect(payment("b")).toMatchObject({ state: "done", entry_id: "7", tx_hash: HASH });
+  });
+
+  it("queues the live payment again when a reorganization drops the transaction of the expired one", async () => {
+    addForecast();
+    addPayment("a", { nonce: "0x1", state: "failed", reason: "expired" });
+    addPayment("b", { nonce: "0x1" });
+    addPayment("c", { nonce: "0x2", state: "done", entry_id: "8", tx_hash: "0x8" });
+    const mined = { actionKey: "pay:a", outcome: "succeeded", hash: HASH } as const;
+    const log = { address: MARKET, topics: [], data: "0x" as const };
+    worker.inQueue((hooks) => hooks.onClosed({ ...mined, logs: [log] }));
+    worker.inQueue((hooks) =>
+      hooks.onReopened({ actionKey: "pay:a", previousOutcome: "succeeded" }),
+    );
+    expect(payment("a")).toMatchObject({ state: "failed", reason: "expired" });
+    expect(payment("b")).toEqual({ state: "queued", reason: null, entry_id: null, tx_hash: null });
+    expect(payment("c")).toMatchObject({ state: "done", entry_id: "8" });
+
+    // Mined again: done. Lost for good: the live payment is sent itself.
+    expect((await worker.choose())?.key).toBe("pay:b");
+    worker.inQueue((hooks) => hooks.onClosed({ ...mined, logs: [log] }));
     expect(payment("b")).toMatchObject({ state: "done", entry_id: "7", tx_hash: HASH });
   });
 

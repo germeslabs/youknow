@@ -82,7 +82,7 @@ export type Page = {
 	now: number;
 };
 
-/** The worker reads events every 10 seconds and reports a problem after the same minute. */
+/** The worker reads events every 3 seconds and reports a problem after the same minute. */
 const NORMAL_DELAY_SECONDS = 60;
 
 /** What an agent must know about old data: an empty list from a stopped reader is not "nothing there". */

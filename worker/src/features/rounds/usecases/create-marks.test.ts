@@ -23,7 +23,7 @@ function marks(found: ClosedEntry[]) {
   const choose = createMarks({
     entries: {
       look: async () => found,
-      finish: ({ entry }) => finished.push(entry.id),
+      finish: (items) => finished.push(...items.map(({ entry }) => entry.id)),
       setIdle: () => {},
     },
   });

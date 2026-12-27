@@ -28,7 +28,7 @@ const half = {
 };
 
 /**
- * Invented sellers for the UI kit and the tests. A is right in 32 of 50 calls and B in 15 of 30, so only A beats a
+ * Invented sellers for the tests. A is right in 32 of 50 calls and B in 15 of 30, so only A beats a
  * coin flip. The buyers of A gained 0.12 USDC, which A lost.
  */
 export const sellerRowsExample = [

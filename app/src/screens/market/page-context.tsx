@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, use, useSyncExternalStore } from "react";
-import type { PriceSeries } from "#/features/prices";
 import { clock } from "./format";
 import type { Account, Market } from "./model";
 import type { Navigation } from "./view";
@@ -11,8 +10,6 @@ type Page = {
 	/** Seconds since 1970, a new value every second. */
 	now: number;
 	navigation: Navigation;
-	/** Shown instead of the prices from the server, which are then not asked for: the examples of the UI kit. */
-	prices?: PriceSeries;
 };
 
 export const PageContext = createContext<Page | null>(null);
