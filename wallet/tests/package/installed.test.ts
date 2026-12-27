@@ -23,6 +23,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { serviceAddress } from "#/config/launch";
 import { connectLocal } from "#/ipc/transport";
 import nodeRelease from "../../desktop/packaging/node.json" with { type: "json" };
+import { testBuildWords } from "../../desktop/packaging/test-builds";
 import { computer, copyOfAgent } from "./computer";
 
 /**
@@ -262,7 +263,8 @@ it("shows no folder of the developer, no test data and no development setting", 
     // With the separator: `/root` alone is also a word in the bundled libraries.
     join(homedir(), sep),
     "sourceMappingURL",
-    "YOUKNOW_WALLET_VIEW",
+    // Among them the build that takes made-up keys, `tests/markers/`.
+    ...testBuildWords,
     "localhost:5183",
     "BEGIN EC PRIVATE KEY",
     // A new Windows does not have it.

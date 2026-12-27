@@ -1,5 +1,11 @@
 //! The native parts of the wallet, connected with each other. Each has a crate of its own.
 
+#[cfg(not(feature = "markers"))]
+use crate::Held;
+#[cfg(all(target_os = "macos", feature = "markers"))]
+use crate::markers::system_store;
+#[cfg(feature = "markers")]
+use crate::markers::{MarkerDialogs, coinbase_stand_in};
 use crate::{ConsentDesk, Settings, SystemDialogs};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -15,7 +21,7 @@ use youknow_wallet_host::{
     ProfileKey, Registration, Reply,
 };
 use youknow_wallet_import::{ApiKeySecret, native::StoredCredentials, store::SecretItems};
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "markers")))]
 use youknow_wallet_import::{
     Secret,
     store::{ItemName, StoreError},
@@ -60,6 +66,16 @@ impl Installed {
 }
 
 impl Parts {
+    /// As every build for users has them: no key comes in, and the Coinbase CLI does not start.
+    #[cfg(not(feature = "markers"))]
+    pub(crate) fn held(self) -> Self {
+        Self {
+            credentials: Box::new(Held(self.credentials)),
+            cdp: Box::new(Held(self.cdp)),
+            ..self
+        }
+    }
+
     /// For the tests of the window. Every part refuses.
     pub fn absent() -> Self {
         Self {
@@ -79,14 +95,20 @@ impl Parts {
         consent: &ConsentDesk,
     ) -> Self {
         // One object for both: a second store beside it could write at the same time.
+        let dialogs = SystemDialogs(app.clone());
+        #[cfg(feature = "markers")]
+        let dialogs = MarkerDialogs(dialogs);
         let credentials = StoredCredentials::new(
             settings.installation_id.clone(),
             system_store(),
-            Box::new(SystemDialogs(app.clone())),
+            Box::new(dialogs),
         );
         let desk = consent.clone();
+        let cli = Cli::new(installed.node.clone(), installed.cli.clone());
+        #[cfg(feature = "markers")]
+        let cli = coinbase_stand_in(cli);
         let cdp = Coinbase::new(
-            Cli::new(installed.node.clone(), installed.cli.clone()),
+            cli,
             Box::new(LentKeys(credentials.clone())),
             Box::new(Decisions(move |request: &Value| desk.permit(request))),
         );
@@ -123,7 +145,7 @@ fn system_store() -> youknow_wallet_store_windows::WindowsStore {
     youknow_wallet_store_windows::WindowsStore::new()
 }
 /// Only an app that is signed by a team has a keychain of its own. The build of a release names the team.
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "markers")))]
 fn system_store() -> MacStore {
     use youknow_wallet_store_macos::keychain::{AccessGroup, Keychain};
     MacStore(
@@ -132,15 +154,15 @@ fn system_store() -> MacStore {
             .map(Keychain::data_protection),
     )
 }
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "markers")))]
 struct MacStore(Option<youknow_wallet_store_macos::keychain::Keychain>);
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "markers")))]
 impl MacStore {
     fn keychain(&self) -> Result<&youknow_wallet_store_macos::keychain::Keychain, StoreError> {
         self.0.as_ref().ok_or(StoreError::Unavailable)
     }
 }
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "markers")))]
 impl SecretItems for MacStore {
     fn probe(&self) -> Result<(), StoreError> {
         self.keychain()?.probe()

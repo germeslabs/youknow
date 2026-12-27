@@ -7,6 +7,8 @@ mod clients;
 mod consent;
 mod dialogs;
 mod held;
+#[cfg(feature = "markers")]
+mod markers;
 mod parts;
 mod screen;
 mod settings;
@@ -34,6 +36,10 @@ use youknow_wallet_ipc::{BindError, Endpoint, ErrorCode, RequestId};
 
 const WINDOW: &str = "main";
 const VIEW_EVENT: &str = "view";
+#[cfg(not(feature = "markers"))]
+const TITLE: &str = "YouKnow Wallet";
+#[cfg(feature = "markers")]
+const TITLE: &str = markers::NOTICE;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartError {
@@ -54,16 +60,18 @@ pub struct Desk {
 }
 impl Desk {
     pub fn new(settings: Settings, window: Box<dyn Window>, parts: Parts) -> Self {
+        // Also no real key comes in: any program of the same user could read it and sign without this app.
+        #[cfg(not(feature = "markers"))]
+        let parts = parts.held();
         let screen = Arc::new(Screen::new(window));
         let native = Native {
             window: Box::new(Arc::clone(&screen)),
             // Until W02 has shown that only this app can sign, nothing is bought. The checks of W06, W07 and W08 come here.
             platform: Box::new(Unproven),
-            // Also no real key comes in: any program of the same user could read it and sign without this app.
-            credentials: Box::new(Held(parts.credentials)),
+            credentials: parts.credentials,
             registration: parts.registration,
             approvals: parts.approvals,
-            cdp: Box::new(Held(parts.cdp)),
+            cdp: parts.cdp,
         };
         let service = Arc::new(Service::new(settings.installation_id.clone(), native));
         Self {
@@ -170,6 +178,8 @@ impl<R: Runtime> Window for TauriWindow<R> {
 }
 
 pub fn run() -> Result<(), StartError> {
+    #[cfg(feature = "markers")]
+    markers::announce()?;
     let home = std::env::home_dir().ok_or(StartError::NoHome)?;
     let settings = Settings::load(&home)?;
     let endpoint = Endpoint::new(&home, &settings.installation_id);
@@ -267,7 +277,7 @@ fn launch(resources: &Path, home: std::path::PathBuf) -> Launch {
 
 fn open_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
     WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::default())
-        .title("YouKnow Wallet")
+        .title(TITLE)
         .inner_size(460.0, 680.0)
         .min_inner_size(380.0, 520.0)
         // Nothing of the page is kept on the disk.

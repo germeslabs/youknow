@@ -1,0 +1,67 @@
+name: Made-up keys in the wallet
+# Gives made-up keys to a build for tests and looks for them in everything the running app shows, writes and sends. See
+# docs/specs/wallet/w19-acceptance.md. There is no real key, no account and no installer.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-1kr9t2]
+    paths: &paths
+      - .github/workflows/wallet-markers.yml
+      - wallet/desktop/crates/**
+      - wallet/desktop/src-tauri/**
+      - wallet/src/wallet/**
+      - wallet/tests/markers/**
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: wallet-markers-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  markers:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The machines with macOS are few, so a pull request waits only for Linux, where the test sees the most.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "macos-15", "windows-2025"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CLIENTS: ${{ github.workspace }}/clients
+      EVIDENCE: ${{ github.workspace }}/evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install a desktop and a tracer on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb dbus dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 openbox wmctrl imagemagick gnome-keyring libglib2.0-bin strace
+          # Where a person who logged in has the bus of their session.
+          [ -d "/run/user/$UID" ] || sudo install -d -o "$USER" -m 700 "/run/user/$UID"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          file=wallet/tests/acceptance/candidate.json
+          npm install --prefix "$CLIENTS" "@openai/codex@$(jq -r .codex "$file")" "@anthropic-ai/claude-code@$(jq -r .claudeCode "$file")"
+      - run: pnpm --filter @youknow/wallet desktop:markers
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session --' || '' }} pnpm --filter @youknow/wallet test:markers
+      # Says what was searched and what was found, never a key.
+      - run: cat evidence/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: markers-${{ matrix.os }}
+          path: evidence/
+          if-no-files-found: ignore
+          retention-days: 14

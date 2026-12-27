@@ -17,6 +17,8 @@
     "desktop": "tauri dev",
     "desktop:build": "tauri build --no-bundle",
     "desktop:package": "node desktop/packaging/package.ts",
+    "desktop:markers": "pnpm build && node tests/markers/build.ts",
+    "test:markers": "vitest run --config vitest.markers.config.ts",
     "test:package": "vitest run --config vitest.package.config.ts",
     "test:native": "vitest run --config vitest.native.config.ts",
     "test:window": "vitest run --config vitest.window.config.ts",

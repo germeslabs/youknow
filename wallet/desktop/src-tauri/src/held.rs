@@ -122,4 +122,31 @@ mod tests {
         }
         assert!(real.0.lock().unwrap().is_empty());
     }
+
+    /// The parts of `Parts::absent` refuse with another code.
+    #[test]
+    #[cfg(not(feature = "markers"))]
+    fn the_app_for_users_holds_both_parts() {
+        struct NoWindow;
+        impl crate::Window for NoWindow {
+            fn show(&self) {}
+            fn update(&self, _: Option<&crate::View>) {}
+        }
+        let home = tempfile::tempdir().unwrap();
+        let settings = crate::Settings::load(home.path()).unwrap();
+        let desk = crate::Desk::new(settings, Box::new(NoWindow), crate::Parts::absent());
+        let native = desk.service.native();
+        let read = json!({ "purpose": "read_account", "profile": key() });
+        tauri::async_runtime::block_on(async {
+            let refused = ErrorCode::IsolationUnverified;
+            assert_eq!(
+                native.credentials.import(&key().profile_id).await,
+                Err(refused)
+            );
+            assert_eq!(
+                native.cdp.open(from_value(read).unwrap()).await,
+                Err(refused)
+            );
+        });
+    }
 }

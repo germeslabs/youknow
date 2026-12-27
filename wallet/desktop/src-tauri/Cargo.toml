@@ -16,6 +16,9 @@ path = "src/main.rs"
 [features]
 # Shows a state of `desktop/fixtures/views.json` instead of the real one. Never in a build for users.
 simulation = []
+# Takes made-up keys, to look for them where no key may be: `wallet/tests/markers/`. A build for users keeps the import
+# closed. `desktop/packaging/package.ts` never sets it and refuses an app that has it.
+markers = ["youknow-wallet-store-macos/testing"]
 
 [lints]
 workspace = true

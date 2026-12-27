@@ -14,6 +14,7 @@ import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { wordsOfTestBuild } from "./test-builds.ts";
 import nodeRelease from "./node.json" with { type: "json" };
 
 /**
@@ -164,6 +165,7 @@ const settings = join(desktop, "packaging/tauri.package.json");
 const version = JSON.stringify({ version: values.version });
 const configs = ["--config", settings, "--config", version];
 const tauri = "@tauri-apps/cli/tauri.js";
+/** Without a feature: those are for tests, and one of them takes keys. */
 const compile = (...options: string[]) =>
   tool(tauri, ["build", ...options, ...configs, "--", "--locked"], cargo(rustFlags));
 if (process.platform === "darwin") {
@@ -186,6 +188,9 @@ function bundleOnMac(attempts = 3): void {
     bundleOnMac(attempts - 1);
   }
 }
+
+const found = wordsOfTestBuild(join(build, "release", `youknow-wallet${suffix}`));
+if (found.length > 0) throw new Error(`This is a build for tests: ${found.join(", ")}`);
 
 const installers = target.output.flatMap((kind) => {
   const folder = join(build, "release/bundle", kind);
