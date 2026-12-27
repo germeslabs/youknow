@@ -67,6 +67,9 @@ and the API description inside `@coinbase/cdp-cli` 2.0.182:
 5. Every rule that accepts a message has exactly the pattern that `openingPattern` makes for a market of this repository.
    A pattern such as `^youknow open` is too wide.
 
+`pinMarkets` takes the markets from `shared/src/deployments.json`. It returns nothing when the current market is not on Base
+Sepolia, the only chain of the first release, so there is nothing to check a policy against.
+
 **What the scope says.** Payments need an accept for the current market. Openings need one for any market of the list in
 `shared/src/deployments.json`, so they go on after a market is retired. A reject that could touch a payment removes that
 market, and any reject of messages stops the openings, also when Coinbase itself would let an accept of the project win.

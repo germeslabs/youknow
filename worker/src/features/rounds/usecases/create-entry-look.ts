@@ -18,10 +18,12 @@ export type EntryLook = {
    */
   look: (block: Block, onRead?: (deployment: Deployment) => void) => Promise<ClosedEntry[]>;
   /**
-   * This entry needs nothing more. Say so after every look: when it has been true for 5 minutes, the entry is not read
-   * again until a restart. A chain reorganization can undo a new payout.
+   * The entries of the last look that need nothing more. An entry left out needs work again. When an entry has been in
+   * every list for 5 minutes, it is not read again until a restart. A chain reorganization can undo a new payout.
+   * Do not call it when the entries were not checked, for example because a payment was sent first. Such a look says
+   * nothing about them, so it does not start the 5 minutes again.
    */
-  finish: (item: ClosedEntry) => void;
+  finish: (items: readonly ClosedEntry[]) => void;
   /** Whoever chooses last says whether there was something to send. */
   setIdle: (isIdle: boolean) => void;
 };
@@ -38,11 +40,13 @@ export function createEntryLook(deps: {
   const { reader, deployments, onError, now } = deps;
   /** What does not change any more, not even in a chain reorganization. */
   const closed = new Map<Deployment, { rounds: Map<bigint, Round>; finished: Set<bigint> }>();
-  /** What `finish` was called for since the last look. */
-  const finishing = new Set<Entry>();
+  /** The list of `finish` since the last look. Undefined when nobody has checked the entries. */
+  let finishing: ReadonlySet<Entry> | undefined;
   const isFinal = createFinality<string>();
   let last: { found: ClosedEntry[]; block: Block; at: number } | undefined;
   let isIdle = false;
+  /** The last call of `look` gave nothing because of the pause, so its caller has checked nothing. */
+  let isPaused = false;
 
   const knownOf = (deployment: Deployment) => {
     const known = closed.get(deployment) ?? { rounds: new Map(), finished: new Set() };
@@ -82,9 +86,10 @@ export function createEntryLook(deps: {
   return {
     look: async (block, onRead) => {
       if (last?.block === block) return last.found;
-      if (last && isIdle && now() - last.at < PAUSE_MS) return [];
+      isPaused = last !== undefined && isIdle && now() - last.at < PAUSE_MS;
+      if (isPaused) return [];
 
-      if (last) {
+      if (last && finishing) {
         const lastTime = secondsOf(last.block);
         for (const { deployment, entry } of last.found) {
           if (isFinal(entryKey(deployment, entry), finishing.has(entry), lastTime)) {
@@ -92,7 +97,7 @@ export function createEntryLook(deps: {
           }
         }
       }
-      finishing.clear();
+      finishing = undefined;
 
       // Discovery can add markets while these requests are pending. Only count the ones we actually asked.
       const markets = [...deployments];
@@ -117,7 +122,10 @@ export function createEntryLook(deps: {
       last = { found, block, at: now() };
       return found;
     },
-    finish: ({ entry }) => void finishing.add(entry),
+    finish: (items) => {
+      if (isPaused) return;
+      finishing = new Set(items.map(({ entry }) => entry));
+    },
     setIdle: (value) => {
       isIdle = value;
     },

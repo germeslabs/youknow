@@ -141,7 +141,7 @@ const rows = () =>
     .map((row) => [row.action_key, row.nonce, row.state].join(" "));
 
 /** Steps for `ms` of the injected clock. */
-async function run(step: () => Promise<void>, ms: number) {
+async function run(step: () => Promise<unknown>, ms: number) {
   const end = time + ms;
   while (time < end) {
     await step();
@@ -155,6 +155,13 @@ it("sends one transaction per step, each with the next nonce", async () => {
   await step();
 
   expect(rows()).toEqual(["a 0 succeeded", "a 1 succeeded"]);
+});
+
+it("asks for the next step at once only after a transaction has succeeded", async () => {
+  const step = createStep();
+  expect(await step()).toBe("again");
+  node.mines = false;
+  expect(await step()).toBeUndefined();
 });
 
 it("saves the bytes before it broadcasts them", async () => {
@@ -600,8 +607,8 @@ it("closes a reverted transaction and tries the action again later", async () =>
     node.mine(bytes, false),
   );
   const step = createStep();
-  await step();
-  await step();
+  expect(await step()).toBeUndefined();
+  expect(await step()).toBeUndefined();
   expect(rows()).toEqual(["a 0 reverted"]);
 
   node.mines = true;

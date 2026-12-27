@@ -43,7 +43,7 @@ export function Deals() {
 	const ours = useOurs();
 	const main = mainRound(market, now);
 	const next = nextRound(market, now);
-	const [title, text] = useHeadline(main, next);
+	const [title, text] = useHeadline(main, market.isBehind ? undefined : next);
 	const series = usePrices<PriceSeries>(
 		main,
 		main !== undefined && roundClock(main, now).phase === "running",
@@ -61,7 +61,9 @@ export function Deals() {
 					)}
 				>
 					<RoundPrices round={main} series={series} />
-					{next?.entries.length ? <OnSale key={next.key} round={next} /> : null}
+					{next?.entries.length && !market.isBehind ? (
+						<OnSale key={next.key} round={next} />
+					) : null}
 					<ForecastSpread />
 					<RoundMoney />
 					{market.closed.length ? <FinishedDeals /> : null}

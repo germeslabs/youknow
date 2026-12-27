@@ -16,7 +16,7 @@ the forecast here first, otherwise nobody can buy the entry through us and the w
 
 | Fact | Source |
 | --- | --- |
-| Everything shown about rounds and entries: status, prices, copies sold, transaction hashes | `events` in the database, up to about 10 seconds late |
+| Everything shown about rounds and entries: status, prices, copies sold, transaction hashes | `events` in the database, up to about 5 seconds late |
 | Every check before money is taken or a forecast is given, amounts to claim | Contract reads |
 | Current time | Time of the latest block, never the server clock |
 | Probabilities shown to everyone | `ForecastRevealed` only, never `envelopes` |

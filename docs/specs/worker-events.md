@@ -7,7 +7,7 @@ where the site, the API and the MCP server read lists and history. The worker it
 buyers to refund, which the contract does not return. Everything else about the worker is in [worker.md](worker.md), the
 events themselves are in [contract.md](contract.md#7-events).
 
-Decided by Alex on 26 December: the reader runs every 10 seconds, uses the public node, and only reports
+Decided by Alex on 26 December: the reader uses the public node, and only reports
 delays. Showing them in `/api/health` and in Telegram is step 5 of [worker.md](worker.md#13-first-version-and-later).
 
 Out of scope: queries of the site, transactions, prices, the table `worker_problems`, and the court market.
@@ -71,12 +71,12 @@ at any moment is safe, and so is deleting all rows of `events` and `cursors` in 
 
 | Value | Now | Where to change it |
 | --- | --- | --- |
-| Pause between steps | 10 seconds | `intervalMs` of the loop `events` in `worker/src/composition/loops.ts` |
+| Pause between steps | 3 seconds | `intervalMs` of the loop `events` in `worker/src/composition/loops.ts` |
 | Reading the end again | Every minute, 1,500 blocks | Constants of the event reader |
 
-**Revisit the 10 seconds** after the first trial round. An event reaches the database about 10 seconds after its block
-at worst, plus the time of the requests. If that feels slow on the site or in the live demo, set 3 seconds. Nothing else
-has to change: the load grows from about 20 to about 50 requests a minute for one deployment.
+The first rounds ran with 10 seconds, and new forecasts and purchases appeared too slowly on the site. With 3 seconds an
+event reaches the database about 3 seconds after its block at worst, plus the time of the requests. That is about 50
+requests a minute for one deployment instead of 20.
 
 The pause does not delay settlement, reveals or payment states: they come from contract reads and receipts. Refunds wait
 for it only when a purchase is not stored yet.
@@ -88,7 +88,7 @@ rejected, and 400 requests, 8 at a time, took 7 seconds without an error. A day 
 
 1. Every request has a timeout of 10 seconds and is not repeated within a step.
 2. After an error or a limit the cursor stays, and the error is logged.
-3. When some deployments fail and others do not, the step is completed: the pause stays 10 seconds and the heartbeat is
+3. When some deployments fail and others do not, the step is completed: the pause stays 3 seconds and the heartbeat is
    written. The failing one is tried in every step, and `events_behind` reports it after a minute.
 4. When all deployments fail, the step fails: the loop waits longer each time, up to 30 seconds, and writes no heartbeat.
 5. The latest block can be lower than the cursor, because different nodes stand behind one address. Such a node may also

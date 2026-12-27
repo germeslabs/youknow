@@ -65,8 +65,8 @@ export function createRevealWatch(deps: {
       const isSold = isOpen && entry.sold > 0n;
       const isRisky = isSold && isAtRisk(round, time);
       report(subjectOf(item), deployment.market, isRisky, isSold && !hasForecast(item));
-      if (!isOpen) entries.finish(item);
     }
+    entries.finish(found.filter((item) => !canReveal(item, time)));
   };
 
   function report(subject: string, market: string, isRisky: boolean, isMissing: boolean): void {

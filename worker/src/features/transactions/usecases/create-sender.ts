@@ -56,7 +56,7 @@ export function createSender(deps: {
    */
   onReverted?: (transaction: { actionKey: string; nonce: number }) => void;
   timing?: Partial<typeof defaultTiming>;
-}): () => Promise<void> {
+}): () => Promise<void | "again"> {
   const { chain, store, problems, chooseAction, maxFeePerGas, now, sleep, onEvent, onReverted } =
     deps;
   const timing = { ...defaultTiming, ...deps.timing };
@@ -83,8 +83,10 @@ export function createSender(deps: {
   /** Rejects when the step is out of time. */
   let timeout: Promise<never>;
   let stepEndsAt = 0;
+  /** A transaction has succeeded in this step. There may be more to send, so the next step should not wait. */
+  let hasSucceeded = false;
 
-  return async function step(): Promise<void> {
+  return async function step(): Promise<void | "again"> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error("the step took too long")), timing.stepMs);
@@ -94,8 +96,10 @@ export function createSender(deps: {
     stepEndsAt = now() + timing.stepMs;
     previousWaits = waits;
     waits = {};
+    hasSucceeded = false;
     try {
       await moveOn();
+      return hasSucceeded ? "again" : undefined;
     } finally {
       clearTimeout(timer);
     }
@@ -366,8 +370,10 @@ export function createSender(deps: {
       const outcome = receipt.succeeded ? "succeeded" : "reverted";
       const { blockNumber, logs } = receipt;
       if (!close({ nonce, actionKey, outcome, hash, blockNumber, logs })) return true;
-      if (receipt.succeeded) succeed(actionKey);
-      else {
+      if (receipt.succeeded) {
+        succeed(actionKey);
+        hasSucceeded = true;
+      } else {
         fail(actionKey, known?.urgent ?? true);
         onReverted?.({ actionKey, nonce });
       }

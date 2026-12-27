@@ -196,6 +196,7 @@ const unknownRules: [string, Json][] = [
   ["an unknown operation", { action: "reject", operation: "signEvmEverything", criteria: [] }],
   ["an unknown action", { ...openingRule, action: "log" }],
   ["an unknown field of a rule", { ...openingRule, dryRun: true }],
+  ["an unknown field of a payment rule", { ...paymentRule, dryRun: true }],
   ["an unknown field of a forbidden rule", { ...rejectRules[0], dryRun: true }],
   ["an unknown criterion", { ...typedDataWith({ type: "evmTypedDataAge" }), action: "reject" }],
   ["a rule without criteria", typedDataWith()],
@@ -224,6 +225,15 @@ const definition = (...fields: [string, string][]) => ({
   primaryType: "TransferWithAuthorization",
   types: { TransferWithAuthorization: fields.map(([name, type]) => ({ name, type })) },
 });
+// As `JSON.parse` makes it: a key of its own, not a change of the prototype.
+const hidden: unknown = JSON.parse(
+  JSON.stringify(field.types).replace('"types":{', '"types":{"__proto__":[],'),
+);
+addRules(
+  "a type with the name of the prototype",
+  [typedDataRule("accept", { types: hidden }), openingRule, ...rejectRules],
+  unverified("unknown_format"),
+);
 const good = [payee(market), limit("5000000")];
 const other = (condition: Json) => typedDataRule("accept", { conditions: [...good, condition] });
 const wideRules: [string, Json][] = [

@@ -38,7 +38,8 @@ else
       shared/scripts/*|shared/src/abi/*|shared/src/deployments.json) contracts=true chain=true worker=true ;;
       shared/*|worker/*) chain=true worker=true ;;
       .nvmrc) contracts=true chain=true site=true worker=true ;;
-      app/*) chain=true ;;
+      # The site image is started and asked for its pages.
+      app/*) chain=true site=true ;;
       package.json|pnpm-*) chain=true site=true worker=true ;;
     esac
     # A workspace manifest can also affect the site image.

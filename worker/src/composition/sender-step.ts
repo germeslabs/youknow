@@ -32,7 +32,7 @@ export function createSenderStep(deps: {
   /** Changes of other tables that belong to the same database transaction as the rows of the queue. */
   hooks?: TransactionHooks;
   onReverted?: Parameters<typeof createSender>[0]["onReverted"];
-}): (context: StepContext) => Promise<void> {
+}): (context: StepContext) => Promise<void | "again"> {
   const { db, client, logger, problems, sending, account, chooseAction, hooks, onReverted } = deps;
   const { chainId, abi } = sending.market;
   let holdsLease = () => false;

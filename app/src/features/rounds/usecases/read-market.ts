@@ -9,13 +9,14 @@ import {
 } from "../domain/market";
 import {
 	type EntryRecord,
+	type Position,
 	type Round,
 	type RoundRecord,
 	toEntry,
 	toRound,
 } from "../domain/round";
 import type { HistoryStore } from "../ports/history-store";
-import type { RoundStore } from "../ports/round-store";
+import type { Page, RoundStore } from "../ports/round-store";
 import {
 	completeUpTo,
 	isServed,
@@ -30,11 +31,15 @@ export type ReadMarketDeps = Pick<ReadRoundsDeps, "markets" | "hasEnvelope"> & {
 
 /** More than a day of rounds. The pages say when older ones are left out. */
 export const MAX_ROUNDS = 200;
-/** Of one round. Far above what a round has today: it only bounds the work of one request. */
-const MAX_ENTRIES = 500;
-const MAX_TRADES = 5000;
-/** The worker reads new events every 10 seconds. */
+/** Entries and trades of one round are read in parts of this size, until there are no more. */
+const PART = 1000;
+/** The worker reads new events every 3 seconds. */
 const LIFETIME_MS = 5_000;
+/**
+ * So long after its end a finished round is not counted again. The worker reads the last 5 minutes of the chain again
+ * and can replace events there, so a round must be much older than that.
+ */
+const FINISHED_AFTER_S = 3600;
 
 type Snapshot = Omit<MarketSnapshot, "now">;
 
@@ -48,11 +53,12 @@ export function createMarketReader(
 	clock: IClock,
 ): (endsAfter?: number) => Promise<MarketSnapshot> {
 	let known: { until: number; snapshot: Promise<Snapshot> } | undefined;
+	const finished: Finished = new Map();
 	return async (endsAfter = 0) => {
 		const time = clock.now().getTime();
 		const now = Math.floor(time / 1000);
 		if (!known || time >= known.until) {
-			const snapshot = readMarket(deps, now);
+			const snapshot = readMarket(deps, now, finished);
 			const asked = { until: time + LIFETIME_MS, snapshot };
 			known = asked;
 			snapshot.catch(() => {
@@ -68,15 +74,47 @@ export function createMarketReader(
 	};
 }
 
+/** Rounds that do not change any more, by market, id, the number of their events and how they ended. */
+type Finished = Map<string, MarketRound>;
+
+/** Every forecast has its score, so every refund is known too. */
+const isFinished = (
+	{ isVoided, isSettled, end, entries }: MarketRound,
+	now: number,
+) =>
+	end + FINISHED_AFTER_S < now &&
+	(isVoided || (isSettled && entries.every(({ score }) => score !== null)));
+
 async function readMarket(
 	deps: ReadMarketDeps,
 	now: number,
+	finished: Finished,
 ): Promise<Snapshot> {
 	const { markets, store } = deps;
 	const asOf = await completeUpTo(store, markets);
 	const { records, isCut } = await listNewest(deps);
 	const rounds: MarketRound[] = [];
-	for (const record of records) rounds.push(await describe(deps, record, now));
+	const stillFinished: Finished = new Map();
+	for (const record of records) {
+		const { chainId, market, roundId, entryCount, purchaseCount } = record;
+		const { isVoided, settledTx } = record;
+		// Read again after an event that was found late, and after a chain reorganization that changed the end of the round.
+		const key = [
+			chainId,
+			market,
+			roundId,
+			entryCount,
+			purchaseCount,
+			isVoided,
+			settledTx,
+		].join("/");
+		const round = finished.get(key) ?? (await describe(deps, record, now));
+		if (isFinished(round, now)) stillFinished.set(key, round);
+		rounds.push(round);
+	}
+	// Only what this answer has: older rounds leave the page and the memory together.
+	finished.clear();
+	for (const [key, round] of stillFinished) finished.set(key, round);
 	const accounts = rounds.flatMap(({ entries }) =>
 		entries.flatMap(({ seller, purchases }) => [
 			seller,
@@ -104,6 +142,19 @@ async function listNewest({ markets, store }: ReadMarketDeps) {
 	}
 }
 
+/** A part of a list would look like the whole one, and all sums over it would be wrong. */
+async function readAll<Item extends { position: Position }>(
+	read: (page: Page) => Promise<Item[]>,
+): Promise<Item[]> {
+	const items: Item[] = [];
+	for (let after: Position | undefined; ; ) {
+		const part = await read({ after, limit: PART });
+		items.push(...part);
+		if (part.length < PART) return items;
+		after = part.at(-1)?.position;
+	}
+}
+
 async function describe(
 	{ store, history, hasEnvelope }: ReadMarketDeps,
 	record: RoundRecord,
@@ -114,16 +165,13 @@ async function describe(
 	// Of this market only: another one can be behind it. Before the entries, so that a late write costs nobody a penalty.
 	const marketAsOf = await completeUpTo(store, [record]);
 	// Before the entries: the entry of a stored purchase is then stored too.
-	const stored = await history.readTrades(
-		{ chainId, market, roundId: BigInt(roundId) },
-		{ after: undefined, limit: MAX_TRADES },
-	);
-	const entries = await store.listEntries(record, {
-		after: undefined,
-		limit: MAX_ENTRIES,
+	const stored = await readAll(async (page) => {
+		const id = { chainId, market, roundId: BigInt(roundId) };
+		return (await history.readTrades(id, page))?.trades ?? [];
 	});
+	const entries = await readAll((page) => store.listEntries(record, page));
 	const trades = new Map<string, TradeRecord[]>();
-	for (const trade of stored?.trades ?? []) {
+	for (const trade of stored) {
 		const known = trades.get(trade.entryId);
 		if (known) known.push(trade);
 		else trades.set(trade.entryId, [trade]);

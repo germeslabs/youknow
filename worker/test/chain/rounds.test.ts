@@ -217,7 +217,7 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
   await client.setNextBlockTimestamp({ timestamp: start + 480n });
   await send(market, "settleRound", [1n, [], []]);
   await step("events");
-  // One step reveals, one refunds the buyer and one pays the seller. A look that found nothing delays the first.
+  // One step reveals, one refunds the buyer and pays the seller. A look that found nothing delays the first.
   await expect
     .poll(
       async () => {
@@ -231,6 +231,8 @@ it("reveals the forecasts of a settled round and pays both sides from the relaye
   const read = (contract: LocalChain["market"], functionName: string, args: unknown[]) =>
     client.readContract({ ...contract, functionName, args });
   expect(await read(market, "purchaseOf", [1n, buyer.address])).toBe(2);
+  // The reveal, and the refund together with the payout.
+  expect(await client.getTransactionCount({ address: relayer.address })).toBe(2);
   // 65% was right: the seller gets 55.9% of the price, the buyer the rest, and nothing is left in the market.
   expect(await read(usdc, "balanceOf", [organizer.address])).toBe(10n ** 7n + 559_000n);
   expect(await read(usdc, "balanceOf", [buyer.address])).toBe(10n ** 7n - 559_000n);
