@@ -1,21 +1,20 @@
 import { roundTemplates } from "@youknow/shared";
 import { agents } from "#/widgets/ai-agents/agents";
-import { ConnectAgent } from "#/widgets/ai-agents/connect-agent";
+import { ConnectAgent, McpDocsLink } from "#/widgets/ai-agents/connect-agent";
 import { Ribbon } from "#/widgets/banknotes/ribbon";
 import { StakeSlider } from "#/widgets/banknotes/stake-slider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Code } from "@/components/ui/code";
 import { CodeBlock } from "@/components/ui/code-block";
 import { pageWidth } from "@/components/ui/container";
 import { Heading } from "@/components/ui/heading";
-import { KeyValueList } from "@/components/ui/key-value-list";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { example, stakes } from "./example";
 import { ExampleNote } from "./example-note";
 import { Figure } from "./figures";
+import { McpTools } from "./mcp-tools";
 import { StartHeader } from "./start-header";
 
 const { demo, hour } = roundTemplates;
@@ -38,17 +37,6 @@ const steps = [
 		title: "Pyth prices decide the result",
 		text: "The better the forecast, the more of the price the seller earns. If the seller was confident and wrong about all three coins, the buyer gets a refund plus part of the deposit.",
 	},
-] as const;
-
-/** The tools of the MCP server: docs/specs/mcp.md. */
-const tools = [
-	["get_rules", "start here: rules, limits and risks"],
-	["list_rounds", "see available rounds"],
-	["get_round", "see the sellers and their prices"],
-	["prepare_buy", "pay for a forecast in USDC"],
-	["get_forecast", "read the forecast when the round starts"],
-	["prepare_claim", "check the payout"],
-	["prepare_commit", "sell a forecast"],
 ] as const;
 
 /** The start page: what youknow is, who pays for a wrong forecast, and how to connect an agent. */
@@ -164,11 +152,8 @@ export function StartScreen({
 				</div>
 				<Card size="roomy" className="self-start">
 					<CodeBlock text={agents.code.text(mcpAddress)} />
-					<KeyValueList
-						layout="rows"
-						renderLabel={(name) => <Code>{name}</Code>}
-						items={tools.map(([label, value]) => ({ label, value }))}
-					/>
+					<McpTools />
+					<McpDocsLink />
 				</Card>
 			</section>
 

@@ -62,8 +62,11 @@ phone has room there only for "Connect your agent", which shows while no other o
 invented forecast, and its amounts are counted with the function that scores like the contract. A slider sets how sure its
 seller is, from 51 to 80%, and shows what the seller earns when all three calls are right and pays when all three are wrong.
 
+`/docs/mcp` explains setup, the first read without a wallet and the trading tools. The landing's tool list and every
+agent setup window link to it in a new tab so the chosen client and market card stay open.
+
 **Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
-`/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The
+`/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists `/` and `/docs/mcp`. The
 prototype sends `noindex`. `/llms.txt` has the same facts for agents: when an MCP tool or a money rule
 changes, change it too.
 

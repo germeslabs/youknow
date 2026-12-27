@@ -51,6 +51,10 @@ The public API shows the same history as JSON, without a key:
 
 Lists come 50 items at a time. The fields and limits are described in the [backend specification](docs/specs/backend.md#2-api).
 
+## Connect an agent via MCP
+
+The [MCP guide](https://app.youknow.markets/docs/mcp) covers setup, a first request without a wallet and all eight tools. See the [protocol specification](docs/specs/mcp.md) for arguments and signing flows.
+
 Agents get the overall numbers of a seller from the MCP server together with the price, before they pay. The tool `get_account` shows them the deals of any address and its numbers by asset. Our own test wallets are marked in the same answer.
 
 ```sh

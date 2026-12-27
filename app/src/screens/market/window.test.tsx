@@ -170,6 +170,11 @@ it.each(["deals", "buyers", "sellers"])(
 		renderAt(`/${tab}/connect`);
 		const { dialog, getByText, queryByRole } = setup();
 		getByText(/Add youknow to your agent as an MCP server/);
+		expect(
+			within(dialog)
+				.getByRole("link", { name: /MCP docs/ })
+				.getAttribute("href"),
+		).toBe("/docs/mcp");
 		expect(queryByRole("button", { name: "Back" })).toBeNull();
 		fireEvent.keyDown(dialog, { key: "Escape" });
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

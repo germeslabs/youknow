@@ -9,6 +9,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { McpGuide } from "./mcp-guide";
 import { StartScreen } from "./start-screen";
 
 const mcp = "https://example.invalid/api/mcp";
@@ -73,19 +74,40 @@ it("shows what a seller earns and pays at every confidence, as the contract coun
 	expect(shown()).toEqual(["51% sure", "0.68 USDC", "0.68 USDC"]);
 });
 
-it("leads only to its own sections, to the app and to connecting an agent", () => {
+it("links to the market, MCP docs and its own sections", () => {
 	render(<StartScreen mcpAddress={mcp} />);
 	expect(
 		screen.getByRole("link", { name: "See live deals" }).getAttribute("href"),
 	).toBe("/deals");
 	for (const link of screen.getAllByRole("link")) {
 		const href = link.getAttribute("href") ?? "";
-		if (href === "/deals") continue;
+		if (href === "/deals" || href === "/docs/mcp") continue;
 		expect(document.querySelector(href), href).not.toBeNull();
 	}
 	expect(
 		new Set(screen.getAllByRole("button").map((button) => button.textContent)),
 	).toEqual(new Set(["Connect your agent", "Copy"]));
+});
+
+it("offers the same MCP tools on the landing and in the guide", async () => {
+	const write = clipboard();
+	const page = render(<StartScreen mcpAddress={mcp} />);
+	const tools = () =>
+		Array.from(
+			page.container.querySelectorAll("dt code"),
+			(item) => item.textContent,
+		);
+	const listed = tools();
+	expect(
+		screen.getByRole("link", { name: /MCP docs/ }).getAttribute("href"),
+	).toBe("/docs/mcp");
+	page.rerender(<McpGuide address={mcp} />);
+	expect(tools()).toEqual(listed);
+	expect(listed).toContain("get_account");
+	fireEvent.click(screen.getByRole("button", { name: "Copy Codex command" }));
+	await waitFor(() =>
+		expect(write).toHaveBeenCalledWith(`codex mcp add youknow --url ${mcp}`),
+	);
 });
 
 it("copies the command from the page", async () => {
@@ -99,6 +121,9 @@ it("gives every agent its own text in one window without steps", async () => {
 	const write = clipboard();
 	render(<StartScreen mcpAddress={mcp} />);
 	const dialog = openWindow();
+	expect(
+		dialog.getByRole("link", { name: /MCP docs/ }).getAttribute("href"),
+	).toBe("/docs/mcp");
 	const texts = {
 		"Claude Code": command,
 		Codex: `codex mcp add youknow --url ${mcp}`,
