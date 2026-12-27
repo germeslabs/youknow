@@ -139,7 +139,7 @@ export async function readAccount(
 	};
 }
 
-/** The worker reads new events every 10 seconds, so counting everything again sooner shows nothing new. */
+/** Counting takes longer the more was traded, and nobody needs these numbers to the second. */
 const STATS_LIFETIME_MS = 10_000;
 
 /** Counts over all events, so the answer is kept for a while: it takes longer the more was traded. */

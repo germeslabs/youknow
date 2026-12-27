@@ -141,7 +141,7 @@ const rows = () =>
     .map((row) => [row.action_key, row.nonce, row.state].join(" "));
 
 /** Steps for `ms` of the injected clock. */
-async function run(step: () => Promise<void>, ms: number) {
+async function run(step: () => Promise<unknown>, ms: number) {
   const end = time + ms;
   while (time < end) {
     await step();

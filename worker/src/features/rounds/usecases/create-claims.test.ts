@@ -1,9 +1,11 @@
 import type { Deployment } from "@youknow/shared";
 import { openDatabase } from "@youknow/shared/db";
+import { decodeFunctionData, multicall3Abi } from "viem";
 import { beforeEach, expect, it } from "vitest";
-import type { Entry, Round } from "#/platform/chain/read-rounds";
+import { type Entry, MULTICALL, type Round } from "#/platform/chain/read-rounds";
 import { createLogger } from "#/platform/logging/logger";
 import { createProblems, type ProblemBook } from "#/platform/problems/create-problems";
+import { payOut, refund, type RoundAction } from "../domain/action";
 import type { ClaimAnswer, ClaimQuestion, RefundState } from "../ports/claims";
 import { createClaims } from "./create-claims";
 import type { ClosedEntry } from "./create-entry-look";
@@ -119,8 +121,85 @@ function claims(book?: ProblemBook) {
 const payoutKey = (id = 1) => `payout:${deployment.market}:${id}`;
 const refundKey = (buyer: Hex, id = 1) => `refund:${deployment.market}:${id}:${buyer}`;
 
-it("sends every refund and then the payout, and finishes the entry", async () => {
+/** The calls that a transaction with several claims makes. Every one of them must succeed. */
+function callsOf(action: RoundAction | undefined) {
+  if (action?.call.to !== MULTICALL) return undefined;
+  const { args } = decodeFunctionData({ abi: multicall3Abi, data: action.call.data });
+  return ((args?.[0] ?? []) as { target: Hex; allowFailure: boolean; callData: Hex }[]).map(
+    ({ target, allowFailure, callData }) => {
+      expect(target.toLowerCase()).toBe(deployment.market);
+      expect(allowFailure).toBe(false);
+      return callData;
+    },
+  );
+}
+/** The same after a restart, when a problem is already known. */
+async function restarted() {
+  problems = [];
+  return separated();
+}
+/** After a refused transaction with several claims each of them goes alone. */
+async function separated(book?: ProblemBook) {
+  const next = claims(book);
+  (await next())?.onRejected?.({ reason: "Error: Multicall3: call failed" });
+  expect(problems).toEqual([]);
+  return next;
+}
+
+it("sends the refunds and the payout of an entry together, the refunds first", async () => {
   const next = claims();
+  const action = await next();
+  expect(action).toMatchObject({ doneErrors: [], urgent: false });
+  expect(callsOf(action)).toEqual([
+    refund(deployment, 1n, alice).call.data,
+    refund(deployment, 1n, bob).call.data,
+    payOut(deployment, 1n).call.data,
+  ]);
+  expect((await claims()())?.key).toBe(action?.key);
+});
+
+it("puts at most 20 claims into one transaction, those of the oldest round first", async () => {
+  buyers = [];
+  found = Array.from({ length: 25 }, (_, index) =>
+    closed({ id: BigInt(index + 1) }, { end: BigInt(100 - index) }),
+  );
+  const calls = callsOf(await claims()());
+  expect(calls).toHaveLength(20);
+  expect(calls?.[0]).toBe(payOut(deployment, 25n).call.data);
+});
+
+it("does not mix two markets in one transaction", async () => {
+  buyers = [];
+  const other = { ...deployment, market: bob };
+  found = [closed(), { ...closed({ id: 2n }), deployment: other }, closed({ id: 3n })];
+  expect(callsOf(await claims()())).toEqual([
+    payOut(deployment, 1n).call.data,
+    payOut(deployment, 3n).call.data,
+  ]);
+});
+
+it("sends new claims together while the ones of a reverted transaction go alone", async () => {
+  const next = claims();
+  const first = await next();
+  next.onReverted({ actionKey: first?.key ?? "", nonce: 1 });
+  expect((await next())?.key).toBe(refundKey(alice));
+
+  found = [closed(), closed({ id: 2n, sold: 0n }), closed({ id: 3n, sold: 0n })];
+  expect(callsOf(await next())).toEqual([
+    payOut(deployment, 2n).call.data,
+    payOut(deployment, 3n).call.data,
+  ]);
+  expect(problems).toEqual([]);
+});
+
+it("sends one claim while the transaction with all of them has to wait", async () => {
+  const next = claims();
+  delayed.add((await next())?.key ?? "");
+  expect((await next())?.key).toBe(refundKey(alice));
+});
+
+it("sends every refund and then the payout, and finishes the entry", async () => {
+  const next = await separated();
   expect(await next()).toMatchObject({
     key: refundKey(alice),
     call: { to: deployment.market, value: 0n },
@@ -141,7 +220,7 @@ it("sends every refund and then the payout, and finishes the entry", async () =>
 
 it("takes the oldest round first and passes over a claim that has just failed", async () => {
   found = [closed({ id: 2n }, { end: 9_000n }), closed()];
-  const next = claims();
+  const next = await separated();
   expect((await next())?.key).toBe(refundKey(alice));
   delayed.add(refundKey(alice));
   expect((await next())?.key).toBe(refundKey(bob));
@@ -180,7 +259,7 @@ it("waits for buyers that the event reader has not found yet", async () => {
 });
 
 it("gives up after five failures also when transactions are mined and revert, until a restart", async () => {
-  const next = claims();
+  const next = await separated();
   for (let i = 0; i < 5; i++) {
     const action = await next();
     expect(action?.key).toBe(refundKey(alice));
@@ -192,7 +271,7 @@ it("gives up after five failures also when transactions are mined and revert, un
   }
   expect(problems).toEqual([`claim_blocked ${refundKey(alice)}`]);
   expect((await next())?.key).toBe(refundKey(bob));
-  expect((await claims()())?.key).toBe(refundKey(alice));
+  expect((await (await restarted())())?.key).toBe(refundKey(alice));
 });
 
 it("gives up on a buyer who cannot be paid after five rejections, and pays the others", async () => {
@@ -203,7 +282,7 @@ it("gives up on a buyer who cannot be paid after five rejections, and pays the o
     now: () => time * 1_000,
   });
   const open = db.prepare("SELECT code, subject FROM worker_problems WHERE resolved_at IS NULL");
-  const next = claims(book);
+  const next = await separated(book);
   for (let i = 0; i < 5; i++) {
     const action = await next();
     expect(action?.key).toBe(refundKey(alice));

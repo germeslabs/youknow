@@ -52,11 +52,11 @@ Eight loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
-| Event reader | 10 seconds, decided | Copies contract events into the database |
+| Event reader | 3 seconds, decided | Copies contract events into the database |
 | Prices | 3 seconds | Gets the missing signed prices of every open round, however old the boundary is |
 | Payment check | 5 seconds | Ends payments that are late and finds intercepted ones (section 5, rules 5 and 7). Sends nothing and needs no wallet |
-| Organizer sender | 3 seconds | Opens, settles, voids and marks |
-| Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
+| Organizer sender | 3 seconds, none after a success | Opens, settles, voids and marks |
+| Relayer sender | 1 second, none after a success | Submits payments, reveals, sends refunds and payouts |
 | Reveal watch | 10 seconds | Reports sold entries at risk (`reveal_at_risk`, `forecast_missing`). Sends nothing, so a busy relayer queue does not hide a deadline |
 | Problems | 10 seconds | Reports missing keys and closes the problems that nobody reports any more |
 | Balances | 60 seconds | Warns before a wallet runs out of ETH |
@@ -154,7 +154,10 @@ else has paid it. Finished rounds are not checked again until the next start of 
 
 ### Refunds and payouts
 
-1. They are sent as soon as the contract reports them as ready. Nobody has to ask.
+1. They are sent as soon as the contract reports them as ready. Nobody has to ask. Up to 20 of one market go into one
+   transaction through Multicall3, the oldest round first. The contract pays the same participants whoever calls it.
+   All of them are paid or none. When such a transaction is refused or reverts, each of its claims is sent alone, and
+   only then failures are counted. Payments and reveals are never put together.
 2. One participant who cannot be paid, for example an address blocked by USDC, must not stop the others. After five
    failures that come from the contract or USDC, not from the node, the claim is marked `blocked` in memory and reported
    once as `claim_blocked`. A refused simulation and a mined transaction that has reverted both count. It is tried again
@@ -307,7 +310,7 @@ not closed, the worker opens nothing else.
 
 **One step of a sender** either moves the open transaction forward or starts a new one. It waits for a receipt for up to
 10 seconds and then returns; the next step continues from the database, and so does a restart. All requests of a step
-share one deadline of 22 seconds. After it the step fails and does nothing more, so it stays within its 25 seconds.
+share one deadline of 22 seconds. After a transaction has succeeded, the next step starts at once. After it the step fails and does nothing more, so it stays within its 25 seconds.
 
 **What the queue does not know.** It takes an action from the code of rounds, payments or payouts: the action key, the
 call, the value, and the contract errors that mean "already done". When a contract rejects the simulation, the queue tells

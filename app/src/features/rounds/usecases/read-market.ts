@@ -33,8 +33,13 @@ export const MAX_ROUNDS = 200;
 /** Of one round. Far above what a round has today: it only bounds the work of one request. */
 const MAX_ENTRIES = 500;
 const MAX_TRADES = 5000;
-/** The worker reads new events every 10 seconds. */
+/** The worker reads new events every 3 seconds. */
 const LIFETIME_MS = 5_000;
+/**
+ * So long after its end a finished round is not counted again. The worker reads the last 5 minutes of the chain again
+ * and can replace events there, so a round must be much older than that.
+ */
+const FINISHED_AFTER_S = 3600;
 
 type Snapshot = Omit<MarketSnapshot, "now">;
 
@@ -48,11 +53,12 @@ export function createMarketReader(
 	clock: IClock,
 ): (endsAfter?: number) => Promise<MarketSnapshot> {
 	let known: { until: number; snapshot: Promise<Snapshot> } | undefined;
+	const finished: Finished = new Map();
 	return async (endsAfter = 0) => {
 		const time = clock.now().getTime();
 		const now = Math.floor(time / 1000);
 		if (!known || time >= known.until) {
-			const snapshot = readMarket(deps, now);
+			const snapshot = readMarket(deps, now, finished);
 			const asked = { until: time + LIFETIME_MS, snapshot };
 			known = asked;
 			snapshot.catch(() => {
@@ -68,15 +74,38 @@ export function createMarketReader(
 	};
 }
 
+/** Rounds that do not change any more, by market, id and the number of their events. */
+type Finished = Map<string, MarketRound>;
+
+/** Every forecast has its score, so every refund is known too. */
+const isFinished = (
+	{ isVoided, isSettled, end, entries }: MarketRound,
+	now: number,
+) =>
+	end + FINISHED_AFTER_S < now &&
+	(isVoided || (isSettled && entries.every(({ score }) => score !== null)));
+
 async function readMarket(
 	deps: ReadMarketDeps,
 	now: number,
+	finished: Finished,
 ): Promise<Snapshot> {
 	const { markets, store } = deps;
 	const asOf = await completeUpTo(store, markets);
 	const { records, isCut } = await listNewest(deps);
 	const rounds: MarketRound[] = [];
-	for (const record of records) rounds.push(await describe(deps, record, now));
+	const stillFinished: Finished = new Map();
+	for (const record of records) {
+		const { chainId, market, roundId, entryCount, purchaseCount } = record;
+		// An event that was found late changes the counts, and the round is read again.
+		const key = [chainId, market, roundId, entryCount, purchaseCount].join("/");
+		const round = finished.get(key) ?? (await describe(deps, record, now));
+		if (isFinished(round, now)) stillFinished.set(key, round);
+		rounds.push(round);
+	}
+	// Only what this answer has: older rounds leave the page and the memory together.
+	finished.clear();
+	for (const [key, round] of stillFinished) finished.set(key, round);
 	const accounts = rounds.flatMap(({ entries }) =>
 		entries.flatMap(({ seller, purchases }) => [
 			seller,

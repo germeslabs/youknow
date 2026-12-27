@@ -91,14 +91,15 @@ export async function runWorker(
     startLoop({
       intervalMs,
       step: async () => {
-        if (!leaseIsUsable()) return;
-        await step(context);
+        if (!leaseIsUsable()) return undefined;
+        const result = await step(context);
         // The step is done. Without this the loop would slow down and repeat it because of the heartbeat.
         try {
           saveStep(db, holder, name, now());
         } catch (error) {
           logger.warn({ err: error, loop: name }, "could not write the heartbeat");
         }
+        return result;
       },
       onError: (error) => logger.error({ err: error, loop: name }, "step failed"),
     }),

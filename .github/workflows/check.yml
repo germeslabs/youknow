@@ -74,6 +74,19 @@ jobs:
           version=$(docker run --rm --network none site node -p 'process.versions.node')
           echo "site runs Node $version"
           test "${version%%.*}" = "$(cat .nvmrc)"
+      - name: The site starts in its container and serves pages, files and the API
+        if: needs.changes.outputs.site-image != 'false'
+        run: |
+          docker image inspect -f '{{.Size}}' site
+          docker run -d --name site --init -p 127.0.0.1:3100:3000 -v site-data:/data -e DATA_STORE=sqlite \
+            -e SQLITE_PATH=/data/app.sqlite site
+          timeout 30 sh -c 'until curl -fsS http://127.0.0.1:3100/api/health; do sleep 1; done' || { docker logs site; exit 1; }
+          for path in / /deals /api/market /llms.txt /prototype.html /journey.html; do
+            curl -fsS -o /dev/null -w "%{http_code} %{size_download} $path\n" "http://127.0.0.1:3100$path"
+          done
+          style=$(curl -fsS http://127.0.0.1:3100/deals | grep -oE '/_next/static/[^"]+\.css' | head -1)
+          curl -fsS -o /dev/null "http://127.0.0.1:3100$style"
+          docker rm -f site
       - name: Build the worker image and check its Node version
         if: needs.changes.outputs.worker-image != 'false'
         run: |

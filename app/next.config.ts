@@ -1,6 +1,13 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+	// Only for the Docker image: a folder with the server and nothing that only the build needs. `next start` does not
+	// support it.
+	...(process.env.STANDALONE === "1" && {
+		output: "standalone" as const,
+		outputFileTracingRoot: path.join(import.meta.dirname, ".."),
+	}),
 	headers() {
 		return ["/prototype.html", "/journey.html"].map((source) => ({
 			source,

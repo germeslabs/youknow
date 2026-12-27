@@ -3,6 +3,7 @@ import { openDatabase } from "@youknow/shared/db";
 import { expect, it } from "vitest";
 import { createSqliteHistoryStore } from "../adapters/sqlite-history-store";
 import { createSqliteRoundStore } from "../adapters/sqlite-round-store";
+import type { ReadMarketDeps } from "./read-market";
 import { createMarketReader } from "./read-market";
 
 const address = (digit: string) => `0x${digit.repeat(40)}` as const;
@@ -91,4 +92,56 @@ it("shows a penalty only when the data of this market reaches the reveal deadlin
 		score: -1.6,
 		purchases: [{ back: 2_600_000 }],
 	});
+});
+
+it("counts a finished round again only when it has new events", async () => {
+	const round = {
+		...market,
+		roundId: "1",
+		position: { block: 1, logIndex: 0 },
+		opened: {
+			start: "100",
+			end: "200",
+			assets: [],
+			benchmark: `0x${"0".repeat(64)}`,
+			revealWindow: "50",
+			voidDelay: "300",
+		},
+		openedTx: "0x1",
+		settled: null,
+		settledTx: null,
+		isVoided: true,
+		entryCount: 0,
+		purchaseCount: 0,
+	};
+	let read = 0;
+	let time = 200;
+	const readMarket = createMarketReader(
+		{
+			markets: [market],
+			store: {
+				listRounds: async () => [round],
+				listEntries: async () => {
+					read++;
+					return [];
+				},
+				getCaughtUpTo: async () => time,
+			},
+			history: { readTrades: async () => undefined },
+			hasEnvelope: async () => false,
+		} as unknown as ReadMarketDeps,
+		{ now: () => new Date(time * 1000) },
+	);
+	const readAt = async (seconds: number) => {
+		time = seconds;
+		expect((await readMarket()).rounds).toHaveLength(1);
+		return read;
+	};
+	expect(await readAt(210)).toBe(1);
+	expect(await readAt(3800)).toBe(2);
+	expect(await readAt(3810)).toBe(3);
+	expect(await readAt(3820)).toBe(3);
+	round.purchaseCount = 1;
+	expect(await readAt(3830)).toBe(4);
+	expect(await readAt(3840)).toBe(4);
 });
