@@ -1,0 +1,5 @@
+#main{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0}
+#main section{background:var(--sf);border-radius:12px;padding:8px 18px;overflow:hidden}
+#main header{display:grid;grid-template-columns:200px 1fr auto;align-items:baseline;height:46px;border-bottom:1.5px solid var(--ink);color:var(--mut);font-size:16px}#main h2{font:500 29px/1.2 var(--disp);letter-spacing:-.02em;color:var(--ink)}
+ol{list-style:none;padding:0;position:relative}ol li{position:absolute;left:0;right:0;height:33.4px;display:grid;grid-template-columns:28px 22px 116px 1fr 84px;gap:10px;align-items:center;border-bottom:1px solid #E6ECEA;font-size:18px;background:var(--sf)}
+ol i{font-style:normal;font-size:16px;color:var(--mut)}ol img{width:20px;height:20px}ol .net{text-align:right;font-size:23px}.say{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut);font-size:17px}.say b{font-weight:600}

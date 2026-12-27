@@ -1,0 +1,66 @@
+/* Know design system: colours, fonts, corners. One light theme. */
+:root {
+  color-scheme: light;
+
+  /* names used by shadcn */
+  --background: #F4F7F6;
+  --foreground: #17174A;
+  --card: #FFFFFF;
+  --card-foreground: #17174A;
+  --popover: #FFFFFF;
+  --popover-foreground: #17174A;
+  --primary: #17174A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E6ECEA;
+  --secondary-foreground: #17174A;
+  --muted: #E6ECEA;
+  --muted-foreground: #4F5370;
+  --accent: #D6EFE5;
+  --accent-foreground: #17174A;
+  --destructive: #B5331A;
+  --border: #D3DBD9;
+  --input: #D3DBD9;
+  --ring: #2B34B5;
+  --radius: 0.5rem;
+
+  /* brand */
+  --field: #9CD9C3;
+  --good: #0B6A55;
+  --bad: #B5331A;
+  --money-own: #2B34B5;
+  --money-seller: #DB4527;
+
+  /* paper of a note: 60 is up to 64%, 70 is 65 to 74%, 80 is from 75% */
+  --note-60-paper: #FBE7CB;
+  --note-60-plate: #F8D9AE;
+  --note-60-ink-a: #00705F;
+  --note-60-ink-b: #C2401C;
+  --note-70-paper: #E8E2FA;
+  --note-70-plate: #D5CBF5;
+  --note-70-ink-a: #4A2BB3;
+  --note-70-ink-b: #C81F5F;
+  --note-80-paper: #DDF3EA;
+  --note-80-plate: #BFE8D9;
+  --note-80-ink-a: #2B34B5;
+  --note-80-ink-b: #DB4527;
+  --note-sealed-paper: #17174A;
+  --note-sealed-ink-a: #A9B4FF;
+  --note-sealed-ink-b: #FF9B82;
+
+  /* endings */
+  --end-wrong: #0B6A55;
+  --end-half: #9CD9C3;
+  --end-right: #D5CBF5;
+  --end-never: #F2AE96;
+  --end-cancelled: #D3DBDF;
+  --end-waiting: #F8D9AE;
+
+  --font-display: "Besley", Rockwell, Georgia, serif;
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, Consolas, monospace;
+
+  --radius-label: 4px;
+  --radius-button: 6px;
+  --radius-card: 8px;
+  --radius-note: 10px;
+}

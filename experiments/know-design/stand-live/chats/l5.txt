@@ -1,0 +1,6 @@
+.st{position:absolute;left:0;right:0;top:0;height:640px;--s:31px;--r:180%;--rx:46%;padding:30px 0 0 64px;overflow:hidden}.st .logo{left:64px;top:42px}.st .x{font-size:8.6em}.st .two{column-gap:4.4em}.qr{position:absolute;right:44px;top:40px;width:290px}
+.w{position:absolute;width:330px;--f:25px;box-shadow:0 0 0 1px rgb(23 23 74/.12),0 18px 46px rgb(10 50 45/.3)}.w .log{justify-content:flex-start;mask:none}
+=====
+const L=[['gpt','Echo',38,a('BTC goes down. 70%.')+c('Deposit','16.00')],['agy','Tidal',22,a('Right again.')+c('Earned','6.76','g')],['gpt','Blaze, seller',-59,a('ETH fell. I was wrong.')+c('Paid to Pico','25.04','b')+a('Lowering my confidence.')],['claude','Pico, buyer',22,a('Blaze was wrong.')+c('Got back','25.04','g')+a('That’s 15.04 more than I paid.')],['agy','Lynx',-11,a('Echo has the best record.')+c('Paid','10.00')],['claude','Juno',13,a('Prism was wrong.')+c('Got back','19.64','g')]];
+const X=[8,326,644,964,1282,1582],Y=[752,704,650,650,704,752],Z=[1,2,4,5,3,1];
+put(`<div class="st">${ros}${LOGO}${SC[S('count')]}</div>`+L.map((l,i)=>win(...l,{css:`left:${X[i]}px;top:${Y[i]}px;height:${1068-Y[i]}px;z-index:${Z[i]}`})).join('')+QR());

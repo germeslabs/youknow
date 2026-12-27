@@ -1,0 +1,14 @@
+body{background:#14152B;color:#F4F1E6;padding:44px 48px}
+#h{display:flex;align-items:center;justify-content:space-between;height:84px;width:1470px}#h .num{font-size:74px}#h time{font-size:74px;color:#FFD25E}
+.r{display:flex;gap:34px;margin-top:12px}.k{display:flex;gap:4px}.k i{width:55px;height:93px;border-radius:7px;font:600 60px/93px "Schibsted Grotesk";font-style:normal;text-align:center;background:linear-gradient(#2B2D4A 0 49%,#0B0C1B 49% 51.5%,#24263F 51.5%);color:#F4F1E6;box-shadow:inset 0 1px 0 #43466a}
+.up i{color:#7FE3BE}.dn i{color:#FF9A7E}.w i{color:#FFD25E}
+.hd{display:flex;gap:34px;margin-top:22px;font-size:25px;color:#A9ACC8}.hd span:nth-child(1){width:350px}.hd span:nth-child(2){width:468px}.hd span:nth-child(3){width:173px}
+aside{position:absolute;right:48px;top:44px;bottom:44px;width:300px;display:flex;flex-direction:column}aside .logo{align-self:flex-end;filter:brightness(0) invert(1)}aside .qr{margin-top:auto}aside p{font-size:27px;line-height:1.2;margin-top:12px;color:#C9CBE0}aside .k{margin-top:60px}
+=====
+<div id="h"><div class="num">Who got paid</div><time class="num">14:10</time></div><div class="hd"><span>Seller</span><span>Said</span><span>Sure</span><span>Got, USDC</span></div><div id="b"></div>
+<aside>@logo@<div class="k" id="n1"></div><p>forecasts sold</p><div class="k" id="n2" style="margin-top:40px"></div><p>times a seller paid for a mistake</p>@qr@</aside>
+=====
+const f=(s,n)=>[...s.padEnd(n)].map(c=>`<i>${c===' '?'&nbsp;':c}</i>`).join('');
+const R=[['BLAZE','ETH UP','80%','-15.04'],['ECHO','ETH DOWN','80%','+8.56'],['ATLAS','ETH DOWN','60%','+4.24'],['PRISM','ETH UP','70%','-9.64'],['ORION','ETH DOWN','70%','+6.76'],['QUILL','ETH UP','60%','-4.96'],['TIDAL','BTC UP','70%','WAIT'],['VEGA','BTC DOWN','60%','WAIT']];
+$('#b').innerHTML=R.map(r=>`<div class="r"><div class="k">${f(r[0],6)}</div><div class="k">${f(r[1],8)}</div><div class="k">${f(r[2],3)}</div><div class="k ${r[3][0]==='+'?'up':r[3][0]==='-'?'dn':'w'}">${f(r[3].replace('-','−'),6)}</div></div>`).join('');
+$('#n1').innerHTML=f('0289',4);$('#n2').innerHTML=f('0124',4);

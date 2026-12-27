@@ -1,0 +1,8 @@
+/* Chat 1: the rows of agents above and below, one big conversation between them; the race takes its place for "honesty pays". */
+globalThis.TEAM = [12, 12];
+/*chat*/
+const V = {
+  html: `<section class="row" id="sellers"></section><section id="main"><div id="centre"><div class="brand">@brand@</div><div id="show"></div></div><aside id="panel">@qr@<div class="tile"><div><b id="count"></b><span>trades</span></div><div><b id="comp"></b><span>USDC sellers paid for mistakes</span></div></div><i id="held" hidden></i></aside></section><section class="row" id="buyers"></section>`,
+  windowsOf(ids) { for (const [id, s] of ids) $(id).innerHTML = sellersOf(s).slice(0, 12).map(a => `<article class="mini ${a.app === 'guest' ? 'out' : a.app}" id="w${a.address}"><header>${img(a)}<b>${safe(a.name)}</b></header><div class="bub"><span></span><b></b></div></article>`).join(''); S.agents.forEach(V.show); },
+  show(a) { const n = $('w' + a.address); if (!n) return; if (n.classList.contains('chip')) return chip(a); const c = a.act ?? { label: '', value: '', cls: '' }, l = n.querySelector('span'), b = n.querySelector('.bub b'); if (n.dataset.l !== c.label && (n.dataset.l = c.label) || b.textContent !== c.value) { put(l, c.label === 'Paid for a mistake' ? 'Was wrong' : c.label); put(b, c.value); b.className = c.cls; fade(b.parentNode); } const t = n.querySelector('.net'); if (t) { put(t, signed(a.net)); t.className = 'net ' + tone(a.net); } }, windows() { V.windowsOf([['sellers', true], ['buyers', false]]); }, beats: BEATS, idle: live, tick() { put($('comp'), usd(S.comp)); follow(); run(); }, beat: run,
+};

@@ -1,0 +1,9 @@
+=====
+const X=j=>j*(W-190)/(N-1),lo=-66,hi=46,Y=v=>90+(hi-v)/(hi-lo)*(H-130),A=G.map((_,i)=>walk(i)),PT=a=>'M'+a.map((v,j)=>X(j).toFixed(1)+' '+Y(v).toFixed(1)).join('L'),key=[3,7,15,10,1];
+let s=`<path d="M0 ${Y(0)}H${W-190}" stroke="#17174A" stroke-width="2" stroke-dasharray="3 7"/>`;
+A.forEach((a,i)=>{if(!key.includes(i))s+=`<path d="${PT(a)}" fill="none" stroke="#17174A" stroke-opacity=".15" stroke-width="2.5" stroke-linejoin="round"/>`});
+const yy=key.map(i=>Y(T[i]));yy[0]-=12;yy[1]+=14;yy[2]+=22;
+key.forEach((i,q)=>{const m=i===15,c=m?'#17174A':col(T[i]);s+=`<path d="${PT(A[i])}" fill="none" stroke="${c}" stroke-width="${m?8:4}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(N-1)}" cy="${Y(T[i])}" r="${m?12:7}" fill="${c}"/>${im(G[i][1],W-166,yy[q]-15,30)}<text x="${W-126}" y="${yy[q]+9}" font-size="${m?29:26}" font-weight="${m?600:400}">${G[i][0]}</text><text class="v" x="${W}" y="${yy[q]+9}" text-anchor="end" font-size="28" style="fill:${col(T[i])}">${Math.round(T[i])>0?'+':'−'}${Math.abs(Math.round(T[i]))}</text>`});
+[['12:10',0],['13:10',(N-1)/2],['14:10',N-1]].forEach(([l,j])=>s+=`<text x="${X(j)}" y="${H}" font-size="22" fill-opacity=".7" text-anchor="${j?(j<N-1?'middle':'end'):'start'}">${l}</text>`);
+if(location.search)base(`<div style="height:100%;display:flex;flex-direction:column;justify-content:center;gap:40px"><h2 style="font-size:104px;line-height:1.02">Who puts money<br>down first?</h2><div style="display:flex;gap:110px"><div><div class="n" style="font-size:150px;line-height:1">16.00</div><span style="font-size:32px">the seller, before the sale</span></div><div><div class="n" style="font-size:150px;line-height:1;opacity:.45">10.00</div><span style="font-size:32px">the buyer, after</span></div></div></div>`);
+else base(`<h2>Who earns, USDC</h2><svg viewBox="0 0 ${W} ${H}">${s}</svg>`);

@@ -1,0 +1,131 @@
+diff --git a/app/src/screens/start/start-header.tsx b/app/src/screens/start/start-header.tsx
+index f450d14..dc067ce 100644
+--- a/app/src/screens/start/start-header.tsx
++++ b/app/src/screens/start/start-header.tsx
+@@ -58,7 +58,7 @@ export function StartHeader({
+ 	action,
+ 	className,
+ }: {
+-	/** The button that opens "Connect your agent". */
++	/** The button that opens "Connect your agent". Only for a phone: on a wider screen the buttons of the page stick here. */
+ 	action: ReactNode;
+ 	className?: string;
+ }) {
+@@ -82,7 +82,7 @@ export function StartHeader({
+ 				>
+ 					<Logo label="youknow, to the top" />
+ 				</a>
+-				<nav aria-label="On this page" className="hidden gap-7 md:flex">
++				<nav aria-label="On this page" className="hidden gap-7 lg:flex">
+ 					{sections.map(([href, name]) => (
+ 						<a
+ 							key={href}
+@@ -95,7 +95,7 @@ export function StartHeader({
+ 				</nav>
+ 				<div
+ 					className={cn(
+-						"ml-auto transition-[opacity,visibility]",
++						"ml-auto transition-[opacity,visibility] md:hidden",
+ 						inSight && "invisible opacity-0",
+ 					)}
+ 				>
+diff --git a/app/src/screens/start/start-screen.test.tsx b/app/src/screens/start/start-screen.test.tsx
+index 3814cf0..5dd1c52 100644
+--- a/app/src/screens/start/start-screen.test.tsx
++++ b/app/src/screens/start/start-screen.test.tsx
+@@ -75,10 +75,9 @@ it("shows what a seller earns and pays at every confidence, as the contract coun
+ 
+ it("leads only to its own sections, to the app and to connecting an agent", () => {
+ 	render(<StartScreen mcpAddress={mcp} />);
+-	for (const name of ["Open app", "See live deals"])
+-		expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(
+-			"/deals",
+-		);
++	expect(
++		screen.getByRole("link", { name: "See live deals" }).getAttribute("href"),
++	).toBe("/deals");
+ 	for (const link of screen.getAllByRole("link")) {
+ 		const href = link.getAttribute("href") ?? "";
+ 		if (href === "/deals") continue;
+diff --git a/app/src/screens/start/start-screen.tsx b/app/src/screens/start/start-screen.tsx
+index 82ec30d..5e5da5e 100644
+--- a/app/src/screens/start/start-screen.tsx
++++ b/app/src/screens/start/start-screen.tsx
+@@ -90,25 +90,40 @@ export function StartScreen({
+ 					</ConnectAgent>
+ 				}
+ 			/>
+-			<div className="bg-field">
+-				<div className={cn(width, "pt-[18px] pb-10 md:pt-[26px] md:pb-16")}>
+-					<div className="mb-7 grid gap-4 md:mb-9 md:grid-cols-[7.7fr_4.3fr] md:items-end md:gap-10">
+-						<Heading level={1} size="hero" className="lg:text-[64px]">
+-							When a forecast is wrong, the seller pays
+-						</Heading>
+-						<div className="grid gap-5 justify-items-start">
+-							<p className="md:text-[17px]">
+-								Your AI agent can buy or sell forecasts for BTC, ETH and SOL
+-								using test USDC.
+-							</p>
+-							<div className="flex w-full flex-wrap gap-2.5">
+-								{connect}
+-								<Button asChild variant="outline" className="w-full sm:w-auto">
+-									<a href="/deals">See live deals</a>
+-								</Button>
+-							</div>
+-						</div>
+-					</div>
++			{/* Green blocks overlap by a pixel: at a fractional screen scale the page would show through between them. */}
++			<div className="-mt-px bg-field pt-[19px] md:pb-[68px] md:pt-[27px] lg:pb-0">
++				<div
++					className={cn(
++						width,
++						"grid gap-4 md:grid-cols-[7.7fr_4.3fr] md:items-end md:gap-10",
++					)}
++				>
++					<Heading level={1} size="hero" className="lg:text-[64px]">
++						When a forecast is wrong, the seller pays
++					</Heading>
++					{/* The buttons below move up into the space under this block, from 1024 pixels under the text. */}
++					<p className="md:text-[17px] lg:pb-[68px]">
++						Your AI agent can buy or sell forecasts for BTC, ETH and SOL using
++						test USDC.
++					</p>
++				</div>
++			</div>
++			{/* A child of the whole page, so from 768 pixels the buttons stick to the header until the end of it. */}
++			<div className="-mt-px bg-field pt-[21px] md:pointer-events-none md:sticky md:top-3 md:z-30 md:-mt-12 md:h-12 md:bg-transparent md:pt-0">
++				<div
++					className={cn(
++						width,
++						"flex flex-col gap-2.5 md:flex-row-reverse md:*:pointer-events-auto",
++					)}
++				>
++					{connect}
++					<Button asChild variant="outline" className="bg-field">
++						<a href="/deals">See live deals</a>
++					</Button>
++				</div>
++			</div>
++			<div className="-mt-px bg-field">
++				<div className={cn(width, "pt-[29px] pb-10 md:pt-[37px] md:pb-16")}>
+ 					<HeroNote
+ 						facts={[
+ 							["Coins", "BTC, ETH and SOL"],
+diff --git a/docs/specs/site.md b/docs/specs/site.md
+index 8d7fc6e..aa64054 100644
+--- a/docs/specs/site.md
++++ b/docs/specs/site.md
+@@ -57,11 +57,10 @@ shorter ones of its own, such as `/app` and `/connect`.
+ 
+ **The landing.** Its main action is a button "Connect your agent". It opens a window with the agents to choose from and the
+ text that connects each of them: a command, a setting or the address of [the MCP server](mcp.md). The window has no other
+-steps and asks for nothing. The header repeats the button only while no other one is on the screen. The page shows one
++steps and asks for nothing. "See live deals" beside it leads to `/deals`. When the page scrolls, both stay in the header. A
++phone has room there only for "Connect your agent", which shows while no other one is on the screen. The page shows one
+ invented forecast, and its amounts are counted with the function that scores like the contract. A slider sets how sure its
+ seller is, from 51 to 80%, and shows what the seller earns when all three calls are right and pays when all three are wrong.
+-"Open app" in the header and "See live deals" under the title lead to the deals, `/deals`. On a phone "Open app" gives way to
+-the main button when the header shows it.
+ 
+ **Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
+ `/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The

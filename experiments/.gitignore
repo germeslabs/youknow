@@ -1,0 +1,16 @@
+# Built from the sources, or written while the stand runs
+/know-app-banknote.html
+/know-design-system.html
+/know-stand-variants/
+know-live-stand/node_modules/
+know-live-stand/index.html
+know-live-stand/rehearse/anvil*
+know-live-stand/rehearse/result.json
+know-live-stand/rehearse/run.log
+# Saved markets hold the hidden forecasts of open rounds
+know-live-stand/agents/saved.json
+know-live-stand/agents/saves/
+know-live-stand/agents/recovery/
+know-live-stand/agents/said-now.json
+know-live-stand/agents-now.json
+know-design/analytics/cache.json

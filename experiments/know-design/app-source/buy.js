@@ -1,0 +1,15 @@
+/* Buying: check, sign, wait for the network, done. The same three steps seal a forecast. */
+/* What is on its way belongs to the wallet (S.way: a deposit, S.paying: purchases), so its money is reserved and it survives a logout. "Start over" drops it. */
+let runs=0,sentNo=0,shown=0;
+const wallet=()=>S.user||!S.kept?S:S.kept;
+const send=(t,l,fn,own)=>{const g=runs;open('sent',{t,l,own});const n=shown=++sentNo;setTimeout(()=>{if(g!==runs)return;const here=dlg.open&&shown===n;if(here)dlg.close();fn(here)},2400)};
+let deal='';
+function buy(id){need('Then you come straight back to this forecast.',()=>{render();if(why(id,'me')){dlg.close();return}deal=id;open('check',id)})}
+function unseal(id){ask('Open the forecast','A free signature. It shows that this copy is yours.',()=>{S.op={...S.op,[id]:1};dlg.close();render(1);toast('Open. Only buyers see it now.')},()=>{dlg.close();toast('Not opened. You can try again.')})}
+const FX={
+ pay(){const id=deal,e=E[id],s=SELL[e.i],w='me',done=here=>{const o=wallet();if(o.paying[id]){o.paying={...o.paying};delete o.paying[id]}const no=S.user?why(id,w,0):closed(e,0); /* signed in time: valid until the start */if(no){render();return S.user&&toast(no+' Nothing was charged.')}o.buys={...o.buys,[id]:w};render(here);if(S.user)toast(`Bought. It opens at ${hr(e.r)}.`)};
+  ask(`Pay ${usd(s.P)} USDC`,'The contract holds it until the round ends.',()=>{const no=why(id,w);if(no){dlg.close();render();return toast(no+' Nothing was charged.')}S.paying={...S.paying,[id]:w};render();send('Buying your copy','The copy is yours',done)},()=>{dlg.close();toast('Payment cancelled. Nothing was charged.')},()=>open('failed',id),{s:2,kv:[['Forecast',`${s.n}, ${hr(e.r)}`],['Network fee','0.00']]})},
+ gone(){pend=null;const e=E[deal];e.sold=SELL[e.i].cap;render();open('gone',deal)},hold(){pend=null;open('hold',deal)},
+ seal(){if(S.many)return toast('More coins come later. Sealing works in the version with ETH and SOL.');need('Then you come back to your forecast.',()=>{const r=14+S.t;dlg.close();if(S.sell[r]){go('/mine/'+r);return toast('This wallet already sells a forecast for this hour.')}render();if(!S.way&&bal('me')>=depo(S.dr)&&S.cd>60)FX.dep()})},
+ dep(){const r=14+S.t,x=eff();ask(`Put in ${usd(depo(x))} USDC`,'The contract holds your deposit until the round ends.',()=>{if(S.sell[r]||S.way||14+S.t!==r||S.cd<=60||bal('me')<depo(x)){dlg.close();render();return toast('This forecast can’t be sold now. Nothing was charged.')}const way=S.way={r,x:{...x,up:[...x.up],c:[...x.c]}};render();send('Sealing your forecast','It is on sale',here=>{const o=wallet();o.way=0;if(14+S.t!==r){render();return S.user&&toast('Too late for this round. Nothing was charged.')}o.sell={...o.sell,[r]:{...way.x,by:'me',sold:0}};if(!S.user)return render();S.dr={up:[null,null],c:[65,65],P:1,n:3,s:1};here||S.r==='/make'?go('/mine/'+r):render();toast('Sealed. It is on sale now.')},1)},()=>{dlg.close();toast('Cancelled. Nothing was charged.')},null,{kv:[['You sell',`${copies(x.n)}, ${usd(x.P)} USDC each`],['Network fee','0.00']]})},
+};

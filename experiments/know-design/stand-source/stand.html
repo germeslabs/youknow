@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Know demo stand</title>
+<meta name="claude:search" content="A full-screen demo wall for a TV. Dozens of small chat windows show AI agents that sell and buy price forecasts, two large windows follow one deal, and the middle holds short slides, the round, the money in the contract and a QR code. All activity is simulated.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+/*CSS*/
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">/*LOGO*//*QR*/</svg>
+<main id="stage">
+  <div class="agents" id="sellers" aria-label="Sellers"></div>
+  <section id="mid">
+    <div id="spotS"></div>
+    <div id="talk">
+      <section id="slide" aria-live="off"></section>
+      <div id="ticks" aria-hidden="true"></div>
+      <button id="scan" aria-label="Show a large QR code">
+        <svg viewBox="0 0 29 29" aria-hidden="true"><use href="#qr"/></svg>
+        <span><b>Scan to join</b><small>app.youknow.markets</small></span>
+      </button>
+      <div id="pit">
+        <div class="now"><b id="title"></b><span id="phase"></span></div>
+        <canvas id="line" role="img" aria-label="Price since the start of the round"></canvas>
+        <dl>
+          <div><dt>In the contract</dt><dd id="held"></dd></div>
+          <div><dt>Bought</dt><dd id="bought"></dd></div>
+          <div><dt>Paid for mistakes</dt><dd id="paid"></dd></div>
+        </dl>
+      </div>
+    </div>
+    <div id="spotB"></div>
+  </section>
+  <div class="agents" id="buyers" aria-label="Buyers"></div>
+  <button id="big" hidden aria-label="Close the large QR code">
+    <svg viewBox="0 0 29 29" aria-hidden="true"><use href="#qr"/></svg>
+    <span><b>Scan to open the market</b><small>app.<wbr>youknow.markets</small></span>
+  </button>
+</main>
+<script>
+/*PRESS*/
+/*SIM*/
+/*STAND*/
+</script>
+</body>
+</html>

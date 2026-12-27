@@ -1,0 +1,4 @@
+.chip{border-radius:10px;padding:8px 10px;display:grid;grid-template-columns:24px 1fr;column-gap:8px;align-content:center;align-items:center;background:var(--bg);overflow:hidden;transition:opacity .6s,box-shadow .4s}.chip img{width:24px;height:24px}.chip b{font-size:19px;white-space:nowrap;overflow:hidden;letter-spacing:-.01em}.chip .net{grid-column:2;height:22px;font-size:22px}
+.obj{height:100%}.obj>*{height:100%}.brand{display:flex;align-items:center;gap:22px}.brand .badge{white-space:nowrap}
+.fig{font:500 27px/1 var(--disp);letter-spacing:-.025em;font-variant-numeric:lining-nums}#show{padding:0}.off{opacity:.25}
+.guest:not(.win){height:100%}.chip.out{--bg:#FBE7CB}.chip.script{--bg:#fff}#who{font-size:20px;opacity:.75}#who:empty{display:none}
