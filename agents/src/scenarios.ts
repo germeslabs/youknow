@@ -120,6 +120,8 @@ async function trade(round: string, title: string, sale: Sale) {
 	for (;;) {
 		await step().catch((error) => log(String(error)));
 		const record = records.all().find((one) => one.round === round);
+		// A record appears with the first signature, and after the start nothing is signed anymore.
+		if (!record && (await hasStarted(round))) throw new Error("nothing was sold in time");
 		if (record?.isFinished) {
 			if (record.failure && !record.payout) throw new Error(record.failure);
 			paid.payout = record.payout?.amount ?? "nothing";
@@ -128,6 +130,11 @@ async function trade(round: string, title: string, sale: Sale) {
 		}
 		await sleep(5_000);
 	}
+}
+
+async function hasStarted(round: string) {
+	const { rounds } = (await retry(() => callTool("list_rounds", {}))) as { rounds: { round: string; phase: string }[] };
+	return rounds.find((one) => one.round === round)?.phase !== "open";
 }
 
 /** The server never gets this forecast: both wallets call the contract themselves, so nobody can reveal it. */

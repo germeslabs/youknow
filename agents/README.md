@@ -11,7 +11,7 @@ opens it after the start and waits for the money. Then the script prints what ea
 
 You need Node 26 and two files in `~/.config/youknow-testnet/`: `seller.env` with `SELLER_PRIVATE_KEY` and `buyer.env` with
 `BUYER_PRIVATE_KEY`.
-Use these wallets only on Base Sepolia. They need test USDC and no ETH: the server pays the gas.
+Use these wallets only on Base Sepolia. `pnpm start` and `pnpm crowd` need test USDC and no ETH: the server pays the gas.
 
 ```sh
 pnpm install
@@ -43,14 +43,15 @@ pnpm crowd           # instead of `pnpm start`, not next to it: they share two w
 New addresses must get a name in the list of our test wallets, or their results look like those of strangers.
 
 `pnpm scenarios --after <round>` plays special cases in the five rounds after that one and compares every payment with the
-rules: opposite forecasts, exactly 50%, no buyer, one of two copies sold, and a forecast that is never revealed.
+rules: opposite forecasts, exactly 50%, no buyer, one of two copies sold, and a forecast that is never revealed. Stop the
+other scripts first. Both wallets need a little test ETH for the last case: it calls the contract directly.
 
 ## How it protects the wallets
 
-- It makes the checks of [mcp.md, section 4](../docs/specs/mcp.md#4-data-to-sign), before every signature. What it signs is
-  built from its own values: the market and the token come from `shared/`, not from the server.
-- Each round has a file in `~/.config/youknow-testnet/rounds/`, readable only by you. It is written before a signature is
+- It makes the checks of [mcp.md, section 4](../docs/specs/mcp.md#4-data-to-sign), before every signature for a payment.
+  What it signs there is built from its own values: the market and the token come from `shared/`, not from the server.
+- Each round has a file in `~/.config/youknow-testnet/`, in `rounds/`, `crowd/` or `scenarios/`, readable only by you. It is written before a signature is
   sent, so after a crash the same order is sent again and nothing is charged twice. **It holds unrevealed forecasts: do
   not share it before the round is over.** Delete no file of a round that is not paid out.
-- A signature lives at most 5 minutes and never longer than until the start. After a failed payment the script waits
+- A signature for a payment lives about 5 minutes at most and never longer than until the start. After a failed payment the script waits
   until the old signature has ended, and only then signs again.

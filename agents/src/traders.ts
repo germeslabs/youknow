@@ -253,7 +253,9 @@ export function createTraders(deps: TradersDeps) {
 		if (hash !== expected) throw new Error("the opened forecast is not the one that was sold");
 		record.isOpened = true;
 		records.save(record);
-		log(`${name(record)}: the buyer opened the forecast, and it is the one that was sold`);
+		// Without the sale in our files there is only the hash from the same answer to compare with.
+		const result = record.sale ? "it is the one that was sold" : "it matches its hash";
+		log(`${name(record)}: the buyer opened the forecast, and ${result}`);
 	}
 
 	async function collect(record: RoundRecord, entry: string) {
