@@ -82,7 +82,7 @@ function claims(book?: ProblemBook) {
   const { chooseAction, onReverted } = createClaims({
     entries: {
       look: async () => found,
-      finish: ({ entry }) => finished.push(entry.id),
+      finish: (items) => finished.push(...items.map(({ entry }) => entry.id)),
       setIdle: (value) => {
         isIdle = value;
       },

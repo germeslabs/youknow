@@ -15,7 +15,7 @@ export function createMarks({ entries }: { entries: EntryLook }) {
     const { block, isDelayed } = state;
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
     const found = await entries.look(block);
-    for (const item of found) if (!needsScore(item)) entries.finish(item);
+    entries.finish(found.filter((item) => !needsScore(item)));
     const action = found
       .filter((item) => needsScore(item) && time >= revealDeadline(item.round))
       .map(({ deployment, entry }) => markUnrevealed(deployment, entry.id))

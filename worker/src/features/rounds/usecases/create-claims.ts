@@ -42,6 +42,7 @@ export function createClaims(deps: {
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
     const found = (await entries.look(block)).filter((item) => mayClaim(item, time));
 
+    const finished: ClosedEntry[] = [];
     const ready: { action: RoundAction; end: bigint; isRefund: boolean }[] = [];
     for (const [deployment, items] of Map.groupBy(found, (item) => item.deployment)) {
       try {
@@ -58,12 +59,14 @@ export function createClaims(deps: {
           for (const { action, isRefund } of claimsOf(deployment, answer)) {
             ready.push({ action, end, isRefund });
           }
-          if (isFinished(item, answer)) entries.finish(item);
+          if (isFinished(item, answer)) finished.push(item);
         }
       } catch (error) {
         onError(error, deployment.market);
       }
     }
+
+    entries.finish(finished);
 
     const next = ready
       .toSorted((a, b) => Number(a.end - b.end) || Number(b.isRefund) - Number(a.isRefund))

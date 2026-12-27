@@ -174,7 +174,9 @@ else has paid it. Finished rounds are not checked again until the next start of 
 2. The worker asks for the start prices right after the round starts and stores them. This leaves almost the whole round
    to notice a key that has stopped working.
    Stored prices are used only for the same second and the same feeds: a chain reorganization can put another round under
-   the same id. For the same reason a settled or voided round is read again until it has been closed for 5 minutes.
+   the same id. For the same reason a settled or voided round is read again until it has been closed for 5 minutes, and
+   an entry until it has needed nothing more for 5 minutes. A payment or a reveal sent in between does not start these
+   5 minutes again.
 3. Before storing, it checks what the contract will check: every feed is present, the price is positive, and
    `prev_publish_time < second <= publish_time <= second + 60`. The first of these times is in `parsed[].metadata`. An
    answer without one of the feeds, or with a price of another second, says nothing about the price: it is handled like an

@@ -55,7 +55,7 @@ it("shows only entries of closed rounds, and stops reading what has been finishe
   let number = 0n;
   const lookAndFinish = async () => {
     const found = await look.look(block(++number));
-    if (found[0]?.entry.id === 1n) look.finish(found[0]);
+    look.finish(found.filter((item) => item.entry.id === 1n));
     return ids(found);
   };
   expect(await lookAndFinish()).toEqual([1n, 3n]);
@@ -72,11 +72,11 @@ it("shows only entries of closed rounds, and stops reading what has been finishe
 
 it("reads on when a reorganization has undone the end of an entry or a round", async () => {
   const look = create();
-  const [first] = await look.look(block(1n));
-  if (first) look.finish(first);
-  // The payout is gone: nobody finishes the entry this time.
+  look.finish((await look.look(block(1n))).slice(0, 1));
+  // The payout is gone: the entry is not in the list this time.
   time = 299_000;
   await look.look(block(2n));
+  look.finish([]);
   time = 310_000;
   expect(ids(await look.look(block(3n)))).toEqual([1n, 3n]);
 
@@ -88,12 +88,43 @@ it("reads on when a reorganization has undone the end of an entry or a round", a
   expect(ids(await other.look(block(2n)))).toEqual([3n]);
 });
 
+it("does not start the 5 minutes again after a look in which nobody checked the entries", async () => {
+  const look = create();
+  look.finish(await look.look(block(1n)));
+  // A payment was sent first, so the claims were not asked.
+  time = 150_000;
+  await look.look(block(2n));
+  time = 300_000;
+  look.finish(await look.look(block(3n)));
+  time = 301_000;
+  expect(await look.look(block(4n))).toEqual([]);
+  expect(asked[3]).toEqual({ rounds: [2n], entries: [2n] });
+});
+
+it("does not start the 5 minutes again during the pause after an idle look", async () => {
+  const look = create();
+  const lookAndFinish = async (number: bigint) => {
+    const found = await look.look(block(number));
+    look.finish(found);
+    look.setIdle(true);
+    return ids(found);
+  };
+  await lookAndFinish(1n);
+  time = 1_000;
+  expect(await lookAndFinish(2n)).toEqual([]);
+  time = 300_000;
+  expect(await lookAndFinish(3n)).toEqual([1n, 3n]);
+  time = 303_000;
+  await lookAndFinish(4n);
+  expect(asked[2]).toEqual({ rounds: [2n], entries: [2n] });
+});
+
 it("counts the 5 minutes in block time, because the chain can be slower than the server", async () => {
   const look = create();
   const lookAndFinish = async (number: bigint, serverS: number, chainS: number) => {
     time = serverS * 1_000;
     const found = await look.look(block(number, chainS * 1_000));
-    for (const item of found) look.finish(item);
+    look.finish(found);
     return ids(found);
   };
   await lookAndFinish(1n, 0, 0);
@@ -110,7 +141,7 @@ it("starts the 5 minutes of an entry again when its round was open in between", 
   const lookAndFinish = async (number: bigint) => {
     time = Number(number) * 1_000;
     const found = await look.look(block(number));
-    for (const item of found) look.finish(item);
+    look.finish(found);
     return ids(found);
   };
   await lookAndFinish(3n);
