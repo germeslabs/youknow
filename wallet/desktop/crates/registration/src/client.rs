@@ -4,6 +4,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -166,7 +167,11 @@ impl Installation {
 pub fn find(client: Client, locations: &Locations) -> Option<Installation> {
     let settings = locations.settings(client);
     let program = locations.program(client);
-    if program.is_none() && fs::symlink_metadata(&settings).is_err() {
+    // Codex works for a long time without `config.toml`, and an app started from the desktop does not see the programs of a
+    // version manager such as nvm. The folder is then the only trace. That of Claude Code would say nothing: it is the home.
+    let is_used = fs::symlink_metadata(&settings).is_ok()
+        || (client == Client::Codex && settings.parent().is_some_and(Path::is_dir));
+    if program.is_none() && !is_used {
         return None;
     }
     Some(Installation {
@@ -195,6 +200,13 @@ fn read_version(program: &Path, locations: &Locations) -> Option<Version> {
             command.env(name, value);
         }
     }
+    // The app has no console, so Windows would open one for each client.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
     let mut child = command
         .arg("--version")
         .env("PATH", env::join_paths(&locations.programs).ok()?)
@@ -220,12 +232,19 @@ fn read_version(program: &Path, locations: &Locations) -> Option<Version> {
         let _ = child.wait();
         return None;
     }
-    let mut output = Vec::new();
-    // Not to the end: a process that the client left behind can hold the pipe open.
-    let mut buffer = [0; 256];
-    let read = child.stdout.take()?.read(&mut buffer).ok()?;
-    output.extend_from_slice(&buffer[..read]);
-    Version::parse(&String::from_utf8_lossy(&output))
+    // A process that the client left behind can hold the pipe open. So this does not read to the end, and if there is nothing
+    // to read, only the thread waits for that process.
+    let mut stdout = child.stdout.take()?;
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let mut buffer = [0; 256];
+        let read = stdout.read(&mut buffer).unwrap_or(0);
+        let _ = sender.send(String::from_utf8_lossy(&buffer[..read]).into_owned());
+    });
+    let output = receiver
+        .recv_timeout(LIMIT.saturating_sub(start.elapsed()))
+        .ok()?;
+    Version::parse(&output)
 }
 
 #[cfg(test)]
