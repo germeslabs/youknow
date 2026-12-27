@@ -48,7 +48,7 @@ const balancePageSchema = z.object({
 });
 
 const policyIdSchema = z.guid();
-const policySchema = z.looseObject({ id: policyIdSchema });
+const policySchema = unchanged(z.object({ id: policyIdSchema }));
 const accountPoliciesSchema = z.looseObject({
   address: addressSchema,
   policies: z.array(policyIdSchema).max(20).optional(),
@@ -153,6 +153,11 @@ export function createAccountReader(access: CdpAccess): AccountReader {
         return done({ account: account.data, project: project.value, attached });
       }),
   };
+}
+
+/** Returns the object of Coinbase itself. A copy, also one of a loose schema, loses a field with the name `__proto__`. */
+function unchanged<Value>(schema: z.ZodType<Value>) {
+  return z.custom<Value>((value) => schema.safeParse(value).success);
 }
 
 /** A list is either complete or a failure: an owner must not choose from a part of it. */
