@@ -20,6 +20,8 @@ const READY_REFRESH_MS = 15_000;
 /** An older block does not show that a rejection was final. */
 const MAX_BLOCK_AGE_MS = 10_000;
 
+type SendingBlock = Block & { baseFee: bigint };
+
 /**
  * Chooses the next payment for the transaction queue, and keeps the state of payments in step with it. The queue calls
  * `hooks` inside the database transaction that changes its own rows.
@@ -30,16 +32,18 @@ export function createPaymentSender(deps: {
   chain: MarketChain;
   problems: Problems;
   resolver: AccountedResolver;
+  /** Whether the network asks for more than the relayer may pay. The queue then sends nothing. */
+  isGasTooExpensive: (block: SendingBlock) => Promise<boolean>;
   now: () => number;
 }) {
-  const { store, changes, chain, problems, resolver, now } = deps;
+  const { store, changes, chain, problems, resolver, isGasTooExpensive, now } = deps;
   /** The block of the first rejection. One is not final: a node that is behind rejects a valid payment. */
   const rejections = new Map<string, bigint>();
   let newestBlock = 0n;
   let readyAt = 0;
 
   async function chooseAction(state: {
-    block: Block;
+    block: SendingBlock;
     isDelayed: (actionKey: string) => boolean;
   }): Promise<PaymentAction | undefined> {
     const { block, isDelayed } = state;
@@ -63,10 +67,17 @@ export function createPaymentSender(deps: {
   }
 
   /** The site hears of it too: it takes no new payments while the relayer cannot send them. */
-  async function isReady(block: Block): Promise<boolean> {
-    const balance = await chain.relayerBalance(block.number);
+  async function isReady(block: SendingBlock): Promise<boolean> {
+    const [balance, isTooExpensive] = await Promise.all([
+      chain.relayerBalance(block.number),
+      isGasTooExpensive(block),
+    ]);
     if (balance < RESERVED_BALANCE) {
       problems.report("payments_paused", "relayer", { balance: String(balance) });
+      return false;
+    }
+    if (isTooExpensive) {
+      problems.report("payments_paused", "relayer", { reason: "the gas price is above the limit" });
       return false;
     }
     problems.clear("payments_paused", "relayer");
@@ -96,7 +107,7 @@ export function createPaymentSender(deps: {
       const entry = await chain.entry(order.entryId, payment, block.number);
       // An unknown entry goes on to the simulation: the contract refuses it, and one rejection is not final.
       if (entry && !isAgreedEntry(payment, entry)) {
-        store.fail(id, "entry_changed");
+        store.refuse(id, "entry_changed");
         return undefined;
       }
     }
@@ -104,7 +115,7 @@ export function createPaymentSender(deps: {
     if (!round) return undefined;
     const reason = reasonToRefuse(payment, round, store.forecastOf(payment));
     if (reason) {
-      store.fail(id, reason);
+      store.refuse(id, reason);
       return undefined;
     }
     return {
@@ -115,7 +126,7 @@ export function createPaymentSender(deps: {
       onRejected: (rejection) => {
         if (!rejections.has(id) && !FINAL_REJECTIONS.has(rejection.reason)) {
           rejections.set(id, rejection.blockNumber);
-        } else if (store.fail(id, `rejected: ${rejection.reason}`)) {
+        } else if (store.refuse(id, `rejected: ${rejection.reason}`)) {
           rejections.delete(id);
         }
       },

@@ -52,11 +52,11 @@ Eight loops run in one process. A slow or failing one does not stop the others.
 
 | Loop | Period (*proposed*) | Job |
 | --- | --- | --- |
-| Event reader | 10 seconds, decided | Copies contract events into the database |
+| Event reader | 3 seconds, decided | Copies contract events into the database |
 | Prices | 3 seconds | Gets the missing signed prices of every open round, however old the boundary is |
 | Payment check | 5 seconds | Ends payments that are late and finds intercepted ones (section 5, rules 5 and 7). Sends nothing and needs no wallet |
-| Organizer sender | 3 seconds | Opens, settles, voids and marks |
-| Relayer sender | 1 second | Submits payments, reveals, sends refunds and payouts |
+| Organizer sender | 3 seconds, none after a success | Opens, settles, voids and marks |
+| Relayer sender | 1 second, none after a success | Submits payments, reveals, sends refunds and payouts |
 | Reveal watch | 10 seconds | Reports sold entries at risk (`reveal_at_risk`, `forecast_missing`). Sends nothing, so a busy relayer queue does not hide a deadline |
 | Problems | 10 seconds | Reports missing keys and closes the problems that nobody reports any more |
 | Balances | 60 seconds | Warns before a wallet runs out of ETH |
@@ -96,10 +96,12 @@ prepares a list of transactions in advance, because the state changes after each
    deployment in that list until its rounds are finished.
 7. The series is off by default and is switched on with `ROUND_SERIES=hour` in the worker's env file. A new deployment
    must not start opening rounds before a trial round has passed.
-8. The last hourly round is 10:00 to 10:55 on Sunday, 27 December, Chiang Mai time (03:00 to 03:55 UTC). It is later
+8. The last hourly round is 22:00 to 22:55 on Sunday, 27 December, Chiang Mai time (15:00 to 15:55 UTC). It is later
    than the submission at 08:00 because the demo needs a live round. The worker opens no round of the series that starts
    later than `ROUND_SERIES_LAST_START`. After that the worker keeps running: it finishes the open rounds and still
    opens requested ones.
+9. Until 23:00 that day there are also short rounds, one after another. `deploy/short-rounds.sh` requests a round from the
+   template `demo` every 5 minutes, 10 minutes before its start, in the way described below.
 
 **The jury round.** Only the organizer key can open a round, and only the worker may use that key while it runs. So a
 person does not send the transaction. Instead, a command in the worker container adds a row to `round_requests`, and the
@@ -152,7 +154,10 @@ else has paid it. Finished rounds are not checked again until the next start of 
 
 ### Refunds and payouts
 
-1. They are sent as soon as the contract reports them as ready. Nobody has to ask.
+1. They are sent as soon as the contract reports them as ready. Nobody has to ask. Up to 20 of one market go into one
+   transaction through Multicall3, the oldest round first. The contract pays the same participants whoever calls it.
+   All of them are paid or none. When such a transaction is refused or reverts, each of its claims is sent alone, and
+   only then failures are counted. Payments and reveals are never put together.
 2. One participant who cannot be paid, for example an address blocked by USDC, must not stop the others. After five
    failures that come from the contract or USDC, not from the node, the claim is marked `blocked` in memory and reported
    once as `claim_blocked`. A refused simulation and a mined transaction that has reverted both count. It is tried again
@@ -172,7 +177,9 @@ else has paid it. Finished rounds are not checked again until the next start of 
 2. The worker asks for the start prices right after the round starts and stores them. This leaves almost the whole round
    to notice a key that has stopped working.
    Stored prices are used only for the same second and the same feeds: a chain reorganization can put another round under
-   the same id. For the same reason a settled or voided round is read again until it has been closed for 5 minutes.
+   the same id. For the same reason a settled or voided round is read again until it has been closed for 5 minutes, and
+   an entry until it has needed nothing more for 5 minutes. A payment or a reveal sent in between does not start these
+   5 minutes again.
 3. Before storing, it checks what the contract will check: every feed is present, the price is positive, and
    `prev_publish_time < second <= publish_time <= second + 60`. The first of these times is in `parsed[].metadata`. An
    answer without one of the feeds, or with a price of another second, says nothing about the price: it is handled like an
@@ -303,7 +310,8 @@ not closed, the worker opens nothing else.
 
 **One step of a sender** either moves the open transaction forward or starts a new one. It waits for a receipt for up to
 10 seconds and then returns; the next step continues from the database, and so does a restart. All requests of a step
-share one deadline of 22 seconds. After it the step fails and does nothing more, so it stays within its 25 seconds.
+share one deadline of 22 seconds. After the deadline the step fails and does nothing more, so it stays within its
+25 seconds. When a transaction has succeeded, the next step starts at once.
 
 **What the queue does not know.** It takes an action from the code of rounds, payments or payouts: the action key, the
 call, the value, and the contract errors that mean "already done". When a contract rejects the simulation, the queue tells
@@ -340,7 +348,8 @@ itself has no rules about rounds or money.
    means that the node is behind: wait and read it again. If a node with a fresh block still returns the lower count
    after a minute, a chain reorganization has dropped the transaction. Reopen the attempts with the first unused nonce,
    broadcast their stored bytes again and report `transaction_dropped`. Whatever state its payment had, it goes
-   back to `sent` in the same database transaction. A row that reverts twice counts as one revert.
+   back to `sent` in the same database transaction. When the order was signed again and the newer payment was closed as
+   `done` by this transaction, the newer one goes back to `queued`. A row that reverts twice counts as one revert.
 6. The count is compared on every step, also while a transaction is open: when an earlier one is dropped, the open one
    cannot be mined, whatever its fee. The dropped one is sent first. This is the only case in which two nonces are open.
 7. A dropped nonce is not repeated if it was `superseded`, is not in the table, or a later transaction has the same
@@ -427,8 +436,8 @@ itself has no rules about rounds or money.
    the next step goes on where this one stopped, so every payment gets its turn. A step that has no time left for even
    one payment fails.
 8. *Proposed:* `web` accepts no new payments when the row `payments_ready` of `worker_status` is missing or older than a
-   minute. The relayer's loop renews it at least every 20 seconds while it is free to send and has enough ETH
-   (section 7). So it stops with a silent worker, missing keys, low gas, a stuck transaction or a node that is behind.
+   minute. The relayer's loop renews it at least every 20 seconds while it is free to send, has enough ETH and the gas
+   price is within the limit (section 7). So it stops with a silent worker, missing keys, low gas, a stuck transaction or a node that is behind.
    It is not a loop: its age is a pause of payments, not a hanging worker. The state of accepted payments stays readable.
 9. The worker sends a payment to the market in its row. If it does not know that market, because the site was updated and
    the worker was not, it reports `unknown_market`, sends the other payments, and lets this one expire.
@@ -456,7 +465,7 @@ The reader has its own specification: [worker-events.md](worker-events.md). The 
    every minute, which corrects a reorganized chain.
 2. Events and the cursor are saved in one database transaction. Deleting the `events` and `cursors` rows is safe: the
    worker builds them again from the chain.
-3. Several contract reads go into one request through Multicall3.
+3. Several contract reads go into one request through Multicall3, about 480 at most: a node refuses larger requests.
 
 If the latest block is more than a minute older than the server clock, the node is stuck. The worker reports
 `rpc_behind` and opens no rounds until it recovers.
@@ -472,6 +481,7 @@ can rise at any time, so the limits below leave a wide margin.
 | --- | --- |
 | Below 0.002 ETH on either wallet, checked every minute | `gas_low`: a person tops it up |
 | Relayer below 0.0005 ETH | `payments_paused`: the worker sends no payments, and `web` accepts none. The rest is kept for reveals, refunds and payouts |
+| Gas price above `MAX_FEE_GWEI` | `payments_paused` too: an accepted payment could not be sent |
 | Not enough for the next transaction | `gas_empty`: the worker keeps checking and continues by itself after a top-up |
 
 Payments stop first because a payment that was not accepted costs nobody anything, while a missed reveal costs the
@@ -609,7 +619,7 @@ Rules:
 | `pyth_key_rejected` | Hermes answers 401 or 403, or there is a current deployment and no key | Put a new key into the env file, recreate the worker's container |
 | `pyth_unavailable`, `price_missing` | Section 3 | Check Hermes. If the price does not exist, the round will be voided |
 | `price_unclear` | The void delay has passed, and Hermes does not find the price of the boundary, and not all of the current and other old prices that it is asked for either | Check the feed ids and the key's access. If the price does not exist, call `voidRound` from another wallet: it is open to everyone |
-| `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet |
+| `gas_low`, `payments_paused`, `gas_empty` | Section 7 | Top up the wallet. For `payments_paused` look at the details first: when they name the gas price, do as for `gas_price_high` |
 | `events_behind`, `rpc_behind` | More than a minute behind | Check the node, switch the URL |
 | `payment_intercepted` | Section 5 | Find the USDC transaction with this signer and nonce, soon. If it holds `AuthorizationUsed`, followed directly by a `Transfer` from the signer to the market for exactly the amount of the payment, stop the worker, call `returnIntercepted` and start it again. If it holds `AuthorizationCanceled`, no money has moved: run `UPDATE payments SET reason = 'cancelled' WHERE id = '<id from the log>'` in the database. Both close the problem |
 | `payment_unclear` | Section 5, rule 3: the contract has accounted for a payment, and the stored events do not say how | Look for missing events. Deleting the `events` and `cursors` rows makes the worker read them again |

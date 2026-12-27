@@ -3,7 +3,7 @@ import type { EntryRecord, Position, RoundRecord } from "../domain/round";
 type Hex = `0x${string}`;
 export type Page = { after: Position | undefined; limit: number };
 
-/** Rounds and entries as the worker copied them from the contract events, about 10 seconds late. */
+/** Rounds and entries as the worker copied them from the contract events, about 5 seconds late. */
 export type RoundStore = {
 	/** Newest first, from all markets in the database. With `endsAfter` only rounds with a later end, past ones are not read. */
 	listRounds: (page: Page, endsAfter?: bigint) => Promise<RoundRecord[]>;

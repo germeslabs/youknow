@@ -53,7 +53,7 @@ export async function listTrades(
 	});
 	if (!stored)
 		throw notFound(
-			"There is no such round. A new one appears about 10 seconds after it was opened",
+			"There is no such round. A new one appears about 5 seconds after it was opened",
 			"rounds.unknown_round",
 		);
 	const { page, nextCursor } = cutPage(stored.trades);
@@ -139,7 +139,7 @@ export async function readAccount(
 	};
 }
 
-/** The worker reads new events every 10 seconds, so counting everything again sooner shows nothing new. */
+/** Counting takes longer the more was traded, and nobody needs these numbers to the second. */
 const STATS_LIFETIME_MS = 10_000;
 
 /** Counts over all events, so the answer is kept for a while: it takes longer the more was traded. */

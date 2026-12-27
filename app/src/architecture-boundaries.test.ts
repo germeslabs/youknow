@@ -49,7 +49,7 @@ const interfaceLayers = [
 	"feature/index",
 ];
 /** Files of the `app` layer with the same approvers. */
-const interfaceAppFiles = /^app\/(ui-kit\/.*|(layout|error|not-found)\.tsx)$/;
+const interfaceAppFiles = /^app\/(layout|error|not-found)\.tsx$/;
 const serverPackages =
 	/^(server-only|next\/(server|headers|cache)|@youknow\/shared\/db|mcp-handler|@modelcontextprotocol\/.*)$/;
 /** Where slices are allowed to meet. */

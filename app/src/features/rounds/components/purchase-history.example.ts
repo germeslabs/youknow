@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import type { PurchaseHistory } from "./purchase-history";
 
 /**
- * An invented buyer for the UI kit and the tests: 0.10 USDC paid twice, 0.15 and then 0.06 came back, and a third
+ * An invented buyer for the tests: 0.10 USDC paid twice, 0.15 and then 0.06 came back, and a third
  * purchase waits for its result.
  */
 export const purchaseHistoryExample = {

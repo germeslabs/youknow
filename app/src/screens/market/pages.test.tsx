@@ -13,7 +13,7 @@ import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MarketRound } from "#/features/rounds";
 import { MarketFrame } from "./market-screen";
-import { toMarket } from "./model";
+import { canBuy, toMarket } from "./model";
 import { PageContext } from "./page-context";
 import { useView } from "./view";
 
@@ -153,4 +153,50 @@ it("comes back from a seller to the buyer, then to the page the visitor was on",
 	press(screen.getByRole("button", { name: "Close" }));
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	expect(window.location.pathname).toBe("/buyers");
+});
+
+function SiteWith({ data }: { data: typeof market }) {
+	const navigation = useView();
+	return (
+		<PageContext value={{ market: data, now: NOW, navigation }}>
+			<MarketFrame isLive mcpAddress="https://example.com/api/mcp" home="/" />
+		</PageContext>
+	);
+}
+
+it("offers nothing for sale when the copy of the blockchain is old", () => {
+	const open = round(3, true, 60_000);
+	const asOf = (seconds: number) =>
+		toMarket({
+			now: NOW,
+			asOf: NOW - seconds,
+			isCut: false,
+			rounds: [
+				{
+					...open,
+					start: NOW + 600,
+					end: NOW + 1200,
+					isSettled: false,
+					entries: open.entries.map((entry) => ({
+						...entry,
+						probs: null,
+						score: null,
+					})),
+				},
+			],
+			testWallets: {},
+		});
+	const [fresh, old] = [asOf(10), asOf(900)];
+	const canBuyAny = ({ entries }: typeof fresh) =>
+		[...entries.values()].some((entry) => canBuy(entry, NOW));
+	expect(canBuyAny(fresh)).toBe(true);
+	expect(canBuyAny(old)).toBe(false);
+
+	window.history.replaceState(null, "", "/deals");
+	const { rerender } = render(<SiteWith data={fresh} />);
+	expect(screen.getByText(/^On sale for/)).toBeTruthy();
+	expect(screen.queryByRole("status")).toBeNull();
+	rerender(<SiteWith data={old} />);
+	expect(screen.queryByText(/^On sale for/)).toBeNull();
+	expect(screen.getByRole("status").textContent).toMatch(/behind.*15 min/);
 });

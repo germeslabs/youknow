@@ -2,8 +2,8 @@ use crate::{
     credential::has_credential,
     native::{Client, Native, Readiness, Reply, Unready},
     operations::{
-        Answer, CdpPurpose, HostRequest, Incoming, ProfileKey, Scope, ServiceRequest, read,
-        write_answer, write_request,
+        Answer, CdpPurpose, HostRequest, Incoming, ProfileKey, Scope, ServiceRequest, WindowAction,
+        read, write_answer, write_request,
     },
 };
 use serde_json::{Value, json};
@@ -64,9 +64,15 @@ impl Service {
 
     /// For the buttons of the page and for the signals of the system. `service_unavailable` while it is not running.
     pub async fn ask(&self, request: ServiceRequest) -> Result<Option<ProfileState>, WireError> {
-        if let ServiceRequest::Invalidate { profile_id, .. } = &request {
+        match &request {
             // Void also when the service is slow or gone.
-            self.withdraw_profile(profile_id);
+            ServiceRequest::Invalidate { profile_id, .. }
+            | ServiceRequest::WindowAction {
+                profile_id,
+                action: WindowAction::Disconnect {} | WindowAction::Delete {},
+                ..
+            } => self.withdraw_profile(profile_id),
+            _ => {}
         }
         let channel = self.channel().ok_or(ErrorCode::ServiceUnavailable)?;
         match channel.ask(request).await? {

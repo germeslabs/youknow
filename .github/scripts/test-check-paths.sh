@@ -41,7 +41,7 @@ check "$all" 2>.git/missing-parent.log
 check "" README.md docs/specs/site.md .claude/example.sh LICENSE worker/README.md wallet/README.md docs/specs/wallet/w01-foundation.md
 check "$all" .github/PULL_REQUEST_TEMPLATE.md
 check "$all" .github/workflows/check.yml
-check "changed worker-chain" app/src/page.tsx docs/notes.md
+check "changed worker-chain site-image" app/src/page.tsx docs/notes.md
 check "changed worker-chain site-image" app/next.config.ts
 check "changed site-image" deploy/Dockerfile
 check "changed site-image" docs/design/journey.html
@@ -70,6 +70,7 @@ check "changed wallet-native" wallet/src/config/profile.ts
 check "changed wallet-native" wallet/src/contracts/public/tools.ts
 check "changed wallet-native" wallet/tests/vectors/ipc-v1.json
 check "changed wallet-native" wallet/tests/native/window.test.ts
+check "changed wallet-native" wallet/tests/provider/stub-cdp.mjs
 check "changed wallet-native" wallet/tests/isolation/linux/run.py
 check "changed wallet-native" wallet/tooling/boundaries.ts
 check "changed worker-chain worker-image wallet-native" wallet/src/server/main.ts shared/src/forecast.ts

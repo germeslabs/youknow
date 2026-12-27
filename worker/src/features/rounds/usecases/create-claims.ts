@@ -1,15 +1,17 @@
 import { type Deployment, EntryStatus, RoundStatus } from "@youknow/shared";
-import { isClaimKey, payOut, refund, type RoundAction } from "../domain/action";
+import { isClaimKey, payOut, payTogether, refund, type RoundAction } from "../domain/action";
 import { revealDeadline } from "../domain/reveal";
 import type { ClaimAnswer, ClaimReader } from "../ports/claims";
 import type { ClosedEntry, EntryLook } from "./create-entry-look";
 
 /** Then somebody cannot be paid at all, for example because USDC has blocked the address. */
 const FAILURES_TO_BLOCK = 5;
+/** Payments have to wait for a transaction in flight, and its gas has a limit. */
+const MAX_TOGETHER = 20;
 
 /**
- * Chooses the next refund or payout, the oldest round first. Nobody has to ask for their money. Must be asked last of
- * everything that uses the same look at the entries.
+ * Chooses the next refunds and payouts, the oldest round first, and sends many of them in one transaction. Nobody has to
+ * ask for their money. Must be asked last of everything that uses the same look at the entries.
  */
 export function createClaims(deps: {
   entries: EntryLook;
@@ -30,6 +32,10 @@ export function createClaims(deps: {
   const reverted = new Set<number>();
   /** Claims that are not tried any more, with the reason. */
   const blocked = new Map<string, string>();
+  /** Claims that were in a refused transaction together. Each of them goes alone, so the one at fault is found. */
+  const alone = new Set<string>();
+  /** The last transaction with several claims, and what was in it. */
+  let together: { key: string; claims: string[] } | undefined;
   const isBlocked = ({ key }: RoundAction) => blocked.has(key);
 
   async function chooseAction(state: {
@@ -42,7 +48,9 @@ export function createClaims(deps: {
     const time = BigInt(Math.floor(block.timestampMs / 1_000));
     const found = (await entries.look(block)).filter((item) => mayClaim(item, time));
 
-    const ready: { action: RoundAction; end: bigint; isRefund: boolean }[] = [];
+    const finished: ClosedEntry[] = [];
+    const ready: { deployment: Deployment; action: RoundAction; end: bigint; isRefund: boolean }[] =
+      [];
     for (const [deployment, items] of Map.groupBy(found, (item) => item.deployment)) {
       try {
         const questions = items.map(({ entry }) => ({
@@ -56,20 +64,39 @@ export function createClaims(deps: {
           forgetPaid(item, answer);
           const { end } = item.round;
           for (const { action, isRefund } of claimsOf(deployment, answer)) {
-            ready.push({ action, end, isRefund });
+            ready.push({ deployment, action, end, isRefund });
           }
-          if (isFinished(item, answer)) entries.finish(item);
+          if (isFinished(item, answer)) finished.push(item);
         }
       } catch (error) {
         onError(error, deployment.market);
       }
     }
 
-    const next = ready
+    entries.finish(finished);
+
+    const waiting = ready
       .toSorted((a, b) => Number(a.end - b.end) || Number(b.isRefund) - Number(a.isRefund))
-      .find(({ action }) => !isBlocked(action) && !isDelayed(action.key));
+      .filter(({ action }) => !isBlocked(action) && !isDelayed(action.key));
+    const [next] = waiting;
     entries.setIdle(next === undefined);
     if (!next) return undefined;
+
+    // Those that can go together first: one participant who cannot be paid must not hold up the others.
+    const [first] = waiting.filter(({ action }) => !alone.has(action.key));
+    if (first) {
+      const claims = waiting
+        .filter(
+          ({ deployment, action }) => deployment === first.deployment && !alone.has(action.key),
+        )
+        .slice(0, MAX_TOGETHER)
+        .map(({ action }) => action);
+      const batch = claims.length > 1 ? payTogether(first.deployment, claims) : undefined;
+      if (batch && !isDelayed(batch.key)) {
+        together = { key: batch.key, claims: claims.map((claim) => claim.key) };
+        return { ...batch, onRejected: () => separate(batch.key) };
+      }
+    }
     const { key } = next.action;
     return { ...next.action, onRejected: ({ reason }) => countFailure(key, reason) };
   }
@@ -79,6 +106,7 @@ export function createClaims(deps: {
    * before a restart. A nonce counts once, although a chain reorganization can bring it back.
    */
   function onReverted({ actionKey, nonce }: { actionKey: string; nonce: number }): void {
+    separate(actionKey);
     if (!isClaimKey(actionKey) || reverted.has(nonce)) return;
     reverted.add(nonce);
     countFailure(actionKey, "mined, but reverted");
@@ -92,6 +120,11 @@ export function createClaims(deps: {
       .map(({ buyer }) => ({ action: refund(deployment, entryId, buyer), isRefund: true }));
     if (isPayoutReady) claims.push({ action: payOut(deployment, entryId), isRefund: false });
     return claims;
+  }
+
+  function separate(key: string): void {
+    if (together?.key !== key) return;
+    for (const claim of together.claims) alone.add(claim);
   }
 
   function countFailure(key: string, reason: string): void {
@@ -111,6 +144,7 @@ export function createClaims(deps: {
     if (entry.payoutClaimed) paid.push(payOut(deployment, entry.id));
     for (const { key } of paid) {
       failures.delete(key);
+      alone.delete(key);
       if (blocked.delete(key)) reportProblem("claim_blocked", key, false);
     }
   }

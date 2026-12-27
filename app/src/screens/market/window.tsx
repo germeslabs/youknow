@@ -19,7 +19,7 @@ function useQuestion(): string {
 	const { tab, card } = navigation.view;
 	if (card?.kind === "forecast") {
 		const entry = market.entries.get(card.key);
-		if (entry && entryStage(entry, now) === "sale")
+		if (entry?.isReady && entryStage(entry, now) === "sale")
 			return `Look at forecast ${entry.id} in round ${entry.round.roundId} on youknow. Is it worth ${amount(entry.price)} USDC, and how good is the seller?`;
 	}
 	if (card?.kind === "seller" && market.accounts.has(card.key)) {

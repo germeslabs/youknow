@@ -42,3 +42,14 @@ it("waits for the step in flight, then starts no other", async () => {
   await sleep(10);
   expect(step).toHaveBeenCalledTimes(1);
 });
+
+it("starts the next step without a pause when a step asks for it", async () => {
+  const step = vi.fn(async (): Promise<void | "again"> => {});
+  step.mockResolvedValueOnce("again").mockResolvedValueOnce("again");
+  const loop = startLoop({ intervalMs: 60_000, step, onError: vi.fn() });
+
+  await vi.waitFor(() => expect(step).toHaveBeenCalledTimes(3));
+  await sleep(20);
+  expect(step).toHaveBeenCalledTimes(3);
+  await loop.stop();
+});
