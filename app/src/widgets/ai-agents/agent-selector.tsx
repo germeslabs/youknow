@@ -13,7 +13,8 @@ export function AgentSelector({
 	return (
 		<ChoiceGroup
 			aria-label="Your agent"
-			className="grid-cols-2 gap-2 sm:grid-cols-3"
+			// As many columns as fit "Not tested yet" in one line: two on a phone, three in the panel, four in the window.
+			className="grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2"
 			value={value}
 			onValueChange={(next) => onValueChange(next as Agent)}
 		>

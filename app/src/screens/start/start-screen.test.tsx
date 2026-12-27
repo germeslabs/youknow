@@ -103,8 +103,10 @@ it("gives every agent its own text in one window without steps", async () => {
 		"Claude Code": command,
 		Codex: `codex mcp add youknow --url ${mcp}`,
 		Cursor: `{ "mcpServers": { "youknow": { "url": "${mcp}" } } }`,
+		"VS Code": `{ "servers": { "youknow": { "type": "http", "url": "${mcp}" } } }`,
 		Claude: mcp,
 		ChatGPT: mcp,
+		"Gemini CLI": `gemini mcp add --scope user --transport http youknow ${mcp}`,
 		"Another agent": mcp,
 	};
 	expect(dialog.getAllByRole("radio")).toHaveLength(Object.keys(texts).length);

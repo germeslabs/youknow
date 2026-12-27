@@ -1,14 +1,15 @@
 "use client";
 
 import { type ReactElement, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { CodeBlock } from "@/components/ui/code-block";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { AgentSelector } from "./agent-selector";
 import { type Agent, agents } from "./agents";
 
 /**
- * The main action of the site: a window with the command that connects an agent. The site never learns whose agent it
- * is, so the window asks for nothing.
+ * The main action of the site: a window that connects an agent, with a link that opens it and a text to copy when the link
+ * does not work. The site never learns whose agent it is, so the window asks for nothing.
  */
 export function ConnectAgent({
 	address,
@@ -42,13 +43,33 @@ export function AgentSetup({
 	/** Whether a refused copy explains how to copy by hand. */
 	hasManualCopy?: boolean;
 }) {
-	const { name, how, text } = agents[agent];
+	const { name, link, how, text } = agents[agent];
 	return (
 		<>
 			<AgentSelector value={agent} onValueChange={setAgent} />
+			{link ? (
+				<div className="grid gap-2 *:min-w-0">
+					<Button asChild>
+						{/* A web page opens in a new tab. The address of an app leaves this page where it is. */}
+						<a
+							href={link.href(address)}
+							{...(link.href(address).startsWith("https:") && {
+								target: "_blank",
+								rel: "noreferrer",
+							})}
+						>
+							{link.label}
+						</a>
+					</Button>
+					<p>{link.next}</p>
+				</div>
+			) : null}
 			<div className="grid gap-2 *:min-w-0">
 				<p aria-live="polite">
-					<strong className="font-semibold">{name}.</strong> {how}
+					<strong className="font-semibold">
+						{link?.hasAddress ? `${name} did not open?` : `${name}.`}
+					</strong>{" "}
+					{how}
 				</p>
 				<CodeBlock
 					key={agent}
