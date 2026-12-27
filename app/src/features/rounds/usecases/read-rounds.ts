@@ -123,7 +123,7 @@ export async function readRound(
 	const record = await store.getRound(id.chainId, id.market, id.roundId);
 	if (!record)
 		throw notFound(
-			"There is no such round. A new one appears about 10 seconds after it was opened",
+			"There is no such round. A new one appears about 5 seconds after it was opened",
 			"rounds.unknown_round",
 		);
 	const round = toRound(record, now);
@@ -161,7 +161,7 @@ export async function readEntry(
 	const entry = await store.getEntry(id.chainId, id.market, id.entryId);
 	if (!entry)
 		throw notFound(
-			"There is no such entry. A new one appears about 10 seconds after it was made",
+			"There is no such entry. A new one appears about 5 seconds after it was made",
 			"rounds.unknown_entry",
 		);
 	const record = await store.getRound(

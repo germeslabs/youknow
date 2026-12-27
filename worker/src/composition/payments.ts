@@ -8,6 +8,7 @@ import { createViemMarketChain } from "#/features/payments/adapters/viem-market-
 import { createAccountedResolver } from "#/features/payments/usecases/create-accounted-resolver";
 import { createPaymentChecker } from "#/features/payments/usecases/create-payment-checker";
 import { createPaymentSender } from "#/features/payments/usecases/create-payment-sender";
+import { firstFees } from "#/features/transactions/domain/fees";
 import type { ChainClient } from "#/platform/chain/client";
 import type { ProblemBook } from "#/platform/problems/create-problems";
 
@@ -18,9 +19,11 @@ export function createPayments(deps: {
   problems: ProblemBook;
   deployments: Deployment[];
   relayer: `0x${string}` | undefined;
+  /** The limit of the queue. Nothing without wallets: then nothing is sent. */
+  maxFeePerGas: bigint | undefined;
   holdsLease: () => boolean;
 }) {
-  const { db, client, problems, deployments, relayer, holdsLease } = deps;
+  const { db, client, problems, deployments, relayer, maxFeePerGas = 0n, holdsLease } = deps;
   const store = createSqlitePaymentStore({ db, holdsLease });
   const chain = createViemMarketChain({ client, deployments, relayer });
   const shared = {
@@ -32,6 +35,13 @@ export function createPayments(deps: {
   };
   return {
     check: createPaymentChecker(shared),
-    sender: createPaymentSender({ ...shared, changes: createSqlitePaymentChanges(db) }),
+    sender: createPaymentSender({
+      ...shared,
+      changes: createSqlitePaymentChanges(db),
+      isGasTooExpensive: async ({ baseFee }) => {
+        const priorityFee = await client.estimateMaxPriorityFeePerGas({ chain: null });
+        return firstFees({ baseFee, priorityFee }, maxFeePerGas) === undefined;
+      },
+    }),
   };
 }

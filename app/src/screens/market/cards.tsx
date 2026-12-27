@@ -147,10 +147,14 @@ function statusOf(
 }
 
 function ForecastCard({ entry }: { entry: Entry }) {
-	const { now } = usePage();
+	const { now, market } = usePage();
 	const clockOf = useClock();
 	const seller = useAccounts()(entry.seller);
-	const state = forecastState(entry, now);
+	const known = forecastState(entry, now);
+	const state =
+		known.kind === "sale" && market.isBehind
+			? ({ kind: "shut" } as const)
+			: known;
 	const { round, price, deals, maxCopies } = entry;
 	const coins = new Intl.ListFormat("en-GB").format(
 		round.assets.map(({ symbol }) => symbol),

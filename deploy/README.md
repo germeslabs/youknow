@@ -138,3 +138,18 @@ docker compose logs --tail 50 web
 ```
 
 Never run `docker compose down -v`: `-v` deletes the database.
+
+## Putting Cloudflare in front of the site (not done)
+
+Visitors far from the server wait about 0.2 seconds for every round trip, and the first page needs several. With the
+Cloudflare proxy the connection ends near the visitor, and the files in `/_next/static/` come from its cache.
+
+1. nginx must learn the address of the visitor first. Otherwise the rate limit counts everybody who comes through one
+   Cloudflare address together. Add `set_real_ip_from` for every
+   [Cloudflare range](https://www.cloudflare.com/ips/), `real_ip_header CF-Connecting-IP`, and send
+   `X-Forwarded-For $remote_addr` instead of `$proxy_add_x_forwarded_for`. Only then is the last address the visitor's.
+2. In Cloudflare set SSL to Full (strict) and keep the certificate of certbot on the server.
+3. Turn on the proxy for the DNS record of the site. Do not cache `/api/` or the pages: they say `no-store` or change.
+4. Check the limit from two networks, an MCP client, and a purchase, which can wait 20 seconds for its answer.
+
+To go back, turn the proxy off in DNS.

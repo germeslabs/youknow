@@ -30,8 +30,10 @@ export type LoopDefinition = {
   /** Also the name of the loop's row in `worker_status`. */
   name: string;
   intervalMs: number;
-  /** Must finish within 25 seconds: that is all a stopping worker waits. */
-  step: (context: StepContext) => Promise<void>;
+  /**
+   * Must finish within 25 seconds: that is all a stopping worker waits. "again" asks for the next step without a pause.
+   */
+  step: (context: StepContext) => Promise<void | "again">;
 };
 
 /**
@@ -75,6 +77,7 @@ export function createLoops(deps: {
     problems,
     deployments,
     relayer: sending?.accounts.relayer.address,
+    maxFeePerGas: sending?.maxFeePerGas,
     holdsLease: () => holdsLease(),
   });
   const prices = createPrices({ db, client, logger, problems, deployments, pythApiKey });
@@ -100,7 +103,7 @@ export function createLoops(deps: {
     });
   const loops: LoopDefinition[] = [
     // Copies contract events into the database. When to change the pause: docs/specs/worker-events.md, section 3.
-    { name: "events", intervalMs: 10_000, step: readEvents },
+    { name: "events", intervalMs: 3_000, step: readEvents },
     // Gets the missing signed prices of open rounds.
     { name: "prices", intervalMs: 3_000, step: prices.collect },
     // Ends payments that are late and finds the ones that somebody else has submitted.

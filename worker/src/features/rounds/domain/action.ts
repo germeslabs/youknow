@@ -1,5 +1,6 @@
 import { type Deployment, type RoundTemplate, youKnowMarketAbis } from "@youknow/shared";
-import { encodeFunctionData } from "viem";
+import { encodeFunctionData, keccak256, multicall3Abi } from "viem";
+import { MULTICALL } from "#/platform/chain/read-rounds";
 
 type Hex = `0x${string}`;
 
@@ -108,6 +109,28 @@ export function payOut(deployment: Deployment, entryId: bigint): RoundAction {
     key: `payout:${deployment.market}:${entryId}`,
     call: { to: deployment.market, data, value: 0n },
     doneErrors: ["PayoutAlreadyClaimed"],
+    urgent: false,
+  };
+}
+
+/**
+ * Several refunds and payouts of one market in one transaction. All of them are paid or none: when the contract refuses
+ * one, the whole transaction is refused, and whoever chose them has to send them one by one.
+ */
+export function payTogether({ market }: Deployment, claims: readonly RoundAction[]): RoundAction {
+  const data = encodeFunctionData({
+    abi: multicall3Abi,
+    functionName: "aggregate3",
+    args: [
+      claims.map(({ call }) => ({ target: call.to, allowFailure: false, callData: call.data })),
+    ],
+  });
+  return {
+    // The same claims have the same key, also after a restart.
+    key: `claims:${market}:${claims.length}:${keccak256(data)}`,
+    call: { to: MULTICALL, data, value: 0n },
+    // A refusal does not say which claim was paid already.
+    doneErrors: [],
     urgent: false,
   };
 }

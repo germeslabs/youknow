@@ -4,7 +4,7 @@ const FINAL_AFTER_S = 300n;
 /**
  * Tells when something that happened on the chain can be remembered instead of read again. A chain reorganization can
  * undo a new block: a settled round is then open again and needs all its work. So whoever remembers must have seen it in
- * every reading for 5 minutes of block time.
+ * every reading that checked it, for 5 minutes of block time.
  */
 export function createFinality<Key>() {
   const since = new Map<Key, bigint>();

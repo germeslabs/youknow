@@ -25,7 +25,7 @@ source of truth. To change a rule, change the table and this file together.
 `@youknow/shared` (`pureLayerPackages` in the same test). That package is the repository's `shared/`
 folder. Do not confuse it with `src/shared`, which holds UI primitives.
 
-`screens`, `widgets`, `src/shared`, feature `components` and `index.ts`, `app/ui-kit/`, `layout.tsx`, `error.tsx` and
+`screens`, `widgets`, `src/shared`, feature `components` and `index.ts`, `layout.tsx`, `error.tsx` and
 `not-found.tsx` are interface code. Except in `payments` and `mcp`, it has one more approver in `.github/CODEOWNERS`.
 It contains no Server Actions and imports no Node built-ins, server packages, `composition`, `platform`, `app/api` or
 feature `api`. `public/` has no links except the two to `docs/design/`. The same test catches mistakes here, but it is
