@@ -32,11 +32,20 @@ const contractCriterion = z.strictObject({
   operator: listOperatorSchema,
   addresses: addressListSchema,
 });
+const typesSchema = z.record(
+  z.string(),
+  z.array(z.strictObject({ name: z.string(), type: z.string() })),
+);
+
 const fieldCriterion = z.strictObject({
   type: z.literal("evmTypedDataField"),
   types: z.strictObject({
     primaryType: z.string(),
-    types: z.record(z.string(), z.array(z.strictObject({ name: z.string(), type: z.string() }))),
+    // A record drops a key with this name without an error, so the type would escape the check.
+    types: z
+      .unknown()
+      .refine((types) => !(types instanceof Object && Object.hasOwn(types, "__proto__")))
+      .pipe(typesSchema),
   }),
   conditions: z.array(conditionSchema),
 });

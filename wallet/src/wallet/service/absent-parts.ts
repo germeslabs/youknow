@@ -3,9 +3,9 @@ import type { Surroundings } from "./parts";
 
 /**
  * Stand-ins for what this branch does not have yet. They refuse, so nothing looks as if it worked. `main.ts` takes the
- * real parts as they are merged: Coinbase from W09 and the opening from W15.
+ * real one once it is merged: Coinbase from W09.
  */
-export const absentParts: Pick<Surroundings, "provider" | "openForecast"> = {
+export const absentParts: Pick<Surroundings, "provider"> = {
   provider: () => ({
     listAccounts: async () => refuse("provider_unavailable"),
     getAccount: async () => refuse("provider_unavailable"),
@@ -14,10 +14,4 @@ export const absentParts: Pick<Surroundings, "provider" | "openForecast"> = {
     signPayment: async () => refuse("provider_unavailable"),
     signOpening: async () => refuse("provider_unavailable"),
   }),
-  openForecast:
-    ({ currentProfile }) =>
-    async ({ profile }) => {
-      const wallet = currentProfile(profile);
-      return wallet.ok ? refuse("internal") : wallet;
-    },
 };

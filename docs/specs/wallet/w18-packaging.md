@@ -73,7 +73,7 @@ an agent stay the same, and the journal gives out no second payment, after:
 - a normal update with the app and an agent open;
 - a damaged installer, which also leaves the old app working;
 - an update killed while it replaces the files. Installing again repairs the app. On Linux apt first asks for
-  `sudo dpkg --configure -a`.
+  `sudo dpkg --configure -a`;
 - removing the app and installing it again.
 
 Both versions in this test have the same database schema, so it proves nothing about a migration.
@@ -97,8 +97,7 @@ The signed builds need their own workflow that never runs for a pull request. Th
 
 ### Open
 
-- The owner check of W08 needs its polkit file in the Linux package. `tests/config/packaging.test.ts` fails until it is added
-  together with that crate. The same test compares the version of the Coinbase CLI with W09.
+- `tests/config/packaging.test.ts` compares the version of the Coinbase CLI with W09.
 - The records in the update test are written by the test. No wallet was connected and nothing was paid, because signing is
   closed. An update with a new schema has to be tested when there is one.
 - Both clients have to be registered from the window. That waits for W17 in the app.

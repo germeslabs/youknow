@@ -1,0 +1,16 @@
+[package]
+name = "youknow-wallet-isolation-linux"
+description = "A stand for W02: can another system user keep a wallet secret from an agent on Linux? Not a part of the product"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { version = "0.32", features = ["process", "ptrace", "signal", "user"] }
+sha2 = "0.11"
+tokio = { workspace = true, features = ["process"] }
+zbus = { version = "6", default-features = false, features = ["proxy", "service", "tokio"] }
+
+[lints]
+workspace = true

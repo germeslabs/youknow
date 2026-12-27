@@ -4,7 +4,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.{ts,tsx}"],
-    exclude: ["tests/native/**", "tests/package/**"],
+    exclude: ["tests/native/**", "tests/package/**", "tests/acceptance/**"],
     restoreMocks: true,
   },
 });
