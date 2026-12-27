@@ -1,0 +1,214 @@
+[
+  {
+    "name": "cdp_data_evm_token_balances",
+    "description": "GET /v2/data/evm/token-balances/{network}/{address} — List EVM token balances",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "network": {
+          "type": "string",
+          "description": "The human-readable network name to get the balances for.",
+          "enum": ["base", "base-sepolia", "ethereum", "arbitrum", "polygon", "optimism"]
+        },
+        "address": {
+          "type": "string",
+          "description": "The 0x-prefixed EVM address to get balances for. The address does not need to be checksummed."
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "The number of resources to return per page."
+        },
+        "pageToken": {
+          "type": "string",
+          "description": "The token for the next page of resources, if any."
+        }
+      },
+      "required": ["network", "address"]
+    }
+  },
+  {
+    "name": "cdp_evm_accounts_list",
+    "description": "GET /v2/evm/accounts — List EVM accounts",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pageSize": {
+          "type": "integer",
+          "description": "The number of resources to return per page."
+        },
+        "pageToken": {
+          "type": "string",
+          "description": "The token for the next page of resources, if any."
+        }
+      }
+    }
+  },
+  {
+    "name": "cdp_evm_accounts_get",
+    "description": "GET /v2/evm/accounts/{address} — Get EVM account by address",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "The 0x-prefixed address of the EVM account. The address does not need to be checksummed."
+        }
+      },
+      "required": ["address"]
+    }
+  },
+  {
+    "name": "cdp_evm_accounts_sign_message",
+    "description": "POST /v2/evm/accounts/{address}/sign/message — Sign EIP-191 message (1 fields, 1 required)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "The 0x-prefixed address of the EVM account."
+        },
+        "message": {
+          "type": "string",
+          "description": "The message to sign.",
+          "example": "Hello, world!"
+        }
+      },
+      "required": ["address", "message"]
+    }
+  },
+  {
+    "name": "cdp_evm_accounts_sign_typed_data",
+    "description": "POST /v2/evm/accounts/{address}/sign/typed-data — Sign EIP-712 typed data (4 fields, 4 required)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "The 0x-prefixed address of the EVM account."
+        },
+        "domain": {
+          "type": "object",
+          "description": "The domain of the EIP-712 typed data.",
+          "example": {
+            "name": "Permit2",
+            "chainId": 1,
+            "verifyingContract": "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+          }
+        },
+        "types": {
+          "type": "object",
+          "description": "A mapping of struct names to an array of type objects (name + type). Each key...",
+          "example": {
+            "EIP712Domain": [
+              {
+                "name": "name",
+                "type": "string"
+              },
+              {
+                "name": "chainId",
+                "type": "uint256"
+              },
+              {
+                "name": "verifyingContract",
+                "type": "address"
+              }
+            ],
+            "PermitTransferFrom": [
+              {
+                "name": "permitted",
+                "type": "TokenPermissions"
+              },
+              {
+                "name": "spender",
+                "type": "address"
+              },
+              {
+                "name": "nonce",
+                "type": "uint256"
+              },
+              {
+                "name": "deadline",
+                "type": "uint256"
+              }
+            ],
+            "TokenPermissions": [
+              {
+                "name": "token",
+                "type": "address"
+              },
+              {
+                "name": "amount",
+                "type": "uint256"
+              }
+            ]
+          }
+        },
+        "primaryType": {
+          "type": "string",
+          "description": "The primary type of the message. This is the name of the struct in the `types...",
+          "example": "PermitTransferFrom"
+        },
+        "message": {
+          "type": "object",
+          "description": "The message to sign. The structure of this message must match the `primaryTyp...",
+          "example": {
+            "permitted": {
+              "token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+              "amount": "1000000"
+            },
+            "spender": "0x1111111254EEB25477B68fb85Ed929f73A960582",
+            "nonce": "0",
+            "deadline": "1716239020"
+          }
+        }
+      },
+      "required": ["address", "domain", "types", "primaryType", "message"]
+    }
+  },
+  {
+    "name": "cdp_policy_engine_policies_list",
+    "description": "GET /v2/policy-engine/policies — List policies",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "groupType": {
+          "type": "string",
+          "description": "Selects whether this request uses the entity ID or the project ID from the caller's credential as the policy group for lookups, writes, and simulation. Defaults to `project`. Use `entity` for the policies of an entity's custodial accounts. This is independent of a policy's `scope`, which says whether a policy applies to a single account or to the whole project.",
+          "enum": ["project", "entity"]
+        },
+        "pageSize": {
+          "type": "integer",
+          "description": "The number of resources to return per page."
+        },
+        "pageToken": {
+          "type": "string",
+          "description": "The token for the next page of resources, if any."
+        },
+        "scope": {
+          "type": "string",
+          "description": "The scope of the policies to return for the group selected by `groupType`. If `project`, the response will include exactly one policy, which is that group's project-level policy. If `account`, the response will include all account-level policies of that group.",
+          "enum": ["project", "account"]
+        }
+      }
+    }
+  },
+  {
+    "name": "cdp_policy_engine_policies_get",
+    "description": "GET /v2/policy-engine/policies/{policyId} — Get policy by ID",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "policyId": {
+          "type": "string",
+          "description": "The ID of the policy to get."
+        },
+        "groupType": {
+          "type": "string",
+          "description": "Selects whether this request uses the entity ID or the project ID from the caller's credential as the policy group for lookups, writes, and simulation. Defaults to `project`. Use `entity` for the policies of an entity's custodial accounts. This is independent of a policy's `scope`, which says whether a policy applies to a single account or to the whole project.",
+          "enum": ["project", "entity"]
+        }
+      },
+      "required": ["policyId"]
+    }
+  }
+]
