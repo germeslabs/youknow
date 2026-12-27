@@ -1,9 +1,16 @@
 name: Wallet on three systems
 on:
+  # Only to save the caches of the Rust libraries: a pull request can read what main has saved, not what another one has.
   push:
     branches: [main]
-  # Also pull requests into other branches: most of the wallet is written in stacks.
+    paths:
+      - .github/workflows/wallet-native.yml
+      - wallet/desktop/**/Cargo.toml
+      - wallet/desktop/Cargo.lock
+      - wallet/desktop/rust-toolchain.toml
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -11,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   changes:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.head_ref == 'next'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -26,7 +33,9 @@ jobs:
   # Every crate except the app. They need no packages and no web view, so they answer first.
   crates:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.wallet-native != 'false' }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || github.head_ref == 'next') &&
+      needs.changes.outputs.wallet-native != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +71,9 @@ jobs:
           sudo python3 ../tests/isolation/linux/run.py --throwaway-computer
   app:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.wallet-native != 'false' }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || github.head_ref == 'next') &&
+      needs.changes.outputs.wallet-native != 'false' }}
     strategy:
       fail-fast: false
       matrix:

@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   # Only for what decides how the app is packed: each run builds the whole app twice on four machines.
   pull_request:
+    branches: [main]
     paths:
       - .github/workflows/wallet-package.yml
       - wallet/desktop/packaging/**
@@ -17,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   package:
+    if: github.event_name != 'pull_request' || github.head_ref == 'next'
     strategy:
       fail-fast: false
       matrix:

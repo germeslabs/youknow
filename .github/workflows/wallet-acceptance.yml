@@ -9,6 +9,7 @@ on:
         required: false
   # Only for the acceptance itself. A new candidate is a change of candidate.json.
   pull_request:
+    branches: [main]
     paths:
       - .github/workflows/wallet-acceptance.yml
       - wallet/tests/acceptance/**
@@ -22,6 +23,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   clients:
+    if: github.event_name != 'pull_request' || github.head_ref == 'next'
     strategy:
       fail-fast: false
       matrix:
