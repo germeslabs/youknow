@@ -172,10 +172,15 @@ const expectSetup = (client: Client) =>
     },
     { timeout: 30_000, interval: 500 },
   );
-async function expectRounds(client: Client) {
-  const rounds = await call(client, "list_rounds");
-  expect(rounds.isError, JSON.stringify(rounds.content)).toBeFalsy();
-}
+/** The live site can be away for a moment, for example while it is updated, and the wallet then asks to try again later. */
+const expectRounds = (client: Client) =>
+  vi.waitFor(
+    async () => {
+      const rounds = await call(client, "list_rounds");
+      expect(rounds.isError, JSON.stringify(rounds.content)).toBeFalsy();
+    },
+    { timeout: 90_000, interval: 5000 },
+  );
 
 beforeAll(async () => {
   computer.install(older);

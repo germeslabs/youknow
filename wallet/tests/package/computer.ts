@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -94,6 +94,9 @@ function macos(): Computer {
 
 function windows(): Computer {
   const folder = "C:\\Program Files\\YouKnow Wallet";
+  const key = "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\YouKnow Wallet";
+  const isRegistered = () =>
+    spawnSync("reg", ["query", key, "/reg:64"], { stdio: "ignore" }).status === 0;
   return {
     app: join(folder, "youknow-wallet.exe"),
     agent: join(folder, "youknow-wallet-agent.exe"),
@@ -107,12 +110,16 @@ function windows(): Computer {
       return runHalf(file, ["/S"], () => changed() !== before);
     },
     async uninstall() {
+      if (!isRegistered()) throw new Error("Windows does not list the app");
       // It answers at once and goes on from a copy of itself.
       execFileSync(join(folder, "uninstall.exe"), ["/S"], quiet);
       await vi.waitFor(
         () => {
-          if (!existsSync(folder)) return;
-          const left = readdirSync(folder, { recursive: true }).join(", ");
+          // The entry goes last. While it is there, an older version cannot be installed.
+          if (!existsSync(folder) && !isRegistered()) return;
+          const left = existsSync(folder)
+            ? readdirSync(folder, { recursive: true }).join(", ")
+            : "the entry in the registry";
           const running = execFileSync("tasklist", { encoding: "utf8" })
             .split("\r\n")
             .filter((line) => /youknow|node\.exe|uninstall|Un\.exe|Un_/i.test(line));
