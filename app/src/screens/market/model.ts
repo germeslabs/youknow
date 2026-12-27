@@ -60,6 +60,10 @@ export const hasOutside = (accounts: readonly Account[]) =>
 export type Market = {
 	/** The time of the data, in seconds since 1970. */
 	now: number;
+	/** The time up to which the events of the chain are known. Null before the first complete reading. */
+	asOf: number | null;
+	/** The events are too old to say what is still on sale. */
+	isBehind: boolean;
 	isCut: boolean;
 	/** From the oldest to the newest start. */
 	rounds: Round[];
@@ -84,7 +88,16 @@ export const isGain = (value: number) => value > 0.0005;
 /** The same rule as in the API of the site: more came back than was paid. */
 export const paidExtra = ({ back, gain }: Deal) => back !== null && gain > 1e-7;
 
-export function toMarket(snapshot: MarketSnapshot): Market {
+/** The worker is normally a few seconds behind the chain. MCP warns after the same minute. */
+const NORMAL_DELAY = 60;
+
+export const isOld = (asOf: number | null, now: number) =>
+	asOf === null || now - asOf > NORMAL_DELAY;
+
+export function toMarket(
+	snapshot: MarketSnapshot,
+	isBehind = isOld(snapshot.asOf, snapshot.now),
+): Market {
 	const accounts = new Map<string, Account>();
 	const accountOf = (address: string) => {
 		const known = accounts.get(address);
@@ -106,7 +119,7 @@ export function toMarket(snapshot: MarketSnapshot): Market {
 		return account;
 	};
 	const rounds = snapshot.rounds
-		.map(toRound)
+		.map((round) => toRound(round, isBehind))
 		.sort((one, other) => one.start - other.start || one.end - other.end);
 	const entries = new Map<string, Entry>();
 	for (const round of rounds)
@@ -137,6 +150,8 @@ export function toMarket(snapshot: MarketSnapshot): Market {
 	const all = [...accounts.values()];
 	return {
 		now: snapshot.now,
+		asOf: snapshot.asOf,
+		isBehind,
 		isCut: snapshot.isCut,
 		rounds,
 		entries,
@@ -148,7 +163,7 @@ export function toMarket(snapshot: MarketSnapshot): Market {
 	};
 }
 
-function toRound(source: MarketRound): Round {
+function toRound(source: MarketRound, isBehind: boolean): Round {
 	const round: Round = {
 		...source,
 		key: `${source.chainId}/${source.market}/${source.roundId}`,
@@ -164,7 +179,8 @@ function toRound(source: MarketRound): Round {
 			seller: from.seller,
 			price,
 			maxCopies: from.maxCopies,
-			isReady: from.envelopeReady,
+			// It may be sold out, or its round cancelled, and we would not know.
+			isReady: from.envelopeReady && !isBehind,
 			probs: from.probs?.map((value) => value / 100) ?? null,
 			score: from.score,
 			round,
