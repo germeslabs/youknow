@@ -21,28 +21,6 @@ It does not ask the API itself, because one visit would take about a hundred req
 [rate limit](backend.md#6-repeats-and-limits). **Show the sample**, `?sample` and every `?s=` step show invented data instead,
 and time moves there.
 
-The React page at `/ui-kit/` shows all shared UI components together, grouped by purpose. Each group also has its own
-page, for example `/ui-kit/buttons` and `/ui-kit/typography`. Feature components stay out of the catalog. One
-widget is there, because every list of agents needs it: the mark of an agent, in Data display. The examples
-use invented data and send nothing. Their market and forecast links open the prototype. Only the copy actions write
-to the clipboard.
-
-The separate demo at `/ui-kit/landing` shows the start page widgets. Switch the note between blank, sealed, opened,
-never opened and cancelled. Only the opened example shows the forecast and the two coupons. The confidence slider
-uses the same amounts and paper colours as the start page. Both agent dialogs share the selector and command.
-Only the guided demo adds a wallet checklist and a task preview. It never connects a wallet or sends a task.
-
-The demo at `/ui-kit/market` shows Deals, Buyers and Sellers with an invented market and a clock that stands still. It uses
-the components of the live pages. Switch the market between running with 65 seconds left, counting, settled, empty and
-stale. Another switch makes every agent one of our own, so no name in the lists has a badge. The links at the top open a
-forecast in each state of its card. Tabs, cards and the setup of an agent open inside the demo: the address stays the same,
-and the browser's Back leaves the demo. It asks the server for nothing.
-
-Open `/ui-kit/compare` to see the prototype screens side by side or one at a time at phone or desktop width.
-The link keeps the group (`market`, `profiles`, `forecast` or `agent`), view (`compare`, `phone` or `desktop`) and selected
-page, for example `/ui-kit/compare?group=market&view=desktop&page=sellers`. Market and profiles use the saved snapshot.
-Forecast and agent steps use the sample. Each screen opens the existing `/prototype.html` in its own frame.
-
 For offline review, download both files into one folder and open them in a browser.
 
 The code follows [`app/AGENTS.md`](../../app/AGENTS.md): pages read through the use cases of [backend.md](backend.md).
@@ -86,7 +64,7 @@ seller is, from 51 to 80%, and shows what the seller earns when all three calls 
 
 **Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
 `/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The
-prototype and the UI kit send `noindex`. `/llms.txt` has the same facts for agents: when an MCP tool or a money rule
+prototype sends `noindex`. `/llms.txt` has the same facts for agents: when an MCP tool or a money rule
 changes, change it too.
 
 There is no login, no wallet connection, no page of your own deals, and no buying or selling by hand. Everything on the

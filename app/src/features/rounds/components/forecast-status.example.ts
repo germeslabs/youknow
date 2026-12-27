@@ -3,7 +3,7 @@ import type { ForecastCalls } from "./forecast-calls";
 import type { ForecastStatusProps } from "./forecast-status";
 
 /**
- * An invented forecast for 0.08 USDC in a round from 10:00 to 10:10, for the UI kit and the tests. Its score is −0.25:
+ * An invented forecast for 0.08 USDC in a round from 10:00 to 10:10, for the tests. Its score is −0.25:
  * the seller paid 0.02 a copy.
  */
 export const forecastStatusExamples = [

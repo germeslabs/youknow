@@ -53,7 +53,7 @@ export function MarketScreen({
 	);
 }
 
-/** Everything a visitor sees. Its data and navigation come from the context, so the examples of the UI kit use it too. */
+/** Everything a visitor sees. Its data and navigation come from the context, so the tests use it too. */
 export function MarketFrame({
 	isLive,
 	mcpAddress,
