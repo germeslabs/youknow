@@ -22,11 +22,6 @@
       "name": "NSIS",
       "license": "Zlib AND bzip2-1.0.6 AND CPL-1.0",
       "why": "The installer of Windows unpacks itself with its LZMA code, which is under CPL-1.0 with an exception for linking."
-    },
-    {
-      "name": "nsis_tauri_utils",
-      "license": "UNKNOWN",
-      "why": "Tauri downloads this library for the installer of Windows without a license text. Nobody has looked it up."
     }
   ],
   "copied": [
@@ -60,8 +55,9 @@
     },
     {
       "name": "nsis_tauri_utils",
-      "license": "UNKNOWN",
+      "license": "MIT OR Apache-2.0",
       "source": "https://github.com/tauri-apps/nsis-tauri-utils",
+      "text": "nsis-tauri-utils.txt",
       "system": "win32-x64"
     }
   ],

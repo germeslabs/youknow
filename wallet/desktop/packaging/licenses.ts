@@ -199,7 +199,7 @@ export function readAddedLibraries(system: System, others: readonly Library[]): 
       version: "",
       license,
       source,
-      texts: "text" in rest && rest.text ? [ownText(rest.text)] : [],
+      texts: [ownText(rest.text)],
     }));
 }
 

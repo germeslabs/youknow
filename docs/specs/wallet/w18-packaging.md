@@ -71,8 +71,9 @@ the file of the Rust standard library that Rust brings with it. Node keeps its o
   package can carry copies of others, as the MCP SDK does with `ajv`. They are found by the comments of its bundler, and their
   licenses are in `packaging/licenses/`, because the package leaves them out.
 - **Rust**: the crates that `cargo tree` names for the two programs, without those that only run during the build.
-- **By hand**, in `packaging/licenses.json`: the fonts, the WebView2 loader inside a crate, and NSIS, the program that the
-  installer of Windows is.
+- **By hand**, in `packaging/licenses.json`: the fonts, the WebView2 loader inside a crate, NSIS, the program that the
+  installer of Windows is, and `nsis_tauri_utils`, its library from Tauri. The license of that one was read in the branch `dev`
+  of its repository, not in the version that Tauri downloads.
 
 The build stops when a library names no license, has a license outside `allowed` in `licenses.json`, or has no text of it. Of
 a choice such as `MIT OR Apache-2.0` the first allowed one is taken. Some crates name a license in their manifest and leave
@@ -86,7 +87,6 @@ of the repository have to decide about them before a public release:
 | --- | --- | --- | --- |
 | `option-ext`, through Tauri | All systems | MPL-2.0 | Only its own files stay under this license, and we do not change them. The list links to its source, as the license asks |
 | NSIS | The installer of Windows | zlib, bzip2 and CPL-1.0 | CPL-1.0 is for its LZMA code. Its authors allow to link that to other code |
-| `nsis_tauri_utils` | The installer of Windows | Not known | Tauri downloads it without a license text. Look it up at its source |
 
 Not found by the check: native code inside a crate that the crate does not mention, copies in an npm package without comments
 of a bundler, small helpers that the bundler itself adds, and the Microsoft C++ runtime, which the Windows programs contain
@@ -124,7 +124,7 @@ The signed builds need their own workflow that never runs for a pull request. Th
   journal of W13 and the profile states of W16.
 - Both clients have to be registered from the window. That waits for W17 in the app.
 - `windows-2025` and the macOS runners are not the systems of an owner. Nobody has opened the window on a real Windows 11 or Mac.
-- Three licenses are undecided, see [Licenses](#licenses).
+- Two licenses are undecided, see [Licenses](#licenses).
 
 ## Acceptance tests
 
