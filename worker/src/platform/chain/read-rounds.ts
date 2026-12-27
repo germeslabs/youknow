@@ -2,8 +2,14 @@ import { type Deployment, youKnowMarketAbis } from "@youknow/shared";
 import { zeroHash } from "viem";
 import type { ChainClient } from "./client";
 
-/** The same address on every network. One request instead of one for each round. */
+/** The same address on every network. One request for many calls. */
 export const MULTICALL = "0xcA11bde05977b3631167028862bE2a173976CA11";
+
+/**
+ * How many bytes of calls go into one request, about 480 calls. A node refuses a request that is too large: on
+ * 27 December one with 2,049 calls got the status 413. All requests of one reading name the same block.
+ */
+export const MULTICALL_BYTES = 32_768;
 
 type Hex = `0x${string}`;
 
@@ -81,7 +87,7 @@ export function createRoundReader(
             }) as const,
         ),
         allowFailure: false,
-        batchSize: 0,
+        batchSize: MULTICALL_BYTES,
         multicallAddress: MULTICALL,
         blockNumber,
       });
@@ -100,7 +106,7 @@ export function createRoundReader(
             }) as const,
         ),
         allowFailure: false,
-        batchSize: 0,
+        batchSize: MULTICALL_BYTES,
         multicallAddress: MULTICALL,
         blockNumber,
       });

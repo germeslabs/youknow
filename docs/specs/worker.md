@@ -464,7 +464,7 @@ The reader has its own specification: [worker-events.md](worker-events.md). The 
    every minute, which corrects a reorganized chain.
 2. Events and the cursor are saved in one database transaction. Deleting the `events` and `cursors` rows is safe: the
    worker builds them again from the chain.
-3. Several contract reads go into one request through Multicall3.
+3. Several contract reads go into one request through Multicall3, about 480 at most: a node refuses larger requests.
 
 If the latest block is more than a minute older than the server clock, the node is stuck. The worker reports
 `rpc_behind` and opens no rounds until it recovers.

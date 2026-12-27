@@ -1,7 +1,7 @@
 import { youKnowMarketAbis } from "@youknow/shared";
 import type { SqliteDatabase } from "@youknow/shared/db";
 import type { ChainClient } from "#/platform/chain/client";
-import { MULTICALL } from "#/platform/chain/read-rounds";
+import { MULTICALL, MULTICALL_BYTES } from "#/platform/chain/read-rounds";
 import type { ClaimReader } from "../ports/claims";
 
 /** `PurchaseStatus` in the contract. */
@@ -27,7 +27,7 @@ export function createClaimReader(
       const contract = { address: deployment.market, abi: youKnowMarketAbis[deployment.abi] };
       const options = {
         allowFailure: false,
-        batchSize: 0,
+        batchSize: MULTICALL_BYTES,
         multicallAddress: MULTICALL,
         blockNumber,
       } as const;
