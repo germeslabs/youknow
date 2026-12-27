@@ -177,6 +177,7 @@ test("payments go to the current market, openings to all of its chain", () => {
     maxValue: 5_000_000n,
   });
   expect(pinMarkets({ current: undefined, all: [] })).toBeUndefined();
+  expect(pinMarkets({ current: elsewhere, all: [current, elsewhere] })).toBeUndefined();
 });
 
 test("the recommended rules fit the real deployment", async () => {

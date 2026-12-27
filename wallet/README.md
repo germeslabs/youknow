@@ -34,6 +34,7 @@ planned systems. [The desktop app](desktop/README.md) has its own guide. The rul
 | `src/wallet/policies/` | Check the wallet's active spending and signing restrictions | Service |
 | `src/config/` | Non-secret settings such as the selected wallet profile | Agent and service |
 | `desktop/packaging/` | Installers for three systems, see [W18](../docs/specs/wallet/w18-packaging.md) | |
+| `tests/acceptance/` | The installed app with the real Codex and Claude Code, see [W19](../docs/specs/wallet/w19-acceptance.md) | |
 | `tooling/` | The import boundaries and the check of the built files | |
 | `tests/` | Tests, stand-ins in `support/` and vectors shared with Rust in `vectors/` | |
 
