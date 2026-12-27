@@ -79,7 +79,12 @@ describe("the page can only ask", () => {
   });
 
   it("opens the agents page without importing keys or changing settings", async () => {
-    const { service } = await show("unconfigured");
+    const { service } = fakeService({ ...read("unconfigured"), isSimulated: false });
+    await act(async () => void render(<App service={service} />));
+    expect(heading()).toBe("Explore the market");
+    expect(screen.getByText("Read only")).toBeTruthy();
+    expect(screen.getByText(/Key import, signing and purchases are disabled/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
     await act(async () =>
       fireEvent.click(screen.getByRole("button", { name: /Connect an agent/ })),
     );

@@ -87,7 +87,8 @@ export function WalletPage({ view, service, onAgents }: WalletProps) {
 }
 
 function Connect({ view, service, onAgents }: WalletProps) {
-  const { notice, run } = useNativeAction({ started: continueThere });
+  // The native host refuses imports before the file picker. Only fixtures exercise the import UI.
+  const canShowImport = view.isSimulated;
   return (
     <section className="connect">
       {view.setupAskedBy && (
@@ -97,9 +98,44 @@ function Connect({ view, service, onAgents }: WalletProps) {
         <Banknote />
         <div className="ticket-copy">
           <strong>Wallet</strong>
-          <span>Not connected</span>
+          <span>{canShowImport ? "Not connected" : "Read only"}</span>
         </div>
       </div>
+      {canShowImport ? (
+        <ImportFiles view={view} service={service} />
+      ) : (
+        <>
+          <h1>Explore the market</h1>
+          <p>
+            Connect Codex or Claude Code to read market rules, rounds and results. No keys needed.
+          </p>
+          <Problem view={view} />
+        </>
+      )}
+      <button type="button" className={canShowImport ? "read-link" : "primary"} onClick={onAgents}>
+        <Icon name="agents" />
+        <span>
+          Connect an agent{canShowImport && <small>Read the market without a wallet</small>}
+        </span>
+        <Icon name="arrow" />
+      </button>
+      {!canShowImport && (
+        <div className="read-only">
+          <Icon name="wallet" />
+          <div>
+            <strong>Coinbase wallet</strong>
+            <p>Key import, signing and purchases are disabled in this version.</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ImportFiles({ view, service }: Pick<WalletProps, "view" | "service">) {
+  const { notice, run } = useNativeAction({ started: view.problem ? "" : continueThere });
+  return (
+    <>
       <h1>Connect your Coinbase wallet</h1>
       <p>Choose your key files from Coinbase Developer Platform. Never paste keys into a chat.</p>
       <Problem view={view} />
@@ -113,14 +149,7 @@ function Connect({ view, service, onAgents }: WalletProps) {
       </button>
       {notice}
       <p className="quiet">This version works with test USDC on Base Sepolia only.</p>
-      <button type="button" className="read-link" onClick={onAgents}>
-        <Icon name="agents" />
-        <span>
-          Connect an agent<small>Read the market without a wallet</small>
-        </span>
-        <Icon name="arrow" />
-      </button>
-    </section>
+    </>
   );
 }
 

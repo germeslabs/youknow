@@ -50,8 +50,9 @@ How it is built and started is in [wallet/desktop/README.md](../../../wallet/des
 - Before a disconnect or a deletion the page lists the payments that are not settled, `unresolved` in the view.
 - The settings have buttons to disconnect and to delete, and both ask once more. What they do is in
   [W16](w16-disconnect.md). A deletion that is not finished says what is left: `remaining` in the view.
-- Before connecting a wallet, the owner can go straight to Agents to read the public market. This shortcut opens the
-  same page as the navigation button. It neither imports keys nor writes client settings.
+- The read-only build points the owner to Agents to read the public market. Opening this page does not write client
+  settings. The host refuses imports before the file picker opens, so only simulated setup shows the file button.
+  When the host supports imports, expose that capability to the page before enabling the button.
 - The page "Agents" connects Codex and Claude Code. The host looks for them and prepares the changes, `Registration::find`.
   The page shows each entry as it will be written and sends back only the id of a change, so it cannot make one of its own.
   An id works once, and only until the next look. Writing can wait for a client, so it has a thread of its own. Until W17 is

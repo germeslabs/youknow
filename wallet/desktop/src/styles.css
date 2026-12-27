@@ -254,6 +254,24 @@ pre {
   font-size: 15px;
   margin-bottom: 16px;
 }
+.read-only {
+  display: flex;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 26px;
+  font-size: 15px;
+}
+.read-only .icon {
+  box-sizing: content-box;
+  padding: 10px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+.read-only p {
+  margin: 3px 0 0;
+  font-size: 14px;
+}
 button.read-link {
   width: 100%;
   margin-top: 22px;
