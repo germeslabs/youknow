@@ -2,6 +2,7 @@
 
 `@youknow/wallet` is a private workspace package for a local MCP server and a desktop setup window. **It is not usable yet**:
 the interfaces, the protocol between the programs and the import boundaries exist, the wallet does not.
+To try the test build, which only reads the market, follow [the installation guide](INSTALL.md).
 
 The planned setup lets a user select their Coinbase CDP credentials in a native file picker.
 The native part of the desktop app handles import and removal through the OS credential store. No TypeScript program gets the
