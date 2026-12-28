@@ -97,10 +97,12 @@ export function createChainReader({
   /**
    * Every value is read at one block. A node can be behind, on another chain, or drop the block in a reorganization
    * while we read, so the block is checked before and after. The texts of errors hold the request and stay here.
+   * `mayGetOld` is for facts that stay true, so a slow node may take longer than the age limit to find them.
    */
   async function readAt<Value>(
     tag: "latest" | "safe",
     read: (head: ChainHead) => Promise<Result<Value>>,
+    { mayGetOld }: { mayGetOld: boolean },
   ): Promise<Result<Value>> {
     try {
       const [chainId, latest] = await Promise.all([client.getChainId(), client.getBlock()]);
@@ -111,14 +113,13 @@ export function createChainReader({
       const result = await read({ chainId, blockNumber, blockHash, time });
       const after = await client.getBlock({ blockNumber });
       if (after.hash !== blockHash) return refuse("chain_unavailable");
-      // A slow node can use up the time while we read. What a safe block says does not get old.
-      return tag === "safe" || isRecent(time) ? result : refuse("chain_unavailable");
+      return mayGetOld || isRecent(time) ? result : refuse("chain_unavailable");
     } catch {
       return refuse("chain_unavailable");
     }
   }
   const atHead = <Value>(read: (head: ChainHead) => Promise<Result<Value>>) =>
-    readAt("latest", read);
+    readAt("latest", read, { mayGetOld: false });
 
   const readCode = async (address: Hex, { blockNumber }: ChainHead) =>
     ((await client.getCode({ address, blockNumber })) ?? "0x") !== "0x";
@@ -229,24 +230,31 @@ export function createChainReader({
     paymentEvidence: async (question, at) => {
       const deployment = findPinned(question.entry);
       if (!deployment) return refuse("not_found");
-      return readAt(at, async (head) =>
-        ok(await readPaymentEvidence(client, deployment, question, head, at === "safe")),
+      // Only a payment that is confirmed counts at `latest`, and that does not go back.
+      return readAt(
+        at,
+        async (head) =>
+          ok(await readPaymentEvidence(client, deployment, question, head, at === "safe")),
+        { mayGetOld: true },
       );
     },
     hasCode: (address) => atHead(async (head) => ok(await readCode(address, head))),
     usdcBalance: (address) => withUsdc((usdc, head) => readBalance(usdc, address, head)),
     isNonceUsed: (owner, nonce) => withUsdc((usdc, head) => readNonce(usdc, owner, nonce, head)),
     reviewSpending: (address, span) =>
-      readAt("safe", async (head) =>
-        current
-          ? readSpendingReview(
-              client,
-              { usdc: current.usdc, markets: deployments.all },
-              address,
-              span,
-              head,
-            )
-          : refuse("chain_unavailable"),
+      readAt(
+        "safe",
+        async (head) =>
+          current
+            ? readSpendingReview(
+                client,
+                { usdc: current.usdc, markets: deployments.all },
+                address,
+                span,
+                head,
+              )
+            : refuse("chain_unavailable"),
+        { mayGetOld: true },
       ),
   };
 }

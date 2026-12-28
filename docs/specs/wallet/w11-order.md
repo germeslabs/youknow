@@ -40,8 +40,9 @@ Test block-time boundaries independently. With 100 seconds until start and the l
   `already_bought`, `insufficient_balance`. A market outside the rules of the wallet is `policy_denied`, and a policy of
   another profile or address is `policy_unverified`.
 - **Reading.** Every value is of one block, whose hash is read again afterwards. A block more than 30 seconds away from
-  the local clock is refused, so a computer with a wrong clock cannot buy. The age is checked again after the reads, except
-  for a `safe` block, because a slow node could otherwise return an old snapshot. The public node takes 25 requests a second from
+  the local clock is refused, so a computer with a wrong clock cannot buy. The age is checked again after the reads,
+  because a slow node could otherwise return an old snapshot. `paymentEvidence` and `reviewSpending` skip this second check:
+  a confirmed payment stays confirmed, and a slow node must not leave a paid purchase unsettled. The public node takes 25 requests a second from
   one address: one snapshot needs about 7, and a refusal for this reason is `chain_unavailable`, which may be repeated.
 - **Fresh node.** `validBefore` is limited by our own block time. When our node is a block behind the market's, a full
   300 second authorization looks too long and is refused. Read the chain after the quote and repeat with a newer block.
