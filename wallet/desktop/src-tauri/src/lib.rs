@@ -6,6 +6,9 @@
 mod clients;
 mod consent;
 mod dialogs;
+// Linux has it only for its tests, so that a change is checked there too.
+#[cfg(any(target_os = "macos", all(test, unix)))]
+mod first_start;
 mod screen;
 mod settings;
 mod view;
@@ -36,6 +39,8 @@ const VIEW_EVENT: &str = "view";
 pub enum StartError {
     #[error("this user has no home folder")]
     NoHome,
+    #[error(transparent)]
+    Channel(#[from] BindError),
     #[error(transparent)]
     Settings(#[from] std::io::Error),
     #[error(transparent)]
@@ -170,9 +175,18 @@ pub fn run() -> Result<(), StartError> {
     let settings = Settings::load(&home)?;
     let endpoint = Endpoint::new(&home, &settings.installation_id);
 
-    let builder = tauri::Builder::default()
-        // Has to be the first plugin. A second start only brings the window to the front.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+    // A second start only brings the window to the front.
+    #[cfg(target_os = "macos")]
+    let Some(later_starts) =
+        tauri::async_runtime::block_on(async { first_start::LaterStarts::listen(&home) })?
+    else {
+        return Ok(());
+    };
+    let builder = tauri::Builder::default();
+    // Has to be the first plugin.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)));
+    let builder = builder
         .register_uri_scheme_protocol(consent::SCHEME, |context, request| {
             match context.app_handle().try_state::<ConsentDesk>() {
                 Some(desk) => serve_page(&desk, context.webview_label(), request.uri().path()),
@@ -184,7 +198,7 @@ pub fn run() -> Result<(), StartError> {
             let bound = tauri::async_runtime::block_on(async { endpoint.bind() });
             let listener = match bound {
                 Ok(listener) => listener,
-                // Without a session bus the plugin above cannot find the first one.
+                // On Linux without a session bus the plugin above cannot find the first one.
                 Err(BindError::AlreadyRunning) => {
                     eprintln!("YouKnow Wallet is already running.");
                     std::process::exit(0);
@@ -212,6 +226,11 @@ pub fn run() -> Result<(), StartError> {
             let launch = launch(&app.path().resource_dir()?, home);
             tauri::async_runtime::spawn(youknow_wallet_host::run(launch, listener, service));
             open_window(handle)?;
+            #[cfg(target_os = "macos")]
+            tauri::async_runtime::spawn({
+                let app = handle.clone();
+                later_starts.each(move || show(&app))
+            });
             Ok(())
         })
         .on_window_event(|window, event| {

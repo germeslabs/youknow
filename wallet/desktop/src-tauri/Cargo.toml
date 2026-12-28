@@ -28,7 +28,6 @@ serde.workspace = true
 serde_json.workspace = true
 rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 tauri = { version = "2.13", features = [] }
-tauri-plugin-single-instance = "2.5"
 tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
@@ -37,6 +36,10 @@ youknow-wallet-approval = { path = "../crates/approval" }
 youknow-wallet-host = { path = "../crates/host" }
 youknow-wallet-import = { path = "../crates/import" }
 youknow-wallet-ipc = { path = "../crates/ipc" }
+
+# On macOS its lock is one file for all users of the computer: `src/first_start.rs` is there instead.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tauri-plugin-single-instance = "2.5"
 
 [dev-dependencies]
 tauri = { version = "2.13", features = ["test"] }
