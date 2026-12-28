@@ -1,0 +1,3 @@
+#g{position:absolute;inset:12px;display:grid;grid-template-columns:1fr 1fr 1fr 520px;grid-template-rows:1fr 1fr;gap:12px}.w{--f:20.5px}.kn{grid-column:4;grid-row:1/3;--f:21px}.bd{flex:1;padding:14px;display:flex;flex-direction:column;gap:14px}.q{font-size:1.32em;white-space:nowrap}.stp div{font-size:.84em}
+=====
+put(`<div id="g">${app('gpt','Blaze',-59.4,L.blaze)}${app('cc','Echo',38.1,L.echo,'')}${app('agy','Tidal',21.7,L.tidal)}${know(`<div class="bd">${round(460,130)}${table(0)}<div style="flex:1"></div>${QR('height:200px;box-shadow:0 0 0 1px var(--line)')}</div>`,'',0)}${app('claude','Pico',22.3,L.pico)}${app('cc','Rook',-4.2,L.rook,'')}${app('agy','Lynx',-11.4,L.lynx)}</div>`);

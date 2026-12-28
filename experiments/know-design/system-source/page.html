@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Know design system</title>
+<link rel="icon" href="data:image/svg+xml;base64,%%ICON%%">
+<style>
+%%FONTS%%
+%%APPCSS%%
+/* ---- this page only ---- */
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+.ds-top{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--line)}
+.ds-top .w{display:flex;align-items:center;gap:24px;height:58px}
+.ds-top .logo{padding:0}.ds-top nav{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;font-size:15px;margin-left:auto}
+.ds-top nav a,.ds-top .logo{flex:none}.ds-top nav a{color:inherit;text-decoration:none;padding:10px 0;white-space:nowrap}.ds-top nav a:hover{text-decoration:underline;text-underline-offset:5px}
+.k .ds-go{display:flex;flex-wrap:wrap;gap:10px}.k .ds-go .b{width:auto}
+.ds{padding-block:56px 0;display:grid;gap:26px}.ds:last-of-type{padding-bottom:80px}
+.k .ds>h2{font-size:34px;line-height:1.15;letter-spacing:-.028em}.ds>h2+p{margin-top:-14px;max-width:68ch;color:var(--mut)}
+.k .ds>h3,.k .cap h3,.k .cell>h3,.k .do>h3{font:600 17px/1.35 "Schibsted Grotesk",sans-serif}
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sw button{border:1px solid var(--line);border-radius:8px;background:var(--sf);padding:0;overflow:hidden;text-align:left;cursor:pointer;display:grid;grid-template-rows:76px 1fr}
+.sw button:hover{border-color:var(--ink)}.sw i{display:block;border-bottom:1px solid var(--line)}.sw span{padding:12px 14px 14px;display:grid;gap:1px;align-content:start}.sw code,.tt code{font:13px/1.5 "DM Mono",ui-monospace,Consolas,monospace}.sw small{color:var(--mut);line-height:1.4}
+.tt{border-top:1.5px solid var(--ink)}.tt>div{display:grid;grid-template-columns:var(--c);gap:6px 24px;padding:14px 0;border-bottom:1px solid var(--line);align-items:center}.tt .hh{font-size:14px;color:var(--mut);padding:8px 0}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;align-items:start}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+.cell{display:grid;gap:10px;align-content:start}.cell>p{font-size:15px}
+.ds>h3+p{margin-top:-18px}.lb{display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);min-height:150px;padding:24px;line-height:0}.lb svg{height:46px;max-width:100%}
+.flex{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.k .flex .b{width:auto}
+.pins{position:relative}.pins>b{margin:-13px 0 0 -13px;position:absolute;z-index:2;width:26px;height:26px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);display:grid;place-content:center;font-size:13px}
+.num{counter-reset:n;display:grid;grid-template-columns:1fr 1fr;gap:14px 32px}.num li{counter-increment:n;display:grid;grid-template-columns:26px 1fr;gap:12px}.num li::before{content:counter(n);width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-content:center;font-size:13px;font-weight:600}
+.do{display:grid;gap:8px;border-top:3px solid var(--good);padding-top:14px}.do.no{border-color:var(--bad)}.do ul{display:grid;gap:8px}
+
+.shot{border:1px solid var(--line);border-radius:10px;display:block;width:100%;height:auto}.phones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.ds .fp,.ds .dlgx{position:static;width:auto;z-index:0}.dlgx{border-radius:10px;background:var(--sf);padding:26px;box-shadow:0 14px 40px rgb(23 23 74/.18);max-width:420px}
+.ds .act{position:static}.ds .toastx{background:var(--ink);color:#fff;border-radius:8px;padding:12px 20px;font-weight:500;justify-self:start}
+.ic.bg{width:28px;height:28px}.ics{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}.ics div{border:1px solid var(--line);border-radius:8px;background:var(--sf);padding:16px 8px;display:grid;justify-items:center;gap:8px;font-size:14px;text-align:center}
+.sp{display:grid;gap:10px}.sp div{display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:center}.sp i{display:block;height:16px;background:var(--blue);border-radius:2px}
+.ros{aspect-ratio:1;width:100%;max-width:200px;margin-inline:auto;position:relative}.ros canvas{width:100%;height:100%;display:block}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:12px 20px;font-weight:500;z-index:20;max-width:calc(100vw - 32px)}#toast:empty{display:none}
+.field-in{width:100%;height:42px;border:1.5px solid var(--input);border-radius:8px;background:var(--sf);padding:0 12px;font-size:16px}
+.ds-sm{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px 48px;align-items:start}.cap{display:grid;gap:6px;align-content:start}.cap a,.ds>p a{color:inherit}
+.k .ds .top,.k .ds .act{position:static}.ds .top{border:1px solid var(--line);border-radius:8px}.ds .top .w{width:calc(100% - 40px)}
+.ends{display:grid;gap:20px}.ends .rz{border-radius:10px;overflow:hidden}.ends .rz .w{width:calc(100% - 64px)}
+.leg{counter-reset:n;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 28px}.leg li{counter-increment:n;display:grid;gap:6px;align-content:start}.leg li::before{content:counter(n);width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-content:center;font-size:13px;font-weight:600}
+.ds-sl{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;outline:1px solid var(--line)}.slide{position:absolute;left:0;top:0;width:1080px;height:607.5px;transform-origin:0 0;padding:52px 60px;display:grid;align-content:space-between}.slide .hh1{font:500 64px/1.08 var(--disp);letter-spacing:-.028em}.slide p.tx{font-size:26px;line-height:1.4}.slide .fan .d{font-size:32px;top:28px;right:24px}.slide .fan>div{height:210px}.slide .fan>div+div{margin-top:-134px}
+@media(max-width:900px){.g2,.g3,.ds-sm,.num{grid-template-columns:minmax(0,1fr)}.sw,.phones,.leg{grid-template-columns:repeat(2,minmax(0,1fr))}.k .ds>h2{font-size:28px}.ds{padding-top:44px}.tt>div{grid-template-columns:minmax(0,1fr)}.tt .hh{display:none}}
+@media(max-width:760px){.ends .rz .w{width:calc(100% - 40px)}}
+@media(max-width:480px){.leg{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.slide .nt{height:232px;grid-template-columns:minmax(0,1fr) 190px}.slide .nt .l{padding:34px 32px}.slide .nt .r{padding:0 14px;gap:4px}.slide .nt .big{font-size:56px}.slide .nt .r .d{font-size:36px}.slide .nt p{font-size:15px}.slide .nt .r p{font-size:14px}
+</style>
+</head>
+<body class="k">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">%%SYMBOLS%%</svg>
+<header class="ds-top"><div class="w"><a class="logo" href="#top" aria-label="Know"><svg viewBox="1960 0 2728 830"><use href="#logo" width="4688" height="1024"/></svg></a>
+<nav aria-label="Sections"><a href="#idea">Idea</a><a href="#logo-s">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#notes">Notes</a><a href="#endings">Endings</a><a href="#parts">Components</a><a href="#words">Words</a><a href="#slides">Slides</a><a href="#files">Files</a></nav></div></header>
+<main id="top">
+<div class="hero"><div class="w"><div class="in"><h1>Know design system</h1><div class="g16"><p>Everything here is taken from the screens of the app, not drawn again.</p><div class="two"><button class="b p" data-act="brief">Copy AI rules</button><button class="b" data-act="tokens">tokens.css</button></div></div></div>%%P:note%%</div></div>
+
+<div class="w">
+<section class="ds" id="idea"><h2>A forecast is a banknote</h2><p>The seller backs a forecast with money. If the seller was wrong, a part of that money is torn off for the buyer. Every part of the note means something.</p>
+<div class="pins"><b style="left:0;top:50%">1</b><b style="left:47%;top:50%">2</b><b style="left:26%;top:0">3</b><b style="left:99%;top:50%">4</b>%%P:note%%</div>
+<ol class="leg"><li><span><b>The large amount</b> is the main thing on the screen: the price, or what came back.</span></li><li><span><b>The rosette</b> is the pattern of this forecast. Cut into strips: the call was wrong. With a seal: it was right.</span></li><li><span><b>The paper colour</b> says how sure the seller was. It appears only when the forecast is open.</span></li><li><span><b>The stub</b> is the seller’s money. It is torn off when that money goes to the buyer.</span></li></ol>
+<div class="g2"><div class="do"><h3>Always</h3><ul><li>One big note per screen, as wide as its column. The rest is quiet rows.</li><li>One main button per screen, navy and filled.</li><li>The headline is the money: “You made 7.52 USDC”.</li><li>Colour comes with a word or an icon, never alone.</li></ul></div>
+<div class="do no"><h3>Never</h3><ul><li>Percent, paper colour or a level on a sealed forecast. The seller’s answer is secret until the round starts.</li><li>A wide note squeezed into a narrow box: below 400 px the rosette turns small. That size is for phones and result pages only.</li><li>A pattern in buttons or in forms.</li><li>Cartoon characters, shouting posters, neon.</li></ul></div></div></section>
+
+
+<section class="ds" id="logo-s"><h2>Logo</h2><p>The word with a cut through the “o”. Navy on light, white on navy. The mark is for small places: the browser tab, an avatar, a corner of a slide.</p>
+<div class="g3"><div class="lb" style="background:var(--sf)"><svg viewBox="1960 0 2728 830" role="img" aria-label="Know"><use href="#logo" width="4688" height="1024"/></svg></div><div class="lb" style="background:var(--field)"><svg viewBox="1960 0 2728 830" aria-hidden="true"><use href="#logo" width="4688" height="1024"/></svg></div><div class="lb" style="background:var(--ink);color:#fff"><svg viewBox="1960 0 2728 830" aria-hidden="true"><use href="#logo" width="4688" height="1024"/></svg></div></div>
+<div class="g2"><div class="flex" style="gap:26px"><svg width="64" height="64" role="img" aria-label="Mark"><use href="#mark"/></svg><svg width="32" height="32" aria-hidden="true"><use href="#mark"/></svg><svg width="16" height="16" aria-hidden="true"><use href="#mark"/></svg><span class="m">64, 32 and 16 px</span></div><p>Keep free space around the logo, at least the height of the letter “o” divided by two. Not smaller than 20 px high. Don’t recolour it, tilt it or put it on a pattern.</p></div>
+<div class="flex"><button class="b sm q" data-act="logo">Logo, SVG</button><button class="b sm q" data-act="logow">White logo, SVG</button><button class="b sm q" data-act="logol">Full “youknow”, SVG</button><button class="b sm q" data-act="mark">Mark, SVG</button></div></section>
+
+<section class="ds" id="colour"><h2>Colour</h2><p>One light theme. Navy ink on a cool white page, mint as the brand colour. Click a colour to copy it.</p>
+<div class="sw">%%SWATCHES%%</div>
+<h3>Paper of an open note</h3><p class="m">How sure the seller was: the chance of the side they chose, so 30% that it rises is 70% sure that it won’t. Each paper has its own pair of inks, and they are used only for the pattern and the large percent.</p>
+<div class="sw">%%PAPERS%%</div>
+<h3>Contrast of text</h3><div class="tt" style="--c:2fr 1fr 1fr">%%CONTRAST%%</div></section>
+
+<section class="ds" id="type"><h2>Type</h2><p>Besley is for headlines and amounts. Schibsted Grotesk is for everything else. DM Mono is for addresses and messages to copy. All three are free on Google Fonts and have no Cyrillic: for Russian slides use Noto Serif and Noto Sans.</p>
+<div class="tt" style="--c:minmax(0,1.7fr) minmax(0,1fr) minmax(0,.8fr)"><div class="hh"><span>Sample</span><span>Where</span><span>Size, computer / phone</span></div>
+<div><span class="d" style="font-size:46px">The seller pays</span><span>Landing headline, Besley 500</span><span class="m">58 / 36</span></div>
+<div><span class="d" style="font-size:46px">12.52</span><span>Amount on a note, Besley 500</span><span class="m">56 / 33</span></div>
+<div><span class="d" style="font-size:38px">Forecasts on sale</span><span>Page title, Besley 500</span><span class="m">38 / 26 to 31</span></div>
+<div><span class="d" style="font-size:21px;letter-spacing:-.018em">What can come back</span><span>Section title, Besley 500</span><span class="m">21 / 21</span></div>
+<div><span>You see the forecast when the round starts.</span><span>Text, Schibsted Grotesk 400, line 1.5</span><span class="m">16 / 16</span></div>
+<div><b>Buy for 5.00 USDC</b><span>Buttons 500, row titles 600</span><span class="m">16 / 16</span></div>
+<div><span class="m s">Right 14 of 20</span><span>Second line, muted</span><span class="m">14 / 14</span></div>
+<div><code>app.youknow.markets</code><span>Addresses, DM Mono 400</span><span class="m">14 / 14</span></div></div>
+<p>Letter spacing in Besley is −0.028em for large sizes and −0.018em at 21 px. Amounts always have two decimals and lining figures. Plus and minus are real signs: +7.52 and −2.94.</p></section>
+
+<section class="ds" id="space"><h2>Space and shape</h2><div class="g2"><div class="cell"><h3>Spacing</h3><div class="sp"><div><b>8</b><i style="width:8px"></i></div><div><b>16</b><i style="width:16px"></i></div><div><b>24</b><i style="width:24px"></i></div><div><b>32</b><i style="width:32px"></i></div><div><b>48</b><i style="width:48px"></i></div></div><p class="m">8 inside a group, 16 inside a card, 24 to 32 between blocks, 48 between columns.</p></div>
+<div class="cell"><h3>Corners and lines</h3><div class="flex"><span style="border-radius:4px" class="card">4 label</span><span style="border-radius:6px" class="card">6 button</span><span style="border-radius:8px" class="card">8 card</span><span style="border-radius:10px" class="card">10 note</span></div><p class="m">Lists open with a 1.5 px navy line, and their rows are split by thin grey ones. Shadows are only under notes and open windows.</p></div></div>
+<p>The page is 1080 px wide at most: content plus a 340 px side column. Side margins are 24 px, on a phone 20. From 760 px down everything becomes one column, the menu moves to the bottom, and windows slide up from the bottom. Nothing scrolls sideways from 320 px. Touch targets are at least 42 px high.</p></section>
+
+<section class="ds" id="notes"><h2>Notes</h2><p>Pick the note by what the person may know right now.</p>
+<div class="ds-sm"><div>%%P:sealed%%</div><div class="cap"><h3>Sealed</h3><p class="m">Before the round starts. Always navy, with no percent. The stub names the most the deposit can add: 1.6 of the price.</p><a class="s" href="https://app.youknow.markets/?s=b1">See it in the app</a></div></div>
+<div class="ds-sm"><div>%%P:slips%%</div><div class="cap"><h3>Open calls</h3><p class="m">One slip for each coin. The percent is how sure the seller is, the words say which way. Two coins are two slips, never one average.</p><a class="s" href="https://app.youknow.markets/?s=b6">See it in the app</a></div></div>
+<div class="ds-sm"><div>%%P:fan%%</div><div class="cap"><h3>Stack</h3><p class="m">Explains the rule: a surer seller pays more for a mistake. 5.00 USDC, both calls wrong.</p><a class="s" href="https://app.youknow.markets/?s=g1">See it in the app</a></div></div>
+<div class="ds-sm"><div>%%P:stack%%</div><div class="cap"><h3>Copies for sale</h3><p class="m">A pile of sealed notes when a seller chooses the price and the number of copies. New in PR 87.</p></div></div>
+<h3>Seller marks</h3><p class="m">A small rosette tells sellers apart. It says nothing about how good they are.</p><div class="flex">%%AVS%%</div></section>
+
+
+<section class="ds" id="endings"><h2>How a deal ends</h2><p>The top of the result page. Each ending has its own colour, icon and headline, so a person knows at once what happened to the money.</p><h3>For a buyer</h3><div class="ends">%%P:e_wrong%%%%P:e_half%%%%P:e_right%%%%P:e_never%%%%P:e_void%%%%P:e_count%%</div><h3>For a seller</h3><div class="ends">%%P:e_earn%%%%P:e_lose%%</div></section>
+
+
+<section class="ds" id="parts"><h2>Components</h2>
+<div class="cell hidep"><h3>Header</h3>%%P:top%%<p class="m">On a phone the menu moves to the bottom, see the pictures below.</p></div>
+<div class="g2"><div class="cell"><h3>Buttons</h3><div class="flex"><button class="b p">Buy for 5.00 USDC</button><button class="b">See results</button><button class="b q">Copy</button><button class="b p" disabled>Sold out</button></div><p class="m">Filled: the one main action. Outlined: the second one. Grey border: small helpers. 48 px high, helpers 42. A button says what happens, with the amount if money moves.</p></div>
+<div class="cell"><h3>Switch</h3>%%P:seg%%%%P:lv%%<p class="m">Views of one page. The level switch takes the colour of the paper.</p></div></div>
+<div class="cell"><h3>Search, list and prices</h3><div class="g8">%%P:tb%%%%P:th%%%%P:rows%%</div><p class="m">The main way to show many things. Mark, name and record on the left, the price button on the right. First 8 rows, then “Show more”. Filters open from one button.</p></div>
+<div class="ds-sm"><div>%%P:bars%%</div><div class="cap"><h3>What can come back</h3><p class="m">Solid blue is the buyer’s money, striped red is the seller’s deposit. They differ in a black and white print too.</p><a class="s" href="https://app.youknow.markets/?s=b1">See it in the app</a></div></div>
+<div class="ds-sm"><div>%%P:flow%%</div><div class="cap"><h3>Where the money went</h3><p class="m">The same two colours on the result page.</p><a class="s" href="https://app.youknow.markets/?s=r2">See it in the app</a></div></div>
+<div class="g3"><div class="cell"><h3>Card with the price</h3>%%P:pay%%<p class="m">One card holds the facts and the main button.</p></div><div class="cell"><h3>Card with the clock</h3>%%P:clock%%<p class="m">The same place while the round runs.</p></div><div class="cell"><h3>Filters</h3>%%P:filters%%<p class="m">On a phone it slides up from the bottom.</p></div></div>
+<div class="g3"><div class="cell"><h3>Window: choose</h3><div class="dlgx">%%P:wallets%%</div><p class="m">One question in one window.</p></div><div class="cell"><h3>Window: check</h3><div class="dlgx">%%P:check%%</div><p class="m">What you pay, what can come back, one button.</p></div><div class="cell"><h3>Window: wait</h3><div class="dlgx">%%P:wait%%</div><p class="m">It can be closed, the payment goes on.</p></div></div>
+<div class="ds-sm"><div>%%P:coins%%</div><div class="cap"><h3>Seller’s answer</h3><p class="m">Each coin is a card. After a tap it takes the colour of its paper, and the slider asks how sure. New in PR 87.</p></div></div>
+<div class="ds-sm"><div>%%P:nums%%</div><div class="cap"><h3>Numbers</h3><p class="m">Minus, plus, or type it. New in PR 87.</p></div></div>
+<div class="ds-sm"><div>%%P:act%%</div><div class="cap"><h3>Main button of a step</h3><p class="m">It always stays in sight, on a phone above the menu. New in PR 87.</p></div></div>
+<div class="g2"><div class="cell"><h3>Steps</h3>%%P:steps%%<p class="m">Done, now, next.</p></div><div class="cell"><h3>Details</h3><div style="padding-top:17px">%%P:acc%%</div><p class="m">Rules and rare cases stay closed until somebody asks.</p></div><div class="cell"><h3>Message to copy</h3>%%P:code%%<p class="m">DM Mono, with a button next to it.</p></div><div class="cell"><h3>Pick one</h3>%%P:pick%%<p class="m">Original logos, the chosen one gets a navy border.</p></div></div>
+<h3>Icons</h3><p class="m">Lines 1.75 px thick, round ends, 22 px, in the colour of the text. In code take the missing ones from Lucide, it is already in the app. No emoji.</p><div class="ics">%%ICONS%%</div>
+<h3>Logos of services</h3><p class="m">Original colours, 24 px, next to the name. Show only services that really work with Know.</p><div class="ics">%%PARTNERS%%</div></section>
+
+
+<section class="ds" id="words"><h2>Words</h2><p>Short, plain sentences. A person who has never used crypto should understand every one.</p>
+<div class="tt" style="--c:1fr 1fr 1.3fr"><div class="hh"><span>We say</span><span>We don’t say</span><span>Example</span></div>
+<div><b>deposit</b><span class="m">collateral, stake</span><span>The deposit pays you if the seller is wrong</span></div>
+<div><b>sealed, opened</b><span class="m">commit, reveal</span><span>Sealed until 15:00</span></div>
+<div><b>comes back</b><span class="m">refund, payout</span><span>12.52 comes back if both calls are wrong</span></div>
+<div><b>how sure</b><span class="m">confidence level, probability</span><span>The seller is 80% sure</span></div>
+<div><b>will rise, won’t rise</b><span class="m">long, short, bullish</span><span>ETH will rise</span></div>
+<div><b>right, wrong</b><span class="m">hit, miss, score</span><span>1 of 2 right</span></div></div>
+<p>Don’t promise a full refund. What comes back depends on how sure the seller was and on both calls: a right forecast at 80% returns 0.72 of 5.00 USDC. This is test USDC on Base Sepolia, so don’t call it real money.</p></section>
+
+<section class="ds" id="slides"><h2>Slides and posts</h2><p>The same parts on a slide: one thought, one large note or number, a lot of air.</p>
+<div class="g2">
+<div class="ds-sl"><div class="slide" style="background:var(--field)"><span class="hh1" style="max-width:14ch">When a forecast is wrong, the seller pays you</span>%%P:note%%</div></div>
+<div class="ds-sl"><div class="slide" style="background:var(--bg)"><span class="hh1">The answer is sealed until the round starts</span>%%P:sealed%%</div></div>
+<div class="ds-sl"><div class="slide" style="background:var(--bg);align-content:start;gap:34px"><span class="hh1" style="font-size:54px">A surer seller pays more for a mistake</span>%%P:fan%%</div></div>
+<div class="ds-sl"><div class="slide" style="background:var(--good);color:#fff"><span class="hh1">You made 7.52 USDC</span><p class="tx">The seller was 80% sure and wrong about both coins.</p>%%P:note%%</div></div></div>
+<div class="tt" style="--c:minmax(0,1fr) minmax(0,2fr)"><div><b>Background</b><span>Mint for the first and last slide, page white for most, an ending colour for a result.</span></div><div><b>Text</b><span>Headline 90 to 115 px on a 1920 px slide, text not smaller than 36.</span></div><div><b>Pictures</b><span>One note or one phone screen, large. Not five screens at once.</span></div></div>
+<h3>Ready pictures, transparent PNG</h3><div class="flex">%%PNGBTNS%%<button class="b sm q" data-act="rosette">Rosette</button></div></section>
+
+
+<section class="ds" id="use"><h2>On a phone</h2><p>Pictures of the clickable prototype. The data is invented.</p>
+<div class="phones"><img class="shot" src="%%S3%%" alt="Market on a phone" width="750" height="1560"><img class="shot" src="%%S4%%" alt="Sealed forecast on a phone" width="750" height="1560"><img class="shot" src="%%S5%%" alt="Result on a phone" width="750" height="1560"><img class="shot" src="%%S6%%" alt="Making a forecast on a phone" width="750" height="1560"></div></section>
+
+<section class="ds" id="files"><h2>Files</h2><p>Everything is inside this page. The buttons save the files to your computer.</p>
+<ul class="list">
+<li class="fr"><button class="row na" data-act="brief"><span><b>Rules for an AI agent</b><small>Text to paste into Claude or ChatGPT before asking for a slide or a page</small></span><span class="rt"><b>Copy</b></span></button></li>
+<li><button class="row na" data-act="tokens"><span><b>tokens.css</b><small>Colours, fonts and corners, with the names shadcn uses in the app</small></span><span class="rt"><b>Download</b></span></button></li>
+<li><button class="row na" data-act="css"><span><b>components.css</b><small>Styles of the prototype: notes, buttons, lists, cards, endings. Work inside an element with class “k”</small></span><span class="rt"><b>Download</b></span></button></li>
+<li><button class="row na" data-act="js"><span><b>notes.js</b><small>Draws the notes and rosettes on a canvas</small></span><span class="rt"><b>Download</b></span></button></li></ul>
+<h3>Where it comes from</h3><p>The look and the screens are in the repository: <a href="https://github.com/germeslabs/youknow/blob/main/docs/specs/site.md" style="color:inherit">docs/specs/site.md</a>, section 6, added in <a href="https://github.com/germeslabs/youknow/pull/81" style="color:inherit">PR 81</a>. It says what each page does and which text goes with which answer. This page shows how to draw it.</p><h3>Not decided yet</h3><ul class="g8"><li>The name in the header: “know”, as here, or “youknow”.</li><li>A dark theme. For now there is only the light one.</li></ul></section>
+</div></main>
+<div id="toast" role="status"></div>
+<script type="text/plain" id="f-brief">%%BRIEF%%</script>
+<script type="text/plain" id="f-tokens">%%TOKENS%%</script>
+<script type="text/plain" id="f-css">%%APPCSS%%</script>
+<script id="f-js">%%PRESS%%</script>
+<script>
+const F=%%SVGS%%,PNGS=%%PNGS%%;
+const fit=()=>document.querySelectorAll(".ds-sl").forEach(n=>{n.firstElementChild.style.transform=`scale(${n.clientWidth/1080})`});fit();
+const say=t=>{const n=document.getElementById('toast');n.textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>n.textContent='',2200)};
+const save=(name,data,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);say(name+' saved')};
+const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t)}catch{const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}say(m)};
+const txt=id=>document.getElementById('f-'+id).textContent.trim()+'\n';
+const png=(name,w,h,f)=>{const c=document.createElement('canvas');f(canvasFor(c,w,h),w,h);c.toBlob(b=>save(name,b))};
+const ACT={brief:()=>copy(txt('brief'),'Rules copied'),tokens:()=>save('tokens.css',txt('tokens'),'text/css'),css:()=>save('components.css',txt('css'),'text/css'),js:()=>save('notes.js',txt('js'),'text/javascript'),
+ logo:()=>save('know-logo.svg',F.know,'image/svg+xml'),logow:()=>save('know-logo-white.svg',F.know.replaceAll('#17174A','#FFFFFF'),'image/svg+xml'),logol:()=>save('youknow-logo.svg',F.youknow,'image/svg+xml'),mark:()=>save('know-mark.svg',F.mark,'image/svg+xml'),
+ note:k=>{const b=atob(PNGS[k]),u=Uint8Array.from(b,c=>c.charCodeAt(0));save(`know-${k}.png`,new Blob([u],{type:"image/png"}))},
+ rosette:()=>png('know-rosette.png',640,640,(c,w,h)=>layRosette(c,printRosette(O('slide',80),308,['#2B34B5','#DB4527'],'transparent'),w/2,h/2))};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]'),h=e.target.closest('[data-hex]');if(a){const[k,v]=a.dataset.act.split(':');ACT[k](v)}else if(h)copy(h.dataset.hex,h.dataset.hex+' copied');
+ const s=e.target.closest('.seg button');if(s)for(const n of s.parentElement.children)n.setAttribute('aria-pressed',n===s)});
+paint();Promise.all(['600 40px Besley','500 40px Besley'].map(f=>document.fonts.load(f,'0189%'))).then(paint);
+{let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;fit();paint()}})}
+</script>
+</body></html>

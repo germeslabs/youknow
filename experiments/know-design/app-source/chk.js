@@ -1,0 +1,1 @@
+if(OWN){const T=setTimeout;window.setTimeout=()=>0;__t.set(STEP[1]);for(const c of STEP[2])document.querySelector(c).click();window.setTimeout=T}

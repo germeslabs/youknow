@@ -1,0 +1,5 @@
+.w{height:1024px}#st{bottom:28px;top:206px;display:grid;grid-template-columns:1fr 1fr;gap:60px}.cl{display:grid;grid-template-rows:62px repeat(15,1fr)}.cl h2{font-size:36px!important}.b{display:grid;grid-template-columns:28px 88px 1fr;gap:12px;align-items:center;font-size:23px}.b img{width:26px}.b .x{position:relative;height:30px}.b .x i{position:absolute;top:0;bottom:0;border-radius:4px}.b .x span{position:absolute;top:1px;font-size:24px;line-height:28px}.b.on{font-weight:600}
+=====
+const M=60,co=a=>a.map(i=>{const v=T[i],w=Math.abs(v)*.72,z=56;return `<div class="b ${i===15?'on':''}">${aic(G[i][1])}${G[i][0]}<div class="x"><i style="background:${i===15?'#17174A':col(v)};${v<0?`right:${100-z}%`:`left:${z}%`};width:${w}%"></i><span class="n" style="${v<0?`right:calc(${100-z+w}% + 8px)`:`left:calc(${z+w}% + 8px)`}">${Math.round(v)>0?'+':'−'}${Math.abs(Math.round(v))}</span></div></div>`}).join('');
+const so=(a,b)=>Array.from({length:15},(_,i)=>a+i).sort((x,y)=>T[y]-T[x]);
+base(`<div class="cl"><h2>Sellers, USDC</h2>${co(so(0))}</div><div class="cl"><h2>Buyers, USDC</h2>${co(so(15))}</div>`,0);

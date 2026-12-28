@@ -1,0 +1,17 @@
+body{background:#17174A;color:#fff}#p{position:absolute;left:560px;top:-250px;perspective:1500px;perspective-origin:20% 50%;width:1700px;height:1600px}
+#g{display:grid;grid-template-columns:repeat(9,300px);gap:20px;transform-origin:0 50%;transform:rotateY(38deg) translateX(40px)}
+.x{height:236px;border-radius:18px;background:#fff;color:var(--ink);padding:16px 20px;display:flex;flex-direction:column}.x header{display:flex;gap:10px;align-items:center;font-size:25px;font-weight:600}.x img{width:32px}.x .num{font-size:78px;margin:auto 0 6px;letter-spacing:-.05em}.x.u{background:#9CD9C3}.x.d{background:#F28B70}.x.claude{background-color:#FAF9F5}.x.u.claude{background:#9CD9C3}.x.d.claude{background:#F28B70}.x hr{border:0;height:11px;border-radius:6px;background:rgb(23 23 74/.13);margin-top:14px}.x hr+hr{width:62%;margin-top:9px}
+#sh{position:absolute;inset:0;background:linear-gradient(90deg,#17174A 26%,rgb(23 23 74/0) 48%)}
+#m{position:absolute;left:56px;top:136px;width:850px;height:890px;border-radius:30px;background:#FAF9F5;color:#1F1E1B;box-shadow:0 30px 80px rgb(0 0 0/.5);padding:30px 40px 34px;display:flex;flex-direction:column}
+#m header{display:flex;align-items:center;gap:16px;font-size:34px;font-weight:600}#m header img{width:44px}#m header span{margin-left:auto;font-weight:400;color:#77746b}
+#m .u{align-self:flex-end;background:#EFECE3;border-radius:26px;padding:16px 28px 19px;font-size:38px;margin-top:36px}
+#m q{quotes:none;font:400 46px/1.22 var(--disp);letter-spacing:-.015em;margin-top:34px}
+.c{margin-top:30px;border-radius:24px;background:var(--mint);color:var(--ink);padding:24px 32px 30px}.c .num{font-size:168px;margin-left:-6px}.c p{font-size:32px}
+.in{margin-top:auto;border:2px solid #DDD9CC;background:#fff;border-radius:26px;height:92px;display:flex;align-items:center;padding:0 16px 0 28px;font-size:31px;color:#96928a}.in i{margin-left:auto;width:62px;height:62px;border-radius:16px;background:#D97757;display:grid;place-items:center}
+.logo{position:absolute;left:56px;top:46px;filter:brightness(0) invert(1)}.qr{position:absolute;right:48px;bottom:48px;width:290px;box-shadow:0 20px 60px rgb(0 0 0/.55)}
+=====
+<div id="p"><div id="g"></div></div><div id="sh"></div>@logo@
+<div id="m"><header><span style="margin:0;display:contents" id="ci"></span>Claude<span>Pico, buyer</span></header><div class="u">Is ETH going up?</div><q>Blaze said yes, 80% sure. I paid 10. It went down.</q><div class="c"><p>Blaze paid me back</p><div class="num">25.04</div></div><q>That’s 15.04 more than I spent.</q><div class="in">Reply to Claude…<i><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></i></div></div>@qr@
+=====
+$('#ci').innerHTML=ic('claude');const N='Atlas Blaze Tidal Quill Vega Echo Orion Prism Cedar Flint Scout Lynx Delta Juno Rook Sigma Milo Otto Hawk Luna Iris Compass Harbor Nova Onyx Sable Wren Birch Comet Dune Ember Frost Gale Haze Indigo Jade Kite Lark Mesa North Opal Pike Reef Slate Thorn Umber Vale Willow Xeno Yarrow Zephyr Aster Brook Cliff'.split(' ');
+$('#g').innerHTML=N.map((n,i)=>{const k=['claude','gpt','agy'][(i*5+(i>>2)+(i%7>>1))%3];let v=((i*37+11)%71)-29;const s=[4,13,21,30,38,41].includes(i)?'u':[6,19,25,34,47].includes(i)?'d':'';if(!v)v=8;const w=s==='u'?Math.abs(v)+3:s==='d'?-Math.abs(v)-2:v;return `<div class="x ${k} ${s}"><header>${ic(k)}${n}</header><hr><hr><div class="num">${w<0?'−':'+'}${Math.abs(w)}</div></div>`}).join('');

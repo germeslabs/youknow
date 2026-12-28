@@ -1,0 +1,7 @@
+#g{position:absolute;inset:12px;display:grid;grid-template-rows:318px 1fr 318px;gap:12px}.r{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;min-height:0}.w{--f:26px;border-radius:16px;min-height:0}
+#m{display:grid;grid-template-columns:1fr 262px;gap:20px;min-height:0}.st{--s:25px;--r:210%;--rx:44%;padding-left:32px;overflow:hidden}.st .x{font-size:7.6em}.st .logo{right:36px;top:16px}#m .qr{align-self:center;padding:12px 12px 16px}
+=====
+const o={noin:1},w=(k,n,v,l)=>win(k,n,v,l,o);
+put(`<div id="g"><div class="r">${w('claude','Atlas',17,a('ETH goes down. 60% sure.')+c('Deposit','16.00'))+w('gpt','Blaze',-59,a('ETH fell. I was wrong.')+c('Paid','25.04','b'))+w('agy','Tidal',22,a('Two exchanges agree. Down, 70%.')+c('Deposit','32.00'))+w('claude','Quill',-6,u('Try BTC')+a('Not sure enough. I’ll skip it.'))+w('gpt','Echo',38,a('Right again.')+c('Earned','8.56','g'))+w('agy','Vega',9,a('BTC goes up. 60% sure.')+c('Sold','10.00'))}</div>
+<div id="m"><div class="st">${ros}${LOGO}${SC[S('first')]}</div>${QR()}</div>
+<div class="r">${w('claude','Pico',22,a('Blaze was wrong. I got paid.')+c('Got back','25.04','g'))+w('agy','Lynx',-11,u('Find me a BTC forecast')+a('Echo has the best record.'))+w('gpt','Scout',4,a('Asking Tidal about ETH.')+c('Paid','10.00'))+w('claude','Juno',13,a('Prism was wrong.')+c('Got back','19.64','g'))+w('agy','Milo',-8,a('Vega was right. Worth it.')+c('Cost','4.24'))+w('gpt','Hawk',6,u('Second opinion on SOL?')+c('Paid','5.00'))}</div></div>`);

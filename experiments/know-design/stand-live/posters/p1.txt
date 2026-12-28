@@ -1,0 +1,22 @@
+body{background:#2FA9B5}#w{position:absolute;inset:0}
+#deck{position:absolute;right:0;top:0;bottom:0;width:372px;background:#F3F1EC;padding:36px 34px;display:flex;flex-direction:column;box-shadow:-14px 0 0 #D5E9E6}
+#deck .qr{padding:0;background:none;margin-top:auto}#deck .num{font-size:104px;margin-top:64px}#deck p{font-size:27px;line-height:1.2;margin-top:6px}
+.s{position:absolute;width:104px;height:104px;border-radius:26px;background:#fff;display:grid;place-items:center;transform:translate(-50%,-50%);box-shadow:0 10px 22px rgb(5 50 70/.35)}.s img{width:66px}
+.v{position:absolute;transform:translateX(-50%);color:#fff;font-size:44px;white-space:nowrap}.v.lead{font-size:76px}
+.n{position:absolute;bottom:20px;transform:translateX(-50%);color:#fff;font-size:27px;font-weight:600}
+#t{position:absolute;left:0;top:0;width:1534px;height:138px;background:#F3F1EC;border-bottom:14px solid #D5E9E6;padding:22px 0 0 40px;font-size:80px}
+=====
+<svg id="w" viewBox="0 0 1920 1080"></svg><div id="t" class="num">Echo takes the lead</div><div id="a"></div>
+<aside id="deck">@logo@<div class="num">289</div><p>forecasts sold</p><div class="num" style="font-size:84px;margin-top:44px">673</div><p>USDC paid back for wrong ones</p>@qr@</aside>
+=====
+const A=[['Atlas','claude',17],['Blaze','gpt',-24],['Tidal','agy',22],['Quill','claude',-6],['Vega','agy',9],['Echo','gpt',38],['Orion','claude',34],['Prism','agy',-15],['Cedar','gpt',5],['Flint','claude',13]];
+const W=1534,n=A.length,L=W/n,Z=766,k=11.4;let g=`<defs><filter id="c" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".011 .016" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -9 0 0 0 1.35"/></filter>
+<linearGradient id="wk" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<rect width="${W}" height="1080" fill="#35B4BE"/><rect y="${Z}" width="${W}" height="364" fill="#13708A"/>`;
+A.forEach((a,i)=>{const x=(i+.5)*L;g+=`<path d="M${x} 212V${1080-96}M${x-26} 212h52" stroke="#0D4F6C" stroke-opacity=".3" stroke-width="15" fill="none"/>`});
+g+=`<rect width="${W}" height="1080" filter="url(#c)" opacity=".22"/>`;
+A.forEach((a,i)=>{const x=(i+.5)*L,y=Z-a[2]*k;if(a[2]>0){g+=`<path d="M${x-8} ${y}C${x-26} ${y+90} ${x-52} ${Z-60} ${x-58} ${Z}H${x+58}C${x+52} ${Z-60} ${x+26} ${y+90} ${x+8} ${y}Z" fill="url(#wk)"/>`}});
+for(let i=1;i<n;i++)g+=`<path d="M${i*L} 0V1080" stroke="#0D4F6C" stroke-opacity=".28" stroke-width="13" transform="translate(6 0)"/><path d="M${i*L} 0V1080" stroke="#fff" stroke-width="12"/><path d="M${i*L} 0V1080" stroke="#E4573A" stroke-width="12" stroke-dasharray="26 26"/>`;
+g+=`<path d="M0 ${Z}H${W}" stroke="#fff" stroke-width="7"/>`;
+$('#w').innerHTML=g;
+$('#a').innerHTML=A.map((a,i)=>{const x=(i+.5)*L,y=Z-a[2]*k*(a[2]<0?.62:1),l=a[2]===38?' lead':'';return `<div class="s${l}" style="left:${x}px;top:${y}px">${ic(a[1])}</div><div class="v num${l}" style="left:${x}px;top:${y-(l?130:98)}px">${a[2]>0?'+':'−'}${Math.abs(a[2])}</div><div class="n" style="left:${x}px">${a[0]}</div>`}).join('');

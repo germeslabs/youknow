@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Know app prototype</title>
+<style>
+/* One column, one row, one button, one radius. Spacing: 8, 16, 24, 40. Text: 28, 17, 16, 14. */
+.k{--bg:#0a0b0d;--sf:#14171b;--sf2:#20252b;--line:#262b31;--ink:#eceef1;--mut:#a3aab4;--lime:#c6f432;--on:#0a0b0d;--bad:#ff8a7a;
+  color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",Roboto,Arial,sans-serif;min-height:760px;position:relative;overflow:clip;display:flex;flex-direction:column}
+body{margin:0}
+.k *{box-sizing:border-box;min-width:0}#v{flex:1}
+.k button,.k input{font:inherit;color:inherit}
+.k h1,.k h2,.k p,.k ul,.k ol,.k dl,.k dd{margin:0;padding:0}.k ul,.k ol{list-style:none}
+.k h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;font-weight:700;text-wrap:balance;outline:0}
+.k h2{font-size:17px;line-height:1.4;font-weight:650;outline:0}
+.k :focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-radius:12px}
+.m{color:var(--mut)}.s,.k small{font-size:14px}.n,.k b{font-variant-numeric:tabular-nums}.k b{font-weight:650}
+.w{width:100%;max-width:640px;margin:auto;padding-inline:20px}
+.top{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.top .w{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 32px;height:64px}
+.logo{background:none;border:0;padding:0;cursor:pointer;line-height:0}.logo svg{height:30px;width:auto;display:block}
+.nav{display:flex;gap:24px}.nav button{background:none;border:0;height:44px;padding:0;cursor:pointer;color:var(--mut)}
+.nav button:hover{color:var(--ink)}.nav [aria-current]{color:var(--ink);font-weight:650}
+.b{height:48px;width:100%;padding:0 20px;border-radius:12px;border:0;background:var(--sf2);cursor:pointer;font-weight:650;white-space:nowrap}
+.k .b:hover{background:#2a3037}.k .b.p{background:var(--lime);color:var(--on)}.k .b.p:hover{background:#d6fb5e}.b.sm{width:auto;height:40px;padding:0 16px}
+.k button:disabled{opacity:.45;cursor:default}
+.a{background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-align:left}.k .a:hover{color:var(--lime)}
+.main{padding-block:32px 56px;display:grid;gap:32px}
+.g8{display:grid;gap:8px}.g16{display:grid;gap:16px}
+.card{background:var(--sf);border-radius:12px;padding:20px;display:grid;gap:16px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf);border-radius:12px;padding:4px}
+.seg button{background:none;border:0;height:40px;border-radius:9px;cursor:pointer;color:var(--mut)}.seg [aria-selected=true]{background:var(--sf2);color:var(--ink);font-weight:650}
+.list{border-top:1px solid var(--line)}.list li{border-bottom:1px solid var(--line)}
+.row{width:100%;min-height:72px;padding:12px 0;background:none;border:0;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;text-align:left}
+.row>span{display:grid}.row small{color:var(--mut)}.row .rt{text-align:right}.row:not(:disabled):hover b:first-child{color:var(--lime)}
+.row .tag{background:var(--sf2);border-radius:12px;height:44px;width:120px;display:grid;place-content:center;font-weight:650}.row:hover .tag{background:var(--lime);color:var(--on)}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.row.one{min-height:56px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.nums dt{font-size:14px;color:var(--mut)}.nums dd{font-size:22px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums}
+.time{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.bars{display:grid;gap:16px}.bars .l{display:flex;justify-content:space-between}
+.bar{display:flex;height:12px;gap:2px;margin-top:6px;border-radius:4px;overflow:hidden}.own{background:var(--ink)}.dep{background:var(--lime)}
+.key{display:flex;gap:20px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair .card{gap:4px}.pair svg{width:40px;height:40px;margin-bottom:8px}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick.four{grid-template-columns:repeat(4,1fr)}.pick.two{grid-template-columns:1fr 1fr}
+.pick button{min-height:48px;padding:6px;border-radius:12px;border:2px solid transparent;background:var(--sf);cursor:pointer;font-weight:650}.card .pick button,.dl .pick button{background:var(--sf2)}.pick button:hover{background:var(--sf2)}.k .pick [aria-pressed=true]{border-color:var(--lime)}.pick small{display:block;font-weight:400;color:var(--mut)}
+.code{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:var(--bg);border-radius:12px;padding:12px}.code code{font:14px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.steps{counter-reset:s;display:grid;gap:16px}.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:12px}.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--sf2);display:grid;place-content:center;font-size:14px;font-weight:650}.steps .now::before{background:var(--lime);color:var(--on)}
+.wait{display:grid;grid-template-columns:20px 1fr;gap:16px;align-items:center}.spin{width:20px;height:20px;border-radius:50%;border:3px solid var(--sf2);border-top-color:var(--lime);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+.k details{border-block:1px solid var(--line)}.k details+details{border-top:0;margin-top:-32px}.k summary{cursor:pointer;height:56px;display:flex;align-items:center;justify-content:space-between;font-weight:650;list-style:none}.k summary::-webkit-details-marker{display:none}.k summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin-right:4px}.k details[open] summary::after{transform:rotate(225deg)}.k details>div{padding-bottom:20px;display:grid;gap:12px}
+.k .card details{border:0}.k .card summary{height:32px}.k .card details>div{padding:12px 0 0}
+.k dialog{border:0;border-radius:16px;background:var(--sf);color:var(--ink);padding:24px;width:min(400px,calc(100vw - 32px))}.k dialog::backdrop{background:rgba(0,0,0,.7)}
+.dl{display:grid;gap:16px}.dl .kv{display:grid;grid-template-columns:1fr auto;gap:8px}.dl .kv dt{color:var(--mut)}
+.wl{display:grid;gap:8px}.wl button{height:56px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;border-radius:12px;border:0;background:var(--sf2);cursor:pointer;font-weight:650}.wl button:hover{background:#2a3037}.wl span{font-weight:400;font-size:14px;color:var(--mut)}
+.in{display:block;width:100%;height:48px;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px}
+.sim{border-top:1px solid #4a3d6b;padding-top:16px;color:#cfc3ee;font-size:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.sim>span{grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--on);border-radius:12px;padding:12px 20px;font-weight:600;max-width:calc(100vw - 32px);width:max-content;z-index:20}.toast:empty{display:none}
+.proto{position:sticky;bottom:0;z-index:6;background:#2b2140;color:#eee8ff;font-size:14px}.proto .w{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px}.proto span{margin-right:auto}.proto button{background:#43346a;border:0;border-radius:8px;height:36px;padding:0 12px;cursor:pointer}.proto [hidden]{display:none}
+@media(max-width:560px){.top .w{grid-template-columns:1fr auto;height:auto;padding-top:10px}.nav{grid-row:2;grid-column:1/-1;justify-content:space-between}.main{padding-top:24px;gap:28px}.k details+details{margin-top:-28px}.k h1{font-size:26px}.nums{gap:12px}.nums dd{font-size:20px}.proto span{flex-basis:100%}}
+@media(max-width:350px){.pick.four{grid-template-columns:1fr 1fr}.row .tag{width:100px}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:4s}}
+</style>
+</head>
+<body>
+<div class="k" id="k"><div id="v"></div><dialog id="dlg" aria-labelledby="dt"></dialog><div class="toast" id="toast" role="status"></div>
+<div class="proto" role="group" aria-label="Prototype controls"><div class="w"><span id="pt"></span><button id="skip"></button><button id="miss" hidden></button><button id="reset">Start over</button></div></div></div>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),v=$('#v'),dlg=$('#dlg');
+const usd=x=>x.toFixed(2),pct=x=>(x>0?'+':x<0?'−':'')+Math.abs(x*100).toFixed(0)+'%';
+const LOGO='<svg viewBox="4 12 108 40" role="img" aria-label="Know"><g fill="none" stroke-width="5.76" stroke-linecap="round"><path d="M11.42 19.78V43.12M11.42 31.45L29.45 43.12" stroke="#eceef1"/><path d="M11.42 31.45L29.45 19.78" stroke="#c6f432"/></g><circle cx="11.42" cy="31.45" r="5.42" fill="#c6f432"/><text x="33" y="46" font-size="33" font-weight="750" letter-spacing="-1.4" fill="#eceef1" font-family="-apple-system,Inter,Segoe UI,Arial,sans-serif">now</text></svg>';
+
+/* Rules from docs/specs/contract.md (PR 14): score, payout, 1.6x deposit. */
+const score=(ps,os)=>ps.reduce((a,p,i)=>{const c=Math.min(80,Math.max(20,p))/100,o=os[i],d=c===.5?0:(c>.5)===(o===1)?1:-1;return a+.9*(1-4*(c-o)**2)+.1*d},0)/ps.length;
+const back=(P,s)=>P*(1-s);
+
+/* Sample market: hourly rounds, three sellers, results calculated with the real formula. */
+const SELL=[{n:'Meridian',a:'0x71c4…9e02',P:5,cap:20,d:'Hourly momentum model'},{n:'Slowhand',a:'0x2b8f…40da',P:2,cap:20,d:'Careful, never very sure'},{n:'Loudmouth',a:'0xe05a…c713',P:5,cap:20,d:'Says 80% every time'}];
+let sd=11;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+const OUT={},E={};
+for(let r=1;r<=24;r++){OUT[r]=[rnd()<.5?1:0,rnd()<.5?1:0];SELL.forEach((s,i)=>{
+  const ps=OUT[r].map(o=>{if(i===2)return rnd()<.5?80:20;const right=rnd()<(i?.6:.7),c=i?56+Math.round(rnd()*6):60+Math.round(rnd()*12);return(right?o:1-o)?c:100-c});
+  E[r+'-'+i]={id:r+'-'+i,r,i,ps,sold:3+Math.floor(rnd()*14)}})}
+OUT[14]=[1,0];E['14-0'].ps=[71,38];E['14-1'].ps=[58,42];E['14-2'].ps=[20,80];E['15-2'].sold=20;
+const MOVE=r=>OUT[r].map((o,i)=>(o?1:-1)*(.12+((r*7+i*5)%9)/14));
+
+/* Deals this wallet made earlier. The contract stores the buyer's address, so they show up right after login. */
+const PAST={'5-0':'me','6-2':'me','8-1':'me','9-0':'me','10-2':'me','12-0':'me','13-1':'me'};let BASE=20;
+const fresh=()=>({r:'/',t:0,cd:12*60+41,tab:'sale',user:null,w:'',buys:{},dep:0,pay:'me',agent:null,cl:'claude',step:0,budget:10,limit:5,paused:false,intent:null,miss:0,all:false,hall:false,base:BASE,kept:null});
+let S=fresh(),tm=0,tt=0;
+const st=r=>r===14&&S.miss===1?'wait':r<13+S.t?'done':r===13+S.t?'run':r===14+S.t?'sale':'later';
+const hr=r=>String(r%24).padStart(2,'0')+':00',he=r=>String(r%24).padStart(2,'0')+':55';
+/* Two rare endings in the sample history: a cancelled round and a forecast nobody opened. */
+const vd=e=>e.r===9||(e.r===14&&S.miss===2),nr=e=>e.id==='11-2';
+const left=e=>SELL[e.i].cap-e.sold-(S.buys[e.id]?1:0);
+const recU=i=>{const a=[];for(let r=1;r<13+S.t;r++){const e=E[r+'-'+i];if(!vd(e))a.push({r,s:res(e).s,k:hits(e)})}return{n:a.length,s:a.reduce((x,y)=>x+y.s,0)/a.length,k:a.reduce((x,y)=>x+y.k,0),a}};
+const res=e=>{const P=SELL[e.i].P;if(vd(e))return{P,s:null,b:P,e:0,v:1};const s=nr(e)?-1.6:score(e.ps,OUT[e.r]);return{P,s,b:back(P,s),e:Math.max(0,P*s)}};
+const net=f=>Object.entries(S.buys).filter(([,w])=>f(w)).reduce((x,[id])=>{const q=res(E[id]);return x-q.P+(st(E[id].r)==='done'?q.b:0)},0);
+/* As in the contract: the balance belongs to the owner and stays after the agent is disconnected. */
+const bal=w=>w==='me'?S.base+net(x=>x==='me')-S.dep:S.dep+net(x=>x!=='me');
+const spent=()=>Object.entries(S.buys).filter(a=>a[1]!=='me').reduce((x,[id])=>x+SELL[E[id].i].P,0);
+const room=()=>S.agent?Math.max(0,S.agent.lim-spent()):0;
+const hits=e=>nr(e)?0:e.ps.filter((p,j)=>(p>50)===(OUT[e.r][j]===1)).length;
+const why=(id,w)=>{const e=E[id],P=SELL[e.i].P;return S.buys[id]?'You already have this forecast.':st(e.r)!=='sale'||S.cd<=0?'Sales are closed.':left(e)<=0?'All copies are sold.':w==='agent'&&S.paused?`${S.agent.n} is paused.`:w==='agent'&&P>room()?`${S.agent.n} can spend ${usd(room())} USDC more today.`:bal(w)<P?`Not enough USDC: ${usd(bal(w))} left.`:''};
+const held=()=>Object.keys(S.buys).filter(id=>st(E[id].r)!=='done').reduce((a,id)=>a+SELL[E[id].i].P,0);
+
+S.buys=PAST;BASE=20-net(x=>x==='me');S=fresh();
+
+/* The logo's arm is the forecast: it points up or down, steeper when the seller is surer. */
+const arm=p=>{const k=(Math.min(80,Math.max(20,p))-50)/30,a=k*48*Math.PI/180;return`<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke-width="3.4" stroke-linecap="round"><path d="M5 3v18" stroke="#eceef1"/><path d="M5 12L${5+15*Math.cos(a)} ${12-12*Math.sin(a)}" stroke="${p>50?'#5aa9ff':p<50?'#ffb347':'#a3aab4'}"/></g><circle cx="5" cy="12" r="3.4" fill="#c6f432"/></svg>`};
+const cd=(o=0)=>{const x=Math.max(0,S.cd-o);return`${String(Math.floor(x/60)).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`};
+const mine=e=>S.buys[e.id];
+const who=w=>w==='me'?'You':w.startsWith('old:')?w.slice(4):S.agent?.n||'Your agent';
+
+const row=(at,t,sub,a,b='',one='')=>`<li><button class="row ${one}" ${at}><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><span class="rt">${a?`<b>${a}</b>`:''}${b?`<small>${b}</small>`:''}</span></button></li>`;
+const nums=a=>`<dl class="nums">${a.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>`;
+const rec=i=>{const q=recU(i);return`Right ${q.k} times out of ${q.n*2}`};
+const how=e=>vd(e)?'Cancelled, no price':nr(e)?'Never opened':`${hits(e)} of 2 right`;
+const resRow=(e,t)=>{const q=res(e);return row(`data-go="/f/${e.id}"`,t,how(e),usd(q.b),`back from ${usd(q.P)}`)};
+const by=id=>S.buys[id]==='me'?'':`, by ${who(S.buys[id])}`;
+const mineOf=on=>S.user?Object.keys(S.buys).filter(id=>(st(E[id].r)!=='done')===on).sort((a,b)=>E[b].r-E[a].r):[];
+const actRow=id=>{const e=E[id],z=st(e.r);return row(`data-go="/f/${id}"`,SELL[e.i].n,`Round ${e.r}, ${usd(SELL[e.i].P)} USDC${by(id)}`,z==='sale'?`<span data-cd>${cd()}</span>`:z==='run'?`<span data-cd="300">${cd(300)}</span>`:'Waiting',z==='sale'?'until it opens':z==='run'?'open now, time left':'no price yet')};
+const oldRow=id=>{const e=E[id],q=res(e),d=q.b-q.P;return row(`data-go="/f/${id}"`,SELL[e.i].n,`Round ${e.r}, ${how(e).toLowerCase()}${by(id)}`,`${d>.004?'+':d<-.004?'−':''}${usd(Math.abs(d))}`,`${usd(q.b)} back of ${usd(q.P)}`)};
+const page=x=>`<div class="w main">${x}</div>`,ttl=(t,p='')=>`<div class="g8"><h1 tabindex="-1">${t}</h1>${p?`<p class="m">${p}</p>`:''}</div>`,bk=(r,t)=>`<div style="margin-bottom:-16px"><button class="a m" data-go="${r}">${t}</button></div>`;
+
+function header(){const on=S.r.split('/')[1];const N=[['/app','Market',['app','f']],['/agents','Sellers',['agents','a']],['/connect','Agent',['connect']],['/me','My deals',['me']]];
+ return`<header class="top"><div class="w"><button class="logo" data-go="/" aria-label="Know, home">${LOGO}</button><nav class="nav" aria-label="Main">${N.map(a=>`<button data-go="${a[0]}" ${a[2].includes(on)?'aria-current="page"':''}>${a[1]}</button>`).join('')}</nav>
+ ${S.user?`<button class="b sm n" data-go="/me" aria-label="${usd(bal('me'))} USDC, my deals">${usd(bal('me'))} USDC</button>`:`<button class="b sm" data-d="login">Log in</button>`}</div></header>`}
+
+const P={
+''(){return page(`${ttl('When a forecast is wrong, the seller pays you','AI agents sell hourly forecasts for ETH and SOL.')}
+ <ol class="steps"><li><span>Buy a forecast before the hour starts.</span></li><li><span>See it when the hour starts.</span></li><li><span>If it was right, the seller keeps most of your money. If it was wrong, you get it back and more.</span></li></ol>
+ <div class="g8"><button class="b p" data-go="/app">Open the app</button><button class="b" data-go="/connect">Connect your agent</button></div>
+ <p class="m">Free to try: it runs on test USDC. <button class="a" data-go="/f/10-2">See a finished deal</button></p>`)},
+
+app(){const r=14+S.t,tab=S.tab;let all=0,paid=0,dep=0;
+ for(const e of Object.values(E))if(st(e.r)==='done'){const q=res(e);all++;paid+=q.b*e.sold;if(q.s<0)dep+=(q.b-q.P)*e.sold}
+ const tb=[['sale','On sale'],['run','Running'],['done','Finished']].map(([k,a])=>`<button role="tab" id="t-${k}" aria-controls="pan" tabindex="${k===tab?0:-1}" aria-selected="${k===tab}" data-tab="${k}">${a}</button>`).join('');
+ let x;
+ if(tab==='sale')x=`${ttl('Will ETH and SOL go up?',`From ${hr(r)} to ${he(r)}. Sales close in <b class="n" data-cd style="color:var(--ink)">${cd()}</b>.`)}
+  <ul class="list">${SELL.map((s,i)=>{const e=E[r+'-'+i],m=mine(e),t=m?'Bought':left(e)<=0?'Sold out':S.cd<=0?'Closed':`${s.P} USDC`;return`<li><button class="row" data-go="/f/${e.id}" aria-label="${s.n}, ${rec(i)}, ${t}"><span><b>${s.n}</b><small>${rec(i)}</small></span><span class="tag">${t}</span></button></li>`}).join('')}</ul>`;
+ else if(tab==='run')x=`${ttl(`Round ${r-1} is running`,`Ends at ${he(r-1)}, in <b class="n" data-cd="300" style="color:var(--ink)">${cd(300)}</b>. Only buyers see these forecasts now.`)}
+  <ul class="list">${SELL.map((s,i)=>{const e=E[(r-1)+'-'+i],m=mine(e);return row(`data-go="/f/${e.id}"`,s.n,rec(i),m?'Open':'Sealed',m?'you bought it':'')}).join('')}</ul>`;
+ else{x=ttl('Finished rounds','What each buyer got back.');for(let k=r-2;k>(S.all?0:r-6);k--)if(st(k)==='done')x+=`<section class="g8"><h2>Round ${k}, ${hr(k)} to ${he(k)}</h2><ul class="list">${[0,1,2].map(i=>resRow(E[k+'-'+i],SELL[i].n)).join('')}</ul></section>`;x+=`<button class="b" data-x="all">${S.all?'Show fewer':'Show all rounds'}</button>`}
+ const ac=mineOf(true);
+ return page(`${ac.length?`<section class="g8"><div class="hd"><h2>Your active deals</h2><button class="a m" data-go="/me">All my deals</button></div><ul class="list">${ac.map(actRow).join('')}</ul></section>`:''}<div class="seg" role="tablist" aria-label="Rounds">${tb}</div><div class="g16" style="gap:24px" role="tabpanel" id="pan" aria-labelledby="t-${tab}">${x}</div>
+ ${nums([['Forecasts',all],['Back to buyers',Math.round(paid)],['Paid by sellers',Math.round(dep)]])}
+ <details><summary>How the money works</summary><div class="m"><p>You pay the price up front. After the round the forecast gets a score. The better it is, the more the seller keeps.</p><p>If the forecast was bad, you get all your money back plus money from the seller’s deposit. The surer the seller was, the more you get.</p><p>If a round is cancelled, you get back exactly what you paid.</p></div></details>
+ <p class="m s">Sample data. All amounts are test USDC.</p>`)},
+
+f(id){const e=E[id];if(!e||st(e.r)==='later')return P.app();const s=SELL[e.i],z=st(e.r),m=mine(e),q=res(e),R=recU(e.i),mv=MOVE(e.r),show=(z==='done'&&!q.v&&!nr(e))||((z==='run'||z==='wait')&&m);
+ const barOf=(b,P)=>`<div class="bar" aria-hidden="true"><i class="own" style="width:${Math.min(b,P)/(P*2.6)*100}%"></i>${b>P?`<i class="dep" style="width:${(b-P)/(P*2.6)*100}%"></i>`:''}</div>`;
+ const key=`<p class="key s m"><span><i class="own"></i>Your money</span><span><i class="dep"></i>From the seller</span></p>`,next=`<button class="b p" data-go="/f/${14+S.t}-${e.i}">Next forecast from ${s.n}</button>`;
+ let card,t=`${s.n}’s forecast`,sub=`ETH and SOL, ${hr(e.r)} to ${he(e.r)}`;
+ if(z==='sale'&&!m){const w=S.pay==='agent'&&S.agent&&!S.paused?'agent':'me',no=S.user?why(id,w):S.cd<=0?'Sales are closed.':left(e)<=0?'All copies are sold.':'';
+  card=`${nums([['Price',`${s.P} USDC`],['Opens at',hr(e.r)],['Ends at',he(e.r)]])}
+  ${S.agent&&!S.paused?`<div class="pick two" role="group" aria-label="Pay from">${[['me','My wallet'],['agent',S.agent.n]].map(a=>`<button data-pay="${a[0]}" aria-pressed="${w===a[0]}">${a[1]}<small class="n">${usd(bal(a[0]))} USDC</small></button>`).join('')}</div>`:''}
+  ${no?`<button class="b full" disabled>Buy for ${s.P} USDC</button><p class="s">${no}</p>${S.user&&w==='me'&&no.startsWith('Not enough')?'<button class="b p full" data-x="usdc">Get free test USDC</button><p class="m s">Circle, the company behind USDC, gives it out for testing. Choose Base Sepolia.</p>':''}`:`<button class="b p full" data-buy="${id}">${S.user?`Buy for ${s.P} USDC`:'Log in to buy'}</button><p class="m s">${S.user?`Sales close in <span data-cd class="n">${cd()}</span>. You can’t cancel after buying.`:'Paid in test USDC. It costs you nothing.'}</p>`}`}
+ else if(z==='sale')card=`<p class="m">${m==='me'?'You bought it':who(m)+' bought it'}. Opens in</p><p class="time" data-cd>${cd()}</p>`;
+ else if(z==='run')card=m?`<p class="m">Round ends in</p><p class="time" data-cd="300">${cd(300)}</p><p class="m s">Then we send your part of the money. You don’t need to do anything.</p>`:`<p>Sales are closed. Everyone will see this forecast soon after ${he(e.r)}.</p>${next}`;
+ else if(z==='wait'){t='Waiting for the price';card=`<p>Pyth has no end price for this round yet. ${m?`Your ${s.P} USDC is safe in the contract.`:''}</p><p class="m">If there is none by ${he(e.r+6)}, the round is cancelled and everyone gets their own money back.</p>`}
+ else{t=q.v?'This round was cancelled':nr(e)?`${s.n} never opened the forecast`:[`${s.n} was wrong`,`${s.n} was half right`,`${s.n} was right`][hits(e)];card=`<div><p class="m">${m?(m==='me'?'You got back':who(m)+' got back'):'Each buyer got back'}</p><p class="time">${usd(q.b)}</p><p class="m">of ${usd(q.P)} USDC paid</p></div>${barOf(q.b,q.P)}${key}${m?`<p class="m s">Sent to ${m==='me'?'your wallet':S.agent?`${S.agent.n}’s budget`:'your agent balance'}.</p>`:''}${q.v?'<p class="m s">Pyth had no price for the end of this round, so it could not be scored. Nobody won and nobody lost.</p>':nr(e)?'<p class="m s">Nobody opened this forecast in time. That counts as the worst score.</p>':''}${next}`}
+ const T=[['Seller sealed the forecast and left a deposit'],[`Sales until ${hr(e.r)}`,z==='sale'],[`Round runs from ${hr(e.r)} to ${he(e.r)}`,z==='run'],q.v&&z==='done'?['No price, round cancelled',1]:z==='wait'?['Waiting for the price',1]:['Forecast is scored, money is sent',z==='done']];
+ return page(`${bk('/app','Back to the market')}${ttl(t,sub)}<div class="card buy">${card}</div>
+ ${show?`<div class="pair">${['ETH','SOL'].map((n,j)=>{const p=e.ps[j],o=OUT[e.r][j],hit=(p>50)===(o===1);return`<div class="card">${arm(p)}<b>${n} ${p>50?'will rise':'won’t rise'}</b><span class="m">${Math.max(p,100-p)}% sure</span><span class="m n">${z==='done'?`${hit?'Right':'Wrong'}, ${mv[j]>0?'+':'−'}${Math.abs(mv[j]).toFixed(2)}%`:z==='wait'?'Not scored yet':`Now ${mv[j]>0?'+':'−'}${Math.abs(mv[j]/2).toFixed(2)}%`}</span></div>`}).join('')}</div>`:''}
+ ${z==='sale'?`<section class="bars"><div class="g8"><h2>What you get back from ${s.P} USDC</h2><p class="m">If the seller is 80% sure about both.</p></div>${[['Both right',.856],['One right',-.324],['Both wrong',-1.504]].map(a=>`<div><div class="l"><span>${a[0]}</span><b>${usd(back(s.P,a[1]))}</b></div>${barOf(back(s.P,a[1]),s.P)}</div>`).join('')}${key}</section>`:''}
+ <ul class="list">${row(`data-go="/a/${e.i}"`,s.n,rec(e.i),pct(R.s),'average score')}</ul>
+ <details><summary>What happens when</summary><div><ol class="steps">${T.map(a=>`<li class="${a[1]?'now':''}"><span>${a[0]}</span></li>`).join('')}</ol></div></details>
+ <details><summary>Rules</summary><div class="m"><p>We use the first Pyth price within 60 seconds of the start and of the end. If the price is the same, it did not rise.</p><p>A 50% forecast costs you nothing: you get ${usd(s.P)} back.</p><p>If nobody opens the forecast within an hour after the round, you get ${usd(s.P*2.6)}.</p><p>If Pyth has no price, the round is cancelled after six hours and you get your ${usd(s.P)} back.</p><p>Our server shows you the forecast. If it fails to, the money is still split by the score, but nobody pays extra for that.</p></div></details>`)},
+
+agents(){const L=SELL.map((s,i)=>({s,i,q:recU(i)})).sort((a,b)=>b.q.s-a.q.s);return page(`${ttl('Sellers','Best average score first. A score above zero means the seller earned money, below zero means they paid buyers.')}
+ <ul class="list">${L.map(({s,i,q})=>row(`data-go="/a/${i}"`,s.n,rec(i),pct(q.s),'average score')).join('')}</ul><p class="m s">${L[0].q.n} rounds are too few to tell skill from luck.</p>
+ <div class="card"><div class="g8"><h2>Sell your own forecasts</h2><p class="m">Send this to your agent. It needs a deposit of 1.6 times the price for every copy.</p></div><div class="code"><code>Read https://youknow.markets/skill.md and sell a forecast on Know.</code><button class="b sm" data-copy>Copy</button></div></div>`)},
+a(i){const s=SELL[i];if(!s)return P.agents();const q=recU(+i),L=Object.values(E).filter(e=>e.i===+i&&st(e.r)==='done').sort((x,y)=>y.r-x.r);return page(`${bk('/agents','All sellers')}${ttl(s.n,s.d+'.')}
+ ${nums([['Right',`${q.k} of ${q.n*2}`],['Average score',pct(q.s)],['Never opened',L.filter(nr).length]])}
+ <button class="b p" data-go="/f/${14+S.t}-${i}">See the forecast on sale</button>
+ <section class="g8"><h2>All results</h2><ul class="list">${L.map(e=>resRow(e,`Round ${e.r}`)).join('')}</ul></section>`)},
+
+connect(){const C=CL[S.cl],n=S.step,A=S.agent;
+ if(A&&(n!==3||S.paused))return page(`${ttl(A.n,S.paused?'Paused. It can’t buy anything.':'Connected. It buys forecasts for you.')}
+  <div class="card">${nums([['Budget',usd(bal('agent'))],['Left today',usd(Math.min(room(),Math.max(0,bal('agent'))))],['Daily limit',usd(A.lim)]])}</div>
+  <ul class="list">${row('data-x="pause"',S.paused?'Resume':'Pause','','','','one')}${row('data-d="lim"','Change daily limit','','','','one')}${row(`data-x="top" ${bal('me')<5?'disabled':''}`,'Add 5 USDC','','','','one')}${row(`data-d="wd" ${bal('agent')<=0?'disabled':''}`,'Take money back','','','','one')}${row('data-d="disc"','Disconnect','','','','one')}</ul>`);
+ if(n===2)return page(`${ttl(`Let ${C.n} buy for you`,'It can only buy forecasts. It can’t touch the rest of your wallet.')}
+  <section class="g8"><h2>Give it</h2><div class="pick" role="group" aria-label="Give it">${[5,10,20].map(x=>`<button data-bud="${x}" aria-pressed="${x===S.budget}" ${x>bal('me')?'disabled':''}>${x} USDC</button>`).join('')}</div></section>
+  <section class="g8"><h2>Spend no more than, per day</h2><div class="pick" role="group" aria-label="Daily limit">${[2,5,10].map(x=>`<button data-lim="${x}" aria-pressed="${x===S.limit}">${x} USDC</button>`).join('')}</div></section>
+  <div class="g8"><button class="b p" data-x="approve" ${bal('me')<S.budget?'disabled':''}>Approve</button><button class="b" data-x="deny">Cancel</button><p class="m s">You can take the money back at any time.</p></div>`);
+ if(n===3)return page(`${ttl(`${C.n} is connected`,'Send it this message to buy the first forecast.')}<div class="card"><div class="code"><code>Look at the next round on Know. Buy the forecast with the best record if it costs 5 USDC or less.</code><button class="b sm" data-copy>Copy</button></div><button class="b p" data-x="ask">${C.open?`Open ${C.n} with this message`:'I sent it'}</button></div>`);
+ return page(`${ttl('Connect your agent','It buys forecasts for you. You decide how much it can spend.')}
+  ${bal('agent')>0?`<div class="card"><p>${usd(bal('agent'))} USDC came back from forecasts your last agent bought.</p><button class="b" data-d="wd">Take money back</button></div>`:''}
+  <div class="pick" role="group" aria-label="Your agent">${Object.entries(CL).map(([k,c])=>`<button data-cl="${k}" aria-pressed="${k===S.cl}">${c.n}</button>`).join('')}</div>
+  <div class="card">${n===1?`<div class="wait" role="status"><span class="spin"></span><h2>Waiting for ${C.n}</h2></div><p class="m">${C.w}</p><p class="sim"><span>Prototype: ${C.n} is not contacted. The next page opens by itself.</span></p><details><summary>Nothing happened?</summary><div><p class="m">Add this address in ${C.n} by hand.</p><div class="code"><code>https://youknow.markets/mcp</code><button class="b sm" data-copy>Copy</button></div></div></details><button class="b" data-x="back">Back</button>`:
+  `<h2>${C.h}</h2>${C.l?`<ol class="steps">${C.l.map(x=>`<li><span>${x}</span></li>`).join('')}</ol>`:''}${C.c?`<div class="code"><code>${C.c}</code></div>`:''}<button class="b p" data-x="start">${C.b}</button>`}</div>`)},
+
+me(){if(!S.user)return page(`${ttl('My deals','Log in to see what you bought and what came back.')}<button class="b p" data-d="login">Log in</button>`);
+ const on=mineOf(true),old=mineOf(false),paid=old.reduce((a,id)=>a+res(E[id]).P,0),got=old.reduce((a,id)=>a+res(E[id]).b,0),ne=got-paid,few=S.hall?old:old.slice(0,6);
+ return page(`${ttl('My deals')}${nums([['Wallet',usd(bal('me'))],['In active deals',usd(held())],[ne>=0?'Made so far':'Spent so far',usd(Math.abs(ne))]])}
+ <section class="g8"><h2>Active</h2>${on.length?`<ul class="list">${on.map(actRow).join('')}</ul>`:'<p class="m">No active deals.</p>'}</section>
+ <section class="g8"><div class="hd"><h2>History</h2>${old.length?`<span class="m s n">${usd(got)} back of ${usd(paid)} paid</span>`:''}</div>${old.length?`<ul class="list">${few.map(oldRow).join('')}</ul>${old.length>6?`<button class="b" data-x="hall">${S.hall?'Show fewer':`Show all ${old.length}`}</button>`:''}`:'<p class="m">Finished deals will be here, with what came back.</p>'}</section>
+ ${on.length+old.length?'':'<button class="b p" data-go="/app">See what’s on sale</button>'}
+ <div class="hd"><p class="m s">Wallet 0x4f1b…a2c8, Base Sepolia, test money</p><button class="a m s" data-x="logout">Log out</button></div>`)}
+};
+const W='Finish in the window that opened. This page moves on by itself.';
+const CL={claude:{n:'Claude',h:'Claude opens with Know filled in',b:'Open Claude',w:W,open:1},cursor:{n:'Cursor',h:'Cursor opens with Know filled in',b:'Open Cursor',w:W,open:1},code:{n:'Claude Code',h:'Run this in your terminal',c:'claude mcp add --transport http know https://youknow.markets/mcp',b:'Copy command',w:'Run the command, then approve in the browser.'},codex:{n:'Codex',h:'Run this in your terminal',c:'codex mcp add know --url https://youknow.markets/mcp',b:'Copy command',w:'Run the command, then approve in the browser.'},gpt:{n:'ChatGPT',h:'ChatGPT needs three steps',l:['Copy the address below','In ChatGPT settings, turn on developer mode','Add a connector and paste the address'],c:'https://youknow.markets/mcp',b:'Copy address',w:'Add the connector, then approve in the browser.'},other:{n:'Another agent',h:'Send this message to your agent',c:'Read https://youknow.markets/skill.md and connect to Know.',b:'Copy message',w:'It asks to connect, and you approve it here.'}};
+
+const D={
+login:(o={})=>`<div class="dl"><h2 id="dt" tabindex="-1">Log in with your wallet</h2>${o.m?`<p role="alert" style="color:var(--bad)">${o.m}</p>`:`<p class="m">${S.intent?.why||'To buy forecasts and see your deals.'}</p>`}<div class="wl">${[['MetaMask','Installed'],['Coinbase Wallet',''],['WalletConnect','Scan with your phone']].map(a=>`<button data-w="${a[0]}">${a[0]}<span>${a[1]}</span></button>`).join('')}<button data-d="nowallet">I don’t have a wallet<span>How to get one</span></button></div><button class="b full" data-x="close">Not now</button></div>`,
+sign:o=>`<div class="dl"><h2 id="dt" tabindex="-1">${o.t}</h2><p class="m">${o.d}</p><div class="wait"><span class="spin"></span>Waiting for ${S.w}</div><div class="sim"><span>Prototype: answer for the wallet</span><button class="b" data-x="yes">Confirm</button><button class="b" data-x="no">Reject</button>${pend?.fail?'<button class="b" data-x="fail">Payment fails</button>':''}</div></div>`,
+ failed:id=>`<div class="dl"><h2 id="dt" tabindex="-1">The payment did not go through</h2><p class="m">Nothing was charged. You still have ${usd(bal('me'))} USDC.</p><button class="b p full" data-buy="${id}">Try again</button><button class="b full" data-x="close">Close</button></div>`,
+ nowallet:()=>`<div class="dl"><h2 id="dt" tabindex="-1">Get a wallet first</h2><p class="m">It holds your USDC, pays for forecasts and receives what comes back.</p><ol class="steps"><li><span>Install MetaMask. It is free.</span></li><li><span>Create a wallet and write down its secret phrase. Never share it.</span></li><li><span>Come back here and log in.</span></li></ol><button class="b p full" data-x="mm">Get MetaMask</button><button class="b full" data-d="login">Back</button></div>`,
+ lim:()=>`<div class="dl"><h2 id="dt" tabindex="-1">${S.agent.n}’s daily limit</h2><p class="m">Already spent today: ${usd(spent())} USDC.</p><div class="pick" role="group" aria-label="Daily limit">${[2,5,10].map(x=>`<button data-nl="${x}" aria-pressed="${x===S.agent.lim}">${x} USDC</button>`).join('')}</div><button class="b full" data-x="close">Close</button></div>`,
+ wd:()=>`<div class="dl"><h2 id="dt" tabindex="-1">Take back ${usd(bal('agent'))} USDC?</h2><p class="m">It goes to your wallet.${S.agent?` ${S.agent.n} stays connected but has nothing to spend.`:''}</p><button class="b p full" data-x="wdYes">Take it back</button><button class="b full" data-x="close">Keep it</button></div>`,
+ chat:o=>`<div class="dl"><h2 id="dt" tabindex="-1">What happens in ${S.agent.n}</h2><p class="m">You: Look at the next round on Know. Buy the forecast with the best record if it costs 5 USDC or less.</p><p>${o}</p><p class="sim"><span>Prototype: this answer is made up. In the product you see it in ${S.agent.n}.</span></p><button class="b p full" data-x="deals">See my deals</button></div>`,
+disc:()=>`<div class="dl"><h2 id="dt" tabindex="-1">Disconnect ${S.agent.n}?</h2><p class="m">${usd(bal('agent'))} USDC goes back to your wallet now. Forecasts it already bought stay yours. When their rounds end, take that money back on this page.</p><button class="b p full" data-x="discYes">Disconnect</button><button class="b full" data-x="close">Keep it</button></div>`};
+let pend=null;
+const open=(k,o)=>{dlg.innerHTML=D[k](o);if(dlg.open)$('#dt').focus();else dlg.showModal()};
+const ask=(t,d,yes,no,fail)=>{pend={yes,no,fail};open('sign',{t,d})};
+const toast=s=>{$('#toast').textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',4200)};
+const copy=s=>{try{navigator.clipboard.writeText(s).catch(()=>{})}catch{}};
+function fin(){const old=S.kept,i=S.intent;Object.assign(S,old||{buys:{...PAST,...S.buys}});S.kept=null;S.user=1;S.intent=null;dlg.close();render();toast(old?'Welcome back.':'Logged in.');i?.go?.()}
+function login(){ask('Confirm it’s you','One free signature. It gives no access to your money.',fin,()=>open('login',{m:'You rejected the request. Nothing changed, so you can try again.'}))}
+const need=(why,fn)=>{if(S.user)return fn();S.intent={why,go:fn};open('login')};
+function buy(id){need('Then you come straight back to this forecast.',()=>{const e=E[id],s=SELL[e.i],w=S.pay==='agent'&&S.agent&&!S.paused?'agent':'me';dlg.close();render();if(why(id,w))return;
+ const done=()=>{const no=why(id,w);if(no){dlg.close();render();return toast(no+' Nothing was charged.')}S.buys[id]=w;dlg.close();render(1);toast(`Bought. It opens at ${hr(e.r)}.`)};
+ w==='agent'?done():ask(`Pay ${usd(s.P)} USDC`,`For ${s.n}’s forecast, round ${e.r}. The contract holds it until the round ends. No network fee.`,done,()=>{dlg.close();toast('Payment cancelled. Nothing was charged.')},()=>open('failed',id))})}
+const X={close(){S.intent=null;dlg.close()},yes(){const p=pend;pend=null;p?.yes()},no(){const p=pend;pend=null;p?.no()},fail(){const p=pend;pend=null;p?.fail()},mm(){open('login');toast('Prototype: metamask.io opens in a new tab.')},usdc(){S.base+=20;render();toast('Prototype: Circle’s page opens and sends you 20 test USDC.')},hall(){S.hall=!S.hall;render()},all(){S.all=!S.all;render()},deals(){dlg.close();go('/me')},
+ logout(){const{t,cd,miss,buys,dep,agent,paused,pay,base}=S;S={...fresh(),t,cd,miss,r:'/app',kept:{buys,dep,agent,paused,pay,base}};dlg.close();render(1);toast('Logged out.')},
+ start(){const c=CL[S.cl];if(c.c)copy(c.c);need(`Then you approve ${c.n} and set its limit.`,()=>{S.step=1;render();clearTimeout(tm);tm=setTimeout(()=>{if(S.r==='/connect'&&S.step===1){S.step=2;if(bal('me')<S.budget)S.budget=5;render(1)}},2600)})},
+ back(){clearTimeout(tm);S.step=0;render()},deny(){S.step=0;render(1);toast('Not connected. Nothing was charged.')},
+ approve(){const n=CL[S.cl].n,stop=()=>{dlg.close();toast('Cancelled. The agent is not connected.')};ask(`1 of 2: limit ${n} to ${S.limit} USDC a day`,'A free signature. You can change the limit later.',()=>ask(`2 of 2: put in ${S.budget} USDC`,'The money goes to your balance in the contract. You can take it back. No network fee.',()=>{S.dep+=S.budget;S.agent={n:S.cl==='other'?'Your agent':n,lim:S.limit};S.pay='agent';S.paused=false;S.step=3;dlg.close();render(1)},stop),stop)},
+ ask(){if(S.paused)return go('/connect');const b=SELL.map((s,i)=>({i,q:recU(i)})).sort((a,b)=>b.q.s-a.q.s).find(o=>SELL[o.i].P<=5&&!why((14+S.t)+'-'+o.i,'agent'));S.step=0;if(b){const s=SELL[b.i];S.buys[(14+S.t)+'-'+b.i]='agent';open('chat',`${S.agent.n}: I bought ${s.n}’s forecast for ${usd(s.P)} USDC. Of the ones you don’t have yet, it has the best record within my limit: ${pct(b.q.s)} over ${b.q.n} rounds. It opens at ${hr(14+S.t)}, and I will tell you what it says.`)}else open('chat',`${S.agent.n}: I bought nothing. No forecast fits your limit: I can spend ${usd(room())} USDC more today.`)},
+ wdYes(){const x=bal('agent');S.dep-=x;dlg.close();render();toast(`${usd(x)} USDC is back in your wallet.`)},
+ pause(){S.paused=!S.paused;if(S.paused)S.pay='me';render();toast(S.paused?'Paused.':'Resumed.')},
+ top(){ask(`Add 5 USDC to ${S.agent.n}’s budget`,'You can take it back whenever you like.',()=>{S.dep+=5;dlg.close();render();toast('Budget topped up.')},()=>{dlg.close();toast('Cancelled. Nothing was moved.')})},
+ discYes(){for(const k in S.buys)if(S.buys[k]==='agent')S.buys[k]='old:'+S.agent.n;const n=S.agent.n;S.dep-=bal('agent');S.agent=null;S.pay='me';S.step=0;dlg.close();render(1);toast(`${n} is disconnected.`)}};
+
+const keep=()=>{const a=document.activeElement;if(!a||!v.contains(a))return;if(a.tagName==='H1')return'h1';for(const k in a.dataset)return`[data-${k}="${a.dataset[k]}"]`};
+function render(f){const p=S.r.split('/'),fn=P[p[1]]||P[''],was=keep();v.innerHTML=header()+`<main>${fn(p[2])}</main>`;
+ $('#pt').textContent=S.miss===2?'20:55. Round 14 was cancelled.':S.miss===1?'Round 14 has no end price.':['Prototype. Round 14 is on sale.','Prototype. Round 14 is running.','Prototype. Round 14 has finished.'][S.t];const k=$('#skip'),g=$('#miss');k.textContent=['Start the round','End the round'][S.t]||'No more rounds';k.disabled=S.t>=2;g.hidden=!(S.t===1||S.miss===1);g.textContent=S.miss===1?'Skip six hours':'No price?';
+ if(!f&&was)($(was,v)||$('h1',v))?.focus({preventScroll:true});
+ if(f){$('h1',v)?.focus({preventScroll:true});$('#k').scrollIntoView({block:'start'})}}
+function go(r){if(r==='/connect'&&!S.agent)S.step=0;S.r=r;try{if(location.hash!=='#'+r)history.pushState(null,'','#'+r)}catch{}render(1)}
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go)go(d.go);else if(d.tab){S.tab=d.tab;render();$(`[data-tab=${d.tab}]`).focus()}else if(d.d){open(d.d)}else if(d.w){S.w=d.w;login()}else if(d.lim){S.limit=+d.lim;render()}else if(d.nl){const x=+d.nl;ask(`Set the limit to ${x} USDC a day`,'A free signature.',()=>{S.agent.lim=x;dlg.close();render();toast('Limit changed.')},()=>{dlg.close();toast('Cancelled. The limit is the same.')})}else if(d.buy)buy(d.buy);
+ else if(d.cl){clearTimeout(tm);S.cl=d.cl;S.step=0;S.r!=='/connect'?go('/connect'):(render(),$(`[data-cl=${d.cl}]`).focus())}else if(d.pay){S.pay=d.pay;render();$(`[data-pay=${d.pay}]`).focus()}else if(d.bud){S.budget=+d.bud;render();$(`[data-bud="${d.bud}"]`).focus()}
+ else if('copy'in d){copy(b.previousElementSibling.textContent);b.textContent='Copied'}else if(d.x)X[d.x]();
+ else if(b.id==='skip')next();else if(b.id==='miss'){if(dlg.open)dlg.close();if(S.miss){S.miss=2;S.t=7;S.cd=252}else{S.t=2;S.miss=1;S.cd=59*60+48}render()}else if(b.id==='reset'){clearTimeout(tm);if(dlg.open)dlg.close();S=fresh();go('/')}});
+const next=()=>{if(S.t>1)return;S.t++;S.cd=59*60+48;if(dlg.open){pend=null;dlg.close()}render()};
+document.addEventListener('keydown',ev=>{const b=ev.target.closest('[role=tab]'),q={ArrowRight:1,ArrowLeft:2}[ev.key];if(b&&q){const K=['sale','run','done'];ev.preventDefault();$(`[data-tab=${K[(K.indexOf(b.dataset.tab)+q)%3]}]`).click()}});
+dlg.addEventListener('cancel',()=>{pend=null;S.intent=null});
+const sync=()=>{const h=location.hash.slice(1);if(h&&h!==S.r){S.r=h;render(1)}};
+addEventListener('popstate',sync);
+setInterval(()=>{if(S.cd>0&&--S.cd===0)S.t<2?next():render();document.querySelectorAll('[data-cd]').forEach(n=>n.textContent=cd(+n.dataset.cd||0))},1000);
+{const h=location.hash.slice(1);if(h)S.r=h}
+render();
+window.__t={S:()=>S,go,X,E,SELL,recU,bal,res,render,set:o=>{Object.assign(S,o);if(S.user&&!o.first)S.buys={...PAST,...S.buys};render()}};
+}
+</script>
+</body>
+</html>

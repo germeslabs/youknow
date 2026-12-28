@@ -1,0 +1,19 @@
+body{background:var(--mint)}
+/* app windows */
+.w{background:var(--bg);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 0 1px rgb(23 23 74/.1),0 10px 28px rgb(10 60 50/.13);font-size:var(--f,28px);line-height:1.24;color:#1d1d22}
+.claude{--bg:#FAF9F5;--u:#EFECE3;--k:#fff;--go:#D97757;--say:Besley,Georgia,serif}.gpt{--bg:#fff;--u:#F0F0F0;--k:#F7F7F8;--go:#111}.agy{--bg:#F5F8FE;--u:#DFE7FA;--k:#fff;--go:#3B6FF0}
+.w>header{display:flex;align-items:center;gap:.5em;padding:.62em .8em .55em;font-weight:600;white-space:nowrap}.w>header img{width:1.25em}.w>header .num{margin-left:auto;font-size:1.3em}
+.up{color:var(--good)}.dn{color:var(--bad)}
+.log{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.62em;padding:0 .8em .7em;overflow:hidden;mask:linear-gradient(#0000,#000 2.2em)}
+.log p{font-family:var(--say,inherit);letter-spacing:-.01em}.log .u{align-self:flex-end;background:var(--u);border-radius:.8em;padding:.4em .75em .46em;font-family:inherit}
+.card{border-radius:.6em;background:var(--k);box-shadow:inset 0 0 0 1.5px rgb(23 23 74/.13);padding:.5em .7em .55em;display:flex;align-items:center;justify-content:space-between;gap:.5em;color:var(--ink);white-space:nowrap}.card .num{font-size:1.5em}
+.card.g{background:var(--mint);box-shadow:none}.card.b{background:#F9C3B2;box-shadow:none}
+.in{margin:0 .6em .6em;border-radius:.8em;background:#fff;box-shadow:inset 0 0 0 1.5px rgb(23 23 74/.15);height:2.3em;display:flex;align-items:center;padding:0 .4em 0 .8em;color:#8b8b93;font-size:.93em;flex:none;white-space:nowrap}.in i{margin-left:auto;width:1.5em;height:1.5em;border-radius:.42em;background:var(--go);display:grid;place-items:center}.gpt .in i,.gpt .in{border-radius:2em}.in svg{width:.85em}
+/* the crowd */
+.crowd{display:grid;gap:6px}.crowd i{font-style:normal;background:#DDF2EA;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:7px;font:500 27px/1 var(--disp);letter-spacing:-.04em;font-variant-numeric:lining-nums}.crowd img{width:25px}.crowd i.on{background:#fff;box-shadow:0 0 0 3px var(--ink)}
+/* the stage: one thought at a time */
+.st{position:relative;display:flex;flex-direction:column;justify-content:center;font-size:var(--s,30px);line-height:1.15}.st>*{position:relative}.st .ros{position:absolute;left:var(--rx,48%);top:50%;transform:translateY(-50%);height:var(--r,120%);opacity:.42;pointer-events:none}
+.h{font:500 2.7em/1.03 var(--disp);letter-spacing:-.035em}.st .lab{font-size:1.1em}.st .x{font-size:9.4em;margin:.02em 0 .06em -.03em;white-space:nowrap}
+.two{display:grid;grid-template-columns:auto auto;gap:.2em 2.4em;justify-content:start}.two .x{font-size:var(--x2,6.6em)}
+.hq .x{font-size:4.8em}.q2 .x{font-size:var(--x2,5.2em)}.st .logo{position:absolute}
+.qr.row{display:grid;grid-template-columns:auto 1fr;grid-template-rows:55% 45%;column-gap:20px;padding:12px 18px 12px 12px;text-align:left}.qr.row svg{grid-row:1/3;height:100%;width:auto;aspect-ratio:1}.qr.row b{align-self:end;font-size:36px;line-height:1.05}.qr.row small{font-size:21px;margin-top:4px}

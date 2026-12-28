@@ -1,0 +1,5 @@
+:root{--ink:#17174A;--mint:#9CD9C3;--good:#0B6A55;--bad:#B5331A;--coral:#F28B70;--disp:Besley,Georgia,serif}
+*{box-sizing:border-box;margin:0;min-width:0}body{width:1920px;height:1080px;overflow:hidden;position:relative;color:var(--ink);font:28px/1.25 "Schibsted Grotesk",sans-serif;-webkit-font-smoothing:antialiased}
+svg,img{display:block}b{font-weight:600}.logo{height:46px;width:151px}
+.qr{background:#fff;border-radius:18px;padding:14px 14px 18px;text-align:center;color:var(--ink)}.qr svg{width:100%}.qr b{display:block;font:500 32px/1.1 var(--disp);letter-spacing:-.02em}.qr small{font-size:20px}
+.num{font-family:var(--disp);font-weight:500;letter-spacing:-.04em;font-variant-numeric:lining-nums;line-height:1}

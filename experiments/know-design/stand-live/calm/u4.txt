@@ -1,0 +1,3 @@
+=====
+const n=46;let v=0;const a=[0];for(let i=1;i<n;i++){v+=rnd()<.55?rnd()*rnd()*60+2:0;a.push(v)}const k=673.05/v,X=j=>j*W/(n-1),Y=q=>H-40-q*k/673.05*(H-330);let d=`M0 ${Y(0)}`;a.forEach((q,j)=>{if(j)d+=`H${X(j).toFixed(1)}V${Y(q).toFixed(1)}`});
+base(`<h2>Sellers paid buyers for mistakes</h2><div class="n" style="font-size:190px;line-height:1.05;margin-left:-8px">673.05</div><svg viewBox="0 0 ${W} ${H}"><path d="${d}V${H-40}H0Z" fill="#0B6A55" fill-opacity=".16"/><path d="${d}" fill="none" stroke="#0B6A55" stroke-width="7" stroke-linejoin="round"/><circle cx="${W}" cy="${Y(v)}" r="13" fill="#0B6A55"/><text x="0" y="${H}" font-size="22">12:10</text><text x="${W}" y="${H}" text-anchor="end" font-size="22">14:10</text></svg>`);

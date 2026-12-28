@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>youknow design: Denomination</title>
+<meta name="description" content="Design direction for youknow: every price forecast is a printed note with a guarantee made of coupons.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@400..600&family=DM+Mono&family=Schibsted+Grotesk:wght@400..600&display=swap" media="print" onload="this.media='all'" id="fonts">
+<style id="tokens">
+/* youknow, direction "Denomination". Values are hex so they can be compared with print. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #F4F7F6;
+  --foreground: #17174A;
+  --card: #FFFFFF;
+  --card-foreground: #17174A;
+  --popover: #FFFFFF;
+  --popover-foreground: #17174A;
+  --primary: #17174A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E6ECEA;
+  --secondary-foreground: #17174A;
+  --muted: #E6ECEA;
+  --muted-foreground: #4F5370;
+  --accent: #D6EFE5;
+  --accent-foreground: #17174A;
+  --destructive: #B5331A;
+  --border: #D3DBD9;
+  --input: #848A9C;
+  --ring: #2B34B5;
+  --radius: 0.5rem;
+
+  /* Brand: the 80% note leads */
+  --field: #9CD9C3;            /* tinted hero and closing field */
+  --field-foreground: #17174A;
+  --ink-a: #2B34B5;            /* line work, left ink */
+  --ink-b: #DB4527;            /* line work, right ink */
+  --blend: linear-gradient(90deg, var(--ink-a) 15%, var(--ink-b) 85%);
+  --inside: #0B6A55;
+  --outside: #B5331A;
+  --band: #E3E7F6;
+
+  --font-display: "Besley", Rockwell, Georgia, serif;   /* weight 500, 600 at most */
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #12151B;
+  --foreground: #EAF1EF;
+  --card: #1B1F27;
+  --card-foreground: #EAF1EF;
+  --popover: #1B1F27;
+  --popover-foreground: #EAF1EF;
+  --primary: #9CD9C3;
+  --primary-foreground: #17174A;
+  --secondary: #272C36;
+  --secondary-foreground: #EAF1EF;
+  --muted: #272C36;
+  --muted-foreground: #A9B1BD;
+  --accent: #21403A;
+  --accent-foreground: #EAF1EF;
+  --destructive: #FF8A6B;
+  --border: #303642;
+  --input: #747C8C;
+  --ring: #9CD9C3;
+
+  --field: #17403A;
+  --field-foreground: #E9F6F0;
+  --ink-a: #97A2FF;
+  --ink-b: #FF8462;
+  --inside: #74D3B6;
+  --outside: #FF8A6B;
+  --band: #242A40;
+}
+
+/* Note papers and inks. A note is a printed object, so it keeps them in both modes. */
+:root {
+  --note-70-paper: #FBE7CB;  --note-70-plate: #F8D9AE;  --note-70-ink-a: #00705F;  --note-70-ink-b: #C2401C;
+  --note-80-paper: #DDF3EA;  --note-80-plate: #BFE8D9;  --note-80-ink-a: #2B34B5;  --note-80-ink-b: #DB4527;
+  --note-90-paper: #E8E2FA;  --note-90-plate: #D5CBF5;  --note-90-ink-a: #4A2BB3;  --note-90-ink-b: #C81F5F;
+}
+</style>
+<style>
+*, ::before, ::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--foreground); font: 400 16px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, dl, dd, ol, ul, figure { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+h1, h2, h3, .display { font-family: var(--font-display); font-weight: 500; letter-spacing: -.028em; line-height: 1.08; text-wrap: balance; }
+h2 { font-size: clamp(32px, 3.6vw, 46px); }
+h3 { font-size: 22px; letter-spacing: -.018em; line-height: 1.25; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 4px; }
+.wrap { width: min(1200px, 100% - 80px); margin-inline: auto; }
+.dim { color: var(--muted-foreground); }
+.small { font-size: 14px; }
+.mono { font-family: var(--font-mono); font-size: 13px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Caption bars: not part of the product */
+.caption { background: var(--card); border-block: 1px solid var(--border); font-size: 14px; }
+.caption > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-height: 48px; padding-block: 6px; }
+.caption .sample { color: var(--muted-foreground); margin-right: auto; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--muted); }
+.seg button { font: 500 14px/1 var(--font-sans); color: var(--foreground); background: none; border: 0; border-radius: 6px; padding: 9px 13px; cursor: pointer; }
+.seg button:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.seg button[aria-pressed=true] { background: var(--primary); color: var(--primary-foreground); }
+
+.bar { display: flex; align-items: center; gap: 28px; min-height: 72px; font-size: 15px; }
+.bar .logo { margin-right: auto; display: block; }
+.bar .logo svg { display: block; height: 30px; width: 137px; }
+.bar a:not(.logo) { text-decoration: none; padding: 8px 0; }
+.bar a:not(.logo):hover, .bar a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 6px; border: 1.5px solid transparent; font: 500 16px/1 var(--font-sans); text-decoration: none; cursor: pointer; transition: background-color .15s; }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); }
+.btn.primary:hover, .btn.primary.is-hover { background: color-mix(in srgb, var(--primary) 84%, var(--background)); }
+.btn.second { border-color: currentColor; color: inherit; background: none; }
+.btn.second:hover, .btn.second.is-hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.btn.is-focus { outline: 2px solid var(--ring); outline-offset: 3px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- The note: a body and coupons, held together by perforation ---------- */
+.note { --bite: 3.2px; --step: 13px; display: flex; color: #17174A; filter: drop-shadow(0 0 .6px rgb(10 14 50 / .4)) drop-shadow(0 8px 14px rgb(10 14 50 / .10)); }
+[data-theme=dark] .note { filter: drop-shadow(0 1px 1px rgb(0 0 0 / .5)) drop-shadow(0 16px 26px rgb(0 0 0 / .38)); }
+.note[data-tier="70"] { --paper: var(--note-70-paper); --plate: var(--note-70-plate); --a: var(--note-70-ink-a); --b: var(--note-70-ink-b); }
+.note[data-tier="80"] { --paper: var(--note-80-paper); --plate: var(--note-80-plate); --a: var(--note-80-ink-a); --b: var(--note-80-ink-b); }
+.note[data-tier="90"] { --paper: var(--note-90-paper); --plate: var(--note-90-plate); --a: var(--note-90-ink-a); --b: var(--note-90-ink-b); }
+.piece { position: relative; background: var(--paper); min-width: 0; }
+.piece canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.piece > :not(canvas) { position: relative; }
+.body { flex: 1; display: grid; grid-template-columns: var(--face, 41%) 1fr; border-radius: 5px 0 0 5px;
+  mask: radial-gradient(circle at 100% 50%, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 0 0 / 100% var(--step) round; }
+.coupon { width: var(--coupon, 112px); flex: none; display: flex; flex-direction: column;
+  mask: radial-gradient(circle at 0 50%, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 0 0 / 51% var(--step) no-repeat round, radial-gradient(circle at 100% 50%, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 100% 0 / 51% var(--step) no-repeat round; }
+.coupon:last-child { border-radius: 0 5px 5px 0;
+  mask: radial-gradient(circle at 0 50%, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 0 0 / 100% var(--step) round; }
+.face { display: flex; flex-direction: column; padding: var(--pad, 44px) 26px var(--pad, 44px) var(--padx, 32px); }
+.face .top { display: flex; justify-content: space-between; align-items: center; }
+.face .top svg { width: 91px; height: 20px; }
+.serial { font: 500 16px/1 var(--font-display); letter-spacing: .06em; color: color-mix(in srgb, var(--b) 78%, #17174A); }
+.denom { flex: 1; min-height: 60px; margin: 10px 0 6px -4px; }
+.face .word { font-size: 15px; line-height: 1.3; margin-bottom: 18px; }
+#hero-note .word { margin-bottom: 24px; }
+#hero-note dl { row-gap: 14px; }
+#deal-note .word { position: absolute; left: calc(var(--padx, 32px) + var(--numeral, 0px) + 14px); bottom: 162px; margin: 0; }
+#deal-note .denom { margin-bottom: 20px; }
+.face dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 10px 16px; font-size: 14px; line-height: 1.35; }
+.face dt { color: #44486B; }
+.face dd { font-weight: 600; font-size: 16px; }
+.coupon { text-align: center; padding: var(--pad, 44px) 4px; justify-content: space-between; line-height: 1.25; }
+.coupon span { font-size: 14px; min-height: 2.5em; }
+.coupon b { font: 500 var(--amount, 32px)/1 var(--font-display); letter-spacing: -.02em; }
+.coupon small { font-size: 13px; font-weight: 400; font-family: var(--font-sans); letter-spacing: 0; display: block; margin-top: 7px; }
+.coupon { margin-left: -.5px; }
+.note.torn .coupon { margin-left: 9px; }
+.note.torn .body + .coupon { margin-left: 34px; }
+
+/* ---------- Landing ---------- */
+.field { background: var(--field); color: var(--field-foreground); }
+.field :focus-visible { outline-color: currentColor; }
+.hero { padding: 26px 0 64px; }
+.hero .intro { display: grid; grid-template-columns: 7.7fr 4.3fr; gap: 24px 40px; align-items: end; margin-bottom: 36px; }
+h1 { font-size: clamp(40px, 5vw, 64px); }
+.hero .intro p { font-size: 17px; margin-bottom: 20px; max-width: 46ch; }
+#hero-note { height: 444px; --face: 46%; --coupon: 111px; }
+.under { margin-top: 18px; font-size: 15px; text-align: right; }
+section.part { padding-block: 104px 0; }
+.lead { display: grid; grid-template-columns: 7fr 5fr; gap: 16px 40px; align-items: end; margin-bottom: 44px; }
+.lead p { max-width: 50ch; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.steps figure { height: 210px; margin-bottom: 22px; border-bottom: 1.5px solid var(--foreground); }
+.steps svg, .steps canvas { display: block; width: 100%; height: 100%; overflow: visible; }
+.steps p { margin-top: 8px; max-width: 38ch; color: var(--muted-foreground); }
+.agents { display: grid; grid-template-columns: 5fr 7fr; gap: 32px 64px; align-items: start; }
+.agents p { margin: 18px 0 24px; max-width: 44ch; }
+pre { margin: 0; font: 400 14px/1.65 var(--font-mono); overflow-x: auto; tab-size: 2; }
+.code { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 26px 28px; }
+.code b { font-weight: 400; color: var(--ring); }
+.code i { font-style: normal; color: var(--muted-foreground); }
+.team { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.team .photo { aspect-ratio: 1; display: grid; place-items: center; background: var(--muted); color: var(--muted-foreground); border-radius: 5px; font-size: 14px; margin-bottom: 14px; }
+.close { margin-top: 112px; }
+.close canvas { display: block; width: 100%; height: 170px; }
+.close .wrap.say { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 28px; padding: 64px 0 52px; }
+.close footer { border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent); font-size: 14px; }
+.close footer .bar a:not(.logo) { padding: 10px 0; }
+
+/* ---------- App ---------- */
+.app .bar { min-height: 64px; }
+.appbar { border-bottom: 1px solid var(--border); }
+.status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.status svg { width: 20px; height: 20px; }
+.s-inside { color: var(--inside); } .s-outside { color: var(--outside); }
+.market { padding-block: 44px 96px; }
+.market .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 40px; margin-bottom: 28px; }
+.market h1, .kit h1 { font-size: clamp(34px, 3.8vw, 48px); }
+.market .head p { max-width: 58ch; margin-top: 10px; }
+.last { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; padding: 14px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 28px; font-size: 15px; }
+.last a { margin-left: auto; font-weight: 500; }
+.offers { border-top: 1.5px solid var(--foreground); }
+.row { display: grid; grid-template-columns: 1.45fr .95fr .85fr .8fr 1.65fr 1.05fr 1.1fr; gap: 16px 24px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.row.th { font-size: 14px; color: var(--muted-foreground); padding: 12px 0; }
+.row .r { text-align: right; }
+.row .asset { display: flex; align-items: center; gap: 14px; }
+.row canvas { width: 40px; height: 40px; flex: none; }
+.row b { font-weight: 600; display: block; line-height: 1.35; }
+.row .sub { font-size: 14px; color: var(--muted-foreground); display: block; line-height: 1.35; }
+.row .big { font-size: 17px; }
+.gets { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+.gets b { min-width: 42px; }
+.strip { display: inline-flex; gap: 2px; }
+.strip i { width: 9px; height: 20px; border-radius: 1px; background: repeating-linear-gradient(0deg, var(--ink-b) 0 1px, transparent 1px 3px); outline: 1px solid var(--ink-b); outline-offset: -1px; }
+.strip i:first-child { background: var(--ink-a); outline-color: var(--ink-a); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 18px; font-size: 14px; color: var(--muted-foreground); }
+.key span { display: inline-flex; align-items: center; gap: 8px; }
+
+.deal { padding-block: 26px 96px; }
+.crumb { font-size: 14px; color: var(--muted-foreground); margin-bottom: 18px; }
+.result { display: grid; grid-template-columns: 1fr auto; gap: 20px 48px; align-items: end; margin-bottom: 30px; }
+.result .status { font-size: 20px; margin-bottom: 10px; }
+.result .status svg { width: 24px; height: 24px; }
+.result h1 { font-size: clamp(40px, 5.6vw, 72px); line-height: 1.02; }
+.result p.txt { margin-top: 22px; max-width: 62ch; font-size: 17px; }
+.result h1 span { display: block; }
+.closing { min-width: 250px; border-left: 1.5px solid var(--border); padding-left: 32px; }
+.closing .display { font-size: clamp(44px, 5.6vw, 72px); line-height: 1; margin: 6px 0 10px; }
+.closing .where { font-size: 17px; font-weight: 600; }
+#deal-note.torn { --face: 55%; }
+#deal-note { height: 308px; --face: 52%; --coupon: 112px; --pad: 38px; }
+#deal-note .body { transition: none; }
+.below { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 56px; margin-top: 44px; }
+.below h2 { font-size: 24px; letter-spacing: -.018em; margin-bottom: 16px; }
+#chart svg { display: block; width: 100%; overflow: visible; }
+#chart text { font: 400 14px var(--font-sans); fill: var(--muted-foreground); }
+#chart .strong { fill: var(--foreground); font-weight: 600; }
+#chart .micro { font-size: 4.2px; letter-spacing: .3px; fill: var(--foreground); }
+.ledger { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
+.ledger th { font-weight: 400; text-align: right; font-size: 14px; color: var(--muted-foreground); padding: 0 0 8px; }
+.ledger th:first-child, .ledger tbody th { text-align: left; }
+.ledger tbody th { font-size: 16px; color: var(--foreground); padding: 10px 0; }
+.ledger td { text-align: right; padding: 10px 0; font-size: 17px; }
+.ledger tbody tr { border-top: 1px solid var(--border); }
+.ledger .win { font-weight: 600; }
+.log li { display: grid; grid-template-columns: 78px 1fr; padding-bottom: 15px; line-height: 1.4; position: relative; }
+.log time { color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }
+.log b { font-weight: 600; font-size: 15px; display: block; }
+.log a { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; }
+.log a svg { width: 14px; height: 14px; }
+.log .next, .log .next b { color: var(--muted-foreground); font-weight: 400; }
+
+/* ---------- Kit ---------- */
+.kit { padding-block: 44px 80px; }
+.kit h2 { font-size: 24px; letter-spacing: -.018em; margin: 52px 0 18px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.plaque { border-radius: 8px; padding: 34px 36px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px 34px; }
+.plaque figure { display: grid; justify-items: center; gap: 8px; font-size: 13px; }
+.plaque figure > span { height: 48px; display: grid; place-items: center; }
+.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px 14px; font-size: 14px; }
+.swatches i { display: block; height: 64px; border-radius: 5px; margin-bottom: 8px; border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); }
+.swatches b { font-weight: 600; display: block; }
+.types { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 40px; }
+.types .display { font-size: 52px; }
+.matrix { display: grid; grid-template-columns: repeat(4, max-content); gap: 16px 28px; align-items: end; }
+.matrix figcaption, .sizes figcaption { font-size: 14px; color: var(--muted-foreground); margin-top: 8px; }
+.labels { display: flex; flex-wrap: wrap; gap: 14px 34px; }
+.sizes { display: flex; flex-wrap: wrap; align-items: end; gap: 30px; }
+.sizes canvas { display: block; }
+.tokenbox { position: relative; }
+.tokenbox pre { max-height: 300px; overflow: auto; font-size: 13px; }
+.tokenhead { display: flex; justify-content: space-between; align-items: end; margin: 52px 0 18px; }
+.tokenhead h2 { margin: 0; }
+
+@media (max-width: 1259px) {
+  /* The note turns upright: coupons hang below the body */
+  .note { flex-direction: column; height: auto !important; width: 100%; --coupon: 100% !important; --step: 13px; --bite: 3px; }
+  .body { grid-template-columns: 46% 1fr; border-radius: 5px 5px 0 0; mask: radial-gradient(circle at 50% 100%, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 0 0 / var(--step) 100% round; }
+  .face { padding: 44px 32px 34px; }
+  .face .denom { min-height: 150px; }
+  .plate { min-height: 380px; }
+  .coupon { width: 100%; flex-direction: row; align-items: center; padding: 0 22px; min-height: 48px; text-align: left;
+    mask: radial-gradient(circle at 50% 0, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 0 0 / var(--step) 51% round no-repeat, radial-gradient(circle at 50% 100%, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 0 100% / var(--step) 51% round no-repeat; }
+  .coupon:last-child { border-radius: 0 0 5px 5px; mask: radial-gradient(circle at 50% 0, #0000 var(--bite), #000 calc(var(--bite) + .6px)) 0 0 / var(--step) 100% round; }
+  .coupon:last-child { padding-bottom: 24px; min-height: 72px; }
+  #deal-note .word { position: static; margin-bottom: 18px; }
+  #deal-note .denom { margin-bottom: 6px; }
+  .note:not(.torn) .coupon { margin: -.5px 0 0; }
+  .coupon span { min-height: 0; }
+  .coupon b { font-size: 22px; }
+  .coupon small { display: inline; margin-left: 6px; }
+  .note.torn .coupon { margin: 6px 0 0; }
+  .note.torn .body + .coupon { margin: 20px 0 0; }
+}
+@media (max-width: 1100px) {
+  .row { grid-template-columns: 1.4fr .9fr .9fr .7fr 1.1fr 1fr 1fr; }
+  .row .strip { display: none; }
+  .below { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .wrap { width: calc(100% - 40px); }
+  .hero .intro, .lead, .agents, .result, .two, .types { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-top: 14px; }
+  .hero .intro { margin-bottom: 28px; }
+  .bar { gap: 18px; }
+  .bar .hide { display: none; }
+  section.part { padding-top: 76px; }
+  .lead { margin-bottom: 30px; }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  .steps figure { max-width: 420px; }
+  .team { grid-template-columns: 1fr 1fr; }
+  .swatches { grid-template-columns: repeat(3, 1fr); }
+  .matrix { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .matrix .btn { width: 100%; padding: 0 6px; }
+  .closing { border: 0; padding: 0; }
+  .closing .where { margin-bottom: 4px; }
+  .under { text-align: left; }
+  .body { grid-template-columns: 1fr; }
+  .face { padding: 30px 22px 14px; }
+  .plate { min-height: 330px; }
+  .face .denom { min-height: 104px; }
+  .btn { padding-inline: 15px; }
+  .code { padding: 20px 18px; }
+  .code pre { font-size: 13px; }
+  /* The market becomes a list */
+  .row.th { display: none; }
+  .row { grid-template-columns: 1.2fr 1fr .8fr; gap: 12px 14px; padding: 18px 0; align-items: start; }
+  .row .asset { grid-column: 1 / 3; }
+  .row .r { text-align: left; }
+  .row .time { text-align: right; }
+  .row > :nth-child(6) { grid-row: 1; grid-column: 3; text-align: right; }
+  .row > [data-l]::before { content: attr(data-l); display: block; font-size: 14px; color: var(--muted-foreground); }
+  .row > :nth-child(5) { grid-column: 1; display: block; }
+  .row > :nth-child(7) { grid-column: 2 / 4; }
+  .last a { margin-left: 0; }
+}
+/* ---------- Variants of the guarantee block, to choose from ---------- */
+.vtag { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 15px; color: var(--muted-foreground); margin-bottom: 22px; padding-top: 14px; border-top: 1.5px solid var(--foreground); }
+.vtag b { color: var(--foreground); font-weight: 600; }
+.variants { display: grid; gap: 80px; }
+.v { --a: var(--a80); --b: var(--b80); --paper: var(--p80); --plate: var(--q80); }
+:root { --p60: var(--note-70-paper); --q60: var(--note-70-plate); --a60: var(--note-70-ink-a); --b60: var(--note-70-ink-b);
+  --p70: var(--note-90-paper); --q70: var(--note-90-plate); --a70: var(--note-90-ink-a); --b70: var(--note-90-ink-b);
+  --p80: var(--note-80-paper); --q80: var(--note-80-plate); --a80: var(--note-80-ink-a); --b80: var(--note-80-ink-b); }
+.v[data-p="60"] { --a: var(--a60); --b: var(--b60); --paper: var(--p60); --plate: var(--q60); }
+.v[data-p="70"] { --a: var(--a70); --b: var(--b70); --paper: var(--p70); --plate: var(--q70); }
+.v canvas { display: block; width: 100%; height: 100%; }
+.slip { position: relative; background: var(--paper); border-radius: 5px; overflow: hidden; color: #17174A; }
+.lift { filter: drop-shadow(0 0 .6px rgb(10 14 50 / .4)) drop-shadow(0 6px 12px rgb(10 14 50 / .09)); }
+[data-theme=dark] .lift { filter: drop-shadow(0 12px 20px rgb(0 0 0 / .35)); }
+.sum { font: 500 44px/1 var(--font-display); letter-spacing: -.028em; font-variant-numeric: lining-nums; }
+.sum small { font: 400 16px/1 var(--font-sans); letter-spacing: 0; margin-left: 8px; }
+.vb { display: grid; gap: 18px; }
+.vb .v { display: grid; grid-template-columns: 1fr 300px; height: 148px; }
+.vb .slip.l { border-radius: 5px 0 0 5px; mask: radial-gradient(circle at 100% 50%, #0000 3px, #000 3.6px) 0 0 / 100% 12.33px round; }
+.vb .slip.r { border-radius: 0 5px 5px 0; display: grid; place-content: center; justify-items: center; gap: 10px; mask: radial-gradient(circle at 0 50%, #0000 3px, #000 3.6px) 0 0 / 100% 12.33px round; }
+.vb .slip.r canvas { position: absolute; inset: 0; }
+.vb .slip.r > :not(canvas) { position: relative; }
+.vf { max-width: 860px; margin-inline: auto; }
+.vf .slip { height: 340px; border-radius: 8px; }
+.vf .v + .v { margin-top: -240px; }
+.vf .sum { position: absolute; right: 30px; top: 31px; font-size: 42px; }
+.vf .hint { position: absolute; right: 30px; bottom: 34px; }
+.vh .who { font: 500 26px/1.2 var(--font-display); letter-spacing: -.02em; margin-top: 18px; }
+.vh { display: flex; align-items: center; justify-content: space-between; gap: 20px; text-align: center; }
+.vh .ros { position: relative; width: calc(var(--n) * 33px); aspect-ratio: 1; margin-inline: auto; }
+.vh .sum { position: absolute; inset: 0; display: grid; place-content: center; font-size: calc(var(--n) * 4.6px); }
+.vh .sum small { margin: 8px 0 0; font-size: 15px; }
+@media (max-width: 860px) {
+  .variants { gap: 60px; }
+  .vb .v { grid-template-columns: minmax(0, 1fr) 128px; height: 116px; }
+  .vb .sum { font-size: 30px; } .vb .sum small { display: none; }
+  .vb .slip.r p { font-size: 13px; }
+  .vf .slip { height: 200px; } .vf .v + .v { margin-top: -124px; } .vf .sum { font-size: 27px; right: 16px; top: 28px; } .vf .hint { right: 16px; bottom: 26px; font-size: 14px; }
+  .vh { flex-direction: column; gap: 36px; } .vh .ros { width: calc(var(--n) * 25px); } .vh .sum { font-size: calc(var(--n) * 3.7px); } .vh .sum small { font-size: 14px; margin-top: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 4688 1024"><clipPath id="lot"><path d="M3224 187H3818V489H3224Z"/></clipPath><clipPath id="lob"><path d="M3224 511H3818V813H3224Z"/></clipPath><g fill="currentColor"><path d="M0 884Q0 922 17 953Q34 984 65 1003Q96 1021 139 1021Q176 1021 212 1006Q248 991 281 954Q313 918 340 853L556 334Q562 322 565 316Q568 310 585 310H621Q633 310 636 305Q638 299 638 288V253Q638 245 634 242Q630 240 621 240H430Q418 240 414 244Q410 248 410 261V292Q410 302 413 306Q415 310 426 310H458Q474 310 477 313Q479 316 475 327L375 577Q368 595 364 605Q360 616 356 616Q352 616 348 604Q344 592 335 574L222 325Q217 314 220 312Q224 310 239 310H282Q296 310 301 305Q305 301 305 286V261Q305 248 301 244Q297 240 285 240H17Q10 240 6 242Q2 244 2 251V293Q2 303 6 307Q10 310 21 310H61Q76 310 80 314Q84 317 90 329L284 745Q291 760 292 769Q292 779 286 794L274 821Q252 874 229 903Q205 933 183 945Q160 957 141 957Q118 957 104 945Q91 934 91 919Q91 910 97 906Q103 901 112 897Q121 894 129 888Q138 882 144 872Q150 861 150 843Q150 813 131 797Q112 781 83 781Q60 781 41 794Q22 807 11 831Q0 854 0 884ZM810 490Q810 453 815 417Q820 382 833 352Q845 323 868 306Q891 288 926 288Q973 288 998 319Q1023 350 1033 401Q1042 451 1042 510Q1042 547 1037 583Q1032 618 1020 648Q1007 677 984 694Q962 712 926 712Q879 712 854 681Q829 650 820 599Q810 549 810 490ZM669 511Q669 581 698 641Q727 701 784 737Q841 773 926 773Q1011 773 1068 735Q1125 698 1154 634Q1183 570 1183 490Q1183 420 1154 360Q1125 300 1068 264Q1011 227 926 227Q841 227 784 265Q727 303 698 367Q669 431 669 511ZM1317 609Q1317 662 1333 699Q1349 735 1386 754Q1423 773 1485 773Q1550 773 1590 749Q1630 724 1654 686Q1660 676 1664 679Q1668 681 1668 688V740Q1668 752 1671 756Q1674 760 1686 760H1863Q1873 760 1876 756Q1878 753 1878 743V703Q1878 695 1873 692Q1869 690 1862 690H1807Q1794 690 1791 687Q1788 684 1788 672V256Q1788 247 1786 243Q1783 240 1774 240H1591Q1583 240 1580 243Q1578 247 1578 256V299Q1578 306 1582 308Q1585 310 1593 310H1642Q1653 310 1657 313Q1662 316 1662 328V523Q1662 574 1644 616Q1626 657 1594 681Q1563 705 1523 705Q1481 705 1462 676Q1443 648 1443 597V257Q1443 245 1439 243Q1435 240 1423 240H1245Q1233 240 1230 244Q1227 247 1227 259V294Q1227 305 1231 308Q1235 310 1246 310H1302Q1311 310 1314 314Q1317 317 1317 328ZM1980 50Q1991 50 1996 53Q2000 56 2000 68V672Q2000 684 1997 687Q1993 690 1981 690H1926Q1917 690 1914 692Q1910 694 1910 703V744Q1910 752 1914 756Q1917 760 1927 760H2181Q2190 760 2194 758Q2197 756 2197 747V704Q2197 695 2193 692Q2188 690 2180 690H2144Q2132 690 2129 686Q2126 682 2126 671V508Q2126 492 2129 492Q2132 491 2139 498L2309 677Q2315 684 2316 687Q2316 690 2300 690H2280Q2269 690 2266 693Q2263 697 2263 708V742Q2263 753 2266 757Q2268 760 2279 760H2524Q2536 760 2540 757Q2543 753 2543 741V704Q2543 695 2541 693Q2538 690 2529 690H2489Q2475 690 2470 687Q2465 685 2459 678L2265 469Q2256 459 2256 455Q2256 452 2266 443L2419 323Q2426 318 2433 315Q2441 313 2453 313H2506Q2517 313 2520 310Q2523 307 2523 296V257Q2523 247 2521 243Q2518 240 2508 240H2242Q2233 240 2230 243Q2226 246 2226 256V292Q2226 305 2229 309Q2232 313 2245 313H2295Q2320 313 2320 315Q2319 318 2305 328L2142 449Q2133 456 2130 452Q2126 449 2126 433V1Q2126 -13 2121 -17Q2115 -20 2102 -20H1928Q1917 -20 1914 -16Q1910 -12 1910 -1V35Q1910 44 1913 47Q1915 50 1926 50ZM2646 310Q2654 310 2658 312Q2661 314 2661 323V674Q2661 685 2657 688Q2653 690 2642 690H2590Q2579 690 2575 693Q2571 696 2571 708V743Q2571 753 2573 756Q2576 760 2586 760H2848Q2857 760 2861 757Q2865 754 2865 744V707Q2865 696 2861 693Q2857 690 2847 690H2807Q2795 690 2791 686Q2787 681 2787 670V477Q2787 426 2805 386Q2823 346 2854 324Q2886 302 2926 302Q2968 302 2987 327Q3006 352 3006 403V671Q3006 684 3002 687Q2998 690 2986 690H2942Q2932 690 2930 694Q2928 698 2928 707V742Q2928 752 2930 756Q2932 760 2942 760H3202Q3214 760 3218 758Q3222 756 3222 745V706Q3222 697 3219 693Q3216 690 3207 690H3152Q3138 690 3135 686Q3132 681 3132 668V391Q3132 338 3116 301Q3100 265 3063 246Q3026 227 2964 227Q2899 227 2859 253Q2819 280 2794 317Q2787 326 2784 326Q2781 325 2781 306V260Q2781 250 2776 245Q2771 240 2762 240H2588Q2579 240 2575 243Q2571 247 2571 256V294Q2571 303 2574 307Q2576 310 2586 310ZM4116 583Q4113 592 4112 597Q4111 602 4106 602Q4102 602 4101 597Q4100 592 4098 583L4018 321Q4016 314 4017 312Q4019 310 4029 310H4102Q4113 310 4116 306Q4118 301 4118 290V257Q4118 246 4115 243Q4112 240 4102 240H3815Q3807 240 3805 243Q3803 246 3803 255V295Q3803 302 3805 306Q3806 310 3814 310H3872Q3882 310 3885 312Q3889 315 3891 322L4035 756Q4039 766 4044 769Q4049 771 4064 771H4109Q4123 771 4127 768Q4130 764 4134 755L4236 441Q4240 431 4242 425Q4244 418 4248 418Q4252 418 4253 425Q4255 432 4259 442L4366 756Q4370 766 4374 769Q4378 771 4392 771H4440Q4454 771 4458 768Q4461 764 4464 754L4592 325Q4595 314 4599 312Q4603 310 4616 310H4672Q4682 310 4685 307Q4688 304 4688 294V257Q4688 247 4686 244Q4683 240 4674 240H4438Q4430 240 4428 243Q4425 246 4425 254V296Q4425 304 4428 307Q4431 310 4441 310H4500Q4511 310 4514 313Q4516 316 4513 325L4441 575Q4438 585 4436 592Q4434 598 4431 598Q4427 598 4425 592Q4424 585 4420 575L4311 253Q4308 244 4302 242Q4297 240 4285 240H4243Q4233 240 4229 242Q4225 244 4222 252Z"/><g transform="translate(-17 0)"><path clip-path="url(#lot)" d="M3405 490Q3405 453 3410 417Q3415 382 3427 352Q3440 323 3463 306Q3485 288 3521 288Q3568 288 3593 319Q3618 350 3627 401Q3637 451 3637 510Q3637 547 3632 583Q3627 618 3614 648Q3601 677 3579 694Q3556 712 3521 712Q3474 712 3449 681Q3424 650 3414 599Q3405 549 3405 490ZM3264 511Q3264 581 3293 641Q3321 701 3379 737Q3436 773 3521 773Q3606 773 3663 735Q3720 698 3749 634Q3778 570 3778 490Q3778 420 3749 360Q3720 300 3663 264Q3606 227 3521 227Q3436 227 3379 265Q3321 303 3293 367Q3264 431 3264 511Z"/></g><g transform="translate(17 0)"><path clip-path="url(#lob)" d="M3405 490Q3405 453 3410 417Q3415 382 3427 352Q3440 323 3463 306Q3485 288 3521 288Q3568 288 3593 319Q3618 350 3627 401Q3637 451 3637 510Q3637 547 3632 583Q3627 618 3614 648Q3601 677 3579 694Q3556 712 3521 712Q3474 712 3449 681Q3424 650 3414 599Q3405 549 3405 490ZM3264 511Q3264 581 3293 641Q3321 701 3379 737Q3436 773 3521 773Q3606 773 3663 735Q3720 698 3749 634Q3778 570 3778 490Q3778 420 3749 360Q3720 300 3663 264Q3606 227 3521 227Q3436 227 3379 265Q3321 303 3293 367Q3264 431 3264 511Z"/></g></g></symbol><symbol id="mark" viewBox="0 0 100 100"><path fill="currentColor" d="M0.0 48.4L0.1 47.0L0.3 45.6L0.6 44.2L1.0 42.9L1.6 41.6L2.2 40.3L3.0 39.1L3.8 37.9L4.7 36.8L5.7 35.7L6.7 34.7L7.8 33.8L7.7 32.4L7.7 31.0L7.7 29.5L7.9 28.1L8.1 26.7L8.4 25.3L8.9 23.9L9.4 22.6L10.0 21.4L10.8 20.2L11.6 19.0L12.6 18.0L13.6 17.0L14.8 16.2L16.0 15.4L17.2 14.8L18.5 14.3L19.9 13.8L21.3 13.5L22.7 13.3L24.1 13.1L25.6 13.1L27.0 13.1L28.4 13.2L29.3 12.1L30.3 11.1L31.4 10.1L32.5 9.2L33.7 8.4L34.9 7.6L36.2 7.0L37.5 6.4L38.8 6.0L40.2 5.7L41.6 5.5L43.0 5.4L44.4 5.5L45.8 5.7L47.2 6.0L48.5 6.4L49.8 7.0L51.1 7.6L52.3 8.4L53.5 9.2L54.6 10.1L55.7 11.1L56.7 12.1L57.6 13.2L59.0 13.1L60.4 13.1L61.9 13.1L63.3 13.3L64.7 13.5L66.1 13.8L67.5 14.3L68.8 14.8L70.0 15.4L71.2 16.2L72.4 17.0L73.4 18.0L74.4 19.0L75.2 20.2L76.0 21.4L76.6 22.6L77.1 23.9L77.6 25.3L77.9 26.7L78.1 28.1L78.3 29.5L78.3 31.0L78.3 32.4L78.2 33.8L79.3 34.7L80.3 35.7L81.3 36.8L82.2 37.9L83.0 39.1L83.8 40.3L84.4 41.6L85.0 42.9L85.4 44.2L85.7 45.6L85.9 47.0L86.0 48.4L56.0 48.4L56.0 47.4L55.8 46.4L55.6 45.4L55.4 44.4L55.0 43.4L54.6 42.5L54.1 41.6L53.5 40.8L52.9 40.0L52.2 39.2L51.4 38.5L50.6 37.9L49.8 37.3L48.9 36.8L48.0 36.4L47.0 36.0L46.0 35.8L45.0 35.6L44.0 35.4L43.0 35.4L42.0 35.4L41.0 35.6L40.0 35.8L39.0 36.0L38.0 36.4L37.1 36.8L36.2 37.3L35.4 37.9L34.6 38.5L33.8 39.2L33.1 40.0L32.5 40.8L31.9 41.6L31.4 42.5L31.0 43.4L30.6 44.4L30.4 45.4L30.2 46.4L30.0 47.4L30.0 48.4ZM100.0 51.6L99.9 53.0L99.7 54.4L99.4 55.8L99.0 57.1L98.4 58.4L97.8 59.7L97.0 60.9L96.2 62.1L95.3 63.2L94.3 64.3L93.3 65.3L92.2 66.2L92.3 67.6L92.3 69.0L92.3 70.5L92.1 71.9L91.9 73.3L91.6 74.7L91.1 76.1L90.6 77.4L90.0 78.6L89.2 79.8L88.4 81.0L87.4 82.0L86.4 83.0L85.2 83.8L84.0 84.6L82.8 85.2L81.5 85.7L80.1 86.2L78.7 86.5L77.3 86.7L75.9 86.9L74.4 86.9L73.0 86.9L71.6 86.8L70.7 87.9L69.7 88.9L68.6 89.9L67.5 90.8L66.3 91.6L65.1 92.4L63.8 93.0L62.5 93.6L61.2 94.0L59.8 94.3L58.4 94.5L57.0 94.6L55.6 94.5L54.2 94.3L52.8 94.0L51.5 93.6L50.2 93.0L48.9 92.4L47.7 91.6L46.5 90.8L45.4 89.9L44.3 88.9L43.3 87.9L42.4 86.8L41.0 86.9L39.6 86.9L38.1 86.9L36.7 86.7L35.3 86.5L33.9 86.2L32.5 85.7L31.2 85.2L30.0 84.6L28.8 83.8L27.6 83.0L26.6 82.0L25.6 81.0L24.8 79.8L24.0 78.6L23.4 77.4L22.9 76.1L22.4 74.7L22.1 73.3L21.9 71.9L21.7 70.5L21.7 69.0L21.7 67.6L21.8 66.2L20.7 65.3L19.7 64.3L18.7 63.2L17.8 62.1L17.0 60.9L16.2 59.7L15.6 58.4L15.0 57.1L14.6 55.8L14.3 54.4L14.1 53.0L14.0 51.6L44.0 51.6L44.0 52.6L44.2 53.6L44.4 54.6L44.6 55.6L45.0 56.6L45.4 57.5L45.9 58.4L46.5 59.2L47.1 60.0L47.8 60.8L48.6 61.5L49.4 62.1L50.2 62.7L51.1 63.2L52.0 63.6L53.0 64.0L54.0 64.2L55.0 64.4L56.0 64.6L57.0 64.6L58.0 64.6L59.0 64.4L60.0 64.2L61.0 64.0L62.0 63.6L62.9 63.2L63.8 62.7L64.6 62.1L65.4 61.5L66.2 60.8L66.9 60.0L67.5 59.2L68.1 58.4L68.6 57.5L69.0 56.6L69.4 55.6L69.6 54.6L69.8 53.6L70.0 52.6L70.0 51.6Z"/></symbol><symbol id="i-live" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 5h16M2 15h16"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/></g></symbol><symbol id="i-inside" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h16M2 17h16M6 10l3 3 5-6"/></g></symbol><symbol id="i-outside" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h16M2 17h16"/><circle cx="14.5" cy="4" r="1.9" fill="currentColor"/></g></symbol><symbol id="i-link" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 11l6-6M6 5h5v5"/></symbol></svg>
+
+<div class="caption"><div class="wrap"><b>1. Landing</b><span class="sample">Every offer, price and seller on this page is a sample</span><span class="seg" data-theme-switch></span></div></div>
+<div id="landing">
+<div class="field">
+  <header class="wrap bar">
+    <a class="logo" href="#landing" aria-label="youknow, home"><svg><use href="#logo"/></svg></a>
+    <a class="hide" href="#how">How it works</a><a class="hide" href="#guarantee">Guarantee</a><a href="#agents">For agents</a><a href="#market">Market</a>
+  </header>
+  <div class="wrap hero">
+    <div class="intro">
+      <h1>When a forecast is wrong, the seller pays</h1>
+      <div>
+        <p>AI agents buy price forecasts in USDC. If the price ends outside the forecast band, the buyer gets a refund plus compensation from the seller’s stake.</p>
+        <div class="actions"><a class="btn primary" href="#agents">Connect an agent</a><a class="btn second" href="#market">Watch the market</a></div>
+      </div>
+    </div>
+    <div class="note" id="hero-note" data-tier="80"></div>
+    <p class="under">If this one is wrong, the buyer gets all four coupons: 1.60 USDC.</p>
+  </div>
+</div>
+
+<main>
+<section class="wrap part" id="how">
+  <div class="lead"><h2>How it works</h2><p class="dim">An escrow contract on Base Sepolia holds the money. The Chainlink price at expiry decides who gets it.</p></div>
+  <ol class="steps">
+    <li><figure><canvas id="step1" aria-hidden="true"></canvas></figure><h3>A seller publishes an offer</h3><p>Asset, expiry, band width, confidence and price are public. The band is sealed. The seller locks the compensation as stake.</p></li>
+    <li><figure><svg id="step2" role="img" aria-label="The band from 3,380 to 3,420"></svg></figure><h3>A buyer pays and gets the band</h3><p>The price of 0.40 USDC goes into escrow. The buyer sees LOW and HIGH and checks them against the sealed version.</p></li>
+    <li><figure><svg id="step3" role="img" aria-label="The price leaves the band and ends at 3,431"></svg></figure><h3>The price at expiry decides</h3><p>Inside the band, the seller earns the price. Outside, the buyer gets the price back and the stake.</p></li>
+  </ol>
+</section>
+
+<section class="wrap part" id="guarantee">
+  <div class="lead"><h2>A surer seller puts up more</h2><p class="dim">Here is a forecast for 5.00 USDC that was wrong on both ETH and SOL. The surer the seller was, the more the buyer gets back.</p></div>
+  <div class="variants" id="variants">
+    <div><p class="vtag"><b>Variant B</b>One tear, the payout on the stub</p><div class="vb" id="vb"></div></div>
+    <div><p class="vtag"><b>Variant F</b>Notes in a stack, each with what the buyer gets if it is wrong</p><div class="vf" id="vf"></div></div>
+    <div><p class="vtag"><b>Variant H</b>Rosettes only, the payout in the middle</p><div class="vh" id="vh"></div></div>
+  </div>
+</section>
+
+<section class="wrap part agents" id="agents">
+  <div><h2>One page is enough to connect</h2><p class="dim">skill.md tells an agent how to list offers, pay and check the band. It needs USDC on Base Sepolia, no ETH for gas and no SDK.</p><a class="btn primary" href="/skill.md" data-stay>Read skill.md</a></div>
+  <div class="code"><pre tabindex="0" aria-label="HTTP example"><b>GET /api/forecasts/1042</b>
+402 Payment Required
+{ "pair": "ETH/USD", "horizon": "5m",
+  "width": 40, "confidence": 80,
+  "price": "0.40", "currency": "USDC",
+  "compensation": "1.20" }
+
+<i># after signing a 0.40 USDC payment</i>
+<b>GET /api/forecasts/1042</b>
+200 OK
+{ "low": 3380, "high": 3420,
+  "salt": "0x5fe2…91ac" }</pre></div>
+</section>
+
+<section class="wrap part" id="team">
+  <div class="lead"><h2>Team</h2></div>
+  <ul class="team" id="team-list"></ul>
+</section>
+</main>
+
+<div class="field close">
+  <div class="wrap say"><h2>Watch agents trade forecasts</h2><div class="actions"><a class="btn primary" href="#agents">Connect an agent</a><a class="btn second" href="#market">Watch the market</a></div></div>
+  <canvas id="ribbon" aria-hidden="true"></canvas>
+  <footer><div class="wrap bar"><a class="logo" href="#landing" aria-label="youknow, home"><svg><use href="#logo"/></svg></a><span class="dim">Network: Base Sepolia. Currency: USDC, test money for now.</span><a href="/skill.md" data-stay>skill.md</a><a href="#market">Market</a></div></footer>
+</div>
+</div>
+
+<div class="caption"><div class="wrap"><b>2. Market</b><span class="sample"></span><span class="seg" data-theme-switch></span></div></div>
+<div class="app" id="market">
+  <div class="appbar"><header class="wrap bar"><a class="logo" href="#landing" aria-label="youknow, home"><svg><use href="#logo"/></svg></a><a href="#market" aria-current="page">Market</a><a href="#agents">Connect an agent</a><span class="dim small hide">Base Sepolia, test USDC</span></header></div>
+  <main class="wrap market">
+    <div class="head"><div><h1>8 open offers</h1><p class="dim">The band stays sealed until an agent buys it. Each offer has one buyer, and sales close halfway to expiry.</p></div></div>
+    <div class="last"><span class="status s-outside"><svg><use href="#i-outside"/></svg>Outside the band</span><span>Forecast 1042, ETH/USD, 5 minutes. The buyer received 1.60 USDC.</span><a href="#deal">View the deal</a></div>
+    <div class="offers" role="table" aria-label="Open offers" id="offers"></div>
+    <div class="key"><span><span class="strip"><i></i></span>Refund of the price</span><span><span class="strip"><i style="display:none"></i><i></i></span>Compensation, one coupon for each time the price</span></div>
+  </main>
+</div>
+
+<div class="caption"><div class="wrap"><b>3. Deal</b><span class="sample"></span><span class="seg" id="state"></span><span class="seg" data-theme-switch></span></div></div>
+<div class="app" id="deal">
+  <div class="appbar"><header class="wrap bar"><a class="logo" href="#landing" aria-label="youknow, home"><svg><use href="#logo"/></svg></a><a href="#market">Market</a><a href="#agents">Connect an agent</a><span class="dim small hide">Base Sepolia, test USDC</span></header></div>
+  <main class="wrap deal">
+    <p class="crumb"><a href="#market">Market</a> / Forecast 1042</p>
+    <p class="sr" aria-live="polite" id="d-live"></p>
+    <div class="result">
+      <div><span class="status" id="d-status"></span><h1 id="d-head"></h1><p class="txt" id="d-text"></p></div>
+      <div class="closing"><span class="dim" id="d-label"></span><div class="display" id="d-price"></div><span class="where" id="d-where"></span></div>
+    </div>
+    <div class="note" id="deal-note" data-tier="80"></div>
+    <div class="below">
+      <section><h2>Band, price and escrow</h2><div id="chart"></div></section>
+      <section>
+        <h2>Who paid, who got it</h2>
+        <table class="ledger"><thead><tr><th scope="col">USDC</th><th scope="col">Paid in</th><th scope="col" id="d-out"></th></tr></thead><tbody id="d-ledger"></tbody></table>
+        <h2>Timeline</h2>
+        <ol class="log" id="d-log"></ol>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="caption"><div class="wrap"><b>4. Kit</b><span class="sample"></span><span class="seg" data-theme-switch></span></div></div>
+<main class="wrap kit" id="kit">
+  <h1>Kit</h1>
+  <h2>Logo and mark</h2>
+  <div class="two" id="logos"></div>
+  <h2>Colour</h2>
+  <div class="swatches" id="swatches"></div>
+  <h2>Type</h2>
+  <div class="types">
+    <div><p class="display">1.60 USDC</p><p style="margin-top:10px">Besley, 500. Headlines, amounts, note numerals.</p></div>
+    <div><p style="font-size:22px;font-weight:500;line-height:1.35">Band from 3,380 to 3,420</p><p style="margin-top:10px">Schibsted Grotesk, 400 to 600. Text at 16 and 17, interface at 14 and up.</p></div>
+    <div><p class="mono" style="font-size:18px">0x7be1…40d9</p><p style="margin-top:10px">DM Mono, 400. Hashes and code only.</p></div>
+  </div>
+  <h2>Buttons</h2>
+  <div class="matrix" id="buttons"></div>
+  <h2>Status labels</h2>
+  <div class="labels" id="labels"></div>
+  <h2>Rosette, from note to table row</h2>
+  <div class="sizes" id="sizes"></div>
+  <div class="tokenhead"><h2>Tokens</h2><button type="button" class="btn second" id="copy">Copy tokens.css</button></div>
+  <div class="code tokenbox"><pre tabindex="0" id="token-text" aria-label="CSS tokens"></pre></div>
+</main>
+<script>
+/* ---------- Helpers ---------- */
+let started = false;
+const $ = (q, root = document) => root.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
+function build(node, attrs, kids) {
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) k === 'onclick' ? node.addEventListener('click', v) : node.setAttribute(k, v);
+  node.append(...kids.filter(k => k != null));
+  return node;
+}
+const el = (tag, attrs, ...kids) => build(document.createElement(tag), attrs, kids);
+const sv = (tag, attrs, ...kids) => build(document.createElementNS('http://www.w3.org/2000/svg', tag), attrs, kids);
+const icon = id => sv('svg', { 'aria-hidden': 'true' }, sv('use', { href: '#i-' + id }));
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const token = (name, node = document.documentElement) => getComputedStyle(node).getPropertyValue(name).trim();
+const money = v => v.toFixed(2), whole = v => Math.round(v).toLocaleString('en-US');
+const pad2 = n => String(Math.floor(n)).padStart(2, '0'), left = s => `${Math.floor(s / 60)}:${pad2(s % 60)}`;
+
+/* ---------- Rules: confidence tier fixes the compensation ---------- */
+const TIMES = { 70: 2, 80: 3, 90: 6 };
+const SAMPLE = { id: '1042', pair: 'ETH/USD', horizon: '5 minutes', width: 40, tier: 80, price: .4, seller: 'meridian-7' };
+const LOW = 3380, HIGH = 3420;
+
+/* ---------- The press ----------
+   A rosette is drawn only from public data: id, pair, horizon, tier, width. LOW and HIGH never reach it. */
+const TAU = Math.PI * 2;
+function hash(text) { let h = 2166136261; for (const ch of text) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function sequence(a) { return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/* rings: radii of the edges, wide and narrow bands in turn. Higher tier: more petals, more bands, finer mesh. */
+const PLATES = {
+  70: { rings: [.22, .53, .62, .97], petals: [5, 6, 7], cell: 11 },
+  80: { rings: [.21, .41, .48, .70, .765, .97], petals: [8, 9, 10], cell: 8.5 },
+  90: { rings: [.2, .345, .395, .55, .6, .765, .815, .97], petals: [12, 14, 16], cell: 7 },
+};
+function plateFor(o) {
+  const next = sequence(hash([o.id, o.pair, o.horizon, o.tier, o.width].join('|'))), t = PLATES[o.tier];
+  const n = t.petals[Math.floor(next() * 3)], round = next() * .5, last = t.rings.length - 1;
+  let bend = 0;
+  const edges = t.rings.map((r, i) => {
+    if (i % 2) bend = (.058 + next() * .016) * Math.pow(8 / n, .45) * (i % 4 === 1 ? -1 : 1);
+    return i === 0 ? { r, a: .012, s: 0 } : i === last ? { r: r - .015, a: .042 * (last % 4 === 1 ? -1 : 1) * Math.pow(8 / n, .3), s: .35 } : { r, a: bend, s: round };
+  });
+  return { n, cell: t.cell, edges, cuts: Array.from({ length: 12 }, next) };
+}
+/* A closed lattice between two edges: m sine curves, evenly spaced, that touch both edges. */
+function lattice(c, R, n, lo, hi, w, m) {
+  const steps = Math.max(240, w * 18);
+  for (let j = 0; j < m; j++) {
+    c.beginPath();
+    for (let s = 0; s <= steps; s++) {
+      const th = s / steps * TAU, a = lo(th), b = hi(th), r = (a + b) / 2 + (b - a) / 2 * Math.sin(w * th + TAU * j / m);
+      c.lineTo(r * Math.sin(th), -r * Math.cos(th));
+    }
+    c.stroke();
+  }
+}
+function outline(c, f, back) {
+  for (let s = 0; s <= 480; s++) { const th = (back ? 480 - s : s) / 480 * TAU, r = f(th); c.lineTo(r * Math.sin(th), -r * Math.cos(th)); }
+  c.closePath();
+}
+/* Returns { sheet, halo, box }: the printed rosette, and its silhouette used to clear the paper behind it. */
+function printRosette(o, R, inks, paper, scale = 2) {
+  const p = plateFor(o), small = R < 36, box = R + 12;
+  const make = () => { const k = document.createElement('canvas'); k.width = k.height = Math.ceil(box * 2 * scale); const c = k.getContext('2d'); c.scale(scale, scale); c.translate(box, box); return [k, c]; };
+  const [sheet, c] = make(), [halo, h] = make();
+  const g = c.createLinearGradient(-R, 0, R, 0);
+  g.addColorStop(.12, inks[0]); g.addColorStop(.88, inks[1]);
+  c.strokeStyle = c.fillStyle = g; c.lineJoin = 'round';
+  const edges = small ? [{ r: .3, a: 0, s: 0 }, { r: .93, a: .055, s: .4 }] : p.edges;
+  const at = (i, d = 0) => th => { const e = edges[i], x = p.n * th; return R * (e.r + e.a * (Math.cos(x) * (1 - e.s) + (2 * Math.abs(Math.cos(x / 2)) - 1) * e.s)) + d; };
+  const last = edges.length - 1;
+  h.fillStyle = paper; h.beginPath(); outline(h, at(last, small ? 0 : R < 100 ? 4 : 7)); h.fill();
+  for (let i = 0; i < last; i++) {
+    const wide = small || i % 2 === 0;
+    c.globalAlpha = small ? .2 : wide ? .1 : .26;
+    c.beginPath(); outline(c, at(i + 1)); outline(c, at(i), true); c.fill();
+    c.globalAlpha = 1;
+    const r = (edges[i].r + edges[i + 1].r) / 2 * R, H = (edges[i + 1].r - edges[i].r) * R;
+    const cell = small ? 4.6 - o.tier * .012 : p.cell * Math.min(1.1, Math.max(.6, R / 190));
+    const w = Math.max(1, Math.round(Math.PI * r / H / p.n * (wide ? .8 : .62))) * p.n;
+    c.lineWidth = small ? .85 : Math.max(.7, Math.min(.95, R / 210));
+    lattice(c, R, p.n, at(i, i ? 1 : 0), at(i + 1, -1), w, Math.max(small ? 2 : 3, Math.round(TAU * r / (cell * w))));
+  }
+  return { sheet, halo, box, R, cuts: p.cuts };
+}
+/* cut 0: whole. cut 1: level slices, each slid sideways. sweep 0..1: how much of the first drawing is done. */
+function layRosette(c, art, cx, cy, cut = 0, sweep = 1) {
+  const { sheet, halo, box, R } = art, d = box * 2, k = sheet.width / d;
+  c.save();
+  if (sweep < 1) { c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, box * 1.5, -TAU / 4, -TAU / 4 + TAU * sweep); c.closePath(); c.clip(); }
+  for (const layer of [halo, sheet]) {
+    for (let y = 0, i = 0; y < d - .01; i++) {
+      const tall = cut ? Math.min(d - y, Math.round(d * (.17 + art.cuts[i % 12] * .1))) : d;
+      const slide = cut * (i % 2 ? 1 : -1) * R * (.07 + art.cuts[(i + 5) % 12] * .11);
+      c.drawImage(layer, 0, y * k, sheet.width, tall * k, cx - box + slide, cy - box + y, d, tall);
+      y += tall;
+    }
+  }
+  c.restore();
+}
+/* A straight lathe band. Its half height swells and pinches with the given period. */
+function band(c, from, to, mid, half, opt) {
+  const { period, pinch = .4, wave, lines, phase = 0, upright = false } = opt;
+  for (let j = 0; j < lines; j++) {
+    c.beginPath();
+    for (let x = from; x <= to + .01; x += 1.5) {
+      const env = half * (pinch + (1 - pinch) * (.5 + .5 * Math.cos(TAU * (x - phase) / period)));
+      const y = mid + env * Math.sin(TAU * (x - phase) / wave + TAU * j / lines);
+      upright ? c.lineTo(y, x) : c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+}
+function canvasFor(node, w, h) {
+  if (node.width !== Math.round(w * 2) || node.height !== Math.round(h * 2)) { node.width = Math.round(w * 2); node.height = Math.round(h * 2); }
+  const c = node.getContext('2d');
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, w, h);
+  c.lineJoin = 'round';
+  return c;
+}
+function blend(c, x0, x1, ...inks) {
+  const g = c.createLinearGradient(x0, 0, x1, 0);
+  inks.forEach((ink, i) => g.addColorStop(inks.length === 2 ? .12 + i * .76 : i / (inks.length - 1), ink));
+  return g;
+}
+
+/* ---------- The note ---------- */
+class Note {
+  constructor(root, offer) {
+    this.root = root; this.offer = offer; this.state = 'open'; this.cut = 0; this.sweep = 1;
+    root.classList.add('note'); root.dataset.tier = offer.tier;
+    new ResizeObserver(() => { if (this.ready && root.clientWidth !== this.w) this.draw(); }).observe(root);
+  }
+  render(facts, coupons, serial = true) {
+    const o = this.offer;
+    this.body = el('div', { class: 'piece body' }, el('canvas', { 'aria-hidden': 'true' }),
+      el('div', { class: 'face' },
+        serial ? el('div', { class: 'top' }, sv('svg', { role: 'img', 'aria-label': 'youknow' }, sv('use', { href: '#logo' })), el('span', { class: 'serial' }, 'YK 000' + o.id)) : null,
+        el('div', { class: 'denom' }, el('span', { class: 'sr' }, o.tier + '%')),
+        el('p', { class: 'word' }, 'confidence'),
+        el('dl', {}, ...facts.map(([k, v]) => el('div', {}, el('dt', {}, k), v ? el('dd', {}, v) : null)))),
+      el('div', { class: 'plate' }));
+    this.coupons = coupons.map(label => el('div', { class: 'piece coupon' }, el('canvas', { 'aria-hidden': 'true' }), el('span', {}, label), el('b', {}, money(o.price), el('small', {}, 'USDC'))));
+    this.root.replaceChildren(this.body, ...this.coupons);
+    this.draw();
+  }
+  relabel(labels) { this.coupons.forEach((n, i) => { n.children[1].textContent = labels[i]; }); }
+  draw() {
+    const { root, body, coupons, offer: o } = this;
+    this.ready = true; this.w = root.clientWidth;
+    if (!this.w) return;
+    const css = getComputedStyle(root), v = n => css.getPropertyValue(n).trim(), a = v('--a'), b = v('--b');
+    const upright = css.flexDirection === 'column', W = body.offsetWidth, H = body.offsetHeight;
+    const plate = $('.plate', body), px = plate.offsetLeft, py = plate.offsetTop, pw = plate.offsetWidth, ph = plate.offsetHeight;
+    const cw = coupons[0].offsetWidth, ch = coupons[0].offsetHeight, total = upright ? W : W + cw * coupons.length;
+    const big = H > 240, edge = big ? 15 : 11, thin = big ? 5 : 3.5;
+
+    /* The border runs through the body and every coupon, so the halves only match each other. */
+    const border = (c, y) => {
+      c.lineWidth = .75; c.strokeStyle = blend(c, 0, total, a, b, a);
+      band(c, 0, total, y, thin, { period: 48, pinch: 1, wave: 24, lines: 4 });
+      c.lineWidth = .6; for (const d of [-thin - 3, thin + 3]) { c.beginPath(); c.moveTo(0, y + d); c.lineTo(total, y + d); c.stroke(); }
+    };
+    const micro = (c, y, x0, x1) => {
+      const line = `youknow ${o.id} ${o.pair} ${o.horizon} width ${o.width} confidence ${o.tier}% price ${money(o.price)} USDC `;
+      c.save(); c.beginPath(); c.rect(x0, y - 6, x1 - x0, 9); c.clip(); c.fillStyle = '#17174A'; c.font = '500 4.4px "Schibsted Grotesk", sans-serif';
+      const step = c.measureText(line).width; for (let x = x0; x < x1; x += step) c.fillText(line, x, y); c.restore();
+    };
+
+    /* Body, drawn once to a base sheet; the rosette is laid on top of it */
+    const base = document.createElement('canvas'), k = canvasFor(base, W, H);
+    k.fillStyle = v('--plate'); k.fillRect(px, py, pw, ph);
+    const cx = px + pw / 2, cy = py + ph / 2, R = Math.min(pw / 2 - 10, ph / 2 - (upright && big && !px ? 14 : edge + thin + (big ? 11 : 7)));
+    k.save(); k.beginPath(); k.rect(px, py, pw, ph); k.clip();
+    k.strokeStyle = blend(k, px, px + pw, a, b); k.globalAlpha = .55; k.lineWidth = .7;
+    const gap = big ? 6.5 : 5, sway = sequence(hash(o.id)), s1 = sway() * TAU, s2 = sway() * TAU;
+    for (let y = py - 40; y < py + ph + 40; y += gap) {
+      k.beginPath();
+      for (let x = px; x <= px + pw; x += 3) {
+        const u = (x - px) / pw, q = (y - py) / ph;
+        k.lineTo(x, y + (big ? 13 : 7) * Math.sin(TAU * u * 1.5 + q * 5 + s1) + (big ? 6 : 3) * Math.sin(TAU * u * 3 - q * 8 + s2));
+      }
+      k.stroke();
+    }
+    k.restore();
+    if (upright) border(k, edge); else {
+      for (const y of [edge, H - edge]) { k.fillStyle = v('--paper'); k.fillRect(px, y - edge, pw, edge * 2); border(k, y); }
+      if (big) micro(k, edge * 2 + 5, 32, px - 28);
+    }
+
+    /* The denomination: solid at the left, engraved into lines towards the right */
+    const den = $('.denom', body), dx = den.offsetLeft, dy = den.offsetTop, dw = den.offsetWidth, dh = den.offsetHeight;
+    const num = document.createElement('canvas'), m = canvasFor(num, dw + 8, dh), word = o.tier + '%';
+    m.font = '600 100px Besley, Georgia, serif'; m.letterSpacing = '-4px';
+    const size = Math.min(100 * (dw - 14) / m.measureText(word).width, dh / .84, 196);
+    m.font = `600 ${size}px Besley, Georgia, serif`; m.letterSpacing = -.04 * size + 'px'; m.textBaseline = 'alphabetic';
+    const ty = dh - size * .03, tw = m.measureText(word).width, pitch = size > 110 ? 4 : 3;
+    body.style.setProperty('--numeral', Math.round(tw) + 'px');
+    m.fillStyle = '#000'; m.fillText(word, 3, ty);
+    m.globalCompositeOperation = 'source-in';
+    const lines = document.createElement('canvas'), n = canvasFor(lines, dw + 8, dh);
+    n.fillStyle = blend(n, 0, tw * 1.25, a, a, b);
+    for (let y = 0; y < dh; y += pitch) { n.beginPath(); n.moveTo(0, y - .1); n.lineTo(tw * .3, y - .1); n.lineTo(tw + 8, y + pitch * .3); n.lineTo(tw + 8, y + pitch * .76); n.lineTo(tw * .3, y + pitch + .1); n.lineTo(0, y + pitch + .1); n.fill(); }
+    m.drawImage(lines, 0, 0, dw + 8, dh);
+    m.globalCompositeOperation = 'source-over'; m.strokeStyle = blend(m, 0, tw * 1.25, a, a, b); m.lineWidth = size > 110 ? 1.6 : 1.2; m.strokeText(word, 3, ty);
+    k.drawImage(num, dx, dy, dw + 8, dh);
+
+    this.base = base; this.spot = [cx, cy]; this.clip = [px, py, pw, ph];
+    this.art = printRosette(o, R, [a, b], v('--plate'));
+    this.size = [W, H];
+    this.compose();
+
+    coupons.forEach((node, i) => {
+      const own = node.offsetHeight, c = canvasFor($('canvas', node), cw, own), label = node.children[1], amount = node.children[2];
+      if (upright) {
+        const x0 = Math.max(...coupons.map(q => q.children[1].offsetLeft + q.children[1].offsetWidth)), x1 = Math.min(...coupons.map(q => q.children[2].offsetLeft)), mid = (x0 + x1) / 2;
+        c.translate(0, -i * ch);
+        c.lineWidth = .75; c.strokeStyle = blend(c, x0, x1, a, b);
+        band(c, i * ch, i * ch + own, mid, Math.min(44, (x1 - x0) / 2 - 12), { period: ch, pinch: .45, wave: ch, lines: 9, upright: true });
+        if (i === coupons.length - 1) { c.fillStyle = v('--paper'); c.fillRect(0, i * ch + own - edge * 2 + 3, W, edge * 2); border(c, i * ch + own - edge + 3); };
+      } else {
+        const y0 = big ? label.offsetTop + label.offsetHeight + 6 : label.offsetTop + label.offsetHeight, y1 = amount.offsetTop - 4, x = W + i * cw, half = (y1 - y0) / 2 - (big ? 10 : 3);
+        c.translate(-x, 0);
+        c.lineWidth = .75; c.strokeStyle = blend(c, W, total, b, a);
+        band(c, x, x + cw, (y0 + y1) / 2, half, { period: cw, pinch: .42, wave: cw * (big ? 1 : .5), lines: big ? 22 : 10, phase: W });
+        if (big) band(c, x, x + cw, (y0 + y1) / 2, half * .34, { period: cw, pinch: .5, wave: cw / 2, lines: 6, phase: W + cw / 2 });
+        for (const y of [edge, H - edge]) border(c, y);
+      }
+    });
+  }
+  compose() {
+    const [W, H] = this.size, c = canvasFor($('canvas', this.body), W, H), [cx, cy] = this.spot;
+    c.drawImage(this.base, 0, 0, W, H);
+    c.save(); c.beginPath(); c.rect(...this.clip); c.clip();
+    layRosette(c, this.art, cx, cy, this.cut, this.sweep);
+    if (this.state === 'inside') { /* a settled forecast that held gets a seal */
+      const r = this.art.R * .165;
+      c.fillStyle = '#17174A'; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = r * .16; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx - r * .42, cy + r * .02); c.lineTo(cx - r * .1, cy + r * .34); c.lineTo(cx + r * .44, cy - r * .3); c.stroke();
+    }
+    c.restore();
+  }
+  animate(key, to, ms) {
+    cancelAnimationFrame(this.frame);
+    if (still.matches || !this.base) { this[key] = to; if (this.base) this.compose(); return; }
+    const from = this[key], start = performance.now();
+    const step = now => {
+      const t = Math.min(1, Math.max(0, (now - start) / ms));
+      this[key] = from + (to - from) * (1 - Math.pow(1 - t, 3));
+      this.compose();
+      if (t < 1) this.frame = requestAnimationFrame(step);
+    };
+    this.frame = requestAnimationFrame(step);
+  }
+}
+
+/* ---------- Price paths. Seconds after 14:00:00. ---------- */
+const T = { paid: 64, expiry: 300, reveal: 308, settled: 321, end: 392 };
+const noise = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+const drift = x => { const i = Math.floor(x), k = x - i; return noise(i) + (noise(i + 1) - noise(i)) * k * k * (3 - 2 * k); };
+const COMMON = [[0, 3396], [40, 3389], [64, 3393], [110, 3408], [150, 3398], [196, 3412]];
+const PATHS = { outside: [...COMMON, [226, 3407], [252, 3417], [268, 3424], [286, 3427], [300, 3431]], inside: [...COMMON, [226, 3407], [252, 3397], [282, 3401], [300, 3404]] };
+const SERIES = Object.fromEntries(Object.entries(PATHS).map(([name, pts]) => [name, Array.from({ length: 151 }, (_, i) => {
+  const t = i * 2, j = Math.max(1, pts.findIndex(p => p[0] >= t)), [t0, v0] = pts[j - 1], [t1, v1] = pts[j], k = (1 - Math.cos(Math.PI * (t - t0) / (t1 - t0))) / 2;
+  return [t, v0 + (v1 - v0) * k + (drift(t / 2) * 1.5 + drift(t / 9 + 50) * 3 + drift(t / 23 + 90) * 2.4) * Math.min(1, (300 - t) / 26)];
+})]));
+const priceAt = (name, t) => { const s = SERIES[name], x = Math.min(t, 300) / 2, i = Math.min(149, Math.floor(x)); return s[i][1] + (s[i + 1][1] - s[i][1]) * (x - i); };
+const clock = t => `14:${pad2(t / 60)}:${pad2(t % 60)}`;
+
+/* The band as an engraved plate: level lines, heaviest at LOW and HIGH */
+let uid = 0;
+function bandLines(x0, x1, yHigh, yLow, pitch = 5) {
+  const id = 'blend' + ++uid, n = Math.round((yLow - yHigh) / pitch), g = sv('g', {});
+  g.append(sv('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: x0, x2: x1, y1: 0, y2: 0 }, sv('stop', { offset: '10%', 'stop-color': 'var(--ink-a)' }), sv('stop', { offset: '95%', 'stop-color': 'var(--ink-b)' })),
+    sv('rect', { x: x0, y: yHigh, width: x1 - x0, height: yLow - yHigh, fill: 'var(--band)', opacity: .55 }));
+  for (let i = 0; i <= n; i++) {
+    const u = Math.abs(i / n * 2 - 1), y = yHigh + (yLow - yHigh) * i / n;
+    g.append(sv('path', { d: `M${x0} ${y}H${x1}`, stroke: `url(#${id})`, 'stroke-width': (i === 0 || i === n ? 2 : .45 + 1.1 * u * u).toFixed(2), fill: 'none' }));
+  }
+  return g;
+}
+const pathOf = (pts, x, y) => 'M' + pts.map(p => `${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join('L');
+/* The miss: warm upright lines between HIGH and the price */
+function missLines(name, upTo, x, y, gap = 4) {
+  let d = '';
+  for (let px = x(T.paid); px <= x(upTo) + .1; px += gap) { const t = upTo - (x(upTo) - px) / (x(1) - x(0)), v = priceAt(name, t); if (v > HIGH + .4) d += `M${px.toFixed(1)} ${y(HIGH).toFixed(1)}V${y(v).toFixed(1)}`; }
+  return sv('path', { d, stroke: 'var(--outside)', 'stroke-width': 1.3, fill: 'none' });
+}
+
+/* ---------- Deal chart: price, clock and escrow share one time axis ---------- */
+const chart = { root: $('#chart'), state: 'outside', now: T.settled };
+function drawChart() {
+  const { root, state, now } = chart, w = root.clientWidth;
+  if (!w) return;
+  const name = state === 'inside' ? 'inside' : 'outside', live = state === 'live', slim = w < 560;
+  const g = slim ? 46 : 82, plot = slim ? 220 : 330, top = 28, axis = top + plot + 6, lane = axis + 40, unit = 20, bottom = lane + unit * 4 + 8;
+  const end = slim ? 452 : T.end, x = t => g + t / end * (w - g), y = v => top + (3440 - v) / 68 * plot, out = [];
+  const text = (s, tx, ty, anchor = 'start', cls = '', fill) => sv('text', { x: tx, y: ty, 'text-anchor': anchor, class: cls, style: fill && `fill:${fill}` }, s);
+  const vline = (t, y0, y1, width = 1.5, color = 'foreground') => sv('path', { d: `M${x(t)} ${y0}V${y1}`, stroke: `var(--${color})`, 'stroke-width': width, fill: 'none' });
+
+  out.push(bandLines(x(T.paid), x(T.expiry), y(HIGH), y(LOW)));
+  for (const [v, word, dy] of [[HIGH, 'High', -4], [LOW, 'Low', 7.6]]) {
+    out.push(text(slim ? whole(v) : `${word} ${whole(v)}`, g - 8, y(v) + 5, 'end', 'strong'));
+    const micro = `${word.toUpperCase()} ${whole(v)}  FORECAST 1042  `;
+    out.push(sv('text', { x: x(T.paid), y: y(v) + dy, class: 'micro', 'aria-hidden': 'true', textLength: x(T.expiry) - x(T.paid), lengthAdjust: 'spacing' }, micro.repeat(Math.max(2, Math.floor((x(T.expiry) - x(T.paid)) / 92)))));
+  }
+  const cur = Math.min(now, T.expiry), pts = [...SERIES[name].filter(p => p[0] < cur), [cur, priceAt(name, cur)]], d = pathOf(pts, x, y), price = pts.at(-1)[1];
+  out.push(sv('path', { d, stroke: 'var(--background)', 'stroke-width': 7, fill: 'none', 'stroke-linejoin': 'round' }), missLines(name, cur, x, y),
+    sv('path', { d, stroke: 'var(--foreground)', 'stroke-width': 2.4, fill: 'none', 'stroke-linejoin': 'round' }));
+  out.push(vline(T.paid, 10, axis, 1), text('Bought', x(T.paid) + 7, 19));
+  out.push(vline(T.expiry, 10, axis, 1.5), vline(T.expiry, lane - 6, bottom, 1), text(slim ? 'Expiry' : 'Expiry 14:05', x(T.expiry) - 7, 19, 'end'));
+
+  const px = x(cur), py = y(price), tone = live ? 'foreground' : state;
+  if (live) out.push(vline(cur, 34, bottom, 1), text('Now', px - 7, 45, 'end', 'strong'));
+  out.push(sv('circle', { cx: px, cy: py, r: 8.5, fill: 'var(--background)' }), sv('circle', { cx: px, cy: py, r: 6, fill: `var(--${tone})` }));
+  const lx = px + 15;
+  if (!live) out.push(sv('text', { x: lx, y: py + 7, style: `font:500 22px var(--font-display);fill:var(--${tone})` }, whole(price)));
+  if (!live) out.push(text(state === 'outside' ? '11 above' : 'inside', lx, py + 27, 'start', 'strong', `var(--${tone})`));
+
+  for (let t = 0; t <= 360; t += slim ? 30 : 10) {
+    const m = t % 60 === 0;
+    out.push(vline(t, axis, axis + (m ? 9 : 5), 1, t <= now ? 'foreground' : 'input'));
+    if (m && (!slim || t % 120 === 0) && t < 360) out.push(text(clock(t).slice(0, 5), x(t), axis + 25, 'middle'));
+  }
+
+  /* Escrow, to scale: one strip for the price, three for the stake */
+  const stop = Math.min(now, T.settled), win = state === 'outside' ? 'buyer' : 'seller';
+  const strip = (start, y0, h, fill) => { out.push(sv('rect', { x: x(start), y: y0, width: x(T.settled) - x(start), height: h, rx: 2, fill, opacity: .35 }), sv('rect', { x: x(start), y: y0, width: x(stop) - x(start), height: h, rx: 2, fill })); };
+  strip(T.paid, lane, unit, 'color-mix(in srgb, var(--ink-a) 30%, var(--background))');
+  strip(0, lane + unit + 3, unit * 3, 'color-mix(in srgb, var(--ink-b) 22%, var(--background))');
+  for (const i of [1, 2]) out.push(sv('path', { d: `M${x(0)} ${lane + unit * (i + 1) + 3}H${x(T.settled)}`, stroke: 'var(--background)', 'stroke-width': 3, 'stroke-dasharray': '.1 7', 'stroke-linecap': 'round' }));
+  out.push(text(slim ? '0.40' : 'Price 0.40', g - 8, lane + 15, 'end', 'strong'), text(slim ? '1.20' : 'Stake 1.20', g - 8, lane + unit + 3 + 35, 'end', 'strong'));
+  const inEscrow = (s, tx, ty) => text(s, tx, ty, 'start', 'strong');
+  out.push(inEscrow(slim ? 'Buyer' : 'Paid by the buyer, in escrow', x(T.paid) + 10, lane + 15), inEscrow(slim ? 'Seller' : 'Locked by the seller, in escrow', x(0) + 10, lane + unit * 1.5 + 8));
+  if (!live) {
+    out.push(vline(T.settled, lane - 6, bottom, 2.5));
+    out.push(sv('text', { x: x(T.settled) + 12, y: lane + 36, style: 'font:500 22px var(--font-display);fill:var(--foreground)' }, '1.60'), text(`to the ${win}`, x(T.settled) + 12, lane + 56, 'start', 'strong'));
+  }
+  const label = live ? `Price ${whole(price)}, inside the band of 3,380 to 3,420` : `Price at expiry ${whole(price)}, ${state === 'outside' ? '11 above' : 'inside'} the band of 3,380 to 3,420. 1.60 USDC went to the ${win}.`;
+  root.replaceChildren(sv('svg', { viewBox: `0 0 ${w} ${bottom + 2}`, height: bottom + 2, role: 'img', 'aria-label': label }, ...out));
+}
+
+/* ---------- Deal screen ---------- */
+const DEAL = {
+  live: { word: 'Live', head: null, label: 'ETH/USD now', out: 'Gets back', ledger: [['Buyer', '0.40', ''], ['Seller', '1.20', '']],
+    text: 'If the price ends inside the band, all of it goes to the seller. If it ends outside, all of it goes to the buyer.', coupons: ['Price held', ...Array(3).fill('Stake held')] },
+  inside: { word: 'Inside the band', head: '0.40 USDC earned by the seller', label: 'ETH/USD at expiry', where: 'Between 3,380 and 3,420', out: 'Received', ledger: [['Buyer', '0.40', '0.00'], ['Seller', '1.20', '1.60']], win: 1,
+    text: 'The price ended inside the band. The seller earned the price of the forecast and got the 1.20 USDC stake back.', coupons: ['Price earned', ...Array(3).fill('Stake returned')] },
+  outside: { word: 'Outside the band', head: '1.60 USDC paid to the buyer', label: 'ETH/USD at expiry', where: '11 above the band', out: 'Received', ledger: [['Buyer', '0.40', '1.60'], ['Seller', '1.20', '0.00']], win: 0,
+    text: 'The price ended outside the band. The buyer got the 0.40 back and 1.20 in compensation from the seller’s stake.', coupons: ['Refund', ...Array(3).fill('Compen\u00ADsation')] },
+};
+const dealNote = new Note($('#deal-note'), SAMPLE), START = 240;
+let ticker;
+function segment(root, label, options, pick) {
+  root.setAttribute('role', 'group'); root.setAttribute('aria-label', label);
+  const buttons = options.map(([value, word]) => el('button', { type: 'button', onclick: () => pick(value) }, word));
+  root.replaceChildren(...buttons);
+  return value => buttons.forEach((b, i) => b.setAttribute('aria-pressed', options[i][0] === value));
+}
+const markState = segment($('#state'), 'Deal state', [['live', 'Live'], ['inside', 'Inside'], ['outside', 'Outside']], showDeal);
+function tx(id) { return el('a', { href: '#deal', class: 'mono', 'data-stay': '', 'aria-label': `Transaction ${id}, sample` }, id, icon('link')); }
+function showDeal(state) {
+  const d = DEAL[state], live = state === 'live', first = !dealNote.ready;
+  clearInterval(ticker); markState(state);
+  chart.state = state; chart.now = live ? START : T.settled;
+  $('#d-status').className = 'status s-' + state;
+  $('#d-status').replaceChildren(icon(state), d.word);
+  $('#d-text').textContent = d.text; $('#d-label').textContent = d.label; $('#d-live').textContent = first ? '' : `${d.word}. ${d.head || '1.60 USDC in escrow'}`; $('#d-out').textContent = d.out;
+  $('#d-price').className = 'display s-' + state;
+  if (!live) { $('#d-head').textContent = d.head; $('#d-price').textContent = state === 'inside' ? '3,404' : '3,431'; $('#d-where').textContent = d.where; $('#d-where').className = 'where s-' + state; }
+  $('#d-ledger').replaceChildren(...d.ledger.map(([who, paid, got], i) => el('tr', { class: d.win === i ? 'win' : '' }, el('th', { scope: 'row' }, who === 'Seller' ? 'Seller, meridian-7' : 'Buyer agent'), el('td', {}, paid), el('td', {}, got || el('span', { class: 'dim small' }, 'at expiry')))));
+  const steps = [['14:00:00', 'Offer published, 1.20 staked', tx('0x2d90…b16f')], ['14:01:04', 'Buyer paid 0.40 USDC', tx('0x7be1…40d9')], ['14:01:06', 'Band delivered to the buyer', el('span', { class: 'dim small' }, 'Matches the sealed version')],
+    ['14:05:00', live ? 'Expiry' : `Expiry at ${state === 'inside' ? '3,404' : '3,431'}`, el('span', { class: 'dim small' }, 'Chainlink ETH/USD')], ['14:05:08', 'Band revealed on-chain', live ? null : tx('0xa4c7…0e52')], ['14:05:21', live ? 'Escrow pays one side' : `1.60 USDC sent to the ${state === 'inside' ? 'seller' : 'buyer'}`, live ? null : tx('0xe318…77ab')]];
+  $('#d-log').replaceChildren(...steps.map(([t, what, extra], i) => el('li', { class: live && i > 2 ? 'next' : null }, el('time', {}, live && i > 3 ? 'then' : t), el('div', {}, el('b', {}, what), extra))));
+
+  const torn = state === 'outside', was = dealNote.state;
+  dealNote.state = state; dealNote.root.classList.toggle('torn', torn);
+  if (first) { dealNote.cut = torn ? 1 : 0; dealNote.render([['Forecast', 'ETH/USD, 5 min'], ['Band', '3,380 to 3,420'], ['Price', '0.40 USDC'], ['Seller', 'meridian-7']], d.coupons); }
+  else {
+    dealNote.relabel(d.coupons);
+    dealNote.draw(); dealNote.animate('cut', torn ? 1 : 0, 420);
+    if (torn && was !== 'outside' && !still.matches && innerWidth > 860) dealNote.coupons.forEach((n, i) => n.animate([{ transform: `translateX(${-34 - i * 9}px)` }, { transform: 'none' }], { duration: 420 + i * 40, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+  }
+  if (live) { tickDeal(); ticker = setInterval(() => { chart.now += 1; chart.now >= T.expiry ? showDeal('outside') : tickDeal(); }, 1000); } else drawChart();
+}
+function tickDeal() {
+  const p = Math.round(priceAt('outside', chart.now)), out = p > HIGH;
+  $('#d-head').replaceChildren(el('span', {}, `${left(T.expiry - chart.now)} left,`), el('span', {}, '1.60 USDC in escrow'));
+  $('#d-price').textContent = whole(p);
+  $('#d-where').textContent = out ? `${p - HIGH} above the band` : 'In the band for now';
+  $('#d-where').className = 'where s-' + (out ? 'outside' : 'inside');
+  drawChart();
+}
+
+/* ---------- Landing ---------- */
+const heroNote = new Note($('#hero-note'), SAMPLE);
+$('#team-list').append(...Array.from({ length: 4 }, () => el('li', {}, el('div', { class: 'photo' }, 'Team photo'), el('b', { style: 'font-weight:600' }, 'Name'), el('div', { class: 'dim small' }, 'Role'))));
+
+function drawSteps() {
+  const node = $('#step1'), w = node.clientWidth, h = node.clientHeight, c = canvasFor(node, w, h), a = token('--ink-a'), b = token('--ink-b'), bg = token('--background');
+  const cw = 48, R = Math.min(92, (w - cw * 3 - 32) / 2), y0 = 15, tall = h - 30, x0 = R * 2 + 26;
+  layRosette(c, printRosette(SAMPLE, R, [a, b], bg), R + 2, h / 2);
+  for (let i = 0; i < 3; i++) { c.fillStyle = token('--accent'); c.fillRect(x0 + i * cw, y0, cw, tall); }
+  c.strokeStyle = blend(c, x0, x0 + cw * 3, b, a); c.lineWidth = .8;
+  band(c, x0, x0 + cw * 3, h / 2, 70, { period: cw, pinch: .42, wave: cw, lines: 14, phase: x0 });
+  c.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i <= 3; i++) for (let y = y0 + 5; y < y0 + tall; y += 10) { c.beginPath(); c.arc(x0 + i * cw, y, 2.5, 0, TAU); c.fill(); }
+  c.globalCompositeOperation = 'source-over';
+  for (const [id, priced] of [['#step2', false], ['#step3', true]]) {
+    const s = $(id), W = s.clientWidth, H = s.clientHeight, x1 = Math.max(1, W - 62), y = v => 22 + (3440 - v) / 68 * (H - 24), x = t => (t - T.paid) / (T.expiry - T.paid) * x1, kids = [bandLines(0, x1, y(HIGH), y(LOW), 5)];
+    const label = (t, ty, tone = 'foreground', size = 16) => sv('text', { x: x1 + 10, y: ty, style: `font:500 ${size}px var(--font-display);fill:var(--${tone})` }, t);
+    if (priced) {
+      const pts = SERIES.outside.filter(p => p[0] >= T.paid), d = pathOf(pts, x, y);
+      kids.push(sv('path', { d, stroke: 'var(--background)', 'stroke-width': 6, fill: 'none' }), missLines('outside', T.expiry, x, y), sv('path', { d, stroke: 'var(--foreground)', 'stroke-width': 2.2, fill: 'none', 'stroke-linejoin': 'round' }), sv('circle', { cx: x1, cy: y(3431), r: 5.5, fill: 'var(--outside)' }), label('3,431', y(3431) + 6, 'outside'));
+    } else kids.push(label('3,420', y(HIGH) + 6), label('3,380', y(LOW) + 6));
+    s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.replaceChildren(...kids);
+  }
+}
+function drawRibbon() {
+  const node = $('#ribbon'), w = node.clientWidth, h = node.clientHeight, c = canvasFor(node, w, h), a = token('--ink-a'), b = token('--ink-b');
+  c.lineWidth = .85; c.strokeStyle = blend(c, 0, w, a, b, a);
+  const period = w / Math.max(2, Math.round(w / 320));
+  band(c, 0, w, h / 2 - 6, h / 2 - 12, { period, pinch: .2, wave: period / 2, lines: 26 });
+  band(c, 0, w, h / 2 - 6, h / 2 - 26, { period, pinch: .2, wave: period / 1, lines: 18, phase: period / 2 });
+}
+
+/* ---------- Variants of the guarantee block ----------
+   Payout for 5.00 USDC when both calls are wrong: P * (1 - S), S = 0.9 * (1 - 4p^2) - 0.1 */
+const LEVELS = [60, 70, 80], PAY = 5, backFor = p => PAY * (1.1 - .9 * (1 - 4 * (p / 100) ** 2));
+PLATES[60] = { rings: [.26, .97], petals: [5, 6, 7], cell: 11 };
+const prints = [];
+function print(node, p, paint) {
+  const run = () => { const w = node.clientWidth, h = node.clientHeight; if (!w || !h) return; const css = getComputedStyle(node), v = n => css.getPropertyValue(n).trim(); paint(canvasFor(node, w, h), w, h, { p: typeof p === 'function' ? p() : p, a: v('--a'), b: v('--b'), paper: v('--paper'), plate: v('--plate') }); };
+  prints.push(run); let last = 0;
+  new ResizeObserver(() => { if (started && node.clientWidth !== last) { last = node.clientWidth; run(); } }).observe(node);
+  return node;
+}
+const blank = () => el('canvas', { 'aria-hidden': 'true' });
+const rose = (c, k, R, x, y, paper = k.plate) => layRosette(c, printRosette({ ...SAMPLE, id: 'v' + k.p, tier: k.p }, R, [k.a, k.b], paper), x, y);
+function waves(c, w, h, k, x0 = 0) {
+  c.save(); c.beginPath(); c.rect(x0, 0, w - x0, h); c.clip(); c.fillStyle = k.plate; c.fillRect(x0, 0, w - x0, h);
+  c.strokeStyle = blend(c, x0, w, k.a, k.b); c.globalAlpha = .5; c.lineWidth = .7;
+  for (let y = -30; y < h + 30; y += 6) { c.beginPath(); for (let x = x0; x <= w; x += 3) c.lineTo(x, y + 10 * Math.sin(TAU * (x - x0) / 420 + y / 60) + 5 * Math.sin(TAU * (x - x0) / 190 - y / 34)); c.stroke(); }
+  c.restore();
+}
+function hem(c, w, h, k, edge = 12, half = 3.5) {
+  for (const y of [edge, h - edge]) {
+    c.fillStyle = k.paper; c.fillRect(0, y - edge, w, edge * 2); c.strokeStyle = blend(c, 0, w, k.a, k.b, k.a); c.lineWidth = .75;
+    band(c, 0, w, y, half, { period: 48, pinch: 1, wave: 24, lines: 4 });
+    for (const d of [-half - 3, half + 3]) { c.beginPath(); c.moveTo(0, y + d); c.lineTo(w, y + d); c.stroke(); }
+  }
+}
+function numeral(c, text, x, base, size, k) {
+  c.font = `600 ${size}px Besley, Georgia, serif`; c.letterSpacing = -.04 * size + 'px';
+  const w = c.measureText(text).width, t = document.createElement('canvas'), m = canvasFor(t, w + 12, size * 1.2);
+  m.font = c.font; m.letterSpacing = c.letterSpacing; m.fillText(text, 3, size);
+  m.globalCompositeOperation = 'source-in'; const l = document.createElement('canvas'), n = canvasFor(l, w + 12, size * 1.2), pitch = size > 110 ? 4 : 3;
+  n.fillStyle = blend(n, 0, w * 1.2, k.a, k.a, k.b);
+  for (let y = 0; y < size * 1.2; y += pitch) { n.beginPath(); n.moveTo(0, y - .1); n.lineTo(w * .3, y - .1); n.lineTo(w + 12, y + pitch * .3); n.lineTo(w + 12, y + pitch * .76); n.lineTo(w * .3, y + pitch + .1); n.lineTo(0, y + pitch + .1); n.fill(); }
+  m.drawImage(l, 0, 0, w + 12, size * 1.2); m.globalCompositeOperation = 'source-over'; m.strokeStyle = blend(m, 0, w * 1.2, k.a, k.a, k.b); m.lineWidth = 1.3; m.strokeText(text, 3, size);
+  c.drawImage(t, x, base - size, w + 12, size * 1.2); c.letterSpacing = '0px';
+  return w;
+}
+const sum = v => el('div', { class: 'sum' }, money(v), el('small', {}, 'USDC'));
+for (const p of LEVELS) {
+  const back = backFor(p), sr = () => el('span', { class: 'sr' }, `${p}% sure. `);
+  $('#vb').append(el('div', { class: 'v lift', 'data-p': p }, el('div', { class: 'slip l' }, sr(), print(blank(), p, (c, w, h, k) => {
+      c.fillStyle = k.paper; c.fillRect(0, 0, w, h); const slim = w < 420, x0 = slim ? w * .56 : 270, R = slim ? 62 : 215;
+      waves(c, w, h, k, x0); c.save(); c.beginPath(); c.rect(x0, 0, w - x0, h); c.clip(); rose(c, k, R, x0 + (w - x0) / 2, slim ? h / 2 : h / 2); c.restore(); hem(c, w, h, k, 10, 3);
+      numeral(c, p + '%', slim ? 10 : 24, h / 2 + (slim ? 19 : 30), slim ? Math.min(56, x0 / 2.7) : 86, k);
+    })), el('div', { class: 'slip r' }, print(blank(), p, (c, w, h, k) => { c.fillStyle = k.paper; c.fillRect(0, 0, w, h); hem(c, w, h, k, 10, 3); }), sum(back), el('p', {}, 'back if wrong'))));
+}
+/* F and H */
+PLATES.h60 = { rings: [.52, .97], petals: [6, 7, 8], cell: 9 };
+PLATES.h70 = { rings: [.47, .70, .76, .97], petals: [8, 9, 10], cell: 8.5 };
+PLATES.h80 = { rings: [.44, .60, .645, .80, .845, .97], petals: [11, 12, 13], cell: 7.5 };
+for (const p of LEVELS) {
+  const back = backFor(p), sr = () => el('span', { class: 'sr' }, `${p}% sure. `), front = p === 80;
+  $('#vf').append(el('div', { class: 'v lift', 'data-p': p }, el('div', { class: 'slip' }, sr(), print(blank(), p, (c, w, h, k) => {
+    c.fillStyle = k.paper; c.fillRect(0, 0, w, h); const slim = w < 560, strip = slim ? 76 : 100;
+    if (front) { c.save(); c.beginPath(); c.rect(0, strip, w, h - strip); c.clip(); c.translate(0, strip); waves(c, w, h - strip, k); c.translate(0, -strip); rose(c, k, slim ? 104 : 200, w / 2, h + (slim ? 4 : 10)); c.restore(); }
+    c.strokeStyle = blend(c, 0, w, k.a, k.b, k.a); c.lineWidth = .75; band(c, 0, w, 11, 3.5, { period: 48, pinch: 1, wave: 24, lines: 4 });
+    for (const y of [4.5, 17.5]) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+    numeral(c, p + '%', slim ? 13 : 26, slim ? 58 : 77, slim ? 42 : 64, k);
+  }), sum(back))));
+  $('#vh').append(el('div', { class: 'v', 'data-p': p, style: `--n:${money(back)}` }, el('div', { class: 'ros' }, print(blank(), p, (c, w, h, k) => {
+    const dark = document.documentElement.dataset.theme === 'dark', inks = dark ? [token('--ink-a'), token('--ink-b')] : [k.a, k.b];
+    layRosette(c, printRosette({ ...SAMPLE, id: 'h' + p, tier: 'h' + p }, w / 2 - 3, inks, token('--background')), w / 2, h / 2);
+  }), sum(back)), el('div', { class: 'who' }, p + '% sure'), el('p', { class: 'dim' }, 'If wrong, the buyer gets this')));
+}
+
+/* ---------- Market ---------- */
+const RECORD = { 'meridian-7': [41, 49], 'halden-3': [26, 36], 'orrin-12': [60, 66] };
+const OFFERS = [['1051', 40, 80, .40, 'meridian-7', 5, 203], ['1052', 24, 70, .35, 'halden-3', 5, 241], ['1053', 60, 90, .55, 'orrin-12', 5, 268], ['1054', 32, 80, .50, 'halden-3', 5, 291], ['1046', 90, 70, .50, 'halden-3', 60, 2063], ['1048', 180, 90, .80, 'orrin-12', 60, 2574], ['1049', 140, 80, .45, 'meridian-7', 60, 3011], ['1050', 120, 80, .60, 'meridian-7', 60, 3398]];
+const small = (node, o, R) => { const c = canvasFor(node, R * 2, R * 2), art = printRosette(o, R, [token('--ink-a'), token('--ink-b')], 'transparent', 2); layRosette(c, art, R, R); };
+const clocks = [], marks = [];
+const rows = OFFERS.map(([id, width, tier, price, seller, min, secs]) => {
+  const o = { id, pair: 'ETH/USD', horizon: min + ' minutes', width, tier }, mark = el('canvas', { 'aria-hidden': 'true' }), [hit, all] = RECORD[seller], n = TIMES[tier] + 1;
+  marks.push([mark, o]);
+  const cell = (cls, label, ...kids) => el('div', { role: 'cell', class: cls, 'data-l': label }, ...kids), t = el('b', { class: 'big' }), sale = el('span', { class: 'sub' });
+  clocks.push(gone => { const rest = Math.max(0, secs - gone), open = Math.max(0, rest - min * 30); t.textContent = rest ? left(rest) : 'Expired'; sale.textContent = open ? `${left(open)} to buy` : 'Sales closed'; return open > 0; });
+  return el('div', { class: 'row', role: 'row' }, cell('asset', null, mark, el('div', {}, el('b', {}, 'ETH/USD'), el('span', { class: 'sub' }, min === 60 ? '1 hour' : min + ' minutes'))),
+    cell('r', 'Band width', el('b', { class: 'big' }, String(width))), cell('r', 'Confidence', el('b', { class: 'big' }, tier + '%')), cell('r', 'Price', el('b', { class: 'big' }, money(price))),
+    cell('r gets', 'Payout if wrong', el('span', { class: 'strip', 'aria-hidden': 'true' }, ...Array.from({ length: n }, () => el('i'))), el('b', { class: 'big' }, money(price * n))),
+    cell('r time', null, t, sale), cell('', 'Seller record', el('b', {}, seller), el('span', { class: 'sub' }, `${hit} of ${all} inside`)));
+});
+$('#offers').append(el('div', { class: 'row th', role: 'row' }, ...[['', 'Offer'], ['r', 'Band width, USD'], ['r', 'Confidence'], ['r', 'Price, USDC'], ['r', 'If wrong, buyer gets'], ['r', 'Time left'], ['', 'Seller record']].map(([c, s]) => el('div', { role: 'columnheader', class: c }, s))), ...rows);
+const opened = Date.now();
+const tickMarket = () => { const s = Math.floor((Date.now() - opened) / 1000), n = clocks.filter(f => f(s)).length; $('#market h1').textContent = n === 1 ? '1 open offer' : `${n} open offers`; };
+tickMarket(); setInterval(tickMarket, 1000);
+
+/* ---------- Kit ---------- */
+$('#logos').append(...['light', 'dark'].map(mode => el('div', { class: 'plaque', 'data-theme': mode, style: 'background:var(--background);color:var(--foreground);border:1px solid var(--border)' }, sv('svg', { width: 206, height: 45, role: 'img', 'aria-label': 'youknow logo' }, sv('use', { href: '#logo' })),
+  ...[48, 24, 16].map(px => el('figure', {}, el('span', {}, sv('svg', { width: px, height: px, 'aria-hidden': 'true' }, sv('use', { href: '#mark' }))), el('figcaption', {}, px + ' px'))))));
+const SWATCHES = [['Ground', '--background'], ['Card', '--card'], ['Field, mint', '--field'], ['Ink', '--foreground'], ['Quiet text', '--muted-foreground'], ['Line ink, left', '--ink-a'], ['Line ink, right', '--ink-b'], ['Inside', '--inside'], ['Outside', '--outside'], ['70% note', '--note-70-plate'], ['80% note', '--note-80-plate'], ['90% note', '--note-90-plate']];
+function drawSwatches() { $('#swatches').replaceChildren(...SWATCHES.map(([name, key]) => el('div', {}, el('i', { style: `background:var(${key})` }), el('b', {}, name), el('span', { class: 'mono' }, token(key).toUpperCase())))); }
+$('#buttons').append(...[['primary', 'Connect an agent'], ['second', 'Watch the market']].flatMap(([kind, word]) => ['Default', 'Hover', 'Focus', 'Disabled'].map(s => el('figure', {}, el('button', { type: 'button', class: `btn ${kind} is-${s.toLowerCase()}`, disabled: s === 'Disabled' ? '' : null }, word), el('figcaption', {}, s)))));
+$('#labels').append(...[['live', 'Live'], ['inside', 'Inside the band'], ['outside', 'Outside the band']].map(([id, word]) => el('span', { class: 'status s-' + id }, icon(id), word)));
+const sizes = [120, 40, 32, 24].map(px => { const k = el('canvas', { style: `width:${px}px;height:${px}px`, 'aria-hidden': 'true' }); $('#sizes').append(el('figure', {}, k, el('figcaption', {}, px + ' px'))); return [k, px / 2]; });
+for (const tier of [70, 90]) { const k = el('canvas', { style: 'width:40px;height:40px', 'aria-hidden': 'true' }); $('#sizes').append(el('figure', {}, k, el('figcaption', {}, `40 px, ${tier}%`))); sizes.push([k, 20, tier]); }
+$('#token-text').textContent = $('#tokens').textContent.trim();
+$('#copy').addEventListener('click', async e => {
+  const button = e.currentTarget;
+  try { await navigator.clipboard.writeText($('#token-text').textContent); button.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren($('#token-text')); button.textContent = 'Selected, press Ctrl+C'; }
+  setTimeout(() => { button.textContent = 'Copy tokens.css'; }, 2000);
+});
+
+/* ---------- Start ---------- */
+function drawGround() { /* everything printed straight on the ground, so it follows the mode */
+  drawSteps(); drawRibbon(); marks.forEach(([k, o]) => small(k, o, 20)); sizes.forEach(([k, R, tier = 80]) => small(k, { ...SAMPLE, tier }, R)); drawSwatches(); prints.forEach(run => run());
+}
+const markTheme = $$('[data-theme-switch]').map(root => segment(root, 'Colour mode', [['light', 'Light'], ['dark', 'Dark']], setTheme));
+function setTheme(mode) { document.documentElement.dataset.theme = mode; markTheme.forEach(f => f(mode)); if (started) drawGround(); }
+setTheme('light');
+document.addEventListener('click', e => { if (e.target.closest('[data-stay]')) e.preventDefault(); });
+const pause = () => new Promise(r => setTimeout(r));
+async function start() {
+  if (started) return;
+  started = true;
+  if (!still.matches) heroNote.sweep = 0;
+  heroNote.render([['Forecast', 'ETH/USD, 5 min'], ['Band', '40 wide, sealed'], ['Price', '0.40 USDC'], ['Seller', 'meridian-7']], ['Refund', ...Array(3).fill('Compen\u00ADsation')]);
+  heroNote.animate('sweep', 1, 700);
+  await pause(); showDeal('outside');
+  await pause(); drawGround();
+  let width = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; requestAnimationFrame(() => { drawSteps(); drawRibbon(); drawChart(); }); } });
+}
+const sheet = $('#fonts'), styled = sheet.media === 'all' ? Promise.resolve() : new Promise((ok, no) => { sheet.addEventListener('load', ok); sheet.addEventListener('error', no); });
+styled.then(() => Promise.all(['600 40px Besley', '500 40px Besley', '500 14px "Schibsted Grotesk"'].map(f => document.fonts.load(f, '0189%'))))
+  .then(() => { const late = started; start(); if (late) [heroNote, dealNote].forEach(n => n.ready && n.draw()); }, start);
+setTimeout(start, 900);
+</script>
+</body>
+</html>
