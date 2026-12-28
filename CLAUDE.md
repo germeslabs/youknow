@@ -10,7 +10,8 @@ Everything in this repository is in English: code, comments, documentation, comm
 
 - `app/`: the Next.js app.
 - `worker/`: the background worker, a separate Node.js application.
-- `wallet/`: the local wallet of an agent: a stdio MCP server and a desktop app. Not usable yet.
+- `wallet/`: the local wallet of an agent: a stdio MCP server and a desktop app. Not usable, and to be removed: CI does not
+  check it.
 - `contracts/`: smart contracts, their tests and deployment scripts.
 - `shared/`: only what the contracts, the app and the worker must agree on, such as ABIs, deployed addresses, database tables and common functions.
 - `deploy/`: server setup and deployment files.
@@ -25,11 +26,24 @@ Remove a folder's `.gitkeep` when you add its first real file.
 - `app/`, `worker/`, `shared/` and `wallet/` are one pnpm workspace. Install and run scripts from the repository root.
 - Read `app/AGENTS.md` before changing `app/`: it has the layers and import rules, which a test enforces. Read `worker/AGENTS.md` before changing `worker/`, and `wallet/AGENTS.md` before changing `wallet/`. The three never import each other.
 - `shared/` is the package `@youknow/shared`. `app/src/shared/` is something else: UI primitives.
-- Run `pnpm validate` before opening a pull request.
-- In a stack of pull requests, update the dependent branches before their review or merge, not after every commit to the
-  branch below: each update starts the checks of every branch.
-- A pull request runs only the checks that its files can affect. When a check starts to depend on a new path, add the path
+- A pull request from `next` runs only the checks that its files can affect. When a check starts to depend on a new path, add the path
   to `.github/scripts/check-paths.sh` and cover it in `.github/scripts/test-check-paths.sh`.
+
+## Branches and releases
+
+- All work goes into `next`: merge your branch or push to it directly. No pull request, no approval and no CI there.
+  Nothing is deployed from it.
+- CI does not check `next`, so before you push to it, run the checks of what you changed and fix what fails:
+  - `app/`, `worker/`, `shared/`: `pnpm --filter @youknow/<folder> validate`. After a change in `shared/`, a
+    `package.json` or the lockfile: `pnpm validate`.
+  - Payments, delivery, claims, the queue, the event reader or a chain adapter: also `test:chain` of that package.
+  - `contracts/`: `forge fmt --check`, `forge test` and the `node --test` files in `contracts/README.md`.
+  - `wallet/`: nothing runs in CI. `wallet/README.md` has its commands.
+- A release is a pull request from `next` into `main`. Open it only when `next` is ready to go out: this starts CI. A
+  pull request from any other branch fails the required check `quality`.
+- While it is open, push to `next` only what fixes it. Each push starts CI again and removes the approval.
+- Merge it with a merge commit, never squash or rebase: `next` lives on, and the run on `main` skips the checks that have
+  already passed on the same files. Do not delete `next`.
 
 ## Rules
 

@@ -23,6 +23,6 @@ cargo build -p youknow-wallet-isolation-linux
 sudo python3 ../tests/isolation/linux/run.py --throwaway-computer
 ```
 
-It takes about 40 seconds and ends with `0 unexpected results`. CI runs it on Linux in `wallet-native.yml`.
+It takes about 40 seconds and ends with `0 unexpected results`. CI does not run it.
 
 `allow_any` in `stand.policy` is wider than in the product, because a server has no desktop session.

@@ -61,7 +61,7 @@ Keep automated fixtures separate from owner-approved testnet runs. A missing OS,
 `wallet/tests/acceptance/` installs a packed candidate of W18 and uses it with the real Codex and the real Claude Code. The
 market is the real one. **The model is a stand-in** on the same computer: it asks for planned tools and keeps every request,
 so the test sees exactly what a real model would see. There is no account, credential or payment. The workflow
-`wallet-acceptance.yml` runs it on four machines and keeps one JSON file of evidence for each client and machine.
+`wallet-acceptance.yml`, removed on 27 December 2026, ran it on four machines and kept one JSON file of evidence for each client and machine.
 
 [Run 52013670988](https://github.com/germeslabs/youknow/actions/runs/52013670988), 27 December 2026. Candidate: the unsigned
 packages of [run 52008845221](https://github.com/germeslabs/youknow/actions/runs/52008845221), commit `64ab29c`, with Node

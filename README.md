@@ -84,7 +84,7 @@ The court market is a separate contract with its own [command-line script](contr
 | [`app/`](app/) | Next.js app: the site, the public API and the MCP server |
 | [`worker/`](worker/) | Background worker, a separate Node.js application |
 | [`shared/`](shared/) | Code and data used by the other parts: ABIs, addresses, database tables, common functions |
-| [`wallet/`](wallet/) | Local wallet for agents with an MCP server and a desktop setup window. In progress, not usable yet |
+| [`wallet/`](wallet/) | Local wallet for agents with an MCP server and a desktop setup window. Not usable, to be removed |
 | [`deploy/`](deploy/) | Docker image of the site, Compose file and server setup |
 | [`site/`](site/) | Presentation site, https://youknow.markets |
 | [`docs/specs/`](docs/specs/) | Specifications the code is written from: market rules, interfaces, data model |

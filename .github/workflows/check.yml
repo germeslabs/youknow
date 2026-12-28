@@ -1,19 +1,24 @@
 name: Quality checks
+# Work is collected in `next` without checks. They run on the pull request from `next` into `main`, see CLAUDE.md.
 on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 permissions:
   contents: read
+  # After a merge, to read the checks of the pull request.
+  checks: read
 concurrency:
   # Every push to main has a group of its own. The ABI check compares it with the commit before, so none may be skipped.
   group: check-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
-  # Pull requests run only the jobs that their files can affect. A push to main runs everything: the site is deployed
-  # from there once `quality` and `image` are green, and a skipped job is not green (deploy/autodeploy.sh).
+  # A pull request runs only the jobs that its files can affect. A push to main runs nothing that has passed in the pull
+  # request on the same files. `quality` and `image` still start there and end green without work: the site is deployed
+  # once both are green, and a skipped job is not green (deploy/autodeploy.sh).
   changes:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.head_ref == 'next'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -24,27 +29,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2 # the merge commit of the pull request and its parents
+          fetch-depth: 2 # the merge commit and its parents
       - id: paths
-        run: bash .github/scripts/check-paths.sh
+        run: bash .github/scripts/${{ github.event_name == 'push' && 'already-checked' || 'check-paths' }}.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
   # The ruleset for main requires this job, so it always runs and depends on no other job: GitHub counts a skipped
   # required job as passed.
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # A ruleset cannot name the branch that a pull request comes from, so this required job does.
+      - name: Only next is merged into main
+        if: >-
+          github.event_name == 'pull_request' &&
+          (github.head_ref != 'next' || github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::Only the branch next is merged into main. Merge this branch into next and close the pull request."
+          exit 1
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - name: Look for changes outside the documentation
+      - name: Look for changes that still need the checks
         id: code
-        # Only against main. A pull request stacked on another branch can be moved to main without a new run, and then
-        # its green check would also cover code of that branch that was never validated.
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        run: bash .github/scripts/check-paths.sh
-      - name: Test the pull request path rules
+        run: bash .github/scripts/${{ github.event_name == 'push' && 'already-checked' || 'check-paths' }}.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Test the rules for what to check
         if: steps.code.outputs.changed != 'false'
-        run: bash .github/scripts/test-check-paths.sh
+        run: |
+          bash .github/scripts/test-check-paths.sh
+          bash .github/scripts/test-already-checked.sh
       - uses: pnpm/action-setup@v4
         if: steps.code.outputs.changed != 'false'
       - uses: actions/setup-node@v4
@@ -62,7 +78,9 @@ jobs:
   # The jobs below also run when `changes` was skipped or has failed: only a clear "false" skips them.
   image:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.outputs.site-image != 'false' || needs.changes.outputs.worker-image != 'false') }}
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.head_ref == 'next' &&
+      (needs.changes.outputs.site-image != 'false' || needs.changes.outputs.worker-image != 'false')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -109,7 +127,9 @@ jobs:
           test "$(docker inspect -f '{{.State.ExitCode}}' worker)" = 0
   contracts:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.contracts != 'false' }}
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.head_ref == 'next') &&
+      needs.changes.outputs.contracts != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -135,12 +155,13 @@ jobs:
           git fetch --depth=1 origin "$BEFORE"
           node ../shared/scripts/abi.mjs --check FETCH_HEAD
       - run: forge test
-      - run: node --test test/record-deployment.test.mjs
-      - run: node --test test/court/deal.test.mjs
-      - run: node --test test/court/buyer-agent.test.mjs
+      # Three files at the same time. The court deal alone takes a minute.
+      - run: node --test test/record-deployment.test.mjs test/court/deal.test.mjs test/court/buyer-agent.test.mjs
   worker-chain:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.worker-chain != 'false' }}
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.head_ref == 'next') &&
+      needs.changes.outputs.worker-chain != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

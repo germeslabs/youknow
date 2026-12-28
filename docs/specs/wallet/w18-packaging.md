@@ -27,8 +27,8 @@ Package the Tauri 2 Rust host, React UI, two separate TypeScript entry points (s
 
 `pnpm --filter @youknow/wallet desktop:package --version 1.2.3` builds the installer of the system it runs on, with one JSON
 file that has its version, commit, SHA-256 and the versions of Node and the Coinbase CLI. The code is in
-`wallet/desktop/packaging/`. The workflow `wallet-package.yml` builds two versions on each system, installs the first one on
-the clean machine, puts the second over it, tries it and removes it. The tests are in `wallet/tests/package/`.
+`wallet/desktop/packaging/`. The workflow `wallet-package.yml`, removed on 27 December 2026, built two versions on each system, installed the first one on
+the clean machine, put the second over it, tried it and removed it. The tests are in `wallet/tests/package/`.
 
 | System | Installer | Place | Signature today |
 | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ uninstaller says so before it goes on. Debian packages and macOS cannot ask.
 Only `youknow-wallet` may get the entitlement `keychain-access-groups`: another program can start our Node with its own script. Tauri signs every program in `Contents/MacOS` with the
 same entitlements, so a signed build has to sign `youknow-wallet-agent` separately, without them. The Node in `Resources` is signed by our own script.
 
-The signed builds need their own workflow that never runs for a pull request. This one has no secret.
+The signed builds need their own workflow that never runs for a pull request. The removed one had no secret.
 
 ### Open
 

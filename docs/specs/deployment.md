@@ -93,7 +93,9 @@ Access to the Docker socket equals root on the host, so everyone in the `docker`
 ### Updates
 
 1. `web` updates itself after every merge into `main`, once the checks `quality` and `image` from GitHub
-   Actions are green for that exact commit.
+   Actions are green for that exact commit. When the pull request from `next` has passed them on the same files and
+   `main` was green before, both end green within seconds, without a second run. After a change of `pnpm-lock.yaml`
+   everything runs again.
 2. `worker` is updated only by hand. A merge never restarts it. Update it when it is not sending transactions.
 3. The server fetches `main` on a timer. GitHub gets no key to the server.
 4. If the build fails, or the new `web` is not healthy within 3 minutes, the server restores the previous image together
