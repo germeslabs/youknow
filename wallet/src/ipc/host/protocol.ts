@@ -112,6 +112,7 @@ export const hostOperations = {
       active: z.strictObject({ profile: profileKeySchema, address: addressSchema }).nullable(),
       staged: profileKeySchema.nullable(),
       isDamaged: z.boolean().optional(),
+      hasLeftovers: z.boolean().optional(),
     }),
   },
   /** Opens the native file picker and keeps the set next to the active one. */

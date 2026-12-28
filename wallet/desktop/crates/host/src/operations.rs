@@ -116,6 +116,9 @@ pub struct CredentialState {
     /// The store works, but a part of the active set is missing or damaged. An import replaces it, `erase` deletes it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub is_damaged: bool,
+    /// Parts of another import could not be deleted. Nothing uses them, and every call of `state` tries again.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub has_leftovers: bool,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StoredProfile {

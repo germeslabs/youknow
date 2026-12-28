@@ -87,7 +87,7 @@ export function createProfile(
   });
 
   function view(): View {
-    const { generation, address, remaining, areKeysDamaged } = lifecycle.view();
+    const { generation, address, remaining, areKeysDamaged, hasOldKeys } = lifecycle.view();
     const state = stateNow();
     const last = checked.read();
     const isOurs =
@@ -108,6 +108,7 @@ export function createProfile(
       problem: problem ?? whyBlocked() ?? null,
       remaining: remaining ?? null,
       areKeysDamaged,
+      hasOldKeys,
       unresolved: payments,
       setupAskedBy,
       request: null,

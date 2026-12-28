@@ -46,6 +46,8 @@ export type CredentialState = {
    * replaces it, and it can be deleted.
    */
   isDamaged?: boolean;
+  /** Parts of another import could not be deleted. Nothing uses them, and every call of `credentialState` tries again. */
+  hasLeftovers?: boolean;
 };
 
 /**

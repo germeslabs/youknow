@@ -21,12 +21,13 @@ export function createNativeHost(channel: HostChannel): NativeHost {
     credentialState: async (profileId) =>
       map(
         await call("credential_state", { profileId }),
-        ({ active, staged, isDamaged = false }) => ({
+        ({ active, staged, isDamaged = false, hasLeftovers = false }) => ({
           active: active
             ? { profile: active.profile, address: active.address.toLowerCase() as Hex }
             : undefined,
           staged: staged ?? undefined,
           isDamaged,
+          hasLeftovers,
         }),
       ),
     importCredentials: async (profileId) =>

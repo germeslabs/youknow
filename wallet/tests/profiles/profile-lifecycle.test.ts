@@ -280,6 +280,7 @@ describe("a deletion", () => {
       state: "unconfigured",
       generation,
       areKeysDamaged: false,
+      hasOldKeys: false,
     });
   });
 
@@ -397,6 +398,35 @@ describe("damaged credentials", () => {
     app.waitOut();
     expect(await app.maySpend()).toEqual(refuse("purchase_conflict"));
     expect(await app.status(app.operationId)).toMatchObject({ state: "conflict" });
+  });
+
+  it("are reported while the store refuses to delete them after a new import", async () => {
+    const app = await damaged();
+    app.world.vault.keepsOldKeys = true;
+    // The new ones work all the same.
+    expect(await app.connect()).toEqual(ok("ready"));
+    expect(app.wallet().view()).toMatchObject({ areKeysDamaged: false, hasOldKeys: true });
+    expect(await app.restart()).toEqual(ok("ready"));
+    expect(app.wallet().view().hasOldKeys).toBe(true);
+    app.world.vault.isLocked = true;
+    expect(await app.wallet().start()).toEqual(refuse("wallet_locked"));
+    expect(app.wallet().view().hasOldKeys).toBe(false);
+    app.world.vault.isLocked = false;
+    expect(await app.wallet().start()).toEqual(ok("ready"));
+    expect(app.wallet().view().hasOldKeys).toBe(true);
+    app.world.vault.keepsOldKeys = false;
+    expect(await app.wallet().start()).toEqual(ok("ready"));
+    expect(app.wallet().view().hasOldKeys).toBe(false);
+  });
+
+  it("are not reported any more when the whole wallet is deleted", async () => {
+    const app = await damaged();
+    app.world.vault.keepsOldKeys = true;
+    unwrap(await app.connect());
+    expect(app.wallet().view().hasOldKeys).toBe(true);
+    app.world.vault.keepsOldKeys = false;
+    unwrap(await app.wallet().remove(app.generation()));
+    expect(app.wallet().view()).toMatchObject({ state: "unconfigured", hasOldKeys: false });
   });
 
   it("stay as they are when the owner closes the file picker", async () => {

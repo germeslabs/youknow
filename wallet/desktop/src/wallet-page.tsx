@@ -7,6 +7,32 @@ import { formatUsdc, nameOf, shortAddress } from "./view";
 
 export function WalletPage({ view, service }: { view: View; service: Service }) {
   if (view.request) return <ConsentPreview view={view} request={view.request} service={service} />;
+  // The retry checks the wallet again, so it is not offered in the middle of another step or while the wallet is off.
+  const canRetry = view.state === "ready" || view.state === "blocked";
+  return (
+    <>
+      <StatePage view={view} service={service} />
+      {view.hasOldKeys && canRetry && <OldKeys view={view} service={service} />}
+    </>
+  );
+}
+
+function OldKeys({ view, service }: { view: View; service: Service }) {
+  return (
+    <section aria-label="Old keys">
+      <h2>Old keys are still on this computer</h2>
+      <p>
+        YouKnow could not delete the keys of another import from the credential store. The wallet
+        does not use them. It tries again at every start, or you can do it now.
+      </p>
+      <Act view={view} service={service} action="reconnect">
+        Delete the old keys
+      </Act>
+    </section>
+  );
+}
+
+function StatePage({ view, service }: { view: View; service: Service }) {
   switch (view.state) {
     case "unconfigured":
       return <Connect view={view} service={service} />;

@@ -57,10 +57,15 @@ function fakeVault() {
     isStuck: false,
     /** The active set cannot be read any more. */
     isDamaged: false,
+    /** Whether the store refuses to delete the set that an import has replaced. */
+    keepsOldKeys: false,
+    hasLeftovers: false,
     read: (id: string) => profiles.get(id) ?? empty,
     credentialState: async (id: string) => {
       if (vault.isLocked) return refuse("wallet_locked");
-      return ok({ ...vault.read(id), isDamaged: vault.isDamaged });
+      vault.hasLeftovers &&= vault.keepsOldKeys;
+      const { isDamaged, hasLeftovers } = vault;
+      return ok({ ...vault.read(id), isDamaged, hasLeftovers });
     },
     importCredentials: async (id: string): Promise<Result<ProfileKey>> => {
       if (vault.isLocked) return refuse("wallet_locked");
@@ -73,6 +78,7 @@ function fakeVault() {
     commitCredentials: async (key: ProfileKey, chosen: Hex): Promise<Result<void>> => {
       if (vault.isLocked) return refuse("wallet_locked");
       if (vault.read(key.profileId).staged?.generation !== key.generation) return refuse("unbound");
+      vault.hasLeftovers = vault.keepsOldKeys && vault.read(key.profileId).active !== undefined;
       const active = { profile: key, address: chosen };
       profiles.set(key.profileId, { active, staged: undefined });
       vault.isDamaged = false;

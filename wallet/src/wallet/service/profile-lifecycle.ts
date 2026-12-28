@@ -44,6 +44,8 @@ export type ProfileLifecycle = {
     address: Hex | undefined;
     remaining: Remaining | undefined;
     areKeysDamaged: boolean;
+    /** Keys of another import could not be deleted. Every look at the store tries again. */
+    hasOldKeys: boolean;
   };
   /** For the signing coordinator: the profile while it is ready, or the reason why it cannot be used. */
   currentProfile: (key: ProfileKey) => Result<ReadyProfile>;
@@ -133,6 +135,7 @@ export function createProfileLifecycle({
   let candidate: ProfileKey | undefined;
   let remaining: Remaining | undefined;
   let areKeysDamaged = false;
+  let hasOldKeys = false;
   let running = new AbortController();
 
   const begin = (next: ProfileState): AbortSignal => {
@@ -155,6 +158,12 @@ export function createProfileLifecycle({
   const blockDamaged = (): Result<never> => {
     areKeysDamaged = true;
     return block("storage_unavailable");
+  };
+  const readCredentials = async () => {
+    const credentials = await host.credentialState(profileId);
+    // Nothing old is shown while the store does not answer.
+    hasOldKeys = credentials.ok && credentials.value.hasLeftovers === true;
+    return credentials;
   };
   const keyOf = (generation: number): ProfileKey => ({ installationId, profileId, generation });
   const save = (change: Partial<SavedProfile>): Result<void> => {
@@ -184,7 +193,7 @@ export function createProfileLifecycle({
     const signal = begin(saved.state);
     if (saved.state !== "unconfigured") return ok(state);
     // An import that was interrupted. Its credentials exist, so the owner has to finish or delete them.
-    const credentials = await host.credentialState(profileId);
+    const credentials = await readCredentials();
     if (signal.aborted) return refuse("cancelled");
     if (!credentials.ok) return blockStore(credentials.error.code);
     const { active, staged, isDamaged } = credentials.value;
@@ -200,7 +209,7 @@ export function createProfileLifecycle({
     const signal = begin("verifying_policy");
     const key = keyOf(generation);
 
-    const credentials = await host.credentialState(profileId);
+    const credentials = await readCredentials();
     if (signal.aborted) return refuse("cancelled");
     if (!credentials.ok) return blockStore(credentials.error.code);
     const { active, isDamaged } = credentials.value;
@@ -266,6 +275,7 @@ export function createProfileLifecycle({
       address: saved.address,
       remaining,
       areKeysDamaged,
+      hasOldKeys,
     }),
     unresolved: listOurs,
 
@@ -332,7 +342,7 @@ export function createProfileLifecycle({
       if (state !== "disabled") return refuse(reasonOf(state, problem));
       // The disk still says disabled until the owner has confirmed the address.
       const signal = begin("choosing_address");
-      const credentials = await host.credentialState(profileId);
+      const credentials = await readCredentials();
       if (signal.aborted) return refuse("cancelled");
       // The record stays disabled. From here the owner can import again.
       if (credentials.ok && credentials.value.isDamaged) return blockDamaged();
@@ -359,7 +369,7 @@ export function createProfileLifecycle({
       const head = await chain.head();
       if (signal.aborted) return refuse("cancelled");
       if (!head.ok) return head;
-      const credentials = await host.credentialState(profileId);
+      const credentials = await readCredentials();
       if (signal.aborted) return refuse("cancelled");
       if (!credentials.ok) return credentials;
       const { active } = credentials.value;
@@ -409,7 +419,7 @@ export function createProfileLifecycle({
 
       // An import that was interrupted has a newer generation than our record. It is saved before anything is erased,
       // because a half-erased store may no longer show it.
-      const before = await host.credentialState(profileId);
+      const before = await readCredentials();
       if (signal.aborted) return refuse("delete_pending");
       // A store that is in the middle of a deletion names nothing any more, and deletes the whole profile.
       if (!before.ok && before.error.code !== "delete_pending") return refuse("delete_pending");
@@ -430,7 +440,7 @@ export function createProfileLifecycle({
       const unbound = await host.removeBindings(profileId);
       if (signal.aborted || !unbound.ok) return refuse("delete_pending");
       remaining = "credentials";
-      const after = await host.credentialState(profileId);
+      const after = await readCredentials();
       if (signal.aborted || !after.ok) return refuse("delete_pending");
       const rest = after.value;
       if (rest.active || rest.staged || rest.isDamaged) return refuse("delete_pending");
