@@ -1,5 +1,6 @@
 import { defineConfig } from "tsdown";
 import { boundaryPlugin, type Target, targets } from "./tooling/boundaries.ts";
+import { moduleListPlugin } from "./tooling/bundled-modules.ts";
 
 /**
  * One separate build for each program, so that nothing is shared between them by accident. The page of the window is built
@@ -14,7 +15,10 @@ const program = (entry: Record<string, string>, target: Target) => ({
   // The builds run side by side, and one must not delete the file of the other.
   clean: false,
   deps: { alwaysBundle: [/.*/], onlyBundle: false as const },
-  plugins: [boundaryPlugin(import.meta.dirname, target)],
+  plugins: [
+    boundaryPlugin(import.meta.dirname, target),
+    moduleListPlugin(import.meta.dirname, target.name),
+  ],
 });
 
 export default defineConfig([

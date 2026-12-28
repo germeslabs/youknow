@@ -45,6 +45,7 @@ the clean machine, put the second over it, tried it and removed it. The tests ar
 | `runtime/node` | nodejs.org, the hash is in `packaging/node.json` | The two programs above |
 | `runtime/agent.js`, `runtime/service.js` | `tsdown`, without source maps | Node |
 | `runtime/cdp-cli/` | The locked npm package, only the files that `cdp mcp` loads | The app, W09 |
+| `licenses/` | Made in the build, see [Licenses](#licenses) | Nobody |
 
 - **An agent client starts one program without options.** `youknow-wallet-agent` finds Node and the script next to itself and
   gives them only `HOME`, `USERPROFILE` and `SystemRoot`. So `NODE_OPTIONS`, a proxy, extra certificates or another Node on the
@@ -58,6 +59,38 @@ the clean machine, put the second over it, tried it and removed it. The tests ar
   cannot exchange files. On macOS the owner of the app can change it, until it is signed.
 - **No download while installing or running.** Windows 11 has WebView2. On Linux apt brings the libraries that Ubuntu may not
   have, such as `libatomic1` for Node.
+
+### Licenses
+
+The folder `licenses/` beside `runtime/` holds `LICENSE.txt` of the wallet, `THIRD-PARTY-LICENSES.txt` and `RUST-LIBRARY.html`,
+the file of the Rust standard library that Rust brings with it. Node keeps its own text in `runtime/NODE-LICENSE.txt`.
+
+`THIRD-PARTY-LICENSES.txt` is made in every build by `packaging/licenses.ts`, for the system of the installer:
+
+- **npm**: the packages whose files the bundler has put into `agent.js`, `service.js` and the page, and the Coinbase CLI. A
+  package can carry copies of others, as the MCP SDK does with `ajv`. They are found by the comments of its bundler, and their
+  licenses are in `packaging/licenses/`, because the package leaves them out.
+- **Rust**: the crates that `cargo tree` names for the two programs, without those that only run during the build.
+- **By hand**, in `packaging/licenses.json`: the fonts, the WebView2 loader inside a crate, NSIS, the program that the
+  installer of Windows is, and `nsis_tauri_utils`, its library from Tauri. The license of that one was read in the branch `dev`
+  of its repository, not in the version that Tauri downloads.
+
+The build stops when a library names no license, has a license outside `allowed` in `licenses.json`, or has no text of it. Of
+a choice such as `MIT OR Apache-2.0` the first allowed one is taken. Some crates name a license in their manifest and leave
+out the text. Then the file has the standard text with the authors of the manifest. The same check runs without an installer:
+npm in `pnpm validate`, Rust for all systems in `pnpm --filter @youknow/wallet test:native tests/native/licenses.test.ts`.
+
+**Undecided.** These do not stop a test build. They are in `undecidedLicenses` of the JSON file of a candidate, and the owners
+of the repository have to decide about them before a public release:
+
+| Library | Where | License | Question |
+| --- | --- | --- | --- |
+| `option-ext`, through Tauri | All systems | MPL-2.0 | Only its own files stay under this license, and we do not change them. The list links to its source, as the license asks |
+| NSIS | The installer of Windows | zlib, bzip2 and CPL-1.0 | CPL-1.0 is for its LZMA code. Its authors allow to link that to other code |
+
+Not found by the check: native code inside a crate that the crate does not mention, copies in an npm package without comments
+of a bundler, small helpers that the bundler itself adds, and the Microsoft C++ runtime, which the Windows programs contain
+under the terms of Visual Studio. This is a technical check and no legal advice.
 
 ### Update and removal
 
@@ -90,7 +123,7 @@ The signed builds need their own workflow that never runs for a pull request. Th
   journal of W13 and the profile states of W16.
 - Both clients have to be registered from the window. That waits for W17 in the app.
 - `windows-2025` and the macOS runners are not the systems of an owner. Nobody has opened the window on a real Windows 11 or Mac.
-- The licenses of the npm and Rust libraries inside the programs are not collected yet. Do it before a public release.
+- Two licenses are undecided, see [Licenses](#licenses).
 
 ## Acceptance tests
 
