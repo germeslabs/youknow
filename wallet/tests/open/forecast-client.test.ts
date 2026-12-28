@@ -127,6 +127,7 @@ it.each([
 
 it.each([
   ["envelopes.not_bought", "not_bought"],
+  ["envelopes.not_stored", "not_delivered"],
   ["envelopes.unknown_entry", "not_found"],
   ["envelopes.unknown_market", "not_found"],
 ])("translates %s and does not ask twice", async (code, expected) => {
@@ -166,6 +167,55 @@ it("stops when the caller has cancelled", async () => {
     error: { code: "cancelled" },
   });
   expect(market.fetch).not.toHaveBeenCalled();
+});
+
+it("takes an address of the market in capital letters as the same entry", async () => {
+  const upper = entry.replace(/0x[0-9a-f]+/, (address) => `0x${address.slice(2).toUpperCase()}`);
+  expect(upper).not.toBe(entry);
+  const market = fakeMarket({ ...openAnswer, entry: upper });
+  expect(await market.openForecast(send, signal)).toEqual({ ok: true, value: proof });
+});
+
+it("says that the node is behind when it still is after the repeat", async () => {
+  const market = fakeMarket({ refusal: { code: "chain.behind", retryAfterSeconds: 2 } });
+  expect(await market.openForecast(send, signal)).toEqual({
+    ok: false,
+    error: { code: "chain_unavailable", retryAfterSeconds: 2 },
+  });
+  expect(market.calls).toHaveLength(2);
+});
+
+it("reports the limit of the server in front of the market", async () => {
+  const fetch = async () => new Response(null, { status: 429, headers: { "retry-after": "30" } });
+  const market = createForecastCalls({ fetch, sleep: async () => {} });
+  expect(await market.openForecast(send, signal)).toEqual({
+    ok: false,
+    error: { code: "rate_limited", retryAfterSeconds: 30 },
+  });
+});
+
+it("sends nothing more when the caller cancels before the repeat", async () => {
+  const controller = new AbortController();
+  const market = fakeMarket({ refusal: { code: "chain.behind", retryAfterSeconds: 1 } });
+  market.sleep.mockImplementation(async () => controller.abort());
+  expect(await market.openForecast(send, controller.signal)).toEqual({
+    ok: false,
+    error: { code: "cancelled" },
+  });
+  expect(market.calls).toHaveLength(1);
+});
+
+it("is cancelled, not broken, when the caller cancels during the call", async () => {
+  const controller = new AbortController();
+  const fetch = async () => {
+    controller.abort();
+    throw new Error("aborted");
+  };
+  const market = createForecastCalls({ fetch, sleep: async () => {} });
+  expect(await market.openForecast(send, controller.signal)).toEqual({
+    ok: false,
+    error: { code: "cancelled" },
+  });
 });
 
 it("gives up on a market that never answers", async () => {

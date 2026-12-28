@@ -83,7 +83,7 @@ exists yet, so no permit does either, and all tests use a stand-in for the CLI.
 **The buyer.** `checkBuyer` takes a full address, also when the project has one account. It asks Coinbase for this address
 and our own node for the network and the code. A missing account and one with code are separate answers, and another
 account is never offered instead. An API key sees only its own project, so finding the address also shows that the
-project is the same. `describeWallet` makes the answer of `get_wallet`.
+project is the same. The answer of `get_wallet` comes from [`profile.ts`](../../../wallet/src/wallet/service/profile.ts).
 
 ### Open
 

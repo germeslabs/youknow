@@ -33,6 +33,8 @@ export const errorTexts = {
   not_for_sale: "This forecast is not for sale.",
   already_bought: "This wallet already has this forecast. Use open_forecast, do not pay again.",
   not_bought: "This wallet has not bought this forecast.",
+  not_delivered:
+    "The seller has not given this forecast to the market, so nobody can open it now. Do not ask again, tell the user.",
   operation_in_progress:
     "A purchase of this forecast is not settled yet. Ask get_purchase_status, do not pay again.",
   consent_declined: "The owner declined. Do not ask again unless the user wants it.",

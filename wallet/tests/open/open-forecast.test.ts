@@ -3,7 +3,7 @@ import { openForecastMessage } from "@youknow/shared";
 import { verifyMessage } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import { ok, refuse, type Result, toolContracts } from "#/contracts/public";
-import type { MarketService, PurchaseSnapshot } from "#/contracts/service";
+import type { MarketService, PolicyScope, PurchaseSnapshot } from "#/contracts/service";
 import { createServiceLink } from "#/ipc/transport";
 import { createServer } from "#/server/create-server";
 import { createOpenForecast } from "#/wallet/service/open-forecast";
@@ -37,12 +37,13 @@ function scene() {
     }),
   };
   const purchaseSnapshot = vi.fn(async (): Promise<Result<PurchaseSnapshot>> => ok(world.chain));
+  const resolvePolicy = vi.fn(async (): Promise<Result<PolicyScope>> => ok(world.scope));
   /** The test ends the pauses itself. */
   const pauses: { milliseconds: number; end: () => void }[] = [];
   const open = createOpenForecast({
     market,
     chain: { purchaseSnapshot },
-    policies: { resolve: async () => ok(world.scope) },
+    policies: { resolve: resolvePolicy },
     coordinator: parts.coordinator,
     currentProfile: () => (world.isLocked ? refuse("wallet_locked") : ok(world.profile)),
     sleep: (milliseconds, signal) =>
@@ -59,7 +60,7 @@ function scene() {
     pauses.splice(index, 1)[0]?.end();
     await settle();
   };
-  return { ...parts, market, sent, purchaseSnapshot, open, endPause };
+  return { ...parts, market, sent, purchaseSnapshot, resolvePolicy, open, endPause };
 }
 
 const opened = {
@@ -153,6 +154,20 @@ describe("without a signature", () => {
       },
     ],
     [
+      "isolation_unverified",
+      "a blocked wallet",
+      ({ world }) => {
+        world.profile = { ...world.profile, state: "blocked" };
+      },
+    ],
+    [
+      "policy_unverified",
+      "a policy that cannot be read",
+      ({ resolvePolicy }) => {
+        resolvePolicy.mockResolvedValue(refuse("policy_unverified"));
+      },
+    ],
+    [
       "chain_unavailable",
       "a silent node",
       ({ purchaseSnapshot }) => {
@@ -180,6 +195,28 @@ describe("without a signature", () => {
     expect(await parts.open(caller, input, never)).toMatchObject({ ok: false, error: { code } });
     expect(parts.host.events).toEqual([]);
     expect(parts.sent).toEqual([]);
+  });
+
+  it("does nothing for a call that was cancelled before it came", async () => {
+    const { open, purchaseSnapshot } = scene();
+    expect(await open(caller, input, AbortSignal.abort())).toEqual(refuse("cancelled"));
+    expect(purchaseSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("does not name a start of the round that it has not read yet", async () => {
+    const { open, purchaseSnapshot, endPause } = scene();
+    purchaseSnapshot.mockReturnValue(new Promise(() => {}));
+    const answer = open(caller, input, never);
+    await endPause(15_000);
+    expect(await answer).toEqual(refuse("chain_unavailable", 5));
+  });
+
+  it("does not wait for a block when the message has ended already", async () => {
+    const { world, open, market, purchaseSnapshot } = scene();
+    const challenge = { message: "too old", expiresAt: world.chain.head.time };
+    market.challengeForecast.mockResolvedValue(ok({ state: "sign", challenge }));
+    expect(await open(caller, input, never)).toEqual(refuse("market_unavailable"));
+    expect(purchaseSnapshot).toHaveBeenCalledTimes(2);
   });
 
   it("reads a newer block when the message seems too long", async () => {
@@ -265,6 +302,18 @@ describe("the owner", () => {
     await vi.waitFor(() => expect(host.asked).toHaveLength(2));
   });
 
+  it("agrees for one generation of the profile, not for the next one", async () => {
+    const { world, open, host } = scene();
+    host.decide = () => new Promise(() => {});
+    void open(caller, input, never);
+    await vi.waitFor(() => expect(host.asked).toHaveLength(1));
+    const key = { ...caller.profile, generation: caller.profile.generation + 1 };
+    world.profile = { ...world.profile, key };
+    world.scope = { ...world.scope, profile: key };
+    void open({ ...caller, profile: key }, input, never);
+    await vi.waitFor(() => expect(host.asked).toHaveLength(2));
+  });
+
   it("can disconnect the wallet while the answer waits for the agent", async () => {
     const { world, open, host, market, endPause, sent } = scene();
     let agree = () => {};
@@ -297,6 +346,94 @@ it("stops the window when the agent cancels", async () => {
   expect(sent).toEqual([]);
 });
 
+it("keeps the window while another call still waits for it", async () => {
+  const { open, host } = scene();
+  let agree = () => {};
+  host.decide = () =>
+    new Promise((resolve) => {
+      agree = () => resolve(ok(undefined));
+    });
+  const controller = new AbortController();
+  const first = open(caller, input, controller.signal);
+  const second = open(caller, input, never);
+  await vi.waitFor(() => expect(host.asked).toHaveLength(1));
+  controller.abort();
+  expect(await first).toEqual(refuse("cancelled"));
+  await settle();
+  expect(host.cancelled).toEqual([]);
+  agree();
+  expect(await second).toEqual(opened);
+  expect(host.asked).toHaveLength(1);
+});
+
+it("forgets an answer that nobody has fetched for five minutes", async () => {
+  const { open, host, endPause, sent } = scene();
+  const timers: { run: () => void; milliseconds: number | undefined }[] = [];
+  const timer = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+    run: () => void,
+    milliseconds?: number,
+  ) => {
+    timers.push({ run, milliseconds });
+    return { unref: () => {} };
+  }) as unknown as typeof setTimeout);
+  try {
+    let agree = () => {};
+    let asked = () => {};
+    const hasAsked = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    host.decide = () => {
+      asked();
+      return new Promise((resolve) => {
+        agree = () => resolve(ok(undefined));
+      });
+    };
+    const first = open(caller, input, never);
+    await hasAsked;
+    await endPause(15_000);
+    await first;
+    agree();
+    for (let turn = 0; turn < 50 && !timers.some((t) => t.milliseconds === 300_000); turn += 1)
+      await settle();
+    expect(sent).toHaveLength(1);
+    const forget = timers.find(({ milliseconds }) => milliseconds === 300_000);
+    expect(forget).toBeDefined();
+    forget?.run();
+  } finally {
+    timer.mockRestore();
+  }
+  void open(caller, input, never);
+  await vi.waitFor(() => expect(host.asked).toHaveLength(2));
+});
+
+describe("a node that fails after the owner has agreed", () => {
+  const failAfter = (parts: ReturnType<typeof scene>, failures: number) =>
+    parts.market.openForecast.mockImplementationOnce(async () => {
+      for (let count = 0; count < failures; count += 1)
+        parts.purchaseSnapshot.mockResolvedValueOnce(refuse("chain_unavailable"));
+      return ok(base.answer);
+    });
+
+  it("is asked again without a new consent", async () => {
+    const parts = scene();
+    failAfter(parts, 2);
+    const answer = parts.open(caller, input, never);
+    await parts.endPause(2_000);
+    await parts.endPause(2_000);
+    expect(await answer).toEqual(opened);
+    expect(parts.host.asked).toHaveLength(1);
+  });
+
+  it("is given up after three reads", async () => {
+    const parts = scene();
+    failAfter(parts, 3);
+    const answer = parts.open(caller, input, never);
+    await parts.endPause(2_000);
+    await parts.endPause(2_000);
+    expect(await answer).toEqual(refuse("chain_unavailable"));
+  });
+});
+
 it("sends nothing when another key has signed", async () => {
   const { open, host, sent } = scene();
   host.signer = signWith(stranger);
@@ -308,6 +445,15 @@ it("shows nothing of a forecast that does not match its proof", async () => {
   const { open, market } = scene();
   market.openForecast.mockResolvedValue(ok({ ...base.answer, probs: [6300, 4500] }));
   expect(await open(caller, input, never)).toEqual(refuse("forecast_mismatch"));
+});
+
+it("proves the forecast with the chain as it is after the answer", async () => {
+  const { world, open, market } = scene();
+  market.openForecast.mockImplementationOnce(async () => {
+    world.chain = { ...world.chain, hasBought: false };
+    return ok(base.answer);
+  });
+  expect(await open(caller, input, never)).toEqual(refuse("not_bought"));
 });
 
 it("keeps the text of an unexpected error inside", async () => {

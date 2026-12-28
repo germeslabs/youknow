@@ -52,8 +52,8 @@ in [`openings.json`](../../../wallet/tests/vectors/openings.json).
 
 [`open-forecast.ts`](../../../wallet/src/wallet/service/open-forecast.ts) joins the steps, and the two calls of the market are
 in [`forecast-client.ts`](../../../wallet/src/market/service/forecast-client.ts). The service program
-creates them in [`main.ts`](../../../wallet/src/wallet/service/main.ts). **Nothing can be opened yet:** without the test
-signature of W02 no profile is given out, and the Coinbase part is still a stand-in that refuses.
+creates them in [`main.ts`](../../../wallet/src/wallet/service/main.ts). **Nothing can be opened yet:** the wallet
+stays at public reads, see the decision in [W02](isolation-results.md), so no profile is given out.
 
 1. Read the profile, the policy and the chain. Before the round starts the answer is `wait`, and neither the market nor the
    owner is asked.
@@ -61,14 +61,17 @@ signature of W02 no profile is given out, and the Coinbase part is still a stand
 3. `signOpening` of the coordinator (W12): the consent of the owner and a verified signature.
 4. Send entry, buyer, time and signature. A lost answer is asked for once more with the same signature, because this call
    only reads.
-5. Read the chain again and `verifyForecast`.
+5. Read the chain again and `verifyForecast`. A node that fails here is asked up to three times, because the owner has already
+   agreed.
 
 - **The owner needs longer than a call may take.** The local channel gives up after 25 seconds, and agent clients after about
   a minute. After 15 seconds the tool answers `wait` with `opensAt` in the past and `retryAfterSeconds` 5, and the work goes
   on. The next call for the same entry on the same connection joins it, so there is one window and one consent.
 - **Result.** It stays in memory for at most 5 minutes, is given once, and only to the connection that the owner has seen.
   The profile is read again first: after a disconnect nothing is shown.
-- **Stopping.** A cancelled call ends the window. When a connection closes between two calls, the service calls
+- **Forecast that was not delivered.** When the seller has not given the forecast to the market, the answer is `not_delivered`.
+  Asking again would only cost the owner another consent.
+- **Stopping.** A cancelled call ends the window, unless another call still waits for the same one. When a connection closes between two calls, the service calls
   `invalidate({ connectionId })` of the coordinator.
 
 ## Acceptance tests

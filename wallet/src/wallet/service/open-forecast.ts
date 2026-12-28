@@ -32,10 +32,12 @@ const ASK_AGAIN_SECONDS = 5;
 const KEEP_ANSWER_MS = 300_000;
 /** Base makes a block every two seconds, and our node can be some blocks behind the one of the market. */
 const NEWER_BLOCK_MS = 2_000;
-const BLOCK_READS = 3;
+const CHAIN_READS = 3;
 
 type Job = {
   stop: () => void;
+  /** Calls that wait for this work right now. */
+  callers: number;
   /** Known once the chain has been read. */
   opensAt: number | undefined;
   done: Promise<Result<Opened>>;
@@ -72,6 +74,7 @@ export function createOpenForecast({
         controller.abort();
         forget();
       },
+      callers: 0,
       opensAt: undefined,
       done: Promise.resolve(refuse("internal")),
     };
@@ -97,6 +100,7 @@ export function createOpenForecast({
     ].join(" ");
     const job = jobs.get(key) ?? start(key, caller, entry);
 
+    job.callers += 1;
     const waiting = new AbortController();
     const stopWaiting = AbortSignal.any([signal, waiting.signal]);
     const answer = await Promise.race([
@@ -107,8 +111,10 @@ export function createOpenForecast({
       ),
     ]);
     waiting.abort();
+    job.callers -= 1;
     if (signal.aborted) {
-      job.stop();
+      // Another call of the same connection may still wait for this window.
+      if (job.callers === 0) job.stop();
       return refuse("cancelled");
     }
     if (!answer) {
@@ -166,9 +172,14 @@ async function openOnce(
   );
   if (!answer.ok) return answer;
 
-  const after = await readChain();
-  if (signal.aborted) return refuse("cancelled");
-  return after.ok ? verifyForecast({ ...question, chain: after.value }, answer.value) : after;
+  // The owner has agreed already, so a node that fails for a moment must not cost another consent.
+  for (let reads = 1; ; reads += 1) {
+    const after = await readChain();
+    if (signal.aborted) return refuse("cancelled");
+    if (after.ok) return verifyForecast({ ...question, chain: after.value }, answer.value);
+    if (after.error.code !== "chain_unavailable" || reads === CHAIN_READS) return after;
+    await deps.sleep(NEWER_BLOCK_MS, signal).catch(() => {});
+  }
 
   /** Reads the chain again while our block is older than the message. */
   async function checkChallenge(given: Challenge): Promise<Result<CheckedOpening>> {
@@ -184,7 +195,7 @@ async function openOnce(
       }
       const isOlder =
         checked.error.code === "market_unavailable" && given.expiresAt > snapshot.value.head.time;
-      if (!isOlder || reads === BLOCK_READS) return checked;
+      if (!isOlder || reads === CHAIN_READS) return checked;
       await deps.sleep(NEWER_BLOCK_MS, signal).catch(() => {});
     }
   }

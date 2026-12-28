@@ -7,8 +7,9 @@ The planned setup lets a user select their Coinbase CDP credentials in a native 
 The native part of the desktop app handles import and removal through the OS credential store. No TypeScript program gets the
 credentials, and they stay out of the chat, MCP arguments, logs, project files and the [market server](../docs/specs/mcp.md).
 
-An agent client such as Codex or Claude Code will launch the local server over stdio without a plugin.
-The local server will call the market over HTTPS and use Coinbase CDP MCP locally through the wallet service.
+An agent client such as Codex or Claude Code launches the local server over stdio without a plugin. The local server reads
+the market over HTTPS. Purchases and the opening of forecasts go through the wallet service of the desktop app, and they are
+off: the wallet stays at public reads, see [the decision](../docs/specs/wallet/isolation-results.md).
 
 Read [the local contract](../docs/specs/wallet/local-contract.md) first: programs, tools, protocol, states, interfaces and
 planned systems. [The desktop app](desktop/README.md) has its own guide. The rules for changes are in [AGENTS.md](AGENTS.md).
