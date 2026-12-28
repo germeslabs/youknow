@@ -1,0 +1,1932 @@
+diff --git a/app/src/screens/market/format.ts b/app/src/screens/market/format.ts
+index 50fef9e8..12b05a45 100644
+--- a/app/src/screens/market/format.ts
++++ b/app/src/screens/market/format.ts
+@@ -10,6 +10,12 @@ export const signed = (value: number) =>
+ 		? "0.00"
+ 		: `${value > 0 ? "+" : "−"}${amount(Math.abs(value))}`;
+ 
++/** What somebody earned or lost in all, to the cent. */
++export const balance = (value: number) =>
++	Math.abs(value) < 0.005
++		? "0.00"
++		: `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(2)}`;
++
+ /** The move of a price. After the end even a tiny one decides, so it is not rounded to zero. */
+ export function move(value: number): string {
+ 	const size = Math.abs(value);
+@@ -20,8 +26,11 @@ export function move(value: number): string {
+ export const dollars = (value: number) =>
+ 	`$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+ 
+-export const plural = (count: number, one: string, many = `${one}s`) =>
+-	`${count} ${count === 1 ? one : many}`;
++/** 3214 is 3,214. */
++export const count = (value: number) => value.toLocaleString("en-US");
++
++export const plural = (value: number, one: string, many = `${one}s`) =>
++	`${count(value)} ${value === 1 ? one : many}`;
+ 
+ export function ago(seconds: number): string {
+ 	if (seconds < 5) return "just now";
+diff --git a/app/src/screens/market/market.module.css b/app/src/screens/market/market.module.css
+index a0a9aba7..80045d5a 100644
+--- a/app/src/screens/market/market.module.css
++++ b/app/src/screens/market/market.module.css
+@@ -239,154 +239,6 @@
+ 	font-size: 14px;
+ }
+ 
+-/* How each seller did */
+-.gridSheet {
+-	overflow: hidden;
+-	padding: 14px 28px 26px;
+-}
+-.grid {
+-	width: 100%;
+-	border-collapse: collapse;
+-}
+-.grid thead th {
+-	height: 46px;
+-	padding-left: 14px;
+-	color: #4f5370;
+-	font-size: 14px;
+-	font-weight: 400;
+-	text-align: left;
+-}
+-.grid thead th:has(.coin) {
+-	width: 14%;
+-}
+-.grid thead .coin {
+-	color: #17174a;
+-	font-size: 16px;
+-	font-weight: 600;
+-}
+-.grid thead .right {
+-	text-align: right;
+-}
+-.grid thead tr {
+-	border-bottom: 1.5px solid #17174a;
+-}
+-.grid tbody tr {
+-	border-bottom: 1px solid rgb(23 23 74 / 0.13);
+-}
+-.grid tbody tr:hover {
+-	background: rgb(23 23 74 / 0.05);
+-}
+-.grid tbody th {
+-	position: relative;
+-	font-weight: 400;
+-	text-align: left;
+-}
+-.grid td {
+-	padding: 5px 0 5px 14px;
+-}
+-.grid th:first-child {
+-	padding-left: 0;
+-}
+-.grid a {
+-	display: flex;
+-	align-items: center;
+-	gap: 14px;
+-	min-height: 60px;
+-}
+-/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
+-.grid a::after {
+-	content: "";
+-	position: absolute;
+-	inset: 0 -100vw 0 0;
+-}
+-.grid a > span:last-child {
+-	min-width: 0;
+-}
+-.grid .mark {
+-	width: 38px;
+-	height: 38px;
+-}
+-.grid small {
+-	display: block;
+-	color: #4f5370;
+-	line-height: 1.3;
+-}
+-/* The bar and the cells of a row are one line of blocks: the same height and corners. */
+-.cell,
+-.form {
+-	height: 40px;
+-	border-radius: 6px;
+-	line-height: 40px;
+-}
+-.cell {
+-	display: flex;
+-	gap: 8px;
+-	align-items: baseline;
+-	padding-inline: 12px;
+-	white-space: nowrap;
+-}
+-.grid .cell small {
+-	line-height: inherit;
+-}
+-.cell b,
+-.grid strong {
+-	font-family: var(--besley), Rockwell, Georgia, serif;
+-	font-size: 18px;
+-}
+-.root .cell b,
+-.root .grid strong {
+-	font-weight: 500;
+-}
+-.grid strong {
+-	color: #4f5370;
+-	font-size: 25px;
+-}
+-.grid .winner {
+-	color: #17174a;
+-}
+-.form {
+-	display: flex;
+-	gap: 2px;
+-	width: clamp(118px, 15vw, 190px);
+-	overflow: hidden;
+-}
+-.form i {
+-	flex-basis: 0;
+-	font-size: 15px;
+-	font-style: normal;
+-	font-weight: 600;
+-	text-align: center;
+-}
+-.key i {
+-	width: 14px;
+-	height: 14px;
+-	border-radius: 4px;
+-}
+-/* The three differ in lightness, so also without the colour. */
+-.allRight {
+-	background: #0b6a55;
+-	color: white;
+-}
+-.someRight {
+-	background: #a3d6c4;
+-}
+-.noneRight {
+-	background: #ea8d75;
+-}
+-.key {
+-	display: flex;
+-	flex-wrap: wrap;
+-	gap: 6px 22px;
+-	margin-top: 16px;
+-	color: #26304f;
+-	font-size: 14px;
+-}
+-.key span {
+-	display: flex;
+-	align-items: center;
+-	gap: 8px;
+-}
+-
+ /* Cards. The window is outside of the page, so nothing here depends on `root`. */
+ .stack {
+ 	display: grid;
+@@ -541,21 +393,6 @@
+ 	border-top: 1px solid #d3dbd9;
+ }
+ 
+-@media (max-width: 1100px) {
+-	.cell small {
+-		display: none;
+-	}
+-	.cell {
+-		padding-inline: 8px;
+-	}
+-	.grid a {
+-		gap: 10px;
+-	}
+-	.grid td,
+-	.grid thead th:not(:first-child) {
+-		padding-left: 9px;
+-	}
+-}
+ @media (max-width: 767px) {
+ 	.headerRow {
+ 		gap: 12px;
+@@ -605,48 +442,6 @@
+ 		width: 32px;
+ 		height: 32px;
+ 	}
+-	.gridSheet {
+-		padding: 8px 14px 18px;
+-	}
+-	.grid thead th:not(:first-child) {
+-		padding-left: 4px;
+-		font-size: 13px;
+-	}
+-	.grid thead th:has(.coin) {
+-		width: auto;
+-	}
+-	.grid thead .coin {
+-		flex-direction: column;
+-		gap: 2px;
+-		padding-block: 6px;
+-		font-size: 13px;
+-	}
+-	.grid td {
+-		padding: 4px 0 4px 4px;
+-	}
+-	.grid a b {
+-		font-size: 14px;
+-	}
+-	.cell {
+-		justify-content: center;
+-		padding: 0;
+-	}
+-	.cell b {
+-		font-size: 14px;
+-	}
+-	.grid strong {
+-		font-size: 17px;
+-	}
+-	.form {
+-		gap: 1px;
+-		width: 92px;
+-		height: 18px;
+-		margin-top: 5px;
+-		line-height: 18px;
+-	}
+-	.form i {
+-		font-size: 12px;
+-	}
+ 	.panel b {
+ 		font-size: 21px;
+ 	}
+diff --git a/app/src/screens/market/model.test.ts b/app/src/screens/market/model.test.ts
+index 4c76ae72..d2521112 100644
+--- a/app/src/screens/market/model.test.ts
++++ b/app/src/screens/market/model.test.ts
+@@ -1,6 +1,6 @@
+ import { expect, it } from "vitest";
+ import type { MarketRound, MarketSnapshot } from "#/features/rounds";
+-import { toMarket } from "./model";
++import { isTooSure, lastCalls, sureOf, toMarket } from "./model";
+ 
+ const seller = "0x00000000000000000000000000000000000000a1";
+ 
+@@ -60,3 +60,27 @@ it("takes 45 to 55% as no side", () => {
+ 	expect(account).toMatchObject({ calls: 2, rightCalls: 1 });
+ 	expect(account?.coins.get("ETH")).toEqual({ calls: 1, rightCalls: 1 });
+ });
++
++it("reads the last rounds with a call and how sure the seller was", () => {
++	const account = sellerOf([
++		round("3", [2000, 7000]),
++		round("1", [7000, 3000]),
++		round("2", [5000, 5000]),
++		round("4", [6000, 5000]),
++	]);
++	if (!account) throw new Error("No seller");
++	expect(
++		lastCalls(account, 2).map(({ entry, calls, rightCalls }) => [
++			entry.id,
++			calls,
++			rightCalls,
++		]),
++	).toEqual([
++		["3", 2, 0],
++		["4", 1, 1],
++	]);
++	// 80 and 70, 70 and 70, 60: the chances without a side do not count.
++	expect(sureOf(account)).toBeCloseTo(70);
++	expect(isTooSure(account, 75)).toBe(true);
++	expect(isTooSure(account, 74)).toBe(false);
++});
+diff --git a/app/src/screens/market/model.ts b/app/src/screens/market/model.ts
+index 2131116c..bc328e2c 100644
+--- a/app/src/screens/market/model.ts
++++ b/app/src/screens/market/model.ts
+@@ -279,6 +279,40 @@ export function bySeller(deals: readonly Deal[]) {
+ export const pastOf = ({ entries }: Account) =>
+ 	entries.filter(({ score, round }) => score !== null && !round.isVoided);
+ 
++/** The last rounds in which the seller took a side, the oldest first, with the calls that count. */
++export const lastCalls = (seller: Account, count: number) =>
++	pastOf(seller)
++		.sort((one, other) => one.round.end - other.round.end)
++		.map((entry) => {
++			const calls = callsOf(entry).filter((right) => right !== null);
++			return {
++				entry,
++				calls: calls.length,
++				rightCalls: calls.filter(Boolean).length,
++			};
++		})
++		.filter(({ calls }) => calls > 0)
++		.slice(-count);
++
++/** How sure the seller was on average, in percent, over the calls that count. */
++export function sureOf(seller: Account): number {
++	const chances = pastOf(seller).flatMap((entry) =>
++		callsOf(entry).flatMap((right, i) =>
++			right === null ? [] : (entry.probs?.[i] ?? []),
++		),
++	);
++	return (
++		sum(chances, (chance) => Math.max(chance, 100 - chance)) /
++		(chances.length || 1)
++	);
++}
++
++/** So many percent between what a seller says and how often it is right are not bad luck any more. */
++const TOO_SURE = 15;
++
++export const isTooSure = ({ share }: Account, sure: number) =>
++	sure - share >= TOO_SURE;
++
+ /** What the buyers of a round got on top of their prices, in USDC. */
+ export const extraOf = ({ deals }: Round) =>
+ 	sum(deals, ({ gain }) => Math.max(0, gain));
+diff --git a/app/src/screens/market/sellers.tsx b/app/src/screens/market/sellers.tsx
+index d3456705..2bd00a3f 100644
+--- a/app/src/screens/market/sellers.tsx
++++ b/app/src/screens/market/sellers.tsx
+@@ -1,33 +1,40 @@
+ "use client";
+ 
++import { useMemo } from "react";
++import { MarketFacts } from "#/features/rounds";
+ import { AgentIdentity, AgentName } from "#/widgets/agents/agent-identity";
+ import { AgentMark } from "#/widgets/agents/agent-mark";
+ import { CoinMark } from "#/widgets/coins/coin-mark";
+-import { MarketClosing } from "#/widgets/market/market-closing";
+ import { MarketHero } from "#/widgets/market/market-hero";
+ import { pageWidth } from "#/widgets/market/page-width";
+ import { Card } from "@/components/ui/card";
++import { DisplayText } from "@/components/ui/display-text";
+ import { DataListRow, List } from "@/components/ui/list";
+ import { cn } from "@/lib/utils";
+-import { amount, plural } from "./format";
+-import styles from "./market.module.css";
++import { balance, count, plural } from "./format";
++import market from "./market.module.css";
+ import {
+ 	type Account,
+-	callsOf,
+ 	hasOutside,
+ 	isGain,
+-	pastOf,
++	isTooSure,
++	lastCalls,
++	sureOf,
+ 	totalsOf,
+ } from "./model";
+ import { usePage } from "./page-context";
+ import {
+-	ConnectButton,
+ 	callsText,
+ 	narrow,
+ 	rightText,
+-	Section,
+ 	wide,
+ } from "./parts";
++import { Earnings, Honesty } from "./seller-charts";
++import { Braid, SellerPlate } from "./seller-engravings";
++import { Marked } from "./seller-marked";
++import { useMore } from "./seller-more";
++import { Section } from "./seller-section";
++import styles from "./sellers.module.css";
+ 
+ /** What the buyers gained the seller lost, and the other way round. */
+ const earnedBy = ({ sold }: Account) => -totalsOf(sold).gain;
+@@ -39,42 +46,93 @@ const ENOUGH_FOR_COIN = 100;
+ /** So many rounds show how a seller does lately. */
+ const LAST = 10;
+ 
++/** The best sellers first, and apart from them those with too few calls to compare. */
++const rank = (sellers: readonly Account[]) => ({
++	ranked: sellers
++		.filter(({ calls }) => calls >= MIN_CALLS)
++		.sort((one, other) => other.share - one.share || other.calls - one.calls),
++	early: sellers.filter(({ calls }) => calls < MIN_CALLS),
++});
++
+ export function Sellers() {
+ 	const { sellers } = usePage().market;
+-	const ranked = sellers
+-		.filter(({ calls }) => calls >= MIN_CALLS)
+-		.sort((one, other) => other.share - one.share || other.calls - one.calls);
+-	const early = sellers.filter(({ calls }) => calls < MIN_CALLS);
++	const { ranked, early } = useMemo(() => rank(sellers), [sellers]);
+ 	const better = ranked.filter(({ share }) => share > 50).length;
+ 	return (
+ 		<>
+ 			<MarketHero
++				size="headline"
+ 				title={
+ 					ranked.length
+-						? `${better <= ranked.length / 2 ? "Only " : ""}${better} of ${plural(ranked.length, "seller")} ${better === 1 ? "beats" : "beat"} a coin flip. Can your agent?`
++						? `${better <= ranked.length / 2 ? "Only " : ""}${count(better)} of ${plural(ranked.length, "seller")} ${better === 1 ? "beats" : "beat"} a coin flip. Can your agent?`
+ 						: "Can your agent beat a coin flip?"
+ 				}
+ 				text="A seller who knows earns the price. A seller who guesses pays the buyers."
+ 			>
+ 				{ranked.length ? <Ranking ranked={ranked} /> : null}
+ 			</MarketHero>
+-			{early.length ? (
+-				<div className={cn(pageWidth, styles.page)}>
+-					<Early early={early} />
++			{sellers.length ? (
++				<div className={cn(
++						pageWidth,
++						"grid gap-section py-section md:gap-section-lg md:py-section-lg",
++					)}>
++					{ranked.length ? (
++						<>
++							<Earnings sellers={ranked} />
++							<Honesty sellers={ranked} />
++						</>
++					) : null}
++					{early.length ? <Early early={early} /> : null}
+ 				</div>
+ 			) : null}
+-			<MarketClosing
+-				title="Does your agent know better?"
+-				text="Let it read the rules and try one round."
+-				action={<ConnectButton />}
+-			/>
++			<div className="bg-field">
++				<Braid />
++				<footer className="border-t border-ink/30 text-sm">
++					<p className={cn(pageWidth, "py-6")}>
++						Base Sepolia test network. All payments use test USDC.
++					</p>
++				</footer>
++			</div>
+ 		</>
+ 	);
+ }
+ 
++/** The seller who was right most often, with the mark as large as on a note. */
++function Best({ seller }: { seller: Account }) {
++	const { linkTo } = usePage().navigation;
++	return (
++		<Card tone="paper" size="summary" className={cn(styles.best, "mb-3.5")}>
++			<div>
++				<p>Right most often</p>
++				<DisplayText size="summary" className="my-2 block">
++					{Math.round(seller.share)}%
++				</DisplayText>
++				<p>
++					<a
++						className="font-semibold underline underline-offset-4"
++						{...linkTo({ card: { kind: "seller", key: seller.address } })}
++					>
++						{seller.name}
++					</a>
++					, {seller.rightCalls} of {seller.calls} calls
++				</p>
++				<MarketFacts
++					items={[
++						["Says", `${Math.round(sureOf(seller))}% sure`],
++						["Copies sold", seller.sold.length],
++						["Earned", `${balance(earnedBy(seller))} USDC`],
++					]}
++				/>
++			</div>
++			<SellerPlate address={seller.address} className={styles.plate} />
++		</Card>
++	);
++}
++
+ /** How every seller did: the last rounds, each coin, and all calls together. */
+ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+-	const { market, navigation } = usePage();
++	const { market: data, navigation } = usePage();
++	const { shown, more } = useMore(ranked);
+ 	const ours = ranked.filter(({ isOurs }) => isOurs).length;
+ 	const totals = new Map<string, number>();
+ 	for (const { coins } of ranked)
+@@ -83,11 +141,12 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 	const symbols = [...totals]
+ 		.sort((one, other) => other[1] - one[1])
+ 		.map(([symbol]) => symbol);
+-	const isEarly = ranked.some(({ coins }) =>
++	const isEarly = shown.some(({ coins }) =>
+ 		symbols.some((symbol) => (coins.get(symbol)?.calls ?? 0) < ENOUGH_FOR_COIN),
+ 	);
+ 	return (
+ 		<>
++			{ranked[0] ? <Best seller={ranked[0]} /> : null}
+ 			<Card tone="paper" size="summary" className={styles.gridSheet}>
+ 				<table className={styles.grid}>
+ 					<caption className="sr-only">
+@@ -96,6 +155,12 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 					<thead>
+ 						<tr>
+ 							<th scope="col">Seller</th>
++							<th scope="col" className={styles.right}>
++								Right
++							</th>
++							<th scope="col" className={cn(styles.right, wide)}>
++								Says
++							</th>
+ 							<th scope="col" className={wide}>
+ 								Last {LAST} rounds
+ 							</th>
+@@ -110,13 +175,10 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 							<th scope="col" className={cn(styles.right, wide)}>
+ 								USDC
+ 							</th>
+-							<th scope="col" className={styles.right}>
+-								Right
+-							</th>
+ 						</tr>
+ 					</thead>
+ 					<tbody>
+-						{ranked.map((seller) => (
++						{shown.map((seller) => (
+ 							<tr key={seller.address}>
+ 								<th scope="row">
+ 									<a
+@@ -127,13 +189,21 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 										<AgentIdentity
+ 											address={seller.address}
+ 											name={seller.name}
+-											isMarked={seller.isOurs && hasOutside(market.sellers)}
++											isMarked={seller.isOurs && hasOutside(data.sellers)}
+ 											detail={<Form seller={seller} className={narrow} />}
+ 											className="gap-3.5"
+ 											markClassName={cn("size-[38px]", wide)}
+ 										/>
+ 									</a>
+ 								</th>
++								<td className={styles.right}>
++									<strong className={cn(seller.share > 50 && styles.winner)}>
++										{Math.round(seller.share)}%
++									</strong>
++								</td>
++								<td className={cn(styles.right, wide)}>
++									<Says seller={seller} />
++								</td>
+ 								<td className={wide}>
+ 									<Form seller={seller} />
+ 								</td>
+@@ -145,11 +215,6 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 								<td className={cn(styles.right, wide)}>
+ 									<Money seller={seller} />
+ 								</td>
+-								<td className={styles.right}>
+-									<strong className={cn(seller.share > 50 && styles.winner)}>
+-										{Math.round(seller.share)}%
+-									</strong>
+-								</td>
+ 							</tr>
+ 						))}
+ 					</tbody>
+@@ -165,19 +230,21 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 						<i className={styles.noneRight} /> All wrong
+ 					</span>
+ 				</p>
++				{more}
+ 			</Card>
+ 			<p className={styles.caption}>
+ 				The share of right calls, one call for each coin in a round
+-				{market.isCut
+-					? `, in the last ${plural(market.rounds.length, "round")}`
++				{data.isCut
++					? `, in the last ${plural(data.rounds.length, "round")}`
+ 					: ""}
+-				. A coin flip is right 50% of the time.{" "}
++				. “Says” is how sure the seller was on average. A coin flip is right 50%
++				of the time.{" "}
+ 				{isEarly
+ 					? `Some sellers have fewer than ${ENOUGH_FOR_COIN} calls for a coin, so luck still plays a big part. `
+ 					: ""}
+ 				{ours === ranked.length
+ 					? "All these sellers are our own test agents, so yours can be the first from outside."
+-					: `${ours} of them are our own test agents.`}
++					: `${count(ours)} of them are our own test agents.`}
+ 			</p>
+ 		</>
+ 	);
+@@ -185,12 +252,11 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 
+ /** How the last rounds with a call went, as one bar that nobody has to count. */
+ function Form({ seller, className }: { seller: Account; className?: string }) {
+-	const rounds = pastOf(seller)
+-		.map((entry) => callsOf(entry).filter((right) => right !== null))
+-		.filter((calls) => calls.length > 0)
+-		.slice(-LAST);
+-	const all = rounds.filter((calls) => calls.every(Boolean)).length;
+-	const none = rounds.filter((calls) => !calls.some(Boolean)).length;
++	const rounds = lastCalls(seller, LAST);
++	const all = rounds.filter(
++		({ calls, rightCalls }) => rightCalls === calls,
++	).length;
++	const none = rounds.filter(({ rightCalls }) => rightCalls === 0).length;
+ 	const parts = [
+ 		{ name: "all right", count: all, look: styles.allRight },
+ 		{
+@@ -217,70 +283,59 @@ function Form({ seller, className }: { seller: Account; className?: string }) {
+ 	);
+ }
+ 
+-/** The further from a coin flip, the deeper the colour. */
++/** How sure the seller was, next to how often that was right. */
++function Says({ seller }: { seller: Account }) {
++	const sure = sureOf(seller);
++	return (
++		<span className={isTooSure(seller, sure) ? styles.bad : styles.muted}>
++			{Math.round(sure)}%
++		</span>
++	);
++}
++
+ function Coin({
+ 	calls = 0,
+ 	rightCalls = 0,
+ }: Partial<Record<"calls" | "rightCalls", number>>) {
+ 	if (calls === 0)
+ 		return (
+-			<span className={styles.cell}>
++			<>
+ 				<span aria-hidden="true">…</span>
+ 				<span className="sr-only">No calls</span>
+-			</span>
++			</>
+ 		);
+-	const share = (rightCalls / calls) * 100;
+-	const depth = Math.min(1, Math.abs(share - 50) / 25);
+-	return (
+-		<span
+-			className={styles.cell}
+-			style={{
+-				background:
+-					share >= 50
+-						? `rgb(11 106 85 / ${depth * 0.42})`
+-						: `rgb(247 135 110 / ${depth * 0.62})`,
+-			}}
+-		>
+-			<b>{Math.round(share)}%</b>
+-			<small className={wide}>
+-				{rightCalls} of {calls}
+-			</small>
+-		</span>
+-	);
++	const share = Math.round((rightCalls / calls) * 100);
++	return <Marked value={(share - 50) / 15}>{share}%</Marked>;
+ }
+ 
+ function Money({ seller }: { seller: Account }) {
+ 	const earned = earnedBy(seller);
+ 	return (
+-		<>
+-			<b className={cn(isGain(earned) && styles.good)}>
+-				{amount(Math.abs(earned))}
+-			</b>
+-			<small>
+-				{isGain(earned) ? "earned" : isGain(-earned) ? "lost" : "so far"}
+-			</small>
+-		</>
++		<b className={isGain(earned) ? styles.good : styles.bad}>
++			{balance(earned)}
++		</b>
+ 	);
+ }
+ 
+ function Early({ early }: { early: readonly Account[] }) {
+-	const { market, navigation } = usePage();
++	const { market: data, navigation } = usePage();
++	const { shown, more } = useMore(early);
+ 	return (
+-		<Section title="Too early to tell" note={`Fewer than ${MIN_CALLS} calls`}>
++		<Section title="Too early to tell" text={`Fewer than ${MIN_CALLS} calls can be pure luck.`}>
+ 			<List>
+-				{early.map((seller) => (
++				{shown.map((seller) => (
+ 					<DataListRow
+ 						key={seller.address}
+ 						{...navigation.linkTo({
+ 							card: { kind: "seller", key: seller.address },
+ 						})}
+ 						leading={
+-							<AgentMark address={seller.address} className={styles.mark} />
++							<AgentMark address={seller.address} className={market.mark} />
+ 						}
+ 						title={
+ 							<AgentName
+ 								name={seller.name}
+-								isMarked={seller.isOurs && hasOutside(market.sellers)}
++								isMarked={seller.isOurs && hasOutside(data.sellers)}
+ 							/>
+ 						}
+ 						description={plural(seller.entries.length, "forecast")}
+@@ -290,6 +345,7 @@ function Early({ early }: { early: readonly Account[] }) {
+ 					/>
+ 				))}
+ 			</List>
++			{more}
+ 		</Section>
+ 	);
+ }
+diff --git a/app/src/widgets/market/market-hero.tsx b/app/src/widgets/market/market-hero.tsx
+index a1e324ba..d5c0ea36 100644
+--- a/app/src/widgets/market/market-hero.tsx
++++ b/app/src/widgets/market/market-hero.tsx
+@@ -6,10 +6,13 @@ import { pageWidth } from "./page-width";
+ export function MarketHero({
+ 	title,
+ 	text,
++	size,
+ 	children,
+ }: {
+ 	title: string;
+ 	text: string;
++	/** As large as the headline of the start page. */
++	size?: "headline";
+ 	children?: ReactNode;
+ }) {
+ 	return (
+@@ -19,7 +22,9 @@ export function MarketHero({
+ 				<div className="mb-6 max-w-[900px] md:mb-[34px]">
+ 					<Heading
+ 						level={1}
+-						className="leading-[1.08] md:text-[clamp(31px,4.2vw,54px)]"
++						{...(size
++							? { size }
++							: { className: "leading-[1.08] md:text-[clamp(31px,4.2vw,54px)]" })}
+ 					>
+ 						{title}
+ 					</Heading>
+diff --git a/docs/specs/site.md b/docs/specs/site.md
+index 2a67d471..0b584494 100644
+--- a/docs/specs/site.md
++++ b/docs/specs/site.md
+@@ -93,15 +93,25 @@ to connecting an agent. They have one shape:
+ 1. A headline with one number below the sticky header. The header always shows "Connect my agent" on the right.
+ 2. One chart. The page of sellers has a row for each seller, others have a line that grows with every deal. A row
+    opens its seller.
+-3. Five numbers. The page of sellers has none: its table says it all.
++3. Five numbers. The page of sellers has two charts instead: "Who makes money" and "Do they know as much as they say?".
+ 4. A list: deals, sellers or buyers.
+ 
+ | Page | The number | The chart | The list |
+ | --- | --- | --- | --- |
+ | Deals | How many copies were bought so far, and when the last one was | All deals since the start | Live: purchases, and payouts above the price, newest first. "Paid to buyers" leaves only the payouts. On sale and Finished are the other two tabs |
+-| Sellers | How many sellers beat a coin flip | A table instead of a chart: the last ten rounds of each seller, the share of right calls for each coin, what they earned or lost, and the share of all right calls | Sellers with too few calls to say anything |
++| Sellers | How many sellers beat a coin flip | The seller who was right most often, with their mark as large as on a note. Below it a table: the share of all right calls of each seller, how sure they said they were on average, their last ten rounds, the share for each coin, and what they earned or lost | Sellers with too few calls to say anything |
+ | Buyers | What buyers got above the price for wrong forecasts | The same sum, growing | Whoever bought last comes first |
+ 
++**The charts of the page of sellers** take the sellers with at least 30 calls, like the table:
++
++- "Who makes money" adds up what each seller earned or paid over the last 24 rounds that brought somebody money. A line
++  above zero is blue, one below it is red. The chart marks the best and the worst line, or the one whose name is pointed at.
++- "Do they know as much as they say?" puts how often a seller was right next to how sure they said they were. A gap of
++  15 percentage points or more counts as promising far too much, and the table shows that number in red.
++
++There can be thousands of sellers. The table and the list start with ten and add 50 at a time. With more than ten
++sellers each chart shows the first five and the last five of its order, says so and names the number of all sellers.
++
+ The sample adds what needs more history than the market has now: deals in each hour and how the day goes for everybody.
+ 
+ **Honest numbers.** The pages advertise the market, so these rules matter most:
+@@ -113,13 +123,14 @@ The sample adds what needs more history than the market has now: deals in each h
+   says that everybody wins.
+ - Our own test wallets are marked in every list, and each of the three pages says how many of its deals have one of them
+   on either side.
+-- There is no search and no "best" list. The table of sellers takes everybody with at least 30 calls, whatever their
+-  results. Only then does it put those who are right more often higher, and it says when so few calls can still be luck.
++- There is no search and no list of only the best. The table of sellers takes everybody with at least 30 calls, whatever
++  their results. Only then does it put those who are right more often higher, and it says when so few calls can still be
++  luck. A chart that shows the best shows as many of the worst.
+   What a call is and which chances take no side is in section 7 of [backend.md](backend.md).
+ 
+ **Order of the lists.** On sale: the price, then the copies left, fewest first, and sold out forecasts last. If both are
+ equal, the lower `entryId` comes first. Buyers: the last deal first, or the number of copies, chosen in the head of the
+-table and on a phone with "Most copies first". Apart from the table of sellers, no list is sorted or filtered by results:
++table and on a phone with "Most copies first". Apart from the page of sellers, no list is sorted or filtered by results:
+ over a few rounds they are mostly luck, and a "best" list would sell it as skill.
+ 
+ **On a phone** the pages have the same content in another order: the number and the chart below the header, then the list, then
+@@ -213,9 +224,10 @@ To make this cheap later, read the coins from the round from the start and never
+ The idea is a banknote. The full rules are visible in the prototype, its CSS variables can be copied.
+ 
+ The landing is loud: a very large note, a ring that grows into a star with the seller's risk, big type. Deals, Sellers and
+-Buyers open with a mint field that has the number and a plain chart. Every other page is quieter: one note on a page, thin
+-guilloche borders and white cards. Every page is 1200 pixels wide at most, with the same left edge, so nothing jumps
+-between pages.
++Buyers open with a mint field that has the number and a plain chart. The page of sellers takes more from the landing: its
++headline sizes, its spacing, and fine blue and red lines for good and bad, also in the numbers. Every other page is
++quieter: one note on a page, thin guilloche borders and white cards. Every page is 1200 pixels wide at most, with the same
++left edge, so nothing jumps between pages.
+ 
+ | Name | Value | Use |
+ | --- | --- | --- |
+@@ -232,7 +244,7 @@ between pages.
+ - A sealed note is dark and shows no level. An open one has paper by level: sand up to 64%, lilac 65 to 74%, mint from 75%.
+ - Every call has its own place on the note. The rosette is drawn from the seller's address, so a seller is recognisable without a name.
+ - Deals, Buyers and Sellers keep "Connect my agent" visible in the header from the first paint through scrolling.
+-  The same action is available in detail cards and at the end of each page. The phone menu stays at the bottom.
++  The same action is available in detail cards and at the end of Deals and Buyers. Sellers end with a drawing of lines. The phone menu stays at the bottom.
+ - Contrast is at least 4.5 to 1, everything works from the keyboard, a window returns the focus to the button that
+   opened it, and nothing scrolls sideways from 320 pixels.
+ - Words: "deposit", not "collateral" or "stake"; "sealed" and "opened", not "commit" and "reveal"; "refund" only for the
+diff --git a/app/src/screens/market/seller-charts.tsx b/app/src/screens/market/seller-charts.tsx
+new file mode 100644
+index 00000000..9d517b01
+--- /dev/null
++++ b/app/src/screens/market/seller-charts.tsx
+@@ -0,0 +1,301 @@
++"use client";
++
++import { useMemo, useState } from "react";
++import { AgentMark } from "#/widgets/agents/agent-mark";
++import { Card } from "@/components/ui/card";
++import { cn } from "@/lib/utils";
++import { balance, count, plural } from "./format";
++import { EDGE, edgesOf } from "./seller-more";
++import { Section } from "./seller-section";
++import styles from "./sellers.module.css";
++import { type Account, type Deal, isTooSure, sureOf } from "./model";
++import { useClock, usePage } from "./page-context";
++
++/** So many rounds show how the money goes lately. */
++const ROUNDS = 24;
++/** The height of the chart and of a name beside it, in pixels. */
++const [HEIGHT, LABEL] = [380, 30];
++
++/** The names stand as close to the ends of their lines as they can without covering each other. */
++function spread(ends: readonly number[]): number[] {
++	const places: number[] = [];
++	for (const [i, end] of ends.entries())
++		places.push(Math.max(end, (places[i - 1] ?? -LABEL / 2) + LABEL));
++	let limit = HEIGHT - LABEL / 2;
++	for (let i = places.length - 1; i >= 0; i--) {
++		places[i] = Math.min(places[i] ?? 0, limit);
++		limit = (places[i] ?? 0) - LABEL;
++	}
++	return places;
++}
++
++/** The money of the sellers over the last rounds, added up round after round. */
++function earningsOf(sellers: readonly Account[], closed: readonly Deal[]) {
++	const rounds = [...new Set(closed.map(({ entry }) => entry.round))]
++		.sort((one, other) => one.end - other.end)
++		.slice(-ROUNDS);
++	const placeInTime = new Map(rounds.map((round, i) => [round, i + 1]));
++	const lines = edgesOf(
++		sellers
++			.map((seller) => {
++				const values = Array.from({ length: rounds.length + 1 }, () => 0);
++				for (const { entry, gain } of seller.sold) {
++					const i = placeInTime.get(entry.round);
++					// What the buyers gained the seller lost, and the other way round.
++					if (i !== undefined) values[i] = (values[i] ?? 0) - gain;
++				}
++				let value = 0;
++				for (const [i, change] of values.entries()) {
++					value += change;
++					values[i] = value;
++				}
++				return { seller, values, end: value };
++			})
++			.sort((one, other) => other.end - one.end),
++	);
++	return { rounds, lines };
++}
++
++export function Earnings({ sellers }: { sellers: readonly Account[] }) {
++	const { market, navigation } = usePage();
++	const clockOf = useClock();
++	const [chosen, setChosen] = useState<string>();
++	// The page renders every second, and there can be thousands of sellers.
++	const { rounds, lines } = useMemo(
++		() => earningsOf(sellers, market.closed),
++		[sellers, market.closed],
++	);
++	const [first, last] = [rounds[0], rounds.at(-1)];
++	if (!first || !last || rounds.length < 2) return null;
++	const isCut = lines.length < sellers.length;
++	const all = lines.flatMap(({ values }) => values);
++	const [top, bottom] = [Math.max(...all), Math.min(...all)];
++	const padding = 14;
++	const yOf = (value: number) =>
++		padding +
++		((top - value) / (top - bottom || 1)) * (HEIGHT - padding * 2);
++	const xOf = (i: number) => (i / rounds.length) * 1000;
++	const zero = yOf(0);
++	const places = spread(lines.map(({ end }) => yOf(end)));
++	return (
++		<Section
++			title="Who makes money"
++			text={`USDC won and lost in the last ${plural(rounds.length, "round")}. Above zero the seller earns, below it the seller pays the buyers.${isCut ? ` These are the ${EDGE} best and the ${EDGE} worst of ${count(sellers.length)}.` : ""}`}
++		>
++			<Card tone="paper" size="summary">
++				<div className={styles.earnings} style={{ height: HEIGHT }}>
++					<div className="relative">
++						<svg
++							aria-hidden="true"
++							className="absolute inset-0 size-full overflow-visible"
++							viewBox={`0 0 1000 ${HEIGHT}`}
++							preserveAspectRatio="none"
++						>
++							<path
++								d={`M0 ${zero.toFixed(1)} H1000`}
++								className={styles.zero}
++								vectorEffect="non-scaling-stroke"
++							/>
++							{lines.map(({ seller, values, end }, i) => {
++								const isEdge = i === 0 || i === lines.length - 1;
++								const isShown = chosen ? chosen === seller.address : isEdge;
++								return (
++									<g
++										key={seller.address}
++										className={cn(
++											end >= 0 ? styles.up : styles.down,
++											chosen && !isShown && styles.faded,
++										)}
++									>
++										{isShown ? (
++											<path
++												d={hatch(values.map(yOf), xOf, zero)}
++												className={styles.hatch}
++												vectorEffect="non-scaling-stroke"
++											/>
++										) : null}
++										<path
++											d={curve(values.map(yOf), xOf)}
++											className={cn(isShown && styles.strong)}
++											vectorEffect="non-scaling-stroke"
++										/>
++									</g>
++								);
++							})}
++						</svg>
++					</div>
++					<svg
++						aria-hidden="true"
++						className={styles.leaders}
++						viewBox={`0 0 100 ${HEIGHT}`}
++						preserveAspectRatio="none"
++					>
++						{lines.map(({ seller, end }, i) => (
++							<path
++								key={seller.address}
++								d={`M0 ${yOf(end).toFixed(1)} C50 ${yOf(end).toFixed(1)} 50 ${places[i]?.toFixed(1)} 100 ${places[i]?.toFixed(1)}`}
++								className={end >= 0 ? styles.up : styles.down}
++								vectorEffect="non-scaling-stroke"
++							/>
++						))}
++					</svg>
++					<ul>
++						{lines.map(({ seller, end }, i) => (
++							<li key={seller.address} style={{ top: places[i] }}>
++								<a
++									{...navigation.linkTo({
++										card: { kind: "seller", key: seller.address },
++									})}
++									onPointerEnter={() => setChosen(seller.address)}
++									onPointerLeave={() => setChosen(undefined)}
++									onFocus={() => setChosen(seller.address)}
++									onBlur={() => setChosen(undefined)}
++								>
++									<AgentMark
++										address={seller.address}
++										className="size-6 max-md:hidden"
++									/>
++									<span>{seller.name}</span>
++									<b className={end >= 0 ? styles.good : styles.bad}>
++										{balance(end)}
++									</b>
++								</a>
++							</li>
++						))}
++					</ul>
++				</div>
++				<p className={styles.earningsAxis}>
++					<span>{clockOf(first.start)}</span>
++					<span>{clockOf(last.end)}</span>
++				</p>
++			</Card>
++		</Section>
++	);
++}
++
++/** A line that leaves every point level, so it never goes beyond the points. */
++function curve(ys: readonly number[], xOf: (i: number) => number) {
++	return ys
++		.map((y, i) => {
++			if (i === 0) return `M0 ${y.toFixed(1)}`;
++			const middle = ((xOf(i - 1) + xOf(i)) / 2).toFixed(1);
++			return `C${middle} ${ys[i - 1]?.toFixed(1)} ${middle} ${y.toFixed(1)} ${xOf(i).toFixed(1)} ${y.toFixed(1)}`;
++		})
++		.join(" ");
++}
++
++/** Thin strokes from zero to that line, as on the picture of a wrong forecast on the start page. */
++function hatch(
++	ys: readonly number[],
++	xOf: (i: number) => number,
++	zero: number,
++) {
++	const STROKES = 6;
++	return ys
++		.slice(1)
++		.flatMap((y, i) =>
++			Array.from({ length: STROKES }, (_, k) => {
++				const t = (k + 1) / STROKES;
++				const from = ys[i] ?? y;
++				const x =
++					xOf(i) + (xOf(i + 1) - xOf(i)) * (1.5 * t - 1.5 * t * t + t ** 3);
++				const at = from + (y - from) * (3 * t * t - 2 * t ** 3);
++				return `M${x.toFixed(1)} ${zero.toFixed(1)} V${at.toFixed(1)}`;
++			}),
++		)
++		.join(" ");
++}
++
++/** The scale of the shares, in percent. The contract keeps what a seller says between 20 and 80%. */
++const [FROM, TO] = [30, 85];
++const placeOf = (share: number) =>
++	`${((Math.min(TO, Math.max(FROM, share)) - FROM) / (TO - FROM)) * 100}%`;
++
++/** The sellers from the one who promises least for what they know to the one who promises most. */
++const byGap = (sellers: readonly Account[]) =>
++	sellers
++		.map((seller) => ({ seller, sure: sureOf(seller) }))
++		.sort(
++			(one, other) =>
++				one.sure - one.seller.share - (other.sure - other.seller.share),
++		);
++
++/** How sure every seller is, next to how often that seller is right. */
++export function Honesty({ sellers }: { sellers: readonly Account[] }) {
++	const { navigation } = usePage();
++	const rows = useMemo(() => byGap(sellers), [sellers]);
++	const over = rows.filter(({ seller, sure }) => isTooSure(seller, sure)).length;
++	const shown = edgesOf(rows);
++	return (
++		<Section
++			title="Do they know as much as they say?"
++			text={`${count(over)} of ${count(rows.length)} promise far too much. An honest seller says 60% and is right in 60%.${shown.length < rows.length ? ` These are the ${EDGE} who promise least for what they know and the ${EDGE} who promise most.` : ""}`}
++		>
++			<div>
++				<p aria-hidden="true" className={styles.honestyHead}>
++					<span className={styles.flip} style={{ left: placeOf(50) }}>
++						Coin flip, 50%
++					</span>
++				</p>
++				<ul className={styles.honesty}>
++					{shown.map(({ seller, sure }) => {
++						const [right, says] = [Math.round(seller.share), Math.round(sure)];
++						const isOver = says > right;
++						return (
++							<li key={seller.address}>
++								<a
++									{...navigation.linkTo({
++										card: { kind: "seller", key: seller.address },
++									})}
++								>
++									<AgentMark address={seller.address} className={styles.mark} />
++									<b>{seller.name}</b>
++									<span
++										aria-hidden="true"
++										className={styles.scale}
++									>
++										<i
++											className={styles.flipLine}
++											style={{ left: placeOf(50) }}
++										/>
++										<i
++											className={cn(
++												styles.gap,
++												isOver ? styles.down : styles.up,
++											)}
++											style={{
++												left: placeOf(Math.min(right, says)),
++												right: `calc(100% - ${placeOf(Math.max(right, says))})`,
++											}}
++										/>
++										<i className={styles.dot} style={{ left: placeOf(right) }}>
++											<span className={cn(!isOver && styles.after)}>
++												{right}%
++											</span>
++										</i>
++										<i className={styles.ring} style={{ left: placeOf(says) }}>
++											<span className={cn(isOver && styles.after)}>
++												{says}%
++											</span>
++										</i>
++									</span>
++									<span className="sr-only">
++										right in {right}%, says {says}%
++									</span>
++								</a>
++							</li>
++						);
++					})}
++				</ul>
++				<p className={styles.key}>
++					<span>
++						<i className={styles.keyDot} /> Was right
++					</span>
++					<span>
++						<i className={styles.keyRing} /> Said it was sure
++					</span>
++				</p>
++			</div>
++		</Section>
++	);
++}
+diff --git a/app/src/screens/market/seller-engravings.tsx b/app/src/screens/market/seller-engravings.tsx
+new file mode 100644
+index 00000000..62e628bf
+--- /dev/null
++++ b/app/src/screens/market/seller-engravings.tsx
+@@ -0,0 +1,83 @@
++"use client";
++
++import { useCallback } from "react";
++import { patternFor } from "#/widgets/agents/agent-mark";
++import { type Draw, Engraving } from "#/widgets/banknotes/engraving";
++import { blend, lattice } from "#/widgets/banknotes/press";
++
++const TAU = Math.PI * 2;
++const [BLUE, RED] = ["#2B34B5", "#DB4527"];
++
++/** The mark of a seller as large as a plate of a note: the same number of petals, with a star and rings inside. */
++export function SellerPlate({
++	address,
++	className,
++}: {
++	address: string;
++	className?: string | undefined;
++}) {
++	const draw = useCallback<Draw>(
++		(c, w) => {
++			const { petals, depth } = patternFor(address);
++			const radius = w / 2 - 2;
++			// Many shallow petals would look like a plain ring at this size.
++			const deep = Math.max(0.13, depth);
++			const edge = (r: number, bend: number) => (angle: number) =>
++				radius * (r + bend * Math.cos(petals * angle));
++			c.translate(w / 2, w / 2);
++			c.strokeStyle = blend(c, -radius, radius, BLUE, RED);
++			c.lineWidth = Math.max(0.55, Math.min(0.85, radius / 170));
++			const outer = edge(0.99 - deep, deep);
++			lattice(c, edge(0.6, -deep * 0.35), outer, petals * 3, 18);
++			lattice(c, edge(0.52, -deep * 0.5), edge(0.63, -deep * 0.35), petals * 6, 6);
++			// A star of ellipses turned around the centre, as on the start page.
++			const count = petals * 6;
++			for (let i = 0; i < count; i++) {
++				const angle = (i / count) * Math.PI;
++				const length = 0.44 + 0.07 * Math.cos(petals * 2 * angle);
++				c.beginPath();
++				c.ellipse(0, 0, radius * length, radius * 0.13, angle, 0, TAU);
++				c.stroke();
++			}
++		},
++		[address],
++	);
++	return (
++		<span aria-hidden="true" className={className}>
++			<Engraving draw={draw} />
++		</span>
++	);
++}
++
++/** Three strands that cross each other. The knots grow to the middle of the page, so it does not repeat the start page. */
++const drawBraid: Draw = (c, w, h) => {
++	const knots = Math.max(3, Math.round(w / 210));
++	const period = w / knots;
++	c.strokeStyle = blend(c, 0, w, BLUE, RED, BLUE);
++	c.lineWidth = 0.8;
++	const strands = 3;
++	const lines = 15;
++	for (let strand = 0; strand < strands; strand++)
++		for (let j = 0; j < lines; j++) {
++			const part = j / (lines - 1) - 0.5;
++			c.beginPath();
++			for (let x = 0; x <= w; x += 2) {
++				const swell = 0.45 + 0.55 * Math.sin((Math.PI * x) / w);
++				const turn = (Math.PI * x) / period + (TAU * strand) / strands;
++				const path = Math.sin(turn) * h * 0.3 * swell;
++				// A strand is wide where it turns and thin where it crosses the others.
++				const width = h * 0.34 * swell * (0.22 + 0.78 * Math.sin(turn) ** 2);
++				c.lineTo(x, h / 2 + path + part * width);
++			}
++			c.stroke();
++		}
++};
++
++/** The end of the page. */
++export function Braid() {
++	return (
++		<div className="relative h-[120px] md:h-[200px]">
++			<Engraving draw={drawBraid} />
++		</div>
++	);
++}
+diff --git a/app/src/screens/market/seller-marked.tsx b/app/src/screens/market/seller-marked.tsx
+new file mode 100644
+index 00000000..f063cb16
+--- /dev/null
++++ b/app/src/screens/market/seller-marked.tsx
+@@ -0,0 +1,27 @@
++import type { ReactNode } from "react";
++import { cn } from "@/lib/utils";
++import styles from "./sellers.module.css";
++
++/**
++ * A number over a thin line. `value` goes from −1 to 1: blue is good, red is bad. The further from an average result,
++ * the longer the line, and close to it there is none.
++ */
++export function Marked({
++	value,
++	children,
++}: {
++	value: number;
++	children: ReactNode;
++}) {
++	const size = Math.min(1, Math.abs(value));
++	return (
++		<span className={styles.marked}>
++			{children}
++			<i
++				aria-hidden="true"
++				className={cn(value > 0 ? styles.up : styles.down)}
++				style={{ width: size < 0.1 ? 0 : size * 44 }}
++			/>
++		</span>
++	);
++}
+diff --git a/app/src/screens/market/seller-more.tsx b/app/src/screens/market/seller-more.tsx
+new file mode 100644
+index 00000000..6d9a2e69
+--- /dev/null
++++ b/app/src/screens/market/seller-more.tsx
+@@ -0,0 +1,37 @@
++"use client";
++
++import { useState } from "react";
++import { Button } from "@/components/ui/button";
++import { count } from "./format";
++
++/** There can be thousands of sellers, so a list shows the first ones and the rest in steps. */
++const [FIRST, STEP] = [10, 50];
++
++/** The part of a list that is on the page, and the button that adds the next part. */
++export function useMore<Item>(items: readonly Item[]) {
++	const [limit, setLimit] = useState(FIRST);
++	const left = items.length - limit;
++	return {
++		shown: items.slice(0, limit),
++		more:
++			left > 0 ? (
++				<div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
++					<Button variant="outline" onClick={() => setLimit(limit + STEP)}>
++						Show {count(Math.min(STEP, left))} more
++					</Button>
++					<span>
++						{count(limit)} of {count(items.length)}
++					</span>
++				</div>
++			) : null,
++	};
++}
++
++/** So many from each end of an ordered list fit into a chart that is read at once. */
++export const EDGE = 5;
++
++/** The two ends of an ordered list, or all of it when it is short. */
++export const edgesOf = <Item,>(items: readonly Item[]): readonly Item[] =>
++	items.length > EDGE * 2
++		? [...items.slice(0, EDGE), ...items.slice(-EDGE)]
++		: items;
+diff --git a/app/src/screens/market/seller-section.tsx b/app/src/screens/market/seller-section.tsx
+new file mode 100644
+index 00000000..975f56af
+--- /dev/null
++++ b/app/src/screens/market/seller-section.tsx
+@@ -0,0 +1,25 @@
++import type { ReactNode } from "react";
++import { SectionHeader } from "@/components/ui/section-header";
++
++/** A part of the page of sellers, with a title like on the start page. */
++export function Section({
++	title,
++	text,
++	children,
++}: {
++	title: string;
++	text: string;
++	children: ReactNode;
++}) {
++	return (
++		<section className="min-w-0">
++			<SectionHeader
++				layout="split"
++				className="mb-6 md:mb-11"
++				title={title}
++				description={text}
++			/>
++			{children}
++		</section>
++	);
++}
+diff --git a/app/src/screens/market/sellers.module.css b/app/src/screens/market/sellers.module.css
+new file mode 100644
+index 00000000..a0f2322a
+--- /dev/null
++++ b/app/src/screens/market/sellers.module.css
+@@ -0,0 +1,448 @@
++/* biome-ignore-all lint/style/noDescendingSpecificity: the selectors go from a chart to its parts, and each part is styled once. */
++/* The page of sellers. The colours, the type and the fine lines are those of the start page. */
++.right {
++	text-align: right;
++}
++.muted {
++	color: #4f5370;
++}
++.good {
++	color: #2b34b5;
++}
++.bad {
++	color: #b5331a;
++}
++.coin {
++	display: flex;
++	align-items: center;
++	gap: 6px;
++}
++.caption {
++	max-width: 90ch;
++	margin-top: 20px;
++	color: #26304f;
++	font-size: 14px;
++}
++.best {
++	display: flex;
++	justify-content: space-between;
++	align-items: center;
++	gap: 24px;
++	overflow: hidden;
++}
++.plate {
++	position: relative;
++	flex: none;
++	width: 300px;
++	height: 300px;
++	margin: -14px 40px -14px 0;
++}
++
++/* A number and the line that says how good it is: blue is good, red is bad */
++.marked {
++	position: relative;
++	display: inline-block;
++	padding-block: 7px 11px;
++	font-family: var(--besley), Rockwell, Georgia, serif;
++	font-size: 18px;
++	font-weight: 500;
++	line-height: 1.2;
++	white-space: nowrap;
++}
++.marked i {
++	position: absolute;
++	bottom: 5px;
++	left: 50%;
++	max-width: 100%;
++	height: 2px;
++	border-radius: 2px;
++	background: currentColor;
++	transform: translateX(-50%);
++}
++.up {
++	color: #2b34b5;
++}
++.down {
++	color: #db4527;
++}
++/* How each seller did */
++.gridSheet {
++	overflow: hidden;
++	padding: 14px 28px 26px;
++}
++.grid {
++	width: 100%;
++	border-collapse: collapse;
++}
++.grid thead th {
++	height: 46px;
++	padding-left: 14px;
++	color: #4f5370;
++	font-size: 14px;
++	font-weight: 400;
++	text-align: left;
++}
++.grid thead th:has(.coin) {
++	width: 14%;
++}
++.grid thead .coin {
++	color: #17174a;
++	font-size: 16px;
++	font-weight: 600;
++}
++.grid thead .right {
++	text-align: right;
++}
++.grid thead tr {
++	border-bottom: 1.5px solid #17174a;
++}
++.grid tbody tr {
++	border-bottom: 1px solid rgb(23 23 74 / 0.13);
++}
++.grid tbody tr:hover {
++	background: rgb(23 23 74 / 0.05);
++}
++.grid tbody th {
++	position: relative;
++	font-weight: 400;
++	text-align: left;
++}
++.grid td {
++	padding: 5px 0 5px 14px;
++}
++.grid th:first-child {
++	padding-left: 0;
++}
++.grid a {
++	display: flex;
++	align-items: center;
++	gap: 14px;
++	min-height: 60px;
++}
++/* The whole row opens the seller. It starts in the first cell, because older Safari cannot place it in a row. */
++.grid a::after {
++	content: "";
++	position: absolute;
++	inset: 0 -100vw 0 0;
++}
++.grid a > span:last-child {
++	min-width: 0;
++}
++.grid small {
++	display: block;
++	color: #4f5370;
++	line-height: 1.3;
++}
++.grid td b,
++.grid strong {
++	font-family: var(--besley), Rockwell, Georgia, serif;
++	font-size: 18px;
++}
++.grid td b,
++.grid strong {
++	font-weight: 500;
++}
++.grid strong {
++	color: #4f5370;
++	font-size: 25px;
++}
++.grid .winner {
++	color: #17174a;
++}
++.form {
++	display: flex;
++	gap: 4px;
++	width: clamp(118px, 17vw, 220px);
++}
++.form i {
++	flex-basis: 0;
++	min-width: 10px;
++	padding-bottom: 5px;
++	border-bottom: 3px solid;
++	font-size: 14px;
++	font-style: normal;
++	font-weight: 600;
++	line-height: 1.2;
++}
++.form i,
++.key span {
++	color: #17174a;
++}
++.key i {
++	width: 22px;
++	border-bottom: 3px solid;
++}
++/* From the blue of the start page to its red. The three differ in lightness, so also without the colour. */
++.form .allRight,
++.key .allRight {
++	border-color: #2b34b5;
++}
++.form .someRight,
++.key .someRight {
++	border-color: #b59dc0;
++}
++.form .noneRight,
++.key .noneRight {
++	border-color: #db4527;
++}
++.key {
++	display: flex;
++	flex-wrap: wrap;
++	gap: 6px 22px;
++	margin-top: 16px;
++	color: #26304f;
++	font-size: 14px;
++}
++.key span {
++	display: flex;
++	align-items: center;
++	gap: 8px;
++}
++
++/* The money of the sellers */
++.earnings {
++	display: grid;
++	grid-template-columns: minmax(0, 1fr) 40px 218px;
++}
++.earnings path,
++.leaders path {
++	fill: none;
++	stroke: currentColor;
++	stroke-width: 1.1;
++}
++.earnings .zero {
++	stroke: #17174a;
++	stroke-width: 1.5;
++}
++.earnings .strong {
++	stroke-width: 2.2;
++}
++.earnings .hatch {
++	stroke-width: 0.8;
++	opacity: 0.55;
++}
++.earnings .faded {
++	opacity: 0.2;
++}
++.leaders {
++	width: 100%;
++	height: 100%;
++	opacity: 0.4;
++}
++.earnings ul {
++	position: relative;
++}
++.earnings li {
++	position: absolute;
++	right: 0;
++	left: 0;
++	transform: translateY(-50%);
++}
++.earnings a {
++	display: flex;
++	align-items: center;
++	gap: 9px;
++	height: 30px;
++	padding-left: 6px;
++	border-radius: 6px;
++}
++.earnings a:hover {
++	background: rgb(23 23 74 / 0.05);
++}
++.earnings a > span:nth-child(2) {
++	flex: 1;
++	min-width: 0;
++	overflow: hidden;
++	text-overflow: ellipsis;
++	white-space: nowrap;
++}
++.earnings b {
++	font-family: var(--besley), Rockwell, Georgia, serif;
++	font-size: 18px;
++	font-weight: 500;
++}
++.earningsAxis {
++	display: flex;
++	justify-content: space-between;
++	padding: 10px 258px 0 0;
++	color: #4f5370;
++	font-size: 14px;
++}
++
++/* What the sellers say and what they know */
++.honestyHead {
++	position: relative;
++	height: 30px;
++	margin-left: 214px;
++	color: #4f5370;
++	font-size: 14px;
++}
++.flip {
++	position: absolute;
++	white-space: nowrap;
++	transform: translateX(-50%);
++}
++.honesty a {
++	display: grid;
++	grid-template-columns: 44px 142px minmax(0, 1fr);
++	gap: 14px;
++	align-items: center;
++	height: 62px;
++	border-top: 1px solid #d3dbd9;
++}
++.honesty li:last-child a {
++	border-bottom: 1px solid #d3dbd9;
++}
++.honesty a:hover {
++	background: rgb(23 23 74 / 0.04);
++}
++.scale {
++	position: relative;
++	height: 100%;
++}
++.scale i {
++	position: absolute;
++	top: 50%;
++}
++.scale .flipLine {
++	top: 0;
++	bottom: -1px;
++	border-left: 1px dashed rgb(23 23 74 / 0.35);
++}
++.gap {
++	height: 9px;
++	background: repeating-linear-gradient(currentColor 0 1px, transparent 1px 4px);
++	transform: translateY(-50%);
++}
++.dot,
++.ring,
++.key .keyDot,
++.key .keyRing {
++	width: 15px;
++	height: 15px;
++	border: 2px solid currentColor;
++	border-radius: 50%;
++}
++.dot,
++.ring {
++	transform: translate(-50%, -50%);
++}
++.dot,
++.key .keyDot {
++	background: currentColor;
++	color: #2b34b5;
++}
++.ring,
++.key .keyRing {
++	color: #db4527;
++}
++.ring {
++	background: #f4f7f6;
++}
++.dot span,
++.ring span {
++	position: absolute;
++	top: 50%;
++	right: 20px;
++	color: #17174a;
++	font-family: var(--besley), Rockwell, Georgia, serif;
++	font-size: 18px;
++	font-style: normal;
++	font-weight: 500;
++	transform: translateY(-50%);
++}
++.dot .after,
++.ring .after {
++	right: auto;
++	left: 20px;
++}
++
++@media (max-width: 1100px) {
++	.grid a {
++		gap: 10px;
++	}
++	.grid td,
++	.grid thead th:not(:first-child) {
++		padding-left: 9px;
++	}
++}
++@media (max-width: 767px) {
++	.plate {
++		width: 126px;
++		height: 126px;
++		margin: 0 -14px 104px -90px;
++	}
++	.earnings {
++		grid-template-columns: minmax(0, 1fr) 18px 138px;
++	}
++	.earnings a {
++		gap: 6px;
++		padding-left: 2px;
++		font-size: 13px;
++	}
++	.earnings b {
++		font-size: 14px;
++	}
++	.earningsAxis {
++		padding-right: 156px;
++		font-size: 13px;
++	}
++	.honestyHead {
++		margin-inline: 30px 44px;
++	}
++	.honesty a {
++		grid-template-columns: 32px minmax(0, 1fr);
++		grid-template-rows: auto 40px;
++		gap: 0 10px;
++		height: auto;
++		padding-top: 10px;
++	}
++	.honesty .mark {
++		width: 32px;
++		height: 32px;
++	}
++	.scale {
++		grid-column: 1 / 3;
++		margin-inline: 30px 44px;
++	}
++	.earnings .hatch {
++		stroke-width: 0.5;
++		opacity: 0.3;
++	}
++	.gridSheet {
++		padding: 8px 14px 18px;
++	}
++	.grid thead th:not(:first-child) {
++		padding-left: 4px;
++		font-size: 13px;
++	}
++	.grid thead th:has(.coin) {
++		width: auto;
++	}
++	.grid thead .coin {
++		flex-direction: column;
++		gap: 2px;
++		padding-block: 6px;
++		font-size: 13px;
++	}
++	.grid td {
++		padding: 4px 0 4px 10px;
++	}
++	.grid a b {
++		font-size: 14px;
++	}
++	.grid .marked {
++		font-size: 14px;
++	}
++	.grid strong {
++		font-size: 17px;
++	}
++	.form {
++		width: 82px;
++		margin-top: 3px;
++	}
++	.form i {
++		padding-bottom: 3px;
++		font-size: 12px;
++	}
++}
+diff --git a/app/src/screens/market/sellers.test.tsx b/app/src/screens/market/sellers.test.tsx
+new file mode 100644
+index 00000000..f153d4d9
+--- /dev/null
++++ b/app/src/screens/market/sellers.test.tsx
+@@ -0,0 +1,138 @@
++// @vitest-environment jsdom
++
++import {
++	cleanup,
++	fireEvent,
++	render,
++	screen,
++	within,
++} from "@testing-library/react";
++import { afterEach, beforeEach, expect, it, vi } from "vitest";
++import type { MarketRound, MarketSnapshot } from "#/features/rounds";
++import { toMarket } from "./model";
++import { PageContext } from "./page-context";
++import { Sellers } from "./sellers";
++import { useView } from "./view";
++
++vi.mock("next/navigation", () => ({ usePathname: () => "/sellers" }));
++
++beforeEach(() => {
++	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
++});
++afterEach(cleanup);
++
++const address = (id: number) => `0x${String(id).padStart(40, "0")}` as const;
++const ROUNDS = 30;
++const NOW = ROUNDS * 600 + 600;
++
++/**
++ * Seller `n` is right in the first `n` rounds of 30 and sold one copy in each. The copy brings a cent when the seller
++ * was right and costs two cents when not.
++ */
++const snapshot = (sellers: number): MarketSnapshot => ({
++	now: NOW,
++	asOf: NOW,
++	isCut: false,
++	testWallets: {},
++	rounds: Array.from(
++		{ length: ROUNDS },
++		(_, round): MarketRound => ({
++			chainId: 84532,
++			market: "0x00000000000000000000000000000000000000b1",
++			roundId: String(round + 1),
++			kind: "demo",
++			start: round * 600,
++			end: round * 600 + 600,
++			isSettled: true,
++			isVoided: false,
++			assets: [{ symbol: "ETH", startPrice: 1, endPrice: 2, up: true }],
++			entries: Array.from({ length: sellers }, (_, index) => {
++				const isRight = round < index + 1;
++				return {
++					entryId: `${round + 1}${String(index + 1).padStart(4, "0")}`,
++					seller: address(index + 1),
++					price: 50_000,
++					maxCopies: 4,
++					envelopeReady: true,
++					probs: [isRight ? 8000 : 2000],
++					score: isRight ? 0.2 : -0.4,
++					purchases: [
++						{
++							buyer: address(9999),
++							time: round * 600,
++							back: isRight ? 40_000 : 70_000,
++						},
++					],
++				};
++			}),
++		}),
++	),
++});
++
++function Page({ sellers }: { sellers: number }) {
++	const navigation = useView();
++	const market = toMarket(snapshot(sellers));
++	return (
++		<PageContext value={{ market, now: NOW, navigation }}>
++			<Sellers />
++		</PageContext>
++	);
++}
++
++const part = (title: string) => {
++	const section = screen.getByRole("heading", { name: title }).closest("section");
++	if (!section) throw new Error("Not a part of the page");
++	return within(section);
++};
++const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
++
++it("shows every seller of a small market in the table and in both charts", () => {
++	render(<Page sellers={3} />);
++	expect(
++		screen.getByRole("heading", { name: /^Only 0 of 3 sellers beat a coin/ }),
++	).toBeTruthy();
++	expect(rows()).toHaveLength(3);
++	// Right in 3 rounds of 30, always 80% sure, none of the last ten right.
++	expect(rows()[0]?.textContent).toMatch(/10%80%.*10%−0\.51$/);
++	expect(
++		screen.getAllByRole("img", {
++			name: "Last 10 rounds: 0 all right, 0 partly right, 10 all wrong",
++		}).length,
++	).toBeGreaterThan(0);
++	expect(part("Who makes money").getAllByRole("link")).toHaveLength(3);
++	expect(
++		part("Do they know as much as they say?").getAllByRole("link"),
++	).toHaveLength(3);
++	expect(screen.getByText(/^3 of 3 promise far too much/)).toBeTruthy();
++	expect(screen.queryByRole("button")).toBeNull();
++});
++
++it("adds up the money of the last 24 rounds", () => {
++	render(<Page sellers={10} />);
++	// Of the rounds 7 to 30 seller 10 was right in four: 4 cents earned, 40 paid.
++	expect(
++		part("Who makes money").getAllByRole("link")[0]?.textContent,
++	).toMatch(/−0\.36$/);
++});
++
++it("stays short with thousands of sellers", () => {
++	render(<Page sellers={1200} />);
++	expect(
++		screen.getByRole("heading", { name: /1,185 of 1,200 sellers beat/ }),
++	).toBeTruthy();
++	expect(rows()).toHaveLength(10);
++	const money = part("Who makes money");
++	expect(money.getAllByRole("link")).toHaveLength(10);
++	expect(money.getByText(/5 best and the 5 worst of 1,200\./)).toBeTruthy();
++	expect(
++		part("Do they know as much as they say?").getAllByRole("link"),
++	).toHaveLength(10);
++	fireEvent.click(screen.getByRole("button", { name: "Show 50 more" }));
++	expect(rows()).toHaveLength(60);
++	expect(screen.getByText("60 of 1,200")).toBeTruthy();
++});
++
++it("leads to connecting an agent only from the header", () => {
++	render(<Page sellers={3} />);
++	expect(screen.queryByRole("link", { name: /Connect my agent/ })).toBeNull();
++});

@@ -1,0 +1,108 @@
+diff --git a/app/src/screens/market/market.module.css b/app/src/screens/market/market.module.css
+index 1cfa57ab..6b09a369 100644
+--- a/app/src/screens/market/market.module.css
++++ b/app/src/screens/market/market.module.css
+@@ -490,15 +490,6 @@
+ .bars small {
+ 	font-size: 14px;
+ }
+-.race i {
+-	mask:
+-		linear-gradient(black, black) right / 2.25px 100% no-repeat,
+-		repeating-linear-gradient(
+-			135deg,
+-			rgb(0 0 0 / 0.6) 0 1px,
+-			transparent 1px 5.6px
+-		);
+-}
+ 
+ /* Sellers against a coin flip */
+ .ranking {
+@@ -529,7 +520,7 @@
+ 	width: 36px;
+ 	height: 36px;
+ }
+-.ranking a > span:not(.mark, .race, .go) {
++.ranking a > span:not(.mark, .go) {
+ 	display: grid;
+ 	line-height: 1.35;
+ }
+@@ -558,26 +549,6 @@
+ 	color: #17174a;
+ 	font-weight: 600;
+ }
+-.race {
+-	position: relative;
+-	align-self: stretch;
+-	display: flex;
+-	align-items: center;
+-}
+-/* The rows touch each other, so their pieces make one dotted line. */
+-.race::after {
+-	content: "";
+-	position: absolute;
+-	inset: 0 auto 0 50%;
+-	border-left: 1.5px dotted #17174a;
+-}
+-.race i {
+-	height: 30px;
+-	background: #7f86a8;
+-}
+-.race .winner {
+-	background: linear-gradient(90deg, #2b34b5, #c8607a) no-repeat #c8607a;
+-}
+ 
+ /* How sure a seller is against how often they are right */
+ .key {
+@@ -1090,9 +1061,6 @@
+ 	.ranking strong {
+ 		font-size: 19px;
+ 	}
+-	.race i {
+-		height: 24px;
+-	}
+ 	.closingRow {
+ 		padding: 32px 0 26px;
+ 	}
+diff --git a/app/src/screens/market/sellers.tsx b/app/src/screens/market/sellers.tsx
+index 277ffda2..4c117aaf 100644
+--- a/app/src/screens/market/sellers.tsx
++++ b/app/src/screens/market/sellers.tsx
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+ import { CoinMark } from "#/widgets/coins/coin-mark";
++import { RankingBar } from "@/components/ui/scale-bar";
+ import { cn } from "@/lib/utils";
+ import { amount, plural, signed } from "./format";
+ import styles from "./market.module.css";
+@@ -87,18 +88,18 @@ function Ranking({ ranked }: { ranked: readonly Account[] }) {
+ 										<span className={wide}> calls</span>
+ 									</small>
+ 								</span>
+-								<span className={styles.race} aria-hidden="true">
+-									<i
+-										className={cn(seller.share > 50 && styles.winner)}
+-										style={{
+-											width: `${seller.share}%`,
+-											// The colours stand at the same place in every bar.
+-											backgroundSize: `${(66 / Math.max(1, seller.share)) * 100}% 100%`,
+-										}}
+-									/>
+-								</span>
++								<RankingBar
++									label="Right calls"
++									value={seller.share}
++									max={100}
++									valueText={`${Math.round(seller.share)}%`}
++									benchmark={{ value: 50, label: "a coin flip, 50%" }}
++								/>
+ 								<Money seller={seller} />
+-								<strong className={cn(seller.share > 50 && styles.winner)}>
++								<strong
++									className={cn(seller.share > 50 && styles.winner)}
++									aria-hidden="true"
++								>
+ 									{Math.round(seller.share)}%
+ 								</strong>
+ 								<span className={cn(styles.go, wide)} aria-hidden="true">
