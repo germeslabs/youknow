@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ok, refuse } from "#/contracts/public";
+import type { Remaining } from "#/wallet/service/profile-lifecycle";
 import { address, HOLD, otherAddress, profileId, setup, unwrap } from "./setup";
 
 type App = ReturnType<typeof setup>;
@@ -271,6 +272,7 @@ describe("a deletion", () => {
       "save delete_pending",
       "end sessions",
       "withdraw",
+      "unbind",
       "save delete_pending",
       "erase",
       "save unconfigured",
@@ -327,15 +329,47 @@ describe("a deletion", () => {
     expect(app.world.vault.read(profileId)).toEqual({ active: undefined, staged: undefined });
   });
 
-  it.each<["credentials" | "client_entry", (app: App) => void]>([
-    ["credentials", ({ world }) => (world.vault.isStuck = true)],
-    ["client_entry", ({ world }) => (world.bindings = refuse("delete_pending"))],
-  ])("tells the window that the %s is left", async (remaining, breakIt) => {
+  it.each<[string, Remaining, (app: App) => void]>([
+    ["a part of the keys", "credentials", ({ world }) => (world.vault.isStuck = true)],
+    ["a locked store", "credentials", ({ world }) => (world.vault.isLocked = true)],
+    ["a missing store", "credentials", ({ world }) => (world.vault.isAbsent = true)],
+    ["an entry", "client_entry", ({ world }) => (world.bindings = refuse("delete_pending"))],
+    [
+      "a missing store and an entry",
+      "credentials_and_client_entry",
+      ({ world }) => {
+        world.vault.isAbsent = true;
+        world.bindings = refuse("delete_pending");
+      },
+    ],
+  ])("removes what it can and tells the window what is left: %s", async (_, remaining, breakIt) => {
     const app = await connected();
     expect(app.wallet().view().remaining).toBeUndefined();
     breakIt(app);
     expect(await app.wallet().remove(app.generation())).toEqual(refuse("delete_pending"));
     expect(app.wallet().view()).toMatchObject({ state: "delete_pending", remaining });
+    expect(app.world.events).toContain("unbind");
+    // The keys do not wait for the entry either.
+    expect(app.world.vault.read(profileId).active === undefined).toBe(
+      app.world.vault.isStuck || !remaining.startsWith("credentials"),
+    );
+  });
+
+  it("removes the entries of a computer without a store and a wallet, and does not call it done", async () => {
+    const app = setup();
+    app.world.vault.isAbsent = true;
+    expect(await app.wallet().start()).toEqual(refuse("storage_unavailable"));
+    expect(await app.wallet().remove(app.generation())).toEqual(refuse("delete_pending"));
+    expect(app.world.events).toContain("unbind");
+    expect(app.wallet().view()).toMatchObject({
+      state: "delete_pending",
+      remaining: "credentials",
+    });
+    expect(await app.restart()).toEqual(ok("delete_pending"));
+
+    app.world.vault.isAbsent = false;
+    unwrap(await app.wallet().remove(app.generation()));
+    expect(app.wallet().view()).toMatchObject({ state: "unconfigured", remaining: undefined });
   });
 
   it("erases nothing while it cannot be recorded", async () => {

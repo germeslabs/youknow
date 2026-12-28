@@ -52,6 +52,8 @@ describe("each state", () => {
     ["disabled", "The wallet is disconnected"],
     ["delete-pending", "Not everything is deleted yet"],
     ["delete-pending-entry", "Not everything is deleted yet"],
+    ["delete-pending-both", "Not everything is deleted yet"],
+    ["blocked-no-wallet", "Purchases are off"],
   ] as const)("%s has its page", async (name, title) => {
     await show(name);
     expect(heading()).toBe(title);
@@ -153,9 +155,32 @@ describe("the page can only ask", () => {
     expect(service.act).toHaveBeenCalledWith(read(name), { kind });
   });
 
-  it("says that the entry of an agent client has to be deleted by hand", async () => {
-    await show("delete-pending-entry");
-    expect(screen.getByText(/Delete it in the settings of that program/)).toBeTruthy();
+  it.each([
+    ["delete-pending", { keysLeft: true, entryLeft: false }],
+    ["delete-pending-entry", { keysLeft: false, entryLeft: true }],
+    ["delete-pending-both", { keysLeft: true, entryLeft: true }],
+  ] as const)("says what a deletion has left: %s", async (name, { keysLeft, entryLeft }) => {
+    const { send } = await show(name);
+    const isShown = (text: RegExp) => screen.queryByText(text) !== null;
+    expect(isShown(/keys can still be on this computer/)).toBe(keysLeft);
+    expect(isShown(/The keys are deleted/)).toBe(!keysLeft);
+    expect(isShown(/Delete it in the settings of that program/)).toBe(entryLeft);
+    expect(isShown(/entries in Codex and Claude Code are removed/)).toBe(!entryLeft);
+
+    // After a restart nobody knows, so nothing is called deleted.
+    send({ ...read(name), remaining: null });
+    expect(isShown(/are deleted|are removed/)).toBe(false);
+  });
+
+  it("does not offer to delete keys when no wallet is known, only the entries of the agents", async () => {
+    const { service } = await show("blocked-no-wallet");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove from agents…" }));
+    expect(screen.getByText(/it is not known whether keys/)).toBeTruthy();
+    const confirm = screen.getByRole("button", { name: "Remove the entries" });
+    await act(async () => fireEvent.click(confirm));
+    expect(service.act).toHaveBeenCalledWith(read("blocked-no-wallet"), { kind: "delete" });
   });
 
   it("quits from the settings", async () => {

@@ -92,6 +92,14 @@ export const deleteChoice: Choice = {
   meaning: `The keys are deleted from this computer. They stay valid at Coinbase until you revoke them there. ${SENT}`,
   confirm: "Delete the keys",
 };
+/** Nobody knows of a wallet here, and the store cannot say whether there is one. */
+export const removeChoice: Choice = {
+  action: "delete",
+  button: "Remove from agents…",
+  meaning:
+    "No wallet is connected here. The entries of YouKnow Wallet in Codex and Claude Code are removed. The credential store cannot be read now, so it is not known whether keys of an unfinished import are in it. They are deleted once the store works and you try again.",
+  confirm: "Remove the entries",
+};
 export const importChoice: Choice = {
   action: "import",
   button: "Import again…",

@@ -56,9 +56,11 @@ pub enum UnresolvedState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Remaining {
+    /// The store did not confirm that they are gone.
     Credentials,
     /// The entry of the wallet in the settings of Codex or Claude Code.
     ClientEntry,
+    CredentialsAndClientEntry,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
