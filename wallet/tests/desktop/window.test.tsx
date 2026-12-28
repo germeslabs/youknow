@@ -78,6 +78,24 @@ describe("the page can only ask", () => {
     expect(screen.getByRole("status").textContent).toBe("Continue in the window of your system.");
   });
 
+  it("opens the agents page without importing keys or changing settings", async () => {
+    const { service } = fakeService({ ...read("unconfigured"), isSimulated: false });
+    await act(async () => void render(<App service={service} />));
+    expect(heading()).toBe("Explore the market");
+    expect(screen.getByText("Read only")).toBeTruthy();
+    expect(screen.getByText(/Key import, signing and purchases are disabled/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Choose files…" })).toBeNull();
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /Connect an agent/ })),
+    );
+    expect(heading()).toBe("Connect your agents");
+    expect(service.act).not.toHaveBeenCalled();
+    expect(service.connectClient).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Agents" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+  });
+
   it("lets the owner choose by the whole address", async () => {
     const { service } = await show("choosing-address");
     const [first, second] = read("choosing-address").accounts;

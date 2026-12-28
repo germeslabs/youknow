@@ -1,5 +1,6 @@
 import { canMoveProfile, type View } from "#/contracts/public";
 import { AskTwice, deleteChoice, disconnectChoice } from "./ask-twice";
+import { Icon } from "./icon";
 import type { Service } from "./service";
 import { formatUsdc, shortAddress } from "./view";
 import { Fact, Facts } from "./wallet-page";
@@ -31,14 +32,20 @@ export function SettingsPage({ view, service }: { view: View; service: Service }
         </Fact>
       </Facts>
       <Removal key={`${view.generation} ${view.state}`} view={view} service={service} />
-      <h2>Running in the background</h2>
-      <p>
-        YouKnow Wallet stays available to your agents after you close this window. When you quit,
-        they can only read the market.
-      </p>
-      <button type="button" onClick={() => void service.quit()}>
-        Quit YouKnow Wallet
-      </button>
+      <section className="background-mode">
+        <h2>
+          <Icon name="background" />
+          Running in the background
+        </h2>
+        <p>
+          YouKnow Wallet stays available to your agents after you close this window. When you quit,
+          they can only read the market.
+        </p>
+        <button type="button" onClick={() => void service.quit()}>
+          <Icon name="power" />
+          Quit YouKnow Wallet
+        </button>
+      </section>
     </section>
   );
 }

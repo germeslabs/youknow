@@ -2,14 +2,18 @@ import type { ReactNode } from "react";
 import type { ErrorCode, PendingRequest, ProfileState, View } from "#/contracts/public";
 import { Act, continueThere, useNativeAction } from "./act";
 import { AskTwice, deleteChoice, importChoice } from "./ask-twice";
+import { Banknote } from "./banknote";
+import { Icon } from "./icon";
 import type { Service } from "./service";
 import { formatUsdc, nameOf, shortAddress } from "./view";
 
-export function WalletPage({ view, service }: { view: View; service: Service }) {
+type WalletProps = { view: View; service: Service; onAgents: () => void };
+
+export function WalletPage({ view, service, onAgents }: WalletProps) {
   if (view.request) return <ConsentPreview view={view} request={view.request} service={service} />;
   switch (view.state) {
     case "unconfigured":
-      return <Connect view={view} service={service} />;
+      return <Connect view={view} service={service} onAgents={onAgents} />;
     case "importing":
     case "verifying_policy":
       return <SetupProgress state={view.state} />;
@@ -82,29 +86,70 @@ export function WalletPage({ view, service }: { view: View; service: Service }) 
   }
 }
 
-function Connect({ view, service }: { view: View; service: Service }) {
-  const { notice, run } = useNativeAction({ started: continueThere });
+function Connect({ view, service, onAgents }: WalletProps) {
+  // The native host refuses imports before the file picker. Only fixtures exercise the import UI.
+  const canShowImport = view.isSimulated;
   return (
-    <section>
+    <section className="connect">
       {view.setupAskedBy && (
         <p className="asked">{nameOf(view.setupAskedBy)} asked to set up a wallet.</p>
       )}
+      <div className="wallet-ticket">
+        <Banknote />
+        <div className="ticket-copy">
+          <strong>Wallet</strong>
+          <span>{canShowImport ? "Not connected" : "Read only"}</span>
+        </div>
+      </div>
+      {canShowImport ? (
+        <ImportFiles view={view} service={service} />
+      ) : (
+        <>
+          <h1>Explore the market</h1>
+          <p>
+            Connect Codex or Claude Code to read market rules, rounds and results. No keys needed.
+          </p>
+          <Problem view={view} />
+        </>
+      )}
+      <button type="button" className={canShowImport ? "read-link" : "primary"} onClick={onAgents}>
+        <Icon name="agents" />
+        <span>
+          Connect an agent{canShowImport && <small>Read the market without a wallet</small>}
+        </span>
+        <Icon name="arrow" />
+      </button>
+      {!canShowImport && (
+        <div className="read-only">
+          <Icon name="wallet" />
+          <div>
+            <strong>Coinbase wallet</strong>
+            <p>Key import, signing and purchases are disabled in this version.</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ImportFiles({ view, service }: Pick<WalletProps, "view" | "service">) {
+  const { notice, run } = useNativeAction({ started: view.problem ? "" : continueThere });
+  return (
+    <>
       <h1>Connect your Coinbase wallet</h1>
-      <p>
-        Choose the key files that you downloaded from Coinbase Developer Platform. They go to the
-        credential store of this computer, and your agent never sees them.
-      </p>
+      <p>Choose your key files from Coinbase Developer Platform. Never paste keys into a chat.</p>
       <Problem view={view} />
       <button
         type="button"
         className="primary"
         onClick={() => run(service.act(view, { kind: "import" }))}
       >
+        <Icon name="folder" />
         Choose files…
       </button>
       {notice}
       <p className="quiet">This version works with test USDC on Base Sepolia only.</p>
-    </section>
+    </>
   );
 }
 
