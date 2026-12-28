@@ -89,7 +89,7 @@ impl SecretItems for SecretServiceStore {
 
     fn put(&self, name: &ItemName, value: &Secret) -> Result<(), StoreError> {
         self.with_keyring(async |service, keyring| {
-            only_one(find(service, keyring, name).await?)?;
+            only_one(find(service, keyring, name.as_str()).await?)?;
             let label = format!("{LABEL}: {}", name.as_str());
             let kind = "application/octet-stream";
             keyring
@@ -101,7 +101,7 @@ impl SecretItems for SecretServiceStore {
 
     fn get(&self, name: &ItemName) -> Result<Option<Secret>, StoreError> {
         self.with_keyring(async |service, keyring| {
-            match only_one(find(service, keyring, name).await?)? {
+            match only_one(find(service, keyring, name.as_str()).await?)? {
                 Some(item) => Ok(Some(Secret::new(item.get_secret().await?))),
                 None => Ok(None),
             }
@@ -110,7 +110,7 @@ impl SecretItems for SecretServiceStore {
 
     fn delete(&self, name: &ItemName) -> Result<(), StoreError> {
         self.with_keyring(async |service, keyring| {
-            for item in find(service, keyring, name).await? {
+            for item in find(service, keyring, name.as_str()).await? {
                 item.delete().await?;
             }
             Ok(())
@@ -127,11 +127,12 @@ fn attributes(name: &ItemName) -> HashMap<&str, &str> {
 async fn find<'a>(
     service: &'a SecretService<'_>,
     keyring: &Collection<'_>,
-    name: &ItemName,
+    name: &str,
 ) -> Result<Vec<Item<'a>>, Error> {
     // Without the schema: GNOME Keyring does not match it in a keyring that has not been open since the login.
-    let by_name = HashMap::from([("name", name.as_str())]);
+    let by_name = HashMap::from([("name", name)]);
     let found = service.search_items(by_name).await?;
+    let is_locked = !found.locked.is_empty();
     let items: Vec<_> = found.unlocked.into_iter().chain(found.locked).collect();
     let is_here = |item: &Item<'_>| {
         let parent = item.item_path.as_str().rsplit_once('/');
@@ -140,8 +141,10 @@ async fn find<'a>(
     if !items.iter().all(is_here) {
         return Err(Error::NoResult);
     }
-    // It may have been locked in the meantime.
-    keyring.ensure_unlocked().await?;
+    if is_locked {
+        // Since `open`.
+        return Err(Error::Locked);
+    }
     Ok(items)
 }
 
@@ -168,5 +171,31 @@ fn meaning(error: Error) -> StoreError {
         "org.freedesktop.Secret.Error.IsLocked" => StoreError::Locked,
         "org.freedesktop.DBus.Error.AccessDenied" => StoreError::Denied,
         _ => StoreError::Unavailable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::support::{Bus, start_keyring, wait_until};
+
+    /// The other tests of the store are in `tests/keyring.rs`. This lock has to come at one exact moment.
+    #[test]
+    fn a_lock_after_the_opening_does_not_make_the_keyring_empty() {
+        let (bus, home) = (Bus::start(), tempfile::TempDir::new().unwrap());
+        let program = bus.command("gnome-keyring-daemon", home.path());
+        let _keyring = start_keyring(program, Some("the password of the login"));
+        let store = SecretServiceStore::on_bus(bus.address.clone());
+        wait_until("the keyring is open", || store.probe().is_ok());
+
+        let found = store.with_keyring(async |service, keyring| {
+            let attributes = HashMap::from([("name", "one")]);
+            let item = keyring.create_item("test", attributes, b"marker", false, "text/plain");
+            item.await?;
+            assert_eq!(find(service, keyring, "one").await?.len(), 1);
+            keyring.lock().await?;
+            find(service, keyring, "one").await.map(|items| items.len())
+        });
+        assert_eq!(found, Err(StoreError::Locked));
     }
 }

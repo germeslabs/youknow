@@ -41,6 +41,8 @@ A separate system user does, see [below](#a-separate-system-user). The wallet is
 
 - It uses `/run/user/{uid}/bus` and ignores `DBUS_SESSION_BUS_ADDRESS`, because whoever starts the app sets its variables.
 - The service has to be `/usr/bin/gnome-keyring-daemon` of the same user. Any other one is refused, KWallet and KeePassXC too.
+  A program of the user can show its own file under that path, so the running file has to be the installed one. After an update
+  of the package the old one goes on until the next login: it is accepted when its file is deleted and belongs to root.
 - The default keyring has to be saved with a password. The Secret Service does not say so. GNOME Keyring writes a keyring with
   an empty password as plain text, so the adapter reads the first 16 bytes of its file.
 - Every call connects again. Nothing is cached, no other store is tried, and a call ends after 10 seconds.

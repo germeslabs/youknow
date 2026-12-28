@@ -11,6 +11,9 @@ mod backend;
 mod host;
 mod presence;
 mod store;
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod support;
 
 pub use host::{Host, PeerSession, Readiness, ReadsOnlyReason, SessionProblem};
 pub use presence::{OwnerPresence, PresenceError, StalePresence};

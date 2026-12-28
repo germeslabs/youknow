@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use secret_service::{EncryptionType, SecretService};
-use support::{Bus, Running, wait_until};
+use support::{Bus, Running, copy_program, start_keyring, wait_until};
 use tempfile::TempDir;
 use youknow_wallet_import::store::{ProfileScope, SecretItems, StoreError};
 use youknow_wallet_import::testing::{Marker, address, check_adapter, check_blocked_adapter};
@@ -23,6 +23,7 @@ use zbus::{
     Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Proxy, Variant, connection::Builder,
 };
 
+const PASSWORD: &str = "the password of the login";
 const LOGIN: &str = "/org/freedesktop/secrets/collection/login";
 
 /// One user with a home folder. The keyring can be stopped and started again, as at a new login.
@@ -43,7 +44,7 @@ impl Desktop {
 
     fn unlocked() -> Self {
         let mut desktop = Self::new();
-        desktop.log_in(Some("the password of the login"));
+        desktop.log_in(Some(PASSWORD));
         desktop
     }
 
@@ -55,34 +56,12 @@ impl Desktop {
     fn log_in_with(&mut self, program: &str, password: Option<&str>) {
         self.keyring = None;
         wait_until("the old keyring is gone", || !self.has_keyring());
-        let mut command = self.command(program);
-        command.args(["--foreground", "--components=secrets"]);
-        if password.is_some() {
-            command.arg("--unlock");
-        }
-        let mut keyring = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("these tests need gnome-keyring-daemon");
-        let mut input = keyring.stdin.take().unwrap();
-        input
-            .write_all(password.unwrap_or_default().as_bytes())
-            .unwrap();
-        drop(input);
-        self.keyring = Some(Running(keyring));
+        self.keyring = Some(start_keyring(self.command(program), password));
         wait_until("the keyring answers", || self.has_keyring());
     }
 
     fn command(&self, program: &str) -> Command {
-        let mut command = Command::new(program);
-        command
-            .env("DBUS_SESSION_BUS_ADDRESS", &self.bus.address)
-            .env("HOME", self.home.path())
-            .env("XDG_RUNTIME_DIR", self.home.path())
-            .env_remove("XDG_DATA_HOME");
-        command
+        self.bus.command(program, self.home.path())
     }
 
     /// Connects as another program of the same user.
@@ -126,7 +105,7 @@ impl Desktop {
                 .call("OpenSession", &("plain", Variant::from("")))
                 .await?;
             let none: &[u8] = &[];
-            let password: &[u8] = b"the password of the other keyring";
+            let password: &[u8] = PASSWORD.as_bytes();
             let password = (session, none, password, "text/plain");
             let interface = "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface";
             let internal = Proxy::new(&bus, name, path, interface).await?;
@@ -143,6 +122,10 @@ impl Desktop {
             let made: OwnedObjectPath = internal.call(method, &(properties, password)).await?;
             Ok(made.to_string())
         })
+    }
+
+    fn unlock(&self, keyring: &str) {
+        self.master_password("UnlockWithMasterPassword", Some(keyring));
     }
 
     fn make_default(&self, keyring: &str) {
@@ -195,7 +178,7 @@ fn credentials_survive_a_new_login_and_lie_encrypted_on_the_disk() {
     let mut desktop = Desktop::unlocked();
     let marker = Marker::new(7);
     let generation = desktop.import(&marker);
-    desktop.log_in(Some("the password of the login"));
+    desktop.log_in(Some(PASSWORD));
     let read = |desktop: &Desktop| {
         desktop
             .vault()
@@ -244,7 +227,7 @@ fn a_locked_keyring_is_never_an_empty_one() {
     assert_eq!(sign(&desktop), Err(VaultError::WalletLocked));
     check_blocked_adapter(&desktop.store(), StoreError::Locked);
 
-    desktop.log_in(Some("the password of the login"));
+    desktop.log_in(Some(PASSWORD));
     assert_eq!(sign(&desktop), Ok(()));
 }
 
@@ -259,7 +242,7 @@ fn a_missing_service_is_unavailable() {
     assert!(!desktop.keyring_file().exists());
     check_blocked_adapter(&desktop.store(), StoreError::Unavailable);
 
-    desktop.log_in(Some("the password of the login"));
+    desktop.log_in(Some(PASSWORD));
     assert_eq!(desktop.store().probe(), Ok(()));
     desktop.keyring = None;
     wait_until("the keyring is gone", || !desktop.has_keyring());
@@ -307,8 +290,8 @@ fn another_program_with_the_name_of_the_service_is_refused() {
     let mut desktop = Desktop::unlocked();
     assert_eq!(desktop.store().probe(), Ok(()));
     let copy = desktop.home.path().join("gnome-keyring-daemon");
-    fs::copy("/usr/bin/gnome-keyring-daemon", &copy).unwrap();
-    desktop.log_in_with(copy.to_str().unwrap(), Some("the password of the login"));
+    copy_program("/usr/bin/gnome-keyring-daemon", &copy);
+    desktop.log_in_with(copy.to_str().unwrap(), Some(PASSWORD));
     check_blocked_adapter(&desktop.store(), StoreError::Unavailable);
 }
 
@@ -334,10 +317,10 @@ fn credentials_in_another_keyring_are_neither_missing_nor_deleted() {
 
     // The service has not opened the old keyring since its start.
     desktop.log_in(None);
-    desktop.master_password("UnlockWithMasterPassword", Some(&other));
+    desktop.unlock(&other);
     is_refused(&desktop);
 
-    desktop.log_in(Some("the password of the login"));
+    desktop.log_in(Some(PASSWORD));
     desktop.make_default(LOGIN);
     let read = desktop
         .vault()

@@ -1,4 +1,5 @@
-use std::io::Read;
+use std::io::{Read, Write};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -47,6 +48,45 @@ impl Bus {
             _folder: folder,
         }
     }
+
+    /// A program of the user who has this bus and this home folder.
+    #[allow(dead_code)] // Not every test file starts one.
+    pub fn command(&self, program: &str, home: &Path) -> Command {
+        let mut command = Command::new(program);
+        command
+            .env("DBUS_SESSION_BUS_ADDRESS", &self.address)
+            .env("HOME", home)
+            .env("XDG_RUNTIME_DIR", home)
+            .env_remove("XDG_DATA_HOME");
+        command
+    }
+}
+
+/// Not `fs::copy`: another test that starts a program at that moment inherits the open file, and Linux does not run a file
+/// that somebody can still write to.
+#[allow(dead_code)]
+pub fn copy_program(from: &str, to: &Path) {
+    let copied = Command::new("cp").arg(from).arg(to).status().unwrap();
+    assert!(copied.success());
+}
+
+#[allow(dead_code)]
+pub fn start_keyring(mut program: Command, password: Option<&str>) -> Running {
+    program.args(["--foreground", "--components=secrets"]);
+    if password.is_some() {
+        program.arg("--unlock");
+    }
+    let mut keyring = program
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("these tests need gnome-keyring-daemon");
+    let mut input = keyring.stdin.take().unwrap();
+    input
+        .write_all(password.unwrap_or_default().as_bytes())
+        .unwrap();
+    Running(keyring)
 }
 
 #[allow(dead_code)] // Not every test file waits.
