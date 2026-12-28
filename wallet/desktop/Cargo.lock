@@ -4899,6 +4899,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "windows",
+ "windows-core",
  "windows-future",
  "youknow-wallet-import",
  "zeroize",

@@ -31,6 +31,8 @@ windows = { version = "0.62", features = [
   "Storage_Streams",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# The macro behind the dialog of the tests names this crate itself.
+windows-core = "0.62"
 youknow-wallet-import = { path = "../import", features = ["testing"] }
 
 # Its own program is also the app in the package, so it has a `main` of its own.

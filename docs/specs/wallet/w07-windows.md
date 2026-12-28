@@ -103,7 +103,7 @@ cargo run -p youknow-wallet-store-windows --example check -- import two
 
 7. Run `hello-key` and confirm. Copy `target/debug/examples/check.exe` to another folder under another name and run the copy with `hello-key`. If both print the same hash, another program can use the key of the wallet after one confirmation. Write down what the dialog says about the program that asks. Then run `hello-key-delete`.
 
-Write down the Windows version, the architecture, the client and its permission mode. Two manifests without credentials remain. Delete the entries with `check-by-hand` in Credential Manager, Windows Credentials.
+Write down the Windows version, the architecture, the client and its permission mode. Four entries without credentials remain: a manifest and its copy for each of the two profiles. Delete the entries with `check-by-hand` in Credential Manager, Windows Credentials.
 
 ## Acceptance tests
 

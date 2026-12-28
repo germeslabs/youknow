@@ -187,7 +187,9 @@ describe("a program that speaks to the app by itself", () => {
 });
 
 describe.runIf(process.platform === "linux")("the processes of the app", () => {
-  function treeOf(child: ChildProcess): string[] {
+  /** A thread can end while it is read, and its children then belong to another thread. So the reading starts again. */
+  const treeOf = (child: ChildProcess) => vi.waitFor(() => readTree(child));
+  function readTree(child: ChildProcess): string[] {
     const tree = [String(child.pid)];
     for (const pid of tree)
       for (const task of readdirSync(`/proc/${pid}/task`))
@@ -203,11 +205,13 @@ describe.runIf(process.platform === "linux")("the processes of the app", () => {
       return false;
     }
   };
-  const servicesOf = (child: ChildProcess) => treeOf(child).filter(isService);
+  const servicesOf = async (child: ChildProcess) => (await treeOf(child)).filter(isService);
   async function startWithService() {
     const child = startApp();
-    await vi.waitFor(() => expect(servicesOf(child)).toHaveLength(1), { timeout: 30_000 });
-    return { child, service: servicesOf(child)[0] ?? "" };
+    await vi.waitFor(async () => expect(await servicesOf(child)).toHaveLength(1), {
+      timeout: 30_000,
+    });
+    return { child, service: (await servicesOf(child))[0] ?? "" };
   }
 
   it("a service that dies is started again, and there is only one", async () => {
@@ -222,7 +226,7 @@ describe.runIf(process.platform === "linux")("the processes of the app", () => {
         async () => expect(textOf(await setup(agent))).toEqual({ state: "unconfigured" }),
         { timeout: 20_000, interval: 100 },
       );
-    const now = servicesOf(child);
+    const now = await servicesOf(child);
     expect(now).toHaveLength(1);
     expect(now).not.toContain(service);
   });
@@ -246,7 +250,7 @@ describe.runIf(process.platform === "linux")("the processes of the app", () => {
     process.kill(Number(service), "SIGUSR1");
     await setup(agent);
     const sockets = new Set(
-      treeOf(child).flatMap((pid) =>
+      (await treeOf(child)).flatMap((pid) =>
         readdirSync(`/proc/${pid}/fd`).flatMap((fd) => {
           try {
             return /^socket:\[(\d+)\]$/.exec(readlinkSync(`/proc/${pid}/fd/${fd}`))?.[1] ?? [];
