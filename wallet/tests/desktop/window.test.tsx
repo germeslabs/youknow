@@ -25,7 +25,7 @@ function fakeService(first: View | null, overrides: Partial<Service> = {}) {
     act: vi.fn<Service["act"]>(async () => "started"),
     requestReview: vi.fn<Service["requestReview"]>(async () => "started"),
     findClients: vi.fn(async () => []),
-    connectClient: vi.fn<Service["connectClient"]>(async () => "done"),
+    changeClient: vi.fn<Service["changeClient"]>(async () => "done"),
     quit: vi.fn(async () => {}),
     ...overrides,
   };

@@ -8,7 +8,7 @@ use youknow_wallet_ipc::Name;
 
 use crate::client::Installation;
 use crate::launch::Launch;
-use crate::plan::{Plan, Receipt, plan_registration, plan_removal};
+use crate::plan::{Change, Plan, Receipt, plan_registration, plan_removal};
 use crate::problem::Problem;
 
 /// What this installation has registered, in a file of its own such as `~/.youknow/registrations.json`. Nothing in it is
@@ -66,6 +66,40 @@ impl Registrations {
             records
                 .registrations
                 .retain(|other| *other == record || !other.is_in_the_same_file(&record));
+            records.write(file)
+        })
+    }
+
+    /// Prepares to take our entry out of one client. Nothing if no entry of ours is there, also when somebody else uses the
+    /// name now. An entry that was changed by hand is [`Problem::Altered`].
+    pub fn plan_removal(&self, installation: &Installation) -> Result<Option<Plan>, Problem> {
+        let records = self.locked(Records::read)?.registrations;
+        let mut altered = None;
+        for Record { receipt, .. } in records {
+            if receipt.client != installation.client || receipt.settings != installation.settings {
+                continue;
+            }
+            match plan_removal(&receipt) {
+                Ok(plan) if plan.change() == Change::Remove => return Ok(Some(plan)),
+                // There can be more than one receipt, for example after a crash, and the entry matches only one.
+                Ok(_) | Err(Problem::NameTaken(_)) => {}
+                Err(problem @ Problem::Altered(_)) => altered = Some(problem),
+                Err(problem) => return Err(problem),
+            }
+        }
+        altered.map_or(Ok(None), Err)
+    }
+
+    /// Removes the entry after the owner agreed to it. Like [`register`](Self::register) it can wait for some seconds.
+    pub fn unregister(&self, plan: Plan) -> Result<(), Problem> {
+        let (client, settings) = (plan.client(), plan.settings().to_owned());
+        self.locked(|file| {
+            // First the entry, then the list, as in `register`: a crash between them leaves only a record too many.
+            plan.apply()?;
+            let mut records = Records::read(file)?;
+            records.registrations.retain(|Record { receipt, .. }| {
+                receipt.client != client || receipt.settings != settings
+            });
             records.write(file)
         })
     }

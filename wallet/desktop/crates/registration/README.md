@@ -38,6 +38,8 @@ image or from a temporary place, because nobody moved it to Applications, regist
   shows, and the write that the page can ask for is the very change that it showed.
 - **Removal is what the service asks for with `remove_bindings`.** It goes through both clients even if one fails, and answers `delete_pending` until no entry of the profile is left. That
   is also the answer when somebody added to our entry and it still starts the wallet: the owner has to remove it.
+- **The page "Agents" removes the entry of one client.** `find` prepares it as `removal`, separately from the entry to write.
+  Only the record of this client leaves the list.
 - **No second connection.** Another server with our name, our address or our program stops the registration, also in one
   project of Claude Code. This includes the remote server that the README of the repository tells people to add.
 - **Direct access to a Coinbase wallet does not stop it,** but `Plan::access` then says `PublicReadsOnly`. The caller has

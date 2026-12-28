@@ -15,6 +15,15 @@ pub struct ShownClient {
     client: Client,
     #[serde(flatten)]
     found: Found,
+    /// Null when there is no entry of ours to remove.
+    removal: Option<ShownRemoval>,
+}
+
+#[derive(Debug, Serialize)]
+struct ShownRemoval {
+    id: RequestId,
+    settings: String,
+    entry: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -69,6 +78,15 @@ impl Offers {
                     }
                     Err(problem) => Found::Problem(problem),
                 },
+                removal: one.removal.map(|removal| {
+                    let id = RequestId::random();
+                    offers.push((id.clone(), removal.write));
+                    ShownRemoval {
+                        id,
+                        settings: removal.settings,
+                        entry: removal.entry,
+                    }
+                }),
             })
             .collect();
         self.replace(offers);
@@ -103,7 +121,7 @@ mod tests {
     use super::*;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
-    use youknow_wallet_host::{FoundClient, NoRegistration, Offer, Reply};
+    use youknow_wallet_host::{FoundClient, NoRegistration, Offer, Removal, Reply};
 
     /// Codex can be connected, Claude Code is in the way.
     #[derive(Default)]
@@ -132,13 +150,24 @@ mod tests {
                     }
                 }),
             };
+            let removed = self.written.clone();
+            let removal = Removal {
+                settings: "/home/a/.claude.json".into(),
+                entry: "--profile old".into(),
+                write: Box::new(move || {
+                    removed.lock().unwrap().push("removed".into());
+                    Ok(())
+                }),
+            };
             let codex = FoundClient {
                 client: Client::Codex,
                 offer: Ok(offer),
+                removal: None,
             };
             let claude = FoundClient {
                 client: Client::ClaudeCode,
                 offer: Err(taken()),
+                removal: Some(removal),
             };
             Box::pin(async { Ok(vec![codex, claude]) })
         }
@@ -177,10 +206,14 @@ mod tests {
                     "change": "add",
                     "entry": "--profile a-buyer",
                     "directWallets": [{ "server": "cdp", "project": null }],
-                } },
+                }, "removal": null },
                 { "client": "claude-code", "problem": {
                     "reason": "the name is taken",
                     "places": [{ "server": "youknow", "project": "/home/a/shop" }],
+                }, "removal": {
+                    "id": page[1]["removal"]["id"],
+                    "settings": "/home/a/.claude.json",
+                    "entry": "--profile old",
                 } },
             ])
         );
@@ -190,6 +223,11 @@ mod tests {
         assert_eq!(offers.write(&id).await, Ok(Written::Done));
         assert_eq!(offers.write(&id).await, Ok(Written::Stale));
         assert_eq!(*fake.written.lock().unwrap(), ["--profile a-buyer"]);
+
+        let removal = serde_json::from_value(page[1]["removal"]["id"].clone()).unwrap();
+        assert_eq!(offers.write(&removal).await, Ok(Written::Done));
+        assert_eq!(offers.write(&removal).await, Ok(Written::Stale));
+        assert_eq!(fake.written.lock().unwrap()[1], "removed");
     }
 
     #[tokio::test]

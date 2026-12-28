@@ -163,6 +163,79 @@ async fn the_window_shows_each_change_and_writes_only_the_chosen_one() {
 }
 
 #[tokio::test]
+async fn the_window_disconnects_one_client_and_leaves_the_rest() {
+    for (index, client) in Client::ALL.into_iter().enumerate() {
+        let home = Home::new();
+        let launch = home.launch("youknow", "1-buyer");
+        let other = Client::ALL[1 - index];
+        assert!(home.find().await.iter().all(|one| one.removal.is_none()));
+        home.register_everywhere("buyer", &launch);
+        // The program is gone, so the client can only be disconnected.
+        fs::remove_file(home.path("youknow")).unwrap();
+        let connected = home.read(other);
+
+        let one = home.find().await.remove(index);
+        assert!(one.offer.is_err());
+        let removal = one.removal.unwrap();
+        let settings = home.client(client).settings;
+        assert_eq!(removal.settings, settings.display().to_string());
+        assert!(removal.entry.contains("1-buyer") && !removal.entry.contains("docs"));
+        assert_ne!(home.read(client), before(client), "a look removes nothing");
+
+        assert_eq!((removal.write)(), Ok(()));
+        assert_eq!(home.read(client), before(client));
+        assert_eq!(home.read(other), connected);
+        let found = home.find().await;
+        assert!(found[index].removal.is_none() && found[1 - index].removal.is_some());
+
+        // The list forgot only this client, so the wallet can still be deleted.
+        let list = fs::read_to_string(home.path("registrations.json")).unwrap();
+        assert_eq!(list.matches("\"receipt\"").count(), 1, "{list}");
+        assert_eq!(home.host().remove(&name("buyer")).await, Ok(()));
+        assert_eq!(home.read(other), before(other));
+    }
+}
+
+#[tokio::test]
+async fn the_window_removes_only_the_entry_that_it_showed() {
+    let home = Home::new();
+    let launch = home.launch("youknow", "1-buyer");
+    home.register(Client::Codex, "buyer", &launch);
+    let removal = home.find().await.remove(0).removal.unwrap();
+    let ours = home.read(Client::Codex);
+    let changed = format!("{ours}env = {{ A = \"b\" }}\n");
+    fs::write(home.client(Client::Codex).settings, &changed).unwrap();
+    assert!((removal.write)().is_err());
+    assert_eq!(home.read(Client::Codex), changed);
+
+    // The owner hears that the entry is ours and why it stays.
+    let found = home.find().await.remove(0);
+    assert!(found.removal.is_none());
+    assert!(problem(found).reason.contains("by hand"));
+
+    // Another edit in between stays, and a failed removal is not forgotten.
+    fs::write(home.client(Client::Codex).settings, &ours).unwrap();
+    let removal = home.find().await.remove(0).removal.unwrap();
+    fs::write(
+        home.client(Client::Codex).settings,
+        format!("a = 1\n{ours}"),
+    )
+    .unwrap();
+    assert_eq!((removal.write)(), Ok(()));
+    assert_eq!(home.read(Client::Codex), format!("a = 1\n{CODEX}"));
+}
+
+#[tokio::test]
+async fn the_window_does_not_remove_what_somebody_else_registered() {
+    let home = Home::new();
+    let launch = home.launch("youknow", "1-buyer");
+    home.register(Client::Codex, "buyer", &launch);
+    let theirs = "[mcp_servers.youknow]\ncommand = \"theirs\"\n";
+    fs::write(home.client(Client::Codex).settings, theirs).unwrap();
+    assert!(home.find().await.remove(0).removal.is_none());
+}
+
+#[tokio::test]
 async fn the_window_shows_what_is_in_the_way_of_one_client() {
     let home = Home::new();
     home.launch("youknow", "1-buyer");

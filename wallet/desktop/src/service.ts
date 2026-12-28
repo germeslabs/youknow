@@ -14,11 +14,15 @@ export type Action =
 
 const placeSchema = z.strictObject({ server: z.string(), project: z.string().nullable() });
 const problemSchema = z.strictObject({ reason: z.string(), places: z.array(placeSchema) });
-const clientSchema = z.enum(["codex", "claude-code"]);
+const foundShape = {
+  client: z.enum(["codex", "claude-code"]),
+  /** Null when there is no entry that this app wrote. */
+  removal: z.strictObject({ id: z.string(), settings: z.string(), entry: z.string() }).nullable(),
+};
 /** An agent client on this computer, with the change that would connect it or the reason why there is none. */
 const foundSchema = z.union([
   z.strictObject({
-    client: clientSchema,
+    ...foundShape,
     offer: z.strictObject({
       id: z.string(),
       settings: z.string(),
@@ -27,7 +31,7 @@ const foundSchema = z.union([
       directWallets: z.array(placeSchema),
     }),
   }),
-  z.strictObject({ client: clientSchema, problem: problemSchema }),
+  z.strictObject({ ...foundShape, problem: problemSchema }),
 ]);
 const writtenSchema = z.union([
   z.enum(["done", "stale"]),
@@ -37,6 +41,7 @@ export type Place = z.infer<typeof placeSchema>;
 export type RegistrationProblem = z.infer<typeof problemSchema>;
 export type FoundClient = z.infer<typeof foundSchema>;
 export type Offer = Extract<FoundClient, { offer: unknown }>["offer"];
+export type Removal = NonNullable<FoundClient["removal"]>;
 /** `failed`: nobody knows whether the change was written. */
 export type Written = z.infer<typeof writtenSchema> | "failed";
 
@@ -48,10 +53,10 @@ export type Service = {
   onView: (listener: (view: View | null) => void) => Promise<() => void>;
   act: (view: View, action: Action) => Promise<Outcome>;
   requestReview: (view: View, requestId: string) => Promise<Outcome>;
-  /** Writes nothing. The offers of an earlier call are void. Null when the app could not look. */
+  /** Writes nothing. The changes of an earlier call are void. Null when the app could not look. */
   findClients: () => Promise<FoundClient[] | null>;
-  /** Writes an offer to the settings of its client. It can take some seconds. */
-  connectClient: (offer: Offer) => Promise<Written>;
+  /** Writes the entry to the settings of its client, or takes it out. It can take some seconds. */
+  changeClient: (change: Offer | Removal) => Promise<Written>;
   quit: () => Promise<void>;
 };
 
@@ -81,7 +86,7 @@ export const tauriService: Service = {
       return null;
     }
   },
-  connectClient: async ({ id }) => {
+  changeClient: async ({ id }) => {
     try {
       return writtenSchema.parse(await invoke("connect_client", { id }));
     } catch {

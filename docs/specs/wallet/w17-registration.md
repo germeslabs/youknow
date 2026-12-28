@@ -45,6 +45,10 @@ and the option for one run.
 The app keeps a list of what it registered. When the wallet is deleted, the service sends `remove_bindings`, and the entries
 of that profile leave both clients. The answer is `delete_pending` until none of them is left.
 
+The owner can also disconnect one client on the page "Agents". It shows the entry and the file, and removes the entry after
+consent. The other client, foreign entries, comments and the wallet stay. It works too when the client could not be connected
+now, for example after the program moved. An entry that somebody changed is not removed, and the page says so.
+
 ## Acceptance tests
 
 - [ ] Use a fixture executable at the expected installation path. Each selected client discovers a single local YouKnow server and can read rounds. Repeating setup is idempotent and a failed edit restores the original configuration.

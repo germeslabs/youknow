@@ -111,7 +111,7 @@ fn request_review(
         Outcome::Stale
     }
 }
-/// The agent clients on this computer, each with the change that would connect it. Nothing is written here.
+/// The agent clients on this computer, each with the changes that would connect or disconnect it. Nothing is written here.
 #[tauri::command]
 async fn find_clients(desk: State<'_, Desk>) -> Result<Vec<ShownClient>, ErrorCode> {
     let registration = &*desk.service.native().registration;
@@ -124,7 +124,8 @@ async fn find_clients(desk: State<'_, Desk>) -> Result<Vec<ShownClient>, ErrorCo
         )
         .await
 }
-/// Writes one of the changes that `find_clients` answered last, after the owner agreed to it on the page.
+/// Writes one of the changes that `find_clients` answered last, an entry or its removal, after the owner agreed to it on the
+/// page.
 #[tauri::command]
 async fn connect_client(desk: State<'_, Desk>, id: RequestId) -> Result<Written, ErrorCode> {
     desk.offers.write(&id).await

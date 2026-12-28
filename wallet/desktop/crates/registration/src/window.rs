@@ -2,13 +2,13 @@ use std::path::PathBuf;
 
 use youknow_wallet_host::{
     Change as Shown, Client as HostClient, FoundClient, Offer, Place as ShownPlace, Registration,
-    RegistrationProblem, Reply,
+    RegistrationProblem, Removal, Reply,
 };
 use youknow_wallet_ipc::{ErrorCode, Name};
 
 use crate::{
-    Access, Change, Client, Installation, Launch, Locations, Place, Problem, Registrations, Scope,
-    find,
+    Access, Change, Client, Installation, Launch, Locations, Place, Plan, Problem, Registrations,
+    Scope, find,
 };
 
 /// What the page "Agents" of the window and the deletion of a wallet work with. The app gives the places, so a test never
@@ -28,16 +28,34 @@ impl ClientSettings {
         Client::ALL
             .into_iter()
             .filter_map(|client| find(client, &self.locations))
-            .map(|installation| FoundClient {
-                client: match installation.client {
-                    Client::Codex => HostClient::Codex,
-                    Client::ClaudeCode => HostClient::ClaudeCode,
-                },
-                offer: self
-                    .offer(&installation, profile_id, launch_profile)
-                    .map_err(shown),
+            .map(|installation| {
+                let offer = self.offer(&installation, profile_id, launch_profile);
+                let (offer, removal) = match (offer, self.registrations.plan_removal(&installation))
+                {
+                    (offer, Ok(plan)) => (offer, plan.map(|plan| self.removal(plan))),
+                    // The entry is ours with a change by hand, which says more than that the name is taken.
+                    (Err(Problem::NameTaken(_)), Err(problem)) => (Err(problem), None),
+                    (offer, Err(_)) => (offer, None),
+                };
+                FoundClient {
+                    client: match installation.client {
+                        Client::Codex => HostClient::Codex,
+                        Client::ClaudeCode => HostClient::ClaudeCode,
+                    },
+                    offer: offer.map_err(shown),
+                    removal,
+                }
             })
             .collect()
+    }
+
+    fn removal(&self, plan: Plan) -> Removal {
+        let registrations = self.registrations.clone();
+        Removal {
+            settings: plan.settings().display().to_string(),
+            entry: plan.preview(),
+            write: Box::new(move || registrations.unregister(plan).map_err(shown)),
+        }
     }
 
     fn offer(
