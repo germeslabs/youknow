@@ -11,8 +11,10 @@ export function createClaimReader(
   client: Pick<ChainClient, "multicall">,
   db: SqliteDatabase,
 ): ClaimReader {
+  // Without INDEXED BY, SQLite takes `events_by_account` to avoid a sort, and reads every event for each entry. With
+  // 1,400 sold entries that blocked the worker for 33 seconds, longer than its lease.
   const selectBuyers = db.prepare(
-    `SELECT DISTINCT account FROM events
+    `SELECT DISTINCT account FROM events INDEXED BY events_by_entry
      WHERE chain_id = ? AND market = ? AND entry_id = ? AND name = 'ForecastBought' ORDER BY account`,
   );
 
