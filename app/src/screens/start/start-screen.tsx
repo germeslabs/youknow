@@ -10,6 +10,7 @@ import { CodeBlock } from "@/components/ui/code-block";
 import { pageWidth } from "@/components/ui/container";
 import { Heading } from "@/components/ui/heading";
 import { KeyValueList } from "@/components/ui/key-value-list";
+import { Link } from "@/components/ui/link";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
@@ -161,6 +162,7 @@ export function StartScreen({
 						straight to its wallet.
 					</Text>
 					{connect}
+					<Link href="/docs">Read the MCP docs</Link>
 				</div>
 				<Card size="roomy" className="self-start">
 					<CodeBlock text={agents.code.text(mcpAddress)} />

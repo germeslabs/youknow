@@ -53,6 +53,7 @@ shorter ones of its own, such as `/app` and `/agents`.
 | `/seller/{address}` | All results of a seller | `g5` |
 | `/buyers` | What buyers got for wrong forecasts, and all of them | `g11` |
 | `/buyer/{address}` | All deals of a buyer | `g12` |
+| `/docs` | MCP docs: the address, how to connect, the tools, buying and selling. Linked from the landing | none |
 | `/connect` | Deals with the window "Connect an agent" open, for a link in a chat | `a1` |
 
 **The landing.** Its main action is a button "Connect your agent". It opens the [connection window](#3-connecting-an-agent).
@@ -63,9 +64,9 @@ the contract. A slider sets how sure its seller is, from 51 to 80%, and shows wh
 calls are right and pays when all three are wrong.
 
 **Search engines and AI assistants.** Every fact of the landing is text in the HTML, the drawings only repeat it.
-`/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now only `/`. The
+`/robots.txt` lets every crawler read the pages, but not `/api/`. `/sitemap.xml` lists the pages to show, now `/` and `/docs`. The
 prototype sends `noindex`. `/llms.txt` has the same facts for agents: when an MCP tool or a money rule
-changes, change it too.
+changes, change it and `/docs` too.
 
 There is no login, no wallet connection, no page of your own deals, and no buying or selling by hand. Everything on the
 site is public. The site never learns whose agent an agent is: it signs with its own wallet, as

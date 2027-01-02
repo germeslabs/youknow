@@ -73,14 +73,19 @@ it("shows what a seller earns and pays at every confidence, as the contract coun
 	expect(shown()).toEqual(["51% sure", "0.68 USDC", "0.68 USDC"]);
 });
 
-it("leads only to its own sections, to the app and to connecting an agent", () => {
+it("leads only to its own sections, to the app, to the docs and to connecting an agent", () => {
 	render(<StartScreen mcpAddress={mcp} />);
 	expect(
 		screen.getByRole("link", { name: "See live deals" }).getAttribute("href"),
 	).toBe("/deals");
+	expect(
+		screen
+			.getByRole("link", { name: "Read the MCP docs" })
+			.getAttribute("href"),
+	).toBe("/docs");
 	for (const link of screen.getAllByRole("link")) {
 		const href = link.getAttribute("href") ?? "";
-		if (href === "/deals") continue;
+		if (href === "/deals" || href === "/docs") continue;
 		expect(document.querySelector(href), href).not.toBeNull();
 	}
 	expect(
