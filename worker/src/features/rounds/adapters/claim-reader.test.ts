@@ -8,7 +8,7 @@ import {
   type Hex,
   multicall3Abi,
 } from "viem";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createClaimReader } from "./claim-reader";
 
 const deployment = { chainId: 1, market: `0x${"a".repeat(40)}`, abi: 1 } as Deployment;
@@ -52,3 +52,31 @@ it("splits a long list of claims into requests that a node accepts", async () =>
     refunds: buyers.map((buyer) => ({ buyer, state: "ready" })),
   });
 });
+
+it("finds the buyers of an entry without reading the events of the other entries", () => {
+  using db = openDatabase();
+  const insert = db.prepare(
+    `INSERT INTO events (chain_id, market, block_number, block_time, tx_hash, log_index, name, entry_id, account, data)
+     VALUES (1, ?, 1, 1, '0x1', ?, ?, ?, ?, '{}')`,
+  );
+  const rows = [
+    ["ForecastBought", "1", "0xb"],
+    ["ForecastBought", "1", "0xa"],
+    ["ForecastBought", "1", "0xb"],
+    ["RefundClaimed", "1", "0xc"],
+    ["ForecastBought", "2", "0xd"],
+  ] as const;
+  for (const [index, [name, entryId, account]] of rows.entries()) {
+    insert.run(deployment.market, index, name, entryId, account);
+  }
+  const prepare = vi.spyOn(db, "prepare");
+  const reader = createClaimReader(createPublicClient({ transport: custom({ request }) }), db);
+
+  expect(reader.buyersOf(deployment, 1n)).toEqual(["0xa", "0xb"]);
+
+  const [sql = ""] = prepare.mock.calls[0] ?? [];
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(1, deployment.market, "1");
+  expect(plan[0]?.detail).toContain("entry_id=?");
+});
+
+const request = () => Promise.reject(new Error("no request expected"));
